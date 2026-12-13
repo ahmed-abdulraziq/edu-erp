@@ -14,6 +14,7 @@
 | `docs/review-and-suggestions-ar.md` | الرأي في الوثيقة والاقتراحات |
 | `docs/next-steps-ar.md` | الخطوات المتبقية |
 | `docs/features-ar.md` | الوظائف التفصيلية لكل مشروع |
+| `deck-components/` | عرض مكونات المشروع للمسؤول (12 شريحة): https://claude.ai/artifact/C34iu4QkC4H7z6GYRzgFuR |
 | `deck/` | ملفات مصدر العرض (deck.json و deck.css و slides/*.html) |
 
 ملاحظة: الرسمتان (المعمارية وخارطة الطريق) موجودتان في روابط الوثائق فقط؛ ملفات Markdown فيها مكانهما نص بديل.

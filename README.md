@@ -1,0 +1,18 @@
+# منظومة ERP التعليمية: ملفات المشروع
+
+## الروابط (Claude)
+- العرض التوضيحي (26 شريحة، عربي): https://claude.ai/artifact/QmEvBJmQ7Tt9ac6Br8JwVg
+- الوثيقة v2 بالإنجليزي: https://claude.ai/artifact/D3RKg9VoDgCbM3xjoafawZ
+- الوثيقة v2 بالعربي: https://claude.ai/artifact/P7ouLpqzpV5NEHchRzcDSL
+
+## المحتوى
+| الملف | الوصف |
+|---|---|
+| `docs/architecture-v1-original-en.md` | الوثيقة الأصلية (الإصدار 1) |
+| `docs/architecture-v2-en.md` | الإصدار 2 بالإنجليزي (18 قسم) |
+| `docs/architecture-v2-ar.md` | الإصدار 2 بالعربي |
+| `docs/review-and-suggestions-ar.md` | الرأي في الوثيقة والاقتراحات |
+| `docs/next-steps-ar.md` | الخطوات المتبقية |
+| `deck/` | ملفات مصدر العرض (deck.json و deck.css و slides/*.html) |
+
+ملاحظة: الرسمتان (المعمارية وخارطة الطريق) موجودتان في روابط الوثائق فقط؛ ملفات Markdown فيها مكانهما نص بديل.

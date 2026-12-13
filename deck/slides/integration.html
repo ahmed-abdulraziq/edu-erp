@@ -1,0 +1,25 @@
+<section id="integration" lang="ar" dir="rtl">
+<div class="head">
+<p class="eyebrow">التكامل بين المنصات</p>
+<h2>واجهات وأحداث… والتكامل اختياري دائمًا</h2>
+</div>
+<div class="row">
+<div class="col" style="flex:0 0 760px;gap:12px">
+<p class="box line">تطبيقات العملاء: الويب والجوال</p>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<p class="box ink">API Gateway: التوجيه، المصادقة، تحديد المعدل</p>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<div class="grid3" style="gap:12px"><p class="box erp">ERP</p><p class="box sis">الطلاب</p><p class="box trn">النقل</p></div>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<p class="box line">وسيط الرسائل (RabbitMQ) وطبقة التكامل</p>
+</div>
+<div class="col">
+<div class="card" style="--i:0"><h3>تكامل متزامن: REST APIs</h3><p class="body">عند الحاجة لاستجابة فورية: بيانات الطالب، حالة الاشتراك، الصلاحيات، تفاصيل المدرسة.</p></div>
+<div class="card" style="--i:1"><h3>تكامل غير متزامن: الأحداث</h3><p class="body">لإبلاغ المنصات الأخرى بتغيّر في الأعمال دون انتظار رد.</p><p class="small" dir="ltr" lang="en" style="text-align:right">StudentRegistered · EmployeeCreated · SubscriptionActivated · InvoiceIssued</p></div>
+</div>
+</div>
+<div class="chips">
+<p class="chip">Outbox Pattern</p><p class="chip">معالجة Idempotent</p><p class="chip">إعادة المحاولة</p><p class="chip">Dead-Letter Queues</p><p class="chip">إصدار الأحداث</p><p class="chip">التتبع الموزّع</p>
+</div>
+<aside>البوابة لا تحتوي منطق أعمال، وطبقة التكامل لا تُلغي ملكية المنصات لبياناتها. وغياب منصة لا يمنع غيرها من أداء وظائفها الأساسية.</aside>
+</section>

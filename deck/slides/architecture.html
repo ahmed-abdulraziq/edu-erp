@@ -1,0 +1,25 @@
+<section id="architecture" class="alt" lang="ar" dir="rtl">
+<div class="head">
+<p class="eyebrow">النمط المعماري</p>
+<h2>معمارية هجينة: Modular Monolith أولًا</h2>
+</div>
+<div class="row">
+<div class="col">
+<div class="frame">
+<h3 class="t-erp">منصة ERP كمثال: وحدات بحدود واضحة</h3>
+<div class="grid3" style="gap:12px">
+<p class="box line">المالية</p><p class="box line">الموارد البشرية</p><p class="box line">الرواتب</p>
+<p class="box line">المشتريات</p><p class="box line">المخزون</p><p class="box line">الأصول</p>
+</div>
+</div>
+<p class="body">لكل منصة نطاقها وقاعدة بياناتها وحدود تطبيقها ودورة إصدارها وصلاحياتها وواجهات تكاملها، فتتطور كل منصة باستقلال.</p>
+</div>
+<div class="col" style="flex:0 0 640px">
+<div class="card" style="--i:0"><h3>متى تكون Microservices مبرَّرة؟</h3>
+<ul class="mods" style="font-size:26px"><li>اختلاف متطلبات التوسّع</li><li>الحاجة إلى نشر مستقل</li><li>ملكية تشغيلية منفصلة</li><li>متطلبات إتاحة مختلفة</li><li>متطلبات تقنية مستقلة</li><li>فروق كبيرة في حجم العمل</li></ul>
+</div>
+</div>
+</div>
+<p class="note">الوحدات المنفصلة لا تعني بالضرورة خدمات مصغّرة؛ القرار يعتمد على <b>حدود الأعمال والتشغيل</b> لا على عدد الوحدات.</p>
+<aside>نبدأ بـ Modular Monolith داخل كل منصة، وننتقل إلى Microservices فقط عند وجود مبرر تشغيلي واضح.</aside>
+</section>

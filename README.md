@@ -13,6 +13,7 @@
 | `docs/architecture-v2-ar.md` | الإصدار 2 بالعربي |
 | `docs/review-and-suggestions-ar.md` | الرأي في الوثيقة والاقتراحات |
 | `docs/next-steps-ar.md` | الخطوات المتبقية |
+| `docs/features-ar.md` | الوظائف التفصيلية لكل مشروع |
 | `deck/` | ملفات مصدر العرض (deck.json و deck.css و slides/*.html) |
 
 ملاحظة: الرسمتان (المعمارية وخارطة الطريق) موجودتان في روابط الوثائق فقط؛ ملفات Markdown فيها مكانهما نص بديل.

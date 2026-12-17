@@ -116,6 +116,19 @@ CREATE TABLE org.group_school_link (
 -- (التحقق من أن group_org_id نوعه education_group و school_org_id نوعه school يتم في
 --  طبقة الخدمة أو بمشغّل؛ تُرك خارج هذا الملف للاختصار.)
 
+-- سياسات المستأجر التي تقرؤها النواة نفسها.
+-- student_login_min_grade: أول صف دراسي يحصل طلابه على حساب دخول خاص (قرار معتمد:
+-- المدرسة تحدد). الترتيب: 0 = رياض الأطفال، 1..12 = الصفوف. ما دونه يدخل ولي الأمر
+-- بحسابه ويرى بيانات الطالب. إدارة الطلاب تقرأ هذا الإعداد وتطلب من النواة إنشاء
+-- اسم المستخدم عند وصول الطالب للصف المحدد.
+CREATE TABLE org.tenant_policy (
+    tenant_id                uuid PRIMARY KEY REFERENCES org.tenant(id),
+    student_login_min_grade  smallint NOT NULL DEFAULT 4 CHECK (student_login_min_grade BETWEEN 0 AND 13),
+                             -- 13 = لا حسابات دخول للطلاب
+    version                  integer NOT NULL DEFAULT 1,
+    updated_at               timestamptz NOT NULL DEFAULT now()
+);
+
 -- نماذج الإدارة لكل وظيفة أعمال (القسم 3.3).
 -- النطاق: مدرسة داخل رابط مجموعة، أو مستأجر مستقل.
 CREATE TYPE org.business_function AS ENUM
@@ -256,8 +269,23 @@ CREATE TABLE identity.role (
     code             text NOT NULL,
     name             jsonb NOT NULL,
     allowed_profile_kinds identity.profile_kind[] NOT NULL,
-    version          integer NOT NULL DEFAULT 1
+    -- قوالب المجموعة (قرار معتمد): المجموعة تنشئ الدور كقالب في مستأجرها، ويُنسخ
+    -- لكل مدرسة مرتبطة. النسخة تتبع القالب ما دام الرابط ساريًا ولم تفصلها المدرسة.
+    -- عند مغادرة المدرسة للمجموعة تبقى النسخة عندها وتتوقف المزامنة.
+    is_template      boolean NOT NULL DEFAULT false,
+    template_role_id uuid REFERENCES identity.role(id),
+    template_version integer,
+    detached_at      timestamptz,             -- المدرسة عدّلت النسخة بنفسها؛ لا مزامنة بعدها
+    version          integer NOT NULL DEFAULT 1,
+    UNIQUE (id, is_template),
+    CHECK (NOT is_template OR tenant_id IS NOT NULL),
+    CHECK (NOT (is_template AND template_role_id IS NOT NULL)),
+    CHECK ((template_role_id IS NULL) = (template_version IS NULL)),
+    CHECK (detached_at IS NULL OR template_role_id IS NOT NULL)
 );
+-- نسخة واحدة من القالب في كل مدرسة
+CREATE UNIQUE INDEX role_template_copy_uq
+    ON identity.role (tenant_id, template_role_id) WHERE template_role_id IS NOT NULL;
 CREATE UNIQUE INDEX role_code_uq
     ON identity.role (COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid), code);
 
@@ -272,13 +300,16 @@ CREATE TABLE identity.role_assignment (
     id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id        uuid NOT NULL,
     profile_id       uuid NOT NULL,
-    role_id          uuid NOT NULL REFERENCES identity.role(id),
+    role_id          uuid NOT NULL,
+    -- القالب لا يُسند لأحد؛ تُسند نسخه في المدارس فقط
+    role_is_template boolean NOT NULL GENERATED ALWAYS AS (false) STORED,
     scope_unit_id    uuid,                    -- NULL = المستأجر كله
     valid_from       timestamptz NOT NULL DEFAULT now(),
     valid_to         timestamptz,
     granted_by       uuid REFERENCES identity.profile(id),
     created_at       timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (tenant_id, profile_id)    REFERENCES identity.profile(tenant_id, id),
+    FOREIGN KEY (role_id, role_is_template) REFERENCES identity.role(id, is_template),
     FOREIGN KEY (tenant_id, scope_unit_id) REFERENCES org.org_unit(tenant_id, id),
     CHECK (valid_to IS NULL OR valid_to > valid_from)
 );

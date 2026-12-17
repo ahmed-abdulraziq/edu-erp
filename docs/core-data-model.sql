@@ -99,7 +99,7 @@ CREATE TABLE org.group_school_link (
     link_type                org.group_link_type NOT NULL,
     valid_from               date NOT NULL,
     valid_to                 date,                     -- NULL = مستمر
-    -- السؤال المفتوح 5: ما ترى المجموعة من بيانات الطلاب. القيمة الافتراضية الأكثر تحفظًا.
+    -- قرار معتمد: المجاميع فقط افتراضيًا، والتفصيلية بموافقة المدرسة.
     student_data_visibility  org.group_visibility NOT NULL DEFAULT 'aggregates_only',
     approved_by_school_at    timestamptz,              -- موافقة المدرسة على رؤية تفصيلية
     version                  integer NOT NULL DEFAULT 1,
@@ -459,21 +459,73 @@ CREATE TABLE commerce.usage_snapshot (
     PRIMARY KEY (tenant_id, metric, measured_on)
 );
 
--- فوترة SaaS: ما يدفعه العميل لنا. لا علاقة لها بدفاتر العميل في ERP (القسم 9.5).
-CREATE TYPE commerce.invoice_status AS ENUM ('draft', 'issued', 'paid', 'overdue', 'void');
+-- فوترة SaaS: ما يدفعه العميل لنا. تُبنى داخل النواة (قرار معتمد)، وبوابات الدفع
+-- للتحصيل فقط. لا علاقة لها بدفاتر العميل في ERP (القسم 9.5).
+
+-- أسعار الخطة بشرائح لكل عملة. السعر جزء من إصدار الخطة: تغييره = إصدار جديد.
+CREATE TABLE commerce.plan_price_tier (
+    plan_id          uuid NOT NULL REFERENCES commerce.plan(id),
+    currency         char(3) NOT NULL,
+    from_quantity    numeric NOT NULL CHECK (from_quantity >= 0),
+    to_quantity      numeric,                 -- NULL = بلا حد أعلى
+    unit_price       numeric(14,4) NOT NULL CHECK (unit_price >= 0),
+    flat_fee         numeric(14,2) NOT NULL DEFAULT 0,
+    PRIMARY KEY (plan_id, currency, from_quantity),
+    CHECK (to_quantity IS NULL OR to_quantity > from_quantity),
+    EXCLUDE USING gist (
+        plan_id  WITH =,
+        currency WITH =,
+        numrange(from_quantity, to_quantity, '[)') WITH &&
+    )
+);
+
+-- خصم متفاوض عليه لاشتراك بعينه، بفترة.
+CREATE TABLE commerce.subscription_discount (
+    id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    subscription_id  uuid NOT NULL REFERENCES commerce.subscription(id),
+    percent_off      numeric(5,2) CHECK (percent_off > 0 AND percent_off <= 100),
+    amount_off       numeric(14,2) CHECK (amount_off > 0),
+    valid_from       date NOT NULL,
+    valid_to         date,
+    reason           text NOT NULL,
+    CHECK ((percent_off IS NULL) <> (amount_off IS NULL)),
+    EXCLUDE USING gist (
+        subscription_id WITH =,
+        daterange(valid_from, valid_to, '[)') WITH &&
+    )
+);
+
+-- سلاسل الترقيم: أرقام متتالية بلا فجوات لكل سلسلة وسنة، كما تشترط الفوترة الإلكترونية.
+-- يُحجز الرقم بـ UPDATE ... RETURNING داخل معاملة إصدار الفاتورة.
+CREATE TABLE commerce.document_series (
+    code             text NOT NULL,           -- INV للفواتير، CN للإشعارات الدائنة
+    fiscal_year      integer NOT NULL,
+    next_number      bigint NOT NULL DEFAULT 1 CHECK (next_number > 0),
+    PRIMARY KEY (code, fiscal_year)
+);
+
+CREATE TYPE commerce.invoice_status AS ENUM ('draft', 'issued', 'paid', 'partially_paid', 'overdue', 'void');
 
 CREATE TABLE commerce.saas_invoice (
     id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     customer_account_id uuid NOT NULL REFERENCES commerce.customer_account(id),
-    number              text NOT NULL UNIQUE,
+    number              text UNIQUE,          -- يُحجز عند الإصدار فقط؛ المسودة بلا رقم
     period_start        date NOT NULL,
     period_end          date NOT NULL,
     currency            char(3) NOT NULL,
-    total_amount        numeric(14,2) NOT NULL,
+    subtotal_amount     numeric(14,2) NOT NULL,
+    tax_amount          numeric(14,2) NOT NULL DEFAULT 0,
+    total_amount        numeric(14,2) GENERATED ALWAYS AS (subtotal_amount + tax_amount) STORED,
+    amount_paid         numeric(14,2) NOT NULL DEFAULT 0,
     status              commerce.invoice_status NOT NULL DEFAULT 'draft',
     issued_at           timestamptz,
     due_on              date,
-    e_invoice_ref       text                  -- مرجع منظومة الفوترة الإلكترونية الحكومية
+    e_invoice_ref       text,                 -- مرجع منظومة الفوترة الإلكترونية الحكومية
+    e_invoice_status    text,
+    CHECK (period_end > period_start),
+    CHECK ((status = 'draft') = (number IS NULL)),
+    CHECK (status = 'draft' OR (issued_at IS NOT NULL AND due_on IS NOT NULL)),
+    CHECK (amount_paid >= 0)
 );
 
 CREATE TABLE commerce.saas_invoice_line (
@@ -481,20 +533,74 @@ CREATE TABLE commerce.saas_invoice_line (
     invoice_id       uuid NOT NULL REFERENCES commerce.saas_invoice(id),
     subscription_id  uuid NOT NULL REFERENCES commerce.subscription(id),
     tenant_id        uuid REFERENCES org.tenant(id),  -- لتفصيل فاتورة المجموعة لكل مدرسة
+    kind             text NOT NULL CHECK (kind IN ('recurring', 'overage', 'proration', 'one_time', 'discount')),
     description      text NOT NULL,
+    service_start    date NOT NULL,
+    service_end      date NOT NULL,
     quantity         numeric NOT NULL,
     unit_price       numeric(14,4) NOT NULL,
-    amount           numeric(14,2) NOT NULL
+    amount           numeric(14,2) NOT NULL,  -- سالب لسطر الخصم
+    tax_code         text NOT NULL,           -- مثل VAT_STANDARD، حسب السوق
+    tax_rate         numeric(5,2) NOT NULL CHECK (tax_rate >= 0),
+    tax_amount       numeric(14,2) NOT NULL,
+    usage_measured_on date,                   -- قراءة الاستخدام التي بُني عليها السطر
+    CHECK (service_end > service_start)
 );
+-- لا يُفوتر الاشتراك مرتين عن الفترة نفسها للمستأجر نفسه (السطور المتكررة فقط).
+CREATE UNIQUE INDEX invoice_line_no_double_billing
+    ON commerce.saas_invoice_line (subscription_id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid), service_start)
+    WHERE kind = 'recurring';
 
-CREATE TABLE commerce.saas_payment (
+-- الإشعار الدائن: التصحيح الوحيد المسموح لفاتورة صادرة. الفاتورة الصادرة لا تُعدَّل.
+CREATE TABLE commerce.credit_note (
     id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     invoice_id       uuid NOT NULL REFERENCES commerce.saas_invoice(id),
-    amount           numeric(14,2) NOT NULL CHECK (amount > 0),
-    received_at      timestamptz NOT NULL,
-    provider         text NOT NULL,
-    provider_ref     text NOT NULL,
+    number           text NOT NULL UNIQUE,
+    subtotal_amount  numeric(14,2) NOT NULL CHECK (subtotal_amount > 0),
+    tax_amount       numeric(14,2) NOT NULL DEFAULT 0 CHECK (tax_amount >= 0),
+    reason           text NOT NULL,
+    issued_at        timestamptz NOT NULL DEFAULT now(),
+    issued_by        uuid REFERENCES identity.person(id),
+    e_invoice_ref    text
+);
+
+-- وسيلة الدفع: رمز من البوابة فقط. لا تُخزَّن بيانات البطاقة أبدًا.
+CREATE TABLE commerce.payment_method (
+    id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_account_id uuid NOT NULL REFERENCES commerce.customer_account(id),
+    gateway             text NOT NULL,
+    kind                text NOT NULL CHECK (kind IN ('card', 'bank_transfer', 'wallet', 'direct_debit')),
+    gateway_token       text,
+    display_hint        text,                -- مثل «بطاقة تنتهي بـ 4242»
+    is_default          boolean NOT NULL DEFAULT false,
+    created_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX payment_method_default_uq
+    ON commerce.payment_method (customer_account_id) WHERE is_default;
+
+CREATE TABLE commerce.saas_payment (
+    id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    invoice_id        uuid NOT NULL REFERENCES commerce.saas_invoice(id),
+    payment_method_id uuid REFERENCES commerce.payment_method(id),
+    amount            numeric(14,2) NOT NULL CHECK (amount > 0),
+    status            text NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed', 'refunded')),
+    received_at       timestamptz,
+    provider          text NOT NULL,
+    provider_ref      text NOT NULL,
+    failure_reason    text,
     UNIQUE (provider, provider_ref)           -- إشعار الدفع المكرر لا يُسجَّل مرتين
+);
+
+-- متابعة التحصيل: كل خطوة بعد تاريخ الاستحقاق. ترتبط بمراحل الاشتراك في القسم 10
+-- (فترة السماح تبدأ مع أول فاتورة متأخرة).
+CREATE TABLE commerce.collection_step (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    invoice_id       uuid NOT NULL REFERENCES commerce.saas_invoice(id),
+    step             text NOT NULL CHECK (step IN
+                     ('reminder', 'retry_charge', 'grace_started', 'read_only', 'suspended', 'written_off')),
+    occurred_at      timestamptz NOT NULL DEFAULT now(),
+    outcome          text,
+    notification_id  uuid                     -- notify.message
 );
 
 -- ---------------------------------------------------------------------

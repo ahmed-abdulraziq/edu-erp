@@ -181,7 +181,8 @@ Each product keeps its own database and reaches the others only through APIs and
 One real person has **one Person** record and one login, even when they appear in several organizations or products.
 
 - A **Person** holds identity only: name, verified contact points, credentials, MFA.
-- A **Profile** links the Person to one tenant in one role: parent at School A, employee at School B, driver at Company C.
+- A **Profile** links the Person to one tenant as one kind: parent at School A, employee at School B, driver at Company C.
+- **Roles** are assigned to a Profile, not defined by it: the employee at School B can be both registrar and accountant on one Profile.
 - Products store their own domain data against the Profile, never against the Person directly.
 
 This lets a parent with children in two schools use one login. The two schools still never see each other's data. Person matching (section 8) uses verified contact points, never names alone.
@@ -333,7 +334,7 @@ The Service Relationship's billing model (section 7.2) selects the scenario per 
 
 ### 9.5 SaaS billing is separate
 
-What customers pay us is handled by Subscriptions in the Platform Core. It never touches a customer's own ERP books.
+What customers pay us is handled by Subscriptions in the Platform Core. It never touches a customer's own ERP books. Billing is built inside the Core rather than on an external billing provider: invoices, tax, credit notes and collections follow-up, with external payment gateways used for collection only.
 
 ## 10. Subscription and entitlement lifecycle
 
@@ -535,7 +536,7 @@ Transportation follows, because it opens a second customer type: transport compa
 
 ## 17. Decisions, open questions and vision
 
-v2 proposes answers to all eight v1 open questions; seven new questions remain before the architecture is final.
+v2 proposes answers to all eight v1 open questions; six new questions remain before the architecture is final.
 
 ### 17.1 Decision register
 
@@ -555,6 +556,9 @@ v2 proposes answers to all eight v1 open questions; seven new questions remain b
 | Analytics | Separate read-only store fed by events | Yes |
 | Internal style | Modular monoliths; GPS tracking separate from launch | Yes (GPS) |
 | Financial consolidation | By legal entity; school-entity link many-to-many with dates | Yes (link) |
+| Group membership | A school belongs to at most one group at a time | Yes |
+| Group visibility | Aggregates only by default; student-level data needs the school's consent | Yes |
+| SaaS billing | Built inside the Core; payment gateways for collection only | Yes |
 
 ### 17.2 v1 open questions and proposed answers
 
@@ -575,9 +579,8 @@ v2 proposes answers to all eight v1 open questions; seven new questions remain b
 2. What are the prices and tier boundaries for each pricing metric in section 2.5?
 3. How long are the grace, read-only, suspended and retention periods in section 10?
 4. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
-5. Can a group see student-level data across its schools by default, or only aggregates unless a school opts in?
-6. Is Student Fees included in every Student Management plan, or sold as an add-on?
-7. Is group analytics an add-on or part of a group bundle?
+5. Is Student Fees included in every Student Management plan, or sold as an add-on?
+6. Is group analytics an add-on or part of a group bundle?
 
 ### 17.4 Vision
 

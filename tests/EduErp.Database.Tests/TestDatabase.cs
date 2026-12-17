@@ -11,6 +11,8 @@ public sealed class TestDatabase : IAsyncDisposable
     public const string AppLogin = "edu_test_app";
     public const string AppPassword = "test-only";
 
+    public const string OpsLogin = "edu_test_ops";
+
     private TestDatabase(string name) => Name = name;
 
     public string Name { get; }
@@ -29,6 +31,14 @@ public sealed class TestDatabase : IAsyncDisposable
         MaxPoolSize = 1, // اتصال واحد يُعاد استخدامه: يكشف أي تسرب للمستأجر بين المعاملات
     }.ConnectionString;
 
+    /// <summary>دور الدخول باسم <paramref name="login"/> ومجمّع اتصالات عادي، لاختبارات الخدمات.</summary>
+    public string ConnectionAs(string login) => new NpgsqlConnectionStringBuilder(AdminConnectionString)
+    {
+        Database = Name,
+        Username = login,
+        Password = AppPassword,
+    }.ConnectionString;
+
     public static async Task<TestDatabase> CreateAsync(string product)
     {
         var template = Environment.GetEnvironmentVariable($"EDU_TEST_{product.ToUpperInvariant()}_TEMPLATE") ?? $"edu_{product}_template";
@@ -37,12 +47,21 @@ public sealed class TestDatabase : IAsyncDisposable
         await using var conn = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(AdminConnectionString) { Database = "postgres", Pooling = false }.ConnectionString);
         await conn.OpenAsync();
         await Exec(conn, $"CREATE DATABASE \"{db.Name}\" TEMPLATE \"{template}\"");
+        // الاختبارات تعمل بالتوازي (وتجميعات الاختبار معًا)، وعلى عنقود جديد قد يُنشئ اثنان الدور نفسه معًا.
         await Exec(conn, $"""
             DO $$ BEGIN
               IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{AppLogin}') THEN
                 CREATE ROLE {AppLogin} LOGIN PASSWORD '{AppPassword}' IN ROLE edu_app;
               END IF;
-            -- الاختبارات تعمل بالتوازي، وعلى عنقود جديد قد يُنشئ اثنان الدور معًا.
+            EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+            END $$
+            """);
+        await Exec(conn, $"""
+            DO $$ BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{OpsLogin}')
+                 AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_ops') THEN
+                CREATE ROLE {OpsLogin} LOGIN PASSWORD '{AppPassword}' IN ROLE edu_ops;
+              END IF;
             EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
             END $$
             """);

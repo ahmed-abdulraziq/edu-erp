@@ -1,3 +1,5 @@
+using EduErp.Core.Contracts;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Core.Tenancy;
@@ -7,5 +9,12 @@ public static class TenancyModule
 {
     public const string Schema = "org";
 
-    public static IServiceCollection AddTenancyModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddTenancyModule(this IServiceCollection services) =>
+        services.AddSingleton<ITenantDirectory, TenantDirectory>();
+
+    public static IEndpointRouteBuilder MapTenancyEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        SchoolEndpoints.Map(endpoints);
+        return endpoints;
+    }
 }

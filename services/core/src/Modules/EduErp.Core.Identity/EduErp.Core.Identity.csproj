@@ -4,4 +4,14 @@
     <ProjectReference Include="../../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
     <ProjectReference Include="../../EduErp.Core.Contracts/EduErp.Core.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenIddict.AspNetCore" />
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EduErp.Api.Tests" />
+  </ItemGroup>
 </Project>

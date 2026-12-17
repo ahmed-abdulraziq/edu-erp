@@ -1,0 +1,269 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using EduErp.Core.Identity.Crypto;
+using EduErp.Core.Notifications;
+
+namespace EduErp.Api.Tests;
+
+/// <summary>رمزا الجلسة، ومحتوى رمز الوصول مفكوكًا (للفحص فقط؛ الخدمات تتحقق من التوقيع).</summary>
+public sealed record Session(string AccessToken, string? RefreshToken)
+{
+    public JsonElement Claims => JsonDocument.Parse(Base64Url(AccessToken.Split('.')[1])).RootElement;
+
+    public string? Claim(string name) => Claims.TryGetProperty(name, out var v) ? v.ToString() : null;
+
+    public IReadOnlyList<string> ClaimList(string name) =>
+        !Claims.TryGetProperty(name, out var v) ? []
+        : v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(e => e.GetString()!).ToList()
+        : [v.GetString()!];
+
+    private static byte[] Base64Url(string s)
+    {
+        s = s.Replace('-', '+').Replace('_', '/');
+        return Convert.FromBase64String(s.PadRight(s.Length + ((4 - (s.Length % 4)) % 4), '='));
+    }
+}
+
+public sealed record School(Guid TenantId, Guid CampusA, Guid CampusB, string ShortCode);
+
+/// <summary>مسارات الدخول والإعداد كما يستدعيها العميل، عبر HTTP فقط.</summary>
+public sealed class Flows(ApiHost host)
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
+    private static readonly ConcurrentDictionary<string, TotpState> Authenticators = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SemaphoreSlim OperatorGate = new(1, 1);
+    private static Session? _operator;
+
+    public HttpClient Core { get; } = host.Core.CreateClient();
+
+    public HttpClient Sis { get; } = host.Sis.CreateClient();
+
+    public ApiHost Host => host;
+
+    /// <summary>تطبيق مصادقة لكل حساب: السر وآخر خطوة زمنية استُخدمت (الرمز لا يُقبل مرتين).</summary>
+    public sealed class TotpState(byte[] secret)
+    {
+        private long _last = long.MinValue;
+
+        public byte[] Secret => secret;
+
+        public string Next()
+        {
+            lock (this)
+            {
+                var current = Totp.StepAt(DateTimeOffset.UtcNow);
+                var step = Math.Max(current - 1, _last + 1);
+                while (step > current + 1)
+                {
+                    Thread.Sleep(1000);
+                    current = Totp.StepAt(DateTimeOffset.UtcNow);
+                }
+
+                _last = step;
+                return Totp.Code(secret, step);
+            }
+        }
+    }
+
+    public static string UniqueEmail(string prefix) => $"{prefix}.{Guid.NewGuid():N}@school.test";
+
+    public static string UniquePhone() => "+9665" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    // ------------------------------------------------------------- HTTP
+
+    public static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == expected, $"Expected {(int)expected}, got {(int)response.StatusCode}: {body} {response.Headers.WwwAuthenticate}");
+        return body.Length == 0 ? default : JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    public static Task<HttpResponseMessage> PostAsync(HttpClient client, string url, object body, Session? session = null) =>
+        SendAsync(client, HttpMethod.Post, url, session, JsonContent.Create(body, options: Json));
+
+    public static Task<HttpResponseMessage> GetAsync(HttpClient client, string url, Session? session = null) =>
+        SendAsync(client, HttpMethod.Get, url, session);
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, Session? session, HttpContent? content = null)
+    {
+        using var request = new HttpRequestMessage(method, url) { Content = content };
+        if (session is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        }
+
+        return await client.SendAsync(request);
+    }
+
+    public async Task<HttpResponseMessage> TokenAsync(params (string Key, string Value)[] form)
+    {
+        using var content = new FormUrlEncodedContent(form.Select(p => new KeyValuePair<string, string>(p.Key, p.Value)));
+        return await Core.PostAsync("/connect/token", content);
+    }
+
+    public async Task<Session> TokenOkAsync(params (string Key, string Value)[] form)
+    {
+        var json = await ReadAsync(await TokenAsync(form), HttpStatusCode.OK);
+        return new Session(json.GetProperty("access_token").GetString()!,
+            json.TryGetProperty("refresh_token", out var r) ? r.GetString() : null);
+    }
+
+    // ------------------------------------------------------------- الدخول
+
+    /// <summary>كلمة المرور ثم رمز تطبيق المصادقة؛ يسجّل التطبيق في أول دخول.</summary>
+    public async Task<Session> PasswordLoginAsync(string login, string password, string clientId = "staff-portal", string? profileId = null)
+    {
+        var step1 = await ReadAsync(await PostAsync(Core, "/auth/password", new { login, password }), HttpStatusCode.OK);
+        var mfaToken = step1.GetProperty("mfa_token").GetString()!;
+        if (step1.GetProperty("mfa").GetString() == "enroll")
+        {
+            var setup = await ReadAsync(await PostAsync(Core, "/auth/mfa/totp/setup", new { mfa_token = mfaToken }), HttpStatusCode.OK);
+            Authenticators[login] = new TotpState(Base32Decode(setup.GetProperty("secret").GetString()!));
+            mfaToken = setup.GetProperty("mfa_token").GetString()!;
+        }
+
+        var form = new List<(string, string)>
+        {
+            ("grant_type", "urn:edu-erp:grant-type:mfa"), ("client_id", clientId),
+            ("mfa_token", mfaToken), ("code", Authenticators[login].Next()),
+        };
+        if (profileId is not null)
+        {
+            form.Add(("profile_id", profileId));
+        }
+
+        return await TokenOkAsync([.. form]);
+    }
+
+    public static TotpState AuthenticatorOf(string login) => Authenticators[login];
+
+    public async Task<Session> OperatorAsync()
+    {
+        await OperatorGate.WaitAsync();
+        try
+        {
+            return _operator ??= await PasswordLoginAsync(ApiHost.OperatorEmail, ApiHost.OperatorPassword, "ops-console");
+        }
+        finally
+        {
+            OperatorGate.Release();
+        }
+    }
+
+    public async Task<Session> ServiceAsync() => await TokenOkAsync(
+        ("grant_type", "client_credentials"), ("client_id", "sis-service"),
+        ("client_secret", ApiHost.SisServiceSecret), ("scope", "core.profiles.write"));
+
+    // ------------------------------------------------------------- الإعداد
+
+    public async Task<School> CreateSchoolAsync(string? plan = "sis-complete")
+    {
+        var op = await OperatorAsync();
+        var code = "s-" + Guid.NewGuid().ToString("N")[..12];
+        var created = await ReadAsync(await PostAsync(Core, "/ops/schools", new
+        {
+            name = new { ar = "مدرسة الاختبار", en = "Test School" },
+            short_code = code,
+            campuses = new[]
+            {
+                new { code = "boys", name = new { ar = "بنين", en = "Boys" } },
+                new { code = "girls", name = new { ar = "بنات", en = "Girls" } },
+            },
+        }, op), HttpStatusCode.Created);
+        var tenantId = created.GetProperty("tenant_id").GetGuid();
+        var campuses = created.GetProperty("campuses").EnumerateArray().ToDictionary(c => c.GetProperty("code").GetString()!, c => c.GetProperty("id").GetGuid());
+
+        if (plan is not null)
+        {
+            await ReadAsync(await PostAsync(Core, $"/ops/schools/{tenantId}/trial", new { plan, committed_quantity = 300 }, op), HttpStatusCode.Created);
+        }
+
+        return new School(tenantId, campuses["boys"], campuses["girls"], code);
+    }
+
+    /// <summary>رابط الدعوة كما وصل بالبريد (المحوّل الوهمي).</summary>
+    public string LastToken(string to) =>
+        NotificationsModule.LastMessageTo(host.Core.Services, to)?.Parameters["token"]
+        ?? throw new InvalidOperationException($"No message to {to}.");
+
+    public string LastOtp(string phone) =>
+        NotificationsModule.LastMessageTo(host.Core.Services, phone)?.Parameters["code"]
+        ?? throw new InvalidOperationException($"No message to {phone}.");
+
+    public async Task AcceptAsync(string invitationToken, string password) =>
+        await ReadAsync(await PostAsync(Core, "/auth/invitations/accept", new { token = invitationToken, password }), HttpStatusCode.NoContent);
+
+    /// <summary>مسؤول مدرسة: دعوة من موظف التشغيل، وقبولها، ودخول بالتحقق المتعدد.</summary>
+    public async Task<(string Email, Session Session)> SchoolAdminAsync(School school)
+    {
+        var email = UniqueEmail("admin");
+        await ReadAsync(await PostAsync(Core, $"/ops/schools/{school.TenantId}/admins",
+            new { email, display_name = new { ar = "مسؤول", en = "Admin" } }, await OperatorAsync()), HttpStatusCode.Created);
+        await AcceptAsync(LastToken(email), "admin-password-1");
+        return (email, await PasswordLoginAsync(email, "admin-password-1"));
+    }
+
+    /// <summary>موظف بدور (وفرع اختياري)، يدعوه مسؤول المدرسة.</summary>
+    public async Task<Session> StaffAsync(Session admin, string role, Guid? campusId = null, string kind = "staff")
+    {
+        var email = UniqueEmail(role);
+        await ReadAsync(await PostAsync(Core, "/staff/invitations",
+            new { email, display_name = new { ar = "موظف" }, role, campus_id = campusId, kind }, admin), HttpStatusCode.Created);
+        await AcceptAsync(LastToken(email), "staff-password-1");
+        return await PasswordLoginAsync(email, "staff-password-1");
+    }
+
+    /// <summary>ولي أمر تضيفه إدارة الطلاب برمز خدمة، ثم يدخل برقمه ورمز OTP.</summary>
+    public async Task<(string Phone, Guid ProfileId, Session Session)> GuardianAsync(School school, string? phone = null)
+    {
+        phone ??= UniquePhone();
+        var resolved = await ResolveGuardianAsync(school.TenantId, phone, Guid.NewGuid().ToString());
+        await ReadAsync(await PostAsync(Core, "/auth/otp", new { phone }), HttpStatusCode.Accepted);
+        var session = await TokenOkAsync(("grant_type", "urn:edu-erp:grant-type:otp"), ("client_id", "guardian-app"),
+            ("phone", phone), ("code", LastOtp(phone)));
+        return (phone, resolved.GetProperty("profile_id").GetGuid(), session);
+    }
+
+    public async Task<JsonElement> ResolveGuardianAsync(Guid tenantId, string phone, string idempotencyKey, string name = "ولي أمر")
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/tenants/{tenantId}/profiles/resolve")
+        {
+            Content = JsonContent.Create(new
+            {
+                kind = "guardian",
+                display_name = new { ar = name },
+                identifiers = new[] { new { kind = "phone", value = phone } },
+                invite = true,
+            }, options: Json),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", (await ServiceAsync()).AccessToken);
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
+        return await ReadAsync(await Core.SendAsync(request), HttpStatusCode.OK);
+    }
+
+    private static byte[] Base32Decode(string value)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var bytes = new List<byte>();
+        int buffer = 0, bits = 0;
+        foreach (var c in value.TrimEnd('='))
+        {
+            buffer = (buffer << 5) | alphabet.IndexOf(c, StringComparison.Ordinal);
+            bits += 5;
+            if (bits >= 8)
+            {
+                bytes.Add((byte)(buffer >> (bits - 8)));
+                bits -= 8;
+            }
+        }
+
+        return [.. bytes];
+    }
+
+    public static string Utf8(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+}

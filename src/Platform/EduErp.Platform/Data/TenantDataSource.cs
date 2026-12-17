@@ -42,6 +42,25 @@ public sealed class TenantDataSource : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// معاملة بلا مستأجر: للجداول العامة وحدها (الأشخاص ووسائل الدخول، والمؤسسات، والكتالوج).
+    /// جداول المستأجرين لا تُرى فيها شيئًا، لأن <c>app.tenant_id</c> غير مضبوط.
+    /// </summary>
+    public async ValueTask<DataTransaction> BeginWithoutTenantAsync(CancellationToken cancellationToken = default)
+    {
+        var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            return new DataTransaction(connection, transaction);
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
     /// <summary>فحص الجاهزية: هل القاعدة ترد؟ لا يلمس بيانات مستأجر.</summary>
     public async ValueTask<bool> PingAsync(CancellationToken cancellationToken = default)
     {

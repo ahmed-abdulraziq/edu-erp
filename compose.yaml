@@ -58,7 +58,10 @@ services:
       context: .
       dockerfile: services/core/Dockerfile
     environment:
-      ConnectionStrings__Core: Host=postgres;Database=edu_core;Username=edu_core_app;Password=dev-only
+      ASPNETCORE_ENVIRONMENT: Development   # يفعّل /dev/messages وموظف التشغيل الأول (appsettings.Development.json)
+      ConnectionStrings__Core: Host=postgres;Database=edu_core;Username=edu_core_app;Password=dev-only;Gss Encryption Mode=Disable
+      ConnectionStrings__CoreOps: Host=postgres;Database=edu_core;Username=edu_core_ops;Password=dev-only;Gss Encryption Mode=Disable
+      Auth__Issuer: http://core-api:8080/     # المُصدِر ثابت؛ إدارة الطلاب تجلب المفاتيح منه داخل الشبكة
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     ports: ["8081:8080"]
     depends_on:
@@ -70,12 +73,16 @@ services:
       context: .
       dockerfile: services/sis/Dockerfile
     environment:
-      ConnectionStrings__Sis: Host=postgres;Database=edu_sis;Username=edu_sis_app;Password=dev-only
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Sis: Host=postgres;Database=edu_sis;Username=edu_sis_app;Password=dev-only;Gss Encryption Mode=Disable
+      Auth__Issuer: http://core-api:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     ports: ["8082:8080"]
     depends_on:
       migrate-sis:
         condition: service_completed_successfully
+      core-api:
+        condition: service_started
 
 volumes:
   pgdata:

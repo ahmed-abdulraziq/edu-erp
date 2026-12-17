@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- أسماء الاختبارات بشرطة سفلية، والأنواع العامة مطلوبة لإطار الاختبار -->
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1062;CA2234;xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../EduErp.Database.Tests/TestDatabase.cs" Link="TestDatabase.cs" />
+    <ProjectReference Include="../../services/core/src/EduErp.Core.Api/EduErp.Core.Api.csproj" />
+    <ProjectReference Include="../../services/sis/src/EduErp.Sis.Api/EduErp.Sis.Api.csproj" />
+  </ItemGroup>
+</Project>

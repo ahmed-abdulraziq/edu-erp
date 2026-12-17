@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Sis.Fees;
@@ -8,4 +9,10 @@ public static class FeesModule
     public const string Schema = "fees";
 
     public static IServiceCollection AddFeesModule(this IServiceCollection services) => services;
+
+    public static IEndpointRouteBuilder MapFeesEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        FeeSettingsEndpoints.Map(endpoints);
+        return endpoints;
+    }
 }

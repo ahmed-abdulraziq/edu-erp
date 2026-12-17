@@ -9,4 +9,10 @@ public static class DataServiceCollectionExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         return services.AddSingleton(_ => TenantDataSource.Create(connectionString));
     }
+
+    public static IServiceCollection AddOpsDataSource(this IServiceCollection services, string connectionString)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        return services.AddSingleton(_ => new OpsDataSource(TenantDataSource.Create(connectionString)));
+    }
 }

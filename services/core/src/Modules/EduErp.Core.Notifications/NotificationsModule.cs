@@ -1,3 +1,7 @@
+using EduErp.Core.Contracts;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Core.Notifications;
@@ -7,5 +11,22 @@ public static class NotificationsModule
 {
     public const string Schema = "notify";
 
-    public static IServiceCollection AddNotificationsModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddNotificationsModule(this IServiceCollection services) =>
+        services.AddSingleton<CapturingMessageSender>()
+            .AddSingleton<IMessageSender>(sp => sp.GetRequiredService<CapturingMessageSender>());
+
+    /// <summary>
+    /// للتطوير فقط: الرسائل التي «أُرسلت» عبر المحوّل الوهمي (رموز OTP والدعوات)، الأحدث أولًا.
+    /// لا تُربط هذه النقطة خارج بيئة التطوير.
+    /// </summary>
+    public static IEndpointRouteBuilder MapNotificationsDevEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/dev/messages", (CapturingMessageSender sender, string? to) =>
+            Results.Ok(sender.Recent(to)));
+        return endpoints;
+    }
+
+    /// <summary>آخر رسالة لوجهة؛ تستخدمه الاختبارات بدل مزوّد الرسائل.</summary>
+    public static OutboundMessage? LastMessageTo(IServiceProvider services, string to) =>
+        services.GetRequiredService<CapturingMessageSender>().Recent(to) is [var last, ..] ? last : null;
 }

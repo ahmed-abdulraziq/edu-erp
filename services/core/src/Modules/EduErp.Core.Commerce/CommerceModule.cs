@@ -1,3 +1,5 @@
+using EduErp.Core.Contracts;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Core.Commerce;
@@ -7,5 +9,12 @@ public static class CommerceModule
 {
     public const string Schema = "commerce";
 
-    public static IServiceCollection AddCommerceModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddCommerceModule(this IServiceCollection services) =>
+        services.AddSingleton<IEntitlementReader, EntitlementReader>();
+
+    public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        TrialEndpoints.Map(endpoints);
+        return endpoints;
+    }
 }

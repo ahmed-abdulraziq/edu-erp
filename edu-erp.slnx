@@ -31,6 +31,7 @@
     <Project Path="src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/EduErp.Api.Tests/EduErp.Api.Tests.csproj" />
     <Project Path="tests/EduErp.Architecture.Tests/EduErp.Architecture.Tests.csproj" />
     <Project Path="tests/EduErp.Database.Tests/EduErp.Database.Tests.csproj" />
   </Folder>

@@ -1,0 +1,34 @@
+using EduErp.Core.Contracts;
+
+namespace EduErp.Core.Notifications;
+
+/// <summary>المحوّل الوهمي: لا يرسل شيئًا، ويحفظ آخر 500 رسالة في الذاكرة.</summary>
+internal sealed class CapturingMessageSender : IMessageSender
+{
+    private const int Capacity = 500;
+    private readonly LinkedList<OutboundMessage> _messages = new();
+    private readonly Lock _gate = new();
+
+    public Task SendAsync(OutboundMessage message, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        lock (_gate)
+        {
+            _messages.AddFirst(message);
+            if (_messages.Count > Capacity)
+            {
+                _messages.RemoveLast();
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public IReadOnlyList<OutboundMessage> Recent(string? to)
+    {
+        lock (_gate)
+        {
+            return _messages.Where(m => to is null || string.Equals(m.To, to, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+    }
+}

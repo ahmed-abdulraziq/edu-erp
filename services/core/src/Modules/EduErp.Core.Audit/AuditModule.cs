@@ -1,3 +1,4 @@
+using EduErp.Core.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Core.Audit;
@@ -7,5 +8,6 @@ public static class AuditModule
 {
     public const string Schema = "audit";
 
-    public static IServiceCollection AddAuditModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddAuditModule(this IServiceCollection services) =>
+        services.AddSingleton<IAuditLog, AuditLog>();
 }

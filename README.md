@@ -22,8 +22,8 @@
 | `docs/pricing-ar.md` | نموذج التسعير وحدود الاستخدام (معتمد) |
 | `docs/pricing-seed.sql` | كتالوج إدارة الطلاب وأسعارها كبيانات أولية للنواة |
 | `docs/quality-targets-ar.md` | أهداف الجودة القابلة للقياس (معتمد) |
-| `docs/foundation-plan-ar.md` | خطة بناء الأساس: 8 أسابيع في 4 سبرنتات، والتقنية وبوابة الدفع (معتمد) |
-| `docs/pre-january-ar.md` | تجهيزات ما قبل يناير: قائمة بالأيام ورسائل جاهزة للبوابات والسحابة والمستشارين |
+| `docs/foundation-plan-ar.md` | خطة بناء الأساس: خمس مراحل يبنيها Claude، والتقنية وبوابة الدفع (معتمد) |
+| `docs/prerequisites-ar.md` | متطلبات الإطلاق خارج الكود: الخطوات عند وجود الكيان، ورسائل جاهزة للبوابات والسحابة والمستشارين |
 | `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |
 | `docs/contracts/asyncapi.yaml` | عقود الأحداث (AsyncAPI 3.0) |
 | `docs/contracts/core-api.openapi.yaml` | واجهات النواة الداخلية (OpenAPI 3.1) |

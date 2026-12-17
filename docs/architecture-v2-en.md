@@ -576,7 +576,7 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 | Identity server | Built inside the Core on OpenIddict, not Keycloak; penetration test before launch | No |
 | Operations | Managed Kubernetes, RabbitMQ, Argo CD, OpenTofu, Flyway, and OpenTelemetry with Grafana hosted in the Kingdom | No |
 | Payment gateway | Moyasar as primary through its Platform API, Tap as fallback; SADAD deferred to 1b | No |
-| Foundation build | Four developers, four sprints from 3 January to 25 February 2027; SMS provider chosen in sprint 1 (foundation-plan-ar.md) | No |
+| Foundation build | Claude builds and the product owner reviews and accepts, in five stages, running locally by 25 February 2027; legal entity, accounts and advisors deferred, starting with the commercial registration in March 2027 (foundation-plan-ar.md) | No |
 
 ### 17.2 v1 open questions and proposed answers
 

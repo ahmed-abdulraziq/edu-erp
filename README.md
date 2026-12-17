@@ -14,6 +14,8 @@
 | `docs/review-and-suggestions-ar.md` | الرأي في الوثيقة والاقتراحات |
 | `docs/next-steps-ar.md` | الخطوات المتبقية |
 | `docs/features-ar.md` | الوظائف التفصيلية لكل مشروع |
+| `docs/core-data-model-ar.md` | نموذج بيانات نواة المنصة (شرح) |
+| `docs/core-data-model.sql` | المخطط القابل للتنفيذ على PostgreSQL 16 |
 | `deck-components/` | عرض مكونات المشروع للمسؤول (12 شريحة): https://claude.ai/artifact/C34iu4QkC4H7z6GYRzgFuR |
 | `deck/` | ملفات مصدر العرض (deck.json و deck.css و slides/*.html) |
 

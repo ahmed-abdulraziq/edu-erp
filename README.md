@@ -21,6 +21,7 @@
 | `docs/sis-data-model.sql` | مخطط إدارة الطلاب القابل للتنفيذ على PostgreSQL 16 |
 | `docs/pricing-ar.md` | نموذج التسعير وحدود الاستخدام (معتمد) |
 | `docs/pricing-seed.sql` | كتالوج إدارة الطلاب وأسعارها كبيانات أولية للنواة |
+| `docs/quality-targets-ar.md` | أهداف الجودة القابلة للقياس (مقترح) |
 | `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |
 | `docs/contracts/asyncapi.yaml` | عقود الأحداث (AsyncAPI 3.0) |
 | `docs/contracts/core-api.openapi.yaml` | واجهات النواة الداخلية (OpenAPI 3.1) |

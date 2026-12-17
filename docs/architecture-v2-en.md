@@ -581,7 +581,7 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 
 ### 17.3 Open questions
 
-1. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
+1. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones? (Detailed proposal in `quality-targets-ar.md`, pending approval)
 2. What are the Transport and ERP prices? (Set in their phases; the metrics are approved in section 2.5)
 
 ### 17.4 Vision

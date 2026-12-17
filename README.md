@@ -54,6 +54,7 @@ dotnet test --solution edu-erp.slnx
 | `docs/pricing-seed.sql` | كتالوج إدارة الطلاب وأسعارها كبيانات أولية للنواة |
 | `docs/quality-targets-ar.md` | أهداف الجودة القابلة للقياس (معتمد) |
 | `docs/foundation-plan-ar.md` | خطة بناء الأساس: خمس مراحل يبنيها Claude، والتقنية وبوابة الدفع (معتمد) |
+| `docs/stage1-report-ar.md` | تقرير المرحلة 1 من الأساس: ما أُنجز، والاختبارات، وما تغيّر في النموذج |
 | `docs/prerequisites-ar.md` | متطلبات الإطلاق خارج الكود: الخطوات عند وجود الكيان، ورسائل جاهزة للبوابات والسحابة والمستشارين |
 | `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |
 | `docs/contracts/asyncapi.yaml` | عقود الأحداث (AsyncAPI 3.0) |

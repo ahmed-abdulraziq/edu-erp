@@ -42,6 +42,8 @@ public sealed class TestDatabase : IAsyncDisposable
               IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{AppLogin}') THEN
                 CREATE ROLE {AppLogin} LOGIN PASSWORD '{AppPassword}' IN ROLE edu_app;
               END IF;
+            -- الاختبارات تعمل بالتوازي، وعلى عنقود جديد قد يُنشئ اثنان الدور معًا.
+            EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
             END $$
             """);
         return db;

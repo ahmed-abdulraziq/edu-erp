@@ -17,6 +17,9 @@
 | `docs/core-data-model-ar.md` | نموذج بيانات نواة المنصة (شرح) |
 | `docs/core-data-model.sql` | المخطط القابل للتنفيذ على PostgreSQL 16 |
 | `docs/phase1-ar.md` | تفصيل المرحلة الأولى: النواة وإدارة الطلاب مع الرسوم |
+| `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |
+| `docs/contracts/asyncapi.yaml` | عقود الأحداث (AsyncAPI 3.0) |
+| `docs/contracts/core-api.openapi.yaml` | واجهات النواة الداخلية (OpenAPI 3.1) |
 | `deck-components/` | عرض مكونات المشروع للمسؤول (12 شريحة): https://claude.ai/artifact/C34iu4QkC4H7z6GYRzgFuR |
 | `deck/` | ملفات مصدر العرض (deck.json و deck.css و slides/*.html) |
 

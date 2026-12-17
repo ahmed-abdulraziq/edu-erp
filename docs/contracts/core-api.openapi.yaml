@@ -1,0 +1,607 @@
+openapi: 3.1.0
+info:
+  title: Educational ERP — Platform Core internal API
+  version: 0.1.0
+  description: >-
+    الواجهات المتزامنة التي تقدمها نواة المنصة للمنتجات في المرحلة الأولى (المستهلك الأول: إدارة الطلاب).
+    الشرح والقواعد في docs/events-catalog-ar.md. هذه واجهات بين الخدمات، لا يستدعيها المستخدم مباشرة.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: https://core.internal/v1
+    description: خلف بوابة الواجهات، داخل منطقة الاستضافة
+security:
+  - service: []
+tags:
+  - name: identity
+    description: الأشخاص وملفات التعريف
+  - name: tenancy
+    description: الصلاحيات وسياسات المستأجر والاستخدام
+  - name: notify
+    description: الإشعارات
+  - name: audit
+    description: التدقيق
+  - name: events
+    description: إعادة قراءة الأحداث
+paths:
+  /tenants/{tenantId}/profiles/resolve:
+    post:
+      tags: [identity]
+      operationId: resolveProfile
+      summary: إيجاد شخص بوسيلة موثّقة أو إنشاؤه، ثم إيجاد ملفه في المستأجر أو إنشاؤه
+      description: >-
+        المطابقة على وسيلة اتصال موثّقة فقط، لا على الاسم أبدًا. إذا كانت الوسيلة مسجّلة غير موثّقة
+        لشخص آخر، يُنشأ شخص جديد وتُرسل له دعوة توثيق، ويُترك الدمج لقرار صريح.
+        تستخدمها إدارة الطلاب عند إضافة ولي أمر أو موظف أو استيرادهم.
+      security:
+        - service: [core.profiles.write]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveProfileRequest'
+            example:
+              kind: guardian
+              display_name: { ar: أحمد علي, en: Ahmed Ali }
+              identifiers:
+                - { kind: phone, value: '+966501234567' }
+              invite: true
+      responses:
+        '200':
+          description: النتيجة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolveProfileResponse'
+              example:
+                person_id: 00000000-0000-7000-8000-0000000002d1
+                profile_id: 00000000-0000-7000-8000-0000000003f1
+                outcome: matched_verified
+                invitation_sent: false
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /tenants/{tenantId}/profiles:
+    post:
+      tags: [identity]
+      operationId: createProfile
+      summary: إنشاء شخص وملف دون وسيلة اتصال (طالب)
+      description: >-
+        للطلاب الذين لا يملكون بريدًا ولا جوالًا. لا يُطابَق مع أي شخص موجود.
+      security:
+        - service: [core.profiles.write]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileRequest'
+            example:
+              kind: student
+              display_name: { ar: سارة أحمد }
+      responses:
+        '201':
+          description: أُنشئ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileRef'
+              example:
+                person_id: 00000000-0000-7000-8000-0000000002d9
+                profile_id: 00000000-0000-7000-8000-0000000003f9
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /tenants/{tenantId}/profiles/{profileId}/username:
+    post:
+      tags: [identity]
+      operationId: issueStudentUsername
+      summary: إصدار اسم مستخدم لطالب وصل لصف الدخول
+      description: >-
+        ترفض النواة الطلب إذا كان صف الطالب أقل من student_login_min_grade في سياسة المستأجر.
+        كلمة المرور الأولى لا تعود في الاستجابة؛ تُرسل لولي الأمر المسؤول عبر الإشعارات.
+      security:
+        - service: [core.profiles.write]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/ProfileId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueUsernameRequest'
+            example:
+              grade_order: 4
+              preferred_username: sara.ahmed
+              deliver_to_profile_id: 00000000-0000-7000-8000-0000000003f1
+      responses:
+        '201':
+          description: صدر
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueUsernameResponse'
+              example:
+                username: sara.ahmed
+                delivered_via: sms
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /tenants/{tenantId}/entitlements:
+    get:
+      tags: [tenancy]
+      operationId: getEntitlements
+      summary: لقطة الصلاحيات الحالية (احتياط عند غياب النسخة المحلية)
+      description: >-
+        المصدر المعتاد هو حدث EntitlementChanged. تُستدعى هذه فقط عند بدء التشغيل أو عند غياب النسخة المحلية.
+      security:
+        - service: [core.entitlements.read]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: product
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Product'
+        - $ref: '#/components/parameters/TraceParent'
+      responses:
+        '200':
+          description: اللقطة بنفس شكل بيانات الحدث، مع إصدارها
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntitlementSnapshot'
+              example:
+                version: 3
+                product: sis
+                lifecycle_state: active
+                features:
+                  - { feature_code: sis.fees, enabled: true, limit_value: null, overage: null }
+                  - { feature_code: sis.enrolled_students, enabled: true, limit_value: '1200', overage: bill }
+        '404': { $ref: '#/components/responses/Problem' }
+  /tenants/{tenantId}/policy:
+    get:
+      tags: [tenancy]
+      operationId: getTenantPolicy
+      summary: سياسة المستأجر
+      security:
+        - service: [core.tenants.read]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/TraceParent'
+      responses:
+        '200':
+          description: السياسة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantPolicy'
+              example:
+                version: 1
+                student_login_min_grade: 4
+        '404': { $ref: '#/components/responses/Problem' }
+  /tenants/{tenantId}/usage/{metric}/{measuredOn}:
+    put:
+      tags: [tenancy]
+      operationId: reportUsage
+      summary: قراءة الاستخدام اليومية
+      description: >-
+        المنتج المالك للمقياس يرسل القيمة مرة يوميًا. الإرسال المكرر لنفس اليوم يستبدل القيمة (idempotent).
+      security:
+        - service: [core.usage.write]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: metric
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [enrolled_students, active_employees, active_vehicles, transported_students, users, storage_gb]
+        - name: measuredOn
+          in: path
+          required: true
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsageReading'
+            example:
+              value: '1043'
+      responses:
+        '204':
+          description: سُجّلت
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /notifications:
+    post:
+      tags: [notify]
+      operationId: sendNotification
+      summary: طلب إرسال إشعار من قالب
+      description: >-
+        المنتج يقرر متى يُرسل وما القالب؛ النواة تقرر القناة حسب تفضيلات المستلم وتملك سجل الإرسال.
+        مفتاح Idempotency-Key مع المنتج المرسل يمنع الإرسال المكرر.
+      security:
+        - service: [core.notifications.send]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+            example:
+              tenant_id: 00000000-0000-7000-8000-0000000001b1
+              template_code: sis.attendance.late
+              category: attendance
+              recipients:
+                - { profile_id: 00000000-0000-7000-8000-0000000003f1 }
+              channels: [push, sms]
+              variables:
+                student_name: سارة
+                minutes_late: '12'
+              link: https://app.example/attendance/2027-09-06
+      responses:
+        '202':
+          description: قُبل للإرسال
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationAccepted'
+              example:
+                message_ids: [00000000-0000-7000-8000-00000000f101]
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /audit-events:
+    post:
+      tags: [audit]
+      operationId: writeAuditEvents
+      summary: كتابة دفعة من أحداث التدقيق
+      description: >-
+        المنتجات تسجل هنا الوصول للبيانات الحساسة (الصحية والمالية) والوصول عبر المستأجرين. إلحاق فقط.
+      security:
+        - service: [core.audit.write]
+      parameters:
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/AuditEvent'
+            example:
+              events:
+                - id: 00000000-0000-7000-8000-00000000f201
+                  occurred_at: '2027-09-06T08:15:00Z'
+                  category: data_access
+                  action: student.health.read
+                  outcome: success
+                  actor_profile_id: 00000000-0000-7000-8000-0000000003f5
+                  acting_tenant_id: 00000000-0000-7000-8000-0000000001b1
+                  data_tenant_id: 00000000-0000-7000-8000-0000000001b1
+                  resource_type: student
+                  resource_id: 00000000-0000-7000-8000-00000000a001
+      responses:
+        '202':
+          description: سُجّلت
+        '400': { $ref: '#/components/responses/Problem' }
+  /events:
+    get:
+      tags: [events]
+      operationId: replayEvents
+      summary: إعادة قراءة أحداث النواة المنشورة
+      description: >-
+        لإعادة بناء نسخة مرجعية أو تعويض أحداث فاتت. تُحفظ الأحداث 30 يومًا. كل منتج يقدم الواجهة نفسها لأحداثه.
+        الترتيب بحسب وقت الكتابة في الـ Outbox، والمؤشر غير شفاف.
+      security:
+        - service: [core.events.replay]
+      parameters:
+        - name: tenant_id
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: event_type
+          in: query
+          required: false
+          schema: { type: string }
+        - name: after
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
+        - $ref: '#/components/parameters/TraceParent'
+      responses:
+        '200':
+          description: صفحة أحداث بالغلاف نفسه المنشور على الوسيط
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [events, next]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      description: غلاف الحدث كما في docs/contracts/asyncapi.yaml (components/schemas/Envelope)
+                  next:
+                    type: [string, 'null']
+              example:
+                events: []
+                next: null
+        '400': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    service:
+      type: oauth2
+      description: رمز خدمة بنطاقات محددة؛ لا تصل هذه الواجهات رموز المستخدمين.
+      flows:
+        clientCredentials:
+          tokenUrl: https://core.internal/oauth/token
+          scopes:
+            core.profiles.write: إنشاء الأشخاص وملفات التعريف وإيجادها
+            core.entitlements.read: قراءة الصلاحيات
+            core.tenants.read: قراءة سياسات المستأجر
+            core.usage.write: إرسال قراءات الاستخدام
+            core.notifications.send: طلب الإشعارات
+            core.audit.write: كتابة أحداث التدقيق
+            core.events.replay: إعادة قراءة الأحداث
+  parameters:
+    TenantId:
+      name: tenantId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProfileId:
+      name: profileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: يُعاد الطلب بالمفتاح نفسه فتعود النتيجة الأولى دون تنفيذ ثانٍ. يُحفظ 24 ساعة.
+      schema: { type: string, minLength: 8, maxLength: 128 }
+    TraceParent:
+      name: traceparent
+      in: header
+      required: false
+      description: W3C Trace Context
+      schema: { type: string }
+  responses:
+    Problem:
+      description: خطأ بصيغة RFC 9457
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.eduerp.internal/below-login-grade
+            title: Student is below the tenant's login grade
+            status: 422
+            code: below_login_grade
+  schemas:
+    Uuid: { type: string, format: uuid }
+    Decimal:
+      type: string
+      pattern: '^-?[0-9]+(\.[0-9]{1,4})?$'
+    LocalizedText:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        ar: { type: string, minLength: 1 }
+        en: { type: string, minLength: 1 }
+    Product:
+      type: string
+      enum: [core, sis, erp, transport, analytics]
+    ProfileKind:
+      type: string
+      enum: [staff, teacher, student, guardian, driver, group_staff, customer_admin]
+    Identifier:
+      type: object
+      additionalProperties: false
+      required: [kind, value]
+      properties:
+        kind: { type: string, enum: [email, phone] }
+        value:
+          type: string
+          description: البريد كما أُدخل، أو الجوال بصيغة E.164؛ النواة تطبّعهما.
+    ProfileRef:
+      type: object
+      additionalProperties: false
+      required: [person_id, profile_id]
+      properties:
+        person_id: { $ref: '#/components/schemas/Uuid' }
+        profile_id: { $ref: '#/components/schemas/Uuid' }
+    ResolveProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, display_name, identifiers]
+      properties:
+        kind: { $ref: '#/components/schemas/ProfileKind' }
+        display_name: { $ref: '#/components/schemas/LocalizedText' }
+        identifiers:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Identifier' }
+        invite:
+          type: boolean
+          default: true
+          description: إرسال دعوة الدخول وتوثيق الوسيلة للشخص الجديد
+    ResolveProfileResponse:
+      type: object
+      additionalProperties: false
+      required: [person_id, profile_id, outcome, invitation_sent]
+      properties:
+        person_id: { $ref: '#/components/schemas/Uuid' }
+        profile_id: { $ref: '#/components/schemas/Uuid' }
+        outcome:
+          type: string
+          enum: [matched_verified, profile_existed, created]
+          description: >-
+            matched_verified: شخص موجود بوسيلة موثّقة وأُنشئ له ملف هنا؛
+            profile_existed: الملف موجود أصلًا؛ created: شخص جديد.
+        invitation_sent: { type: boolean }
+    CreateProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, display_name]
+      properties:
+        kind:
+          type: string
+          enum: [student]
+        display_name: { $ref: '#/components/schemas/LocalizedText' }
+    IssueUsernameRequest:
+      type: object
+      additionalProperties: false
+      required: [grade_order, deliver_to_profile_id]
+      properties:
+        grade_order: { type: integer, minimum: 0, maximum: 12 }
+        preferred_username: { type: string, pattern: '^[a-z0-9._-]{3,32}$' }
+        deliver_to_profile_id:
+          $ref: '#/components/schemas/Uuid'
+          description: ملف ولي الأمر الذي تُرسل له بيانات الدخول الأولى
+    IssueUsernameResponse:
+      type: object
+      additionalProperties: false
+      required: [username, delivered_via]
+      properties:
+        username: { type: string }
+        delivered_via: { type: string, enum: [sms, email, push] }
+    EntitlementSnapshot:
+      type: object
+      additionalProperties: false
+      required: [version, product, lifecycle_state, features]
+      properties:
+        version: { type: integer, minimum: 1 }
+        product: { $ref: '#/components/schemas/Product' }
+        lifecycle_state:
+          type: string
+          enum: [trial, active, grace, read_only, suspended, terminated, cancelled]
+        features:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [feature_code, enabled, limit_value, overage]
+            properties:
+              feature_code: { type: string }
+              enabled: { type: boolean }
+              limit_value:
+                oneOf:
+                  - $ref: '#/components/schemas/Decimal'
+                  - type: 'null'
+              overage:
+                type: [string, 'null']
+                enum: [warn_only, bill, block, null]
+    TenantPolicy:
+      type: object
+      additionalProperties: false
+      required: [version, student_login_min_grade]
+      properties:
+        version: { type: integer, minimum: 1 }
+        student_login_min_grade: { type: integer, minimum: 0, maximum: 13 }
+    UsageReading:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value: { $ref: '#/components/schemas/Decimal' }
+    NotificationRequest:
+      type: object
+      additionalProperties: false
+      required: [tenant_id, template_code, category, recipients]
+      properties:
+        tenant_id: { $ref: '#/components/schemas/Uuid' }
+        template_code: { type: string }
+        category:
+          type: string
+          description: فئة التفضيلات، مثل fees أو attendance أو academic
+        recipients:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: false
+            required: [profile_id]
+            properties:
+              profile_id: { $ref: '#/components/schemas/Uuid' }
+        channels:
+          type: array
+          description: القنوات المسموحة لهذا الإشعار؛ النواة تختار منها حسب تفضيلات المستلم
+          items:
+            type: string
+            enum: [email, sms, push, in_app, whatsapp]
+        variables:
+          type: object
+          additionalProperties: { type: string }
+        link: { type: string, format: uri }
+    NotificationAccepted:
+      type: object
+      additionalProperties: false
+      required: [message_ids]
+      properties:
+        message_ids:
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, occurred_at, category, action, outcome]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        occurred_at: { type: string, format: date-time }
+        category: { type: string, enum: [security, data_access, admin, billing] }
+        action: { type: string }
+        outcome: { type: string, enum: [success, denied, error] }
+        actor_person_id: { $ref: '#/components/schemas/Uuid' }
+        actor_profile_id: { $ref: '#/components/schemas/Uuid' }
+        acting_tenant_id: { $ref: '#/components/schemas/Uuid' }
+        data_tenant_id: { $ref: '#/components/schemas/Uuid' }
+        service_relationship_id: { $ref: '#/components/schemas/Uuid' }
+        resource_type: { type: string }
+        resource_id: { type: string }
+        details: { type: object }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          description: رمز ثابت يقرؤه المستدعي

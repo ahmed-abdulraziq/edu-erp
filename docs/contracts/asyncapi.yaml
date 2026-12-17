@@ -1,0 +1,2870 @@
+# Educational ERP — event contracts (AsyncAPI 3.0). Phase 1: Platform Core + Student Management.
+# Explanation and rules: docs/events-catalog-ar.md
+asyncapi: 3.0.0
+info:
+  title: Educational ERP — events
+  version: 0.1.0
+  description: 'كتالوج أحداث المرحلة الأولى: نواة المنصة وإدارة الطلاب. الشرح والقواعد في docs/events-catalog-ar.md.'
+defaultContentType: application/json
+servers:
+  broker:
+    host: broker.internal:5671
+    protocol: amqps
+    description: RabbitMQ داخل منطقة الاستضافة
+channels:
+  personUpdated:
+    address: person.PersonUpdated.v1
+    messages:
+      PersonUpdated:
+        $ref: '#/components/messages/PersonUpdated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  personMerged:
+    address: person.PersonMerged.v1
+    messages:
+      PersonMerged:
+        $ref: '#/components/messages/PersonMerged'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  personAnonymized:
+    address: person.PersonAnonymized.v1
+    messages:
+      PersonAnonymized:
+        $ref: '#/components/messages/PersonAnonymized'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  profileActivated:
+    address: profile.ProfileActivated.v1
+    messages:
+      ProfileActivated:
+        $ref: '#/components/messages/ProfileActivated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  profileEnded:
+    address: profile.ProfileEnded.v1
+    messages:
+      ProfileEnded:
+        $ref: '#/components/messages/ProfileEnded'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  roleAssignmentChanged:
+    address: role.RoleAssignmentChanged.v1
+    messages:
+      RoleAssignmentChanged:
+        $ref: '#/components/messages/RoleAssignmentChanged'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  organizationUpdated:
+    address: organization.OrganizationUpdated.v1
+    messages:
+      OrganizationUpdated:
+        $ref: '#/components/messages/OrganizationUpdated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  groupLinkStarted:
+    address: group-link.GroupLinkStarted.v1
+    messages:
+      GroupLinkStarted:
+        $ref: '#/components/messages/GroupLinkStarted'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  groupLinkUpdated:
+    address: group-link.GroupLinkUpdated.v1
+    messages:
+      GroupLinkUpdated:
+        $ref: '#/components/messages/GroupLinkUpdated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  groupLinkEnded:
+    address: group-link.GroupLinkEnded.v1
+    messages:
+      GroupLinkEnded:
+        $ref: '#/components/messages/GroupLinkEnded'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  functionSettingChanged:
+    address: function-setting.FunctionSettingChanged.v1
+    messages:
+      FunctionSettingChanged:
+        $ref: '#/components/messages/FunctionSettingChanged'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  tenantPolicyChanged:
+    address: tenant-policy.TenantPolicyChanged.v1
+    messages:
+      TenantPolicyChanged:
+        $ref: '#/components/messages/TenantPolicyChanged'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  subscriptionStateChanged:
+    address: subscription.SubscriptionStateChanged.v1
+    messages:
+      SubscriptionStateChanged:
+        $ref: '#/components/messages/SubscriptionStateChanged'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  entitlementChanged:
+    address: entitlement.EntitlementChanged.v1
+    messages:
+      EntitlementChanged:
+        $ref: '#/components/messages/EntitlementChanged'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  studentRegistered:
+    address: student.StudentRegistered.v1
+    messages:
+      StudentRegistered:
+        $ref: '#/components/messages/StudentRegistered'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  studentPlacementChanged:
+    address: student.StudentPlacementChanged.v1
+    messages:
+      StudentPlacementChanged:
+        $ref: '#/components/messages/StudentPlacementChanged'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  studentTransferred:
+    address: student.StudentTransferred.v1
+    messages:
+      StudentTransferred:
+        $ref: '#/components/messages/StudentTransferred'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  studentWithdrawn:
+    address: student.StudentWithdrawn.v1
+    messages:
+      StudentWithdrawn:
+        $ref: '#/components/messages/StudentWithdrawn'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  guardianLinked:
+    address: student.GuardianLinked.v1
+    messages:
+      GuardianLinked:
+        $ref: '#/components/messages/GuardianLinked'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  guardianLinkUpdated:
+    address: student.GuardianLinkUpdated.v1
+    messages:
+      GuardianLinkUpdated:
+        $ref: '#/components/messages/GuardianLinkUpdated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  guardianUnlinked:
+    address: student.GuardianUnlinked.v1
+    messages:
+      GuardianUnlinked:
+        $ref: '#/components/messages/GuardianUnlinked'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  feeInvoiceIssued:
+    address: fee-invoice.FeeInvoiceIssued.v1
+    messages:
+      FeeInvoiceIssued:
+        $ref: '#/components/messages/FeeInvoiceIssued'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  feeCreditNoteIssued:
+    address: fee-invoice.FeeCreditNoteIssued.v1
+    messages:
+      FeeCreditNoteIssued:
+        $ref: '#/components/messages/FeeCreditNoteIssued'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  feePaymentReceived:
+    address: fee-payment.FeePaymentReceived.v1
+    messages:
+      FeePaymentReceived:
+        $ref: '#/components/messages/FeePaymentReceived'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  attendanceRecorded:
+    address: attendance.AttendanceRecorded.v1
+    messages:
+      AttendanceRecorded:
+        $ref: '#/components/messages/AttendanceRecorded'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  resultsPublished:
+    address: results.ResultsPublished.v1
+    messages:
+      ResultsPublished:
+        $ref: '#/components/messages/ResultsPublished'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+operations:
+  publishPersonUpdated:
+    action: send
+    summary: core ينشر PersonUpdated
+    channel:
+      $ref: '#/channels/personUpdated'
+    messages:
+    - $ref: '#/channels/personUpdated/messages/PersonUpdated'
+  publishPersonMerged:
+    action: send
+    summary: core ينشر PersonMerged
+    channel:
+      $ref: '#/channels/personMerged'
+    messages:
+    - $ref: '#/channels/personMerged/messages/PersonMerged'
+  publishPersonAnonymized:
+    action: send
+    summary: core ينشر PersonAnonymized
+    channel:
+      $ref: '#/channels/personAnonymized'
+    messages:
+    - $ref: '#/channels/personAnonymized/messages/PersonAnonymized'
+  publishProfileActivated:
+    action: send
+    summary: core ينشر ProfileActivated
+    channel:
+      $ref: '#/channels/profileActivated'
+    messages:
+    - $ref: '#/channels/profileActivated/messages/ProfileActivated'
+  publishProfileEnded:
+    action: send
+    summary: core ينشر ProfileEnded
+    channel:
+      $ref: '#/channels/profileEnded'
+    messages:
+    - $ref: '#/channels/profileEnded/messages/ProfileEnded'
+  publishRoleAssignmentChanged:
+    action: send
+    summary: core ينشر RoleAssignmentChanged
+    channel:
+      $ref: '#/channels/roleAssignmentChanged'
+    messages:
+    - $ref: '#/channels/roleAssignmentChanged/messages/RoleAssignmentChanged'
+  publishOrganizationUpdated:
+    action: send
+    summary: core ينشر OrganizationUpdated
+    channel:
+      $ref: '#/channels/organizationUpdated'
+    messages:
+    - $ref: '#/channels/organizationUpdated/messages/OrganizationUpdated'
+  publishGroupLinkStarted:
+    action: send
+    summary: core ينشر GroupLinkStarted
+    channel:
+      $ref: '#/channels/groupLinkStarted'
+    messages:
+    - $ref: '#/channels/groupLinkStarted/messages/GroupLinkStarted'
+  publishGroupLinkUpdated:
+    action: send
+    summary: core ينشر GroupLinkUpdated
+    channel:
+      $ref: '#/channels/groupLinkUpdated'
+    messages:
+    - $ref: '#/channels/groupLinkUpdated/messages/GroupLinkUpdated'
+  publishGroupLinkEnded:
+    action: send
+    summary: core ينشر GroupLinkEnded
+    channel:
+      $ref: '#/channels/groupLinkEnded'
+    messages:
+    - $ref: '#/channels/groupLinkEnded/messages/GroupLinkEnded'
+  publishFunctionSettingChanged:
+    action: send
+    summary: core ينشر FunctionSettingChanged
+    channel:
+      $ref: '#/channels/functionSettingChanged'
+    messages:
+    - $ref: '#/channels/functionSettingChanged/messages/FunctionSettingChanged'
+  publishTenantPolicyChanged:
+    action: send
+    summary: core ينشر TenantPolicyChanged
+    channel:
+      $ref: '#/channels/tenantPolicyChanged'
+    messages:
+    - $ref: '#/channels/tenantPolicyChanged/messages/TenantPolicyChanged'
+  publishSubscriptionStateChanged:
+    action: send
+    summary: core ينشر SubscriptionStateChanged
+    channel:
+      $ref: '#/channels/subscriptionStateChanged'
+    messages:
+    - $ref: '#/channels/subscriptionStateChanged/messages/SubscriptionStateChanged'
+  publishEntitlementChanged:
+    action: send
+    summary: core ينشر EntitlementChanged
+    channel:
+      $ref: '#/channels/entitlementChanged'
+    messages:
+    - $ref: '#/channels/entitlementChanged/messages/EntitlementChanged'
+  publishStudentRegistered:
+    action: send
+    summary: sis ينشر StudentRegistered
+    channel:
+      $ref: '#/channels/studentRegistered'
+    messages:
+    - $ref: '#/channels/studentRegistered/messages/StudentRegistered'
+  publishStudentPlacementChanged:
+    action: send
+    summary: sis ينشر StudentPlacementChanged
+    channel:
+      $ref: '#/channels/studentPlacementChanged'
+    messages:
+    - $ref: '#/channels/studentPlacementChanged/messages/StudentPlacementChanged'
+  publishStudentTransferred:
+    action: send
+    summary: sis ينشر StudentTransferred
+    channel:
+      $ref: '#/channels/studentTransferred'
+    messages:
+    - $ref: '#/channels/studentTransferred/messages/StudentTransferred'
+  publishStudentWithdrawn:
+    action: send
+    summary: sis ينشر StudentWithdrawn
+    channel:
+      $ref: '#/channels/studentWithdrawn'
+    messages:
+    - $ref: '#/channels/studentWithdrawn/messages/StudentWithdrawn'
+  publishGuardianLinked:
+    action: send
+    summary: sis ينشر GuardianLinked
+    channel:
+      $ref: '#/channels/guardianLinked'
+    messages:
+    - $ref: '#/channels/guardianLinked/messages/GuardianLinked'
+  publishGuardianLinkUpdated:
+    action: send
+    summary: sis ينشر GuardianLinkUpdated
+    channel:
+      $ref: '#/channels/guardianLinkUpdated'
+    messages:
+    - $ref: '#/channels/guardianLinkUpdated/messages/GuardianLinkUpdated'
+  publishGuardianUnlinked:
+    action: send
+    summary: sis ينشر GuardianUnlinked
+    channel:
+      $ref: '#/channels/guardianUnlinked'
+    messages:
+    - $ref: '#/channels/guardianUnlinked/messages/GuardianUnlinked'
+  publishFeeInvoiceIssued:
+    action: send
+    summary: sis ينشر FeeInvoiceIssued
+    channel:
+      $ref: '#/channels/feeInvoiceIssued'
+    messages:
+    - $ref: '#/channels/feeInvoiceIssued/messages/FeeInvoiceIssued'
+  publishFeeCreditNoteIssued:
+    action: send
+    summary: sis ينشر FeeCreditNoteIssued
+    channel:
+      $ref: '#/channels/feeCreditNoteIssued'
+    messages:
+    - $ref: '#/channels/feeCreditNoteIssued/messages/FeeCreditNoteIssued'
+  publishFeePaymentReceived:
+    action: send
+    summary: sis ينشر FeePaymentReceived
+    channel:
+      $ref: '#/channels/feePaymentReceived'
+    messages:
+    - $ref: '#/channels/feePaymentReceived/messages/FeePaymentReceived'
+  publishAttendanceRecorded:
+    action: send
+    summary: sis ينشر AttendanceRecorded
+    channel:
+      $ref: '#/channels/attendanceRecorded'
+    messages:
+    - $ref: '#/channels/attendanceRecorded/messages/AttendanceRecorded'
+  publishResultsPublished:
+    action: send
+    summary: sis ينشر ResultsPublished
+    channel:
+      $ref: '#/channels/resultsPublished'
+    messages:
+    - $ref: '#/channels/resultsPublished/messages/ResultsPublished'
+components:
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    Decimal:
+      type: string
+      pattern: ^-?[0-9]+(\.[0-9]{1,4})?$
+      description: مبلغ أو رقم عشري كنص، لا كرقم عائم
+    Currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    Money:
+      type: object
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+      properties:
+        amount:
+          $ref: '#/components/schemas/Decimal'
+        currency:
+          $ref: '#/components/schemas/Currency'
+    LocalizedText:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        ar:
+          type: string
+          minLength: 1
+        en:
+          type: string
+          minLength: 1
+    AcademicYear:
+      type: string
+      pattern: ^[0-9]{4}-[0-9]{4}$
+    GradeRef:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - order
+      properties:
+        code:
+          type: string
+          minLength: 1
+        order:
+          type: integer
+          minimum: 0
+          maximum: 12
+    Product:
+      type: string
+      enum:
+      - core
+      - sis
+      - erp
+      - transport
+      - analytics
+    ProfileKind:
+      type: string
+      enum:
+      - staff
+      - teacher
+      - student
+      - guardian
+      - driver
+      - group_staff
+      - customer_admin
+    LifecycleState:
+      type: string
+      enum:
+      - trial
+      - active
+      - grace
+      - read_only
+      - suspended
+      - terminated
+      - cancelled
+    Envelope:
+      type: object
+      additionalProperties: false
+      required:
+      - event_id
+      - event_type
+      - schema_version
+      - producer
+      - occurred_at
+      - tenant_id
+      - aggregate
+      - correlation_id
+      - traceparent
+      - data
+      properties:
+        event_id:
+          $ref: '#/components/schemas/Uuid'
+          description: UUIDv7؛ مفتاح عدم التكرار عند المستهلك
+        event_type:
+          type: string
+          minLength: 1
+        schema_version:
+          type: integer
+          minimum: 1
+          description: الإصدار الرئيسي للهيكل
+        producer:
+          $ref: '#/components/schemas/Product'
+        occurred_at:
+          type: string
+          format: date-time
+        tenant_id:
+          oneOf:
+          - $ref: '#/components/schemas/Uuid'
+          - type: 'null'
+        aggregate:
+          type: object
+          additionalProperties: false
+          required:
+          - type
+          - id
+          - version
+          properties:
+            type:
+              type: string
+              minLength: 1
+            id:
+              type: string
+              minLength: 1
+            version:
+              type: integer
+              minimum: 1
+        correlation_id:
+          $ref: '#/components/schemas/Uuid'
+        traceparent:
+          type: string
+          pattern: ^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$
+        data:
+          type: object
+  messages:
+    PersonUpdated:
+      name: PersonUpdated
+      title: PersonUpdated
+      summary: تغيّر الاسم المعروض أو اللغة المفضلة أو حالة شخص. لا يحمل وسائل الاتصال.
+      x-phase: '1'
+      x-tenant-scoped: false
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: PersonUpdated
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Person
+            tenant_id:
+              type: 'null'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - person_id
+              - display_name
+              - preferred_locale
+              - status
+              properties:
+                person_id:
+                  $ref: '#/components/schemas/Uuid'
+                display_name:
+                  $ref: '#/components/schemas/LocalizedText'
+                preferred_locale:
+                  type: string
+                  enum:
+                  - ar
+                  - en
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - locked
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f40
+          event_type: PersonUpdated
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: null
+          aggregate:
+            type: Person
+            id: 00000000-0000-7000-8000-0000000002d1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            person_id: 00000000-0000-7000-8000-0000000002d1
+            display_name:
+              ar: أحمد علي
+              en: Ahmed Ali
+            preferred_locale: ar
+            status: active
+    PersonMerged:
+      name: PersonMerged
+      title: PersonMerged
+      summary: دُمج شخصان. على المستهلك نقل مراجعه من المدموج إلى الباقي.
+      x-phase: '1'
+      x-tenant-scoped: false
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: PersonMerged
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Person
+            tenant_id:
+              type: 'null'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - surviving_person_id
+              - merged_person_id
+              properties:
+                surviving_person_id:
+                  $ref: '#/components/schemas/Uuid'
+                merged_person_id:
+                  $ref: '#/components/schemas/Uuid'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f41
+          event_type: PersonMerged
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: null
+          aggregate:
+            type: Person
+            id: 00000000-0000-7000-8000-0000000002d1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            surviving_person_id: 00000000-0000-7000-8000-0000000002d1
+            merged_person_id: 00000000-0000-7000-8000-0000000002d2
+    PersonAnonymized:
+      name: PersonAnonymized
+      title: PersonAnonymized
+      summary: نُفّذ طلب حذف. على المستهلك إخفاء هوية الشخص في نسخه.
+      x-phase: '1'
+      x-tenant-scoped: false
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: PersonAnonymized
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Person
+            tenant_id:
+              type: 'null'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - person_id
+              properties:
+                person_id:
+                  $ref: '#/components/schemas/Uuid'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f42
+          event_type: PersonAnonymized
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: null
+          aggregate:
+            type: Person
+            id: 00000000-0000-7000-8000-0000000002d1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            person_id: 00000000-0000-7000-8000-0000000002d1
+    ProfileActivated:
+      name: ProfileActivated
+      title: ProfileActivated
+      summary: بدأت عضوية شخص في مستأجر بنوع محدد.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: ProfileActivated
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Profile
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - profile_id
+              - person_id
+              - kind
+              - valid_from
+              properties:
+                profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                person_id:
+                  $ref: '#/components/schemas/Uuid'
+                kind:
+                  $ref: '#/components/schemas/ProfileKind'
+                valid_from:
+                  type: string
+                  format: date
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f43
+          event_type: ProfileActivated
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Profile
+            id: 00000000-0000-7000-8000-0000000002d1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            profile_id: 00000000-0000-7000-8000-0000000003f1
+            person_id: 00000000-0000-7000-8000-0000000002d1
+            kind: guardian
+            valid_from: '2027-08-20'
+    ProfileEnded:
+      name: ProfileEnded
+      title: ProfileEnded
+      summary: انتهت عضوية أو عُلّقت.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: ProfileEnded
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Profile
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - profile_id
+              - person_id
+              - kind
+              - status
+              - valid_to
+              properties:
+                profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                person_id:
+                  $ref: '#/components/schemas/Uuid'
+                kind:
+                  $ref: '#/components/schemas/ProfileKind'
+                status:
+                  type: string
+                  enum:
+                  - suspended
+                  - ended
+                valid_to:
+                  oneOf:
+                  - type: string
+                    format: date
+                  - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f44
+          event_type: ProfileEnded
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Profile
+            id: 00000000-0000-7000-8000-0000000002d1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            profile_id: 00000000-0000-7000-8000-0000000003f1
+            person_id: 00000000-0000-7000-8000-0000000002d1
+            kind: guardian
+            status: ended
+            valid_to: '2028-06-30'
+    RoleAssignmentChanged:
+      name: RoleAssignmentChanged
+      title: RoleAssignmentChanged
+      summary: أُسند دور لملف تعريف أو سُحب منه.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: RoleAssignmentChanged
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: RoleAssignment
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - assignment_id
+              - profile_id
+              - role_id
+              - role_code
+              - product
+              - scope_unit_id
+              - change
+              - valid_from
+              - valid_to
+              properties:
+                assignment_id:
+                  $ref: '#/components/schemas/Uuid'
+                profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                role_id:
+                  $ref: '#/components/schemas/Uuid'
+                role_code:
+                  type: string
+                  minLength: 1
+                product:
+                  $ref: '#/components/schemas/Product'
+                scope_unit_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                change:
+                  type: string
+                  enum:
+                  - granted
+                  - revoked
+                valid_from:
+                  type: string
+                  format: date-time
+                valid_to:
+                  oneOf:
+                  - type: string
+                    format: date-time
+                  - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f45
+          event_type: RoleAssignmentChanged
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: RoleAssignment
+            id: 00000000-0000-7000-8000-0000000003f3
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            assignment_id: 00000000-0000-7000-8000-00000000b001
+            profile_id: 00000000-0000-7000-8000-0000000003f3
+            role_id: 00000000-0000-7000-8000-0000000005b1
+            role_code: sis.registrar
+            product: sis
+            scope_unit_id: null
+            change: granted
+            valid_from: '2027-08-20T06:00:00Z'
+            valid_to: null
+    OrganizationUpdated:
+      name: OrganizationUpdated
+      title: OrganizationUpdated
+      summary: 'تغيّرت بيانات مؤسسة: الاسم أو المنطقة الزمنية أو اللغة أو التقويم أو الحالة.'
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: OrganizationUpdated
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Organization
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - organization_id
+              - kind
+              - name
+              - country_code
+              - timezone
+              - default_locale
+              - calendar
+              - status
+              properties:
+                organization_id:
+                  $ref: '#/components/schemas/Uuid'
+                kind:
+                  type: string
+                  enum:
+                  - education_group
+                  - school
+                  - transport_company
+                name:
+                  $ref: '#/components/schemas/LocalizedText'
+                country_code:
+                  type: string
+                  pattern: ^[A-Z]{2}$
+                timezone:
+                  type: string
+                  minLength: 1
+                default_locale:
+                  type: string
+                  enum:
+                  - ar
+                  - en
+                calendar:
+                  type: string
+                  enum:
+                  - gregorian
+                  - hijri
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - inactive
+                  - archived
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f46
+          event_type: OrganizationUpdated
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Organization
+            id: 00000000-0000-7000-8000-0000000000b1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            organization_id: 00000000-0000-7000-8000-0000000000b1
+            kind: school
+            name:
+              ar: مدارس الرواد
+              en: Al Rowad Schools
+            country_code: SA
+            timezone: Asia/Riyadh
+            default_locale: ar
+            calendar: hijri
+            status: active
+    GroupLinkStarted:
+      name: GroupLinkStarted
+      title: GroupLinkStarted
+      summary: انضمت مدرسة لمجموعة. المستأجر في الغلاف هو مستأجر المدرسة.
+      x-phase: 1ب
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: GroupLinkStarted
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: GroupSchoolLink
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - link_id
+              - group_org_id
+              - group_tenant_id
+              - school_org_id
+              - link_type
+              - valid_from
+              - valid_to
+              - student_data_visibility
+              - family_index_opt_in
+              properties:
+                link_id:
+                  $ref: '#/components/schemas/Uuid'
+                group_org_id:
+                  $ref: '#/components/schemas/Uuid'
+                group_tenant_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                school_org_id:
+                  $ref: '#/components/schemas/Uuid'
+                link_type:
+                  type: string
+                  enum:
+                  - owned
+                  - managed
+                  - affiliated
+                valid_from:
+                  type: string
+                  format: date
+                valid_to:
+                  oneOf:
+                  - type: string
+                    format: date
+                  - type: 'null'
+                student_data_visibility:
+                  type: string
+                  enum:
+                  - aggregates_only
+                  - detailed
+                family_index_opt_in:
+                  type: boolean
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f47
+          event_type: GroupLinkStarted
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: GroupSchoolLink
+            id: 00000000-0000-7000-8000-00000000d001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            link_id: 00000000-0000-7000-8000-00000000d001
+            group_org_id: 00000000-0000-7000-8000-0000000000a1
+            group_tenant_id: 00000000-0000-7000-8000-0000000001a1
+            school_org_id: 00000000-0000-7000-8000-0000000000b1
+            link_type: owned
+            valid_from: '2027-09-01'
+            valid_to: null
+            student_data_visibility: aggregates_only
+            family_index_opt_in: true
+    GroupLinkUpdated:
+      name: GroupLinkUpdated
+      title: GroupLinkUpdated
+      summary: تغيّر مستوى رؤية المجموعة أو الانضمام لفهرس العائلات.
+      x-phase: 1ب
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: GroupLinkUpdated
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: GroupSchoolLink
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - link_id
+              - group_org_id
+              - group_tenant_id
+              - school_org_id
+              - link_type
+              - valid_from
+              - valid_to
+              - student_data_visibility
+              - family_index_opt_in
+              properties:
+                link_id:
+                  $ref: '#/components/schemas/Uuid'
+                group_org_id:
+                  $ref: '#/components/schemas/Uuid'
+                group_tenant_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                school_org_id:
+                  $ref: '#/components/schemas/Uuid'
+                link_type:
+                  type: string
+                  enum:
+                  - owned
+                  - managed
+                  - affiliated
+                valid_from:
+                  type: string
+                  format: date
+                valid_to:
+                  oneOf:
+                  - type: string
+                    format: date
+                  - type: 'null'
+                student_data_visibility:
+                  type: string
+                  enum:
+                  - aggregates_only
+                  - detailed
+                family_index_opt_in:
+                  type: boolean
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f48
+          event_type: GroupLinkUpdated
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: GroupSchoolLink
+            id: 00000000-0000-7000-8000-00000000d001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            link_id: 00000000-0000-7000-8000-00000000d001
+            group_org_id: 00000000-0000-7000-8000-0000000000a1
+            group_tenant_id: 00000000-0000-7000-8000-0000000001a1
+            school_org_id: 00000000-0000-7000-8000-0000000000b1
+            link_type: owned
+            valid_from: '2027-09-01'
+            valid_to: null
+            student_data_visibility: aggregates_only
+            family_index_opt_in: true
+    GroupLinkEnded:
+      name: GroupLinkEnded
+      title: GroupLinkEnded
+      summary: غادرت المدرسة المجموعة. لا تُنقل بيانات؛ تتوقف المزامنة وصلاحيات المجموعة.
+      x-phase: 1ب
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: GroupLinkEnded
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: GroupSchoolLink
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - link_id
+              - group_org_id
+              - group_tenant_id
+              - school_org_id
+              - link_type
+              - valid_from
+              - valid_to
+              - student_data_visibility
+              - family_index_opt_in
+              properties:
+                link_id:
+                  $ref: '#/components/schemas/Uuid'
+                group_org_id:
+                  $ref: '#/components/schemas/Uuid'
+                group_tenant_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                school_org_id:
+                  $ref: '#/components/schemas/Uuid'
+                link_type:
+                  type: string
+                  enum:
+                  - owned
+                  - managed
+                  - affiliated
+                valid_from:
+                  type: string
+                  format: date
+                valid_to:
+                  oneOf:
+                  - type: string
+                    format: date
+                  - type: 'null'
+                student_data_visibility:
+                  type: string
+                  enum:
+                  - aggregates_only
+                  - detailed
+                family_index_opt_in:
+                  type: boolean
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f49
+          event_type: GroupLinkEnded
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: GroupSchoolLink
+            id: 00000000-0000-7000-8000-00000000d001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            link_id: 00000000-0000-7000-8000-00000000d001
+            group_org_id: 00000000-0000-7000-8000-0000000000a1
+            group_tenant_id: 00000000-0000-7000-8000-0000000001a1
+            school_org_id: 00000000-0000-7000-8000-0000000000b1
+            link_type: owned
+            valid_from: '2027-09-01'
+            valid_to: '2028-08-31'
+            student_data_visibility: aggregates_only
+            family_index_opt_in: true
+    FunctionSettingChanged:
+      name: FunctionSettingChanged
+      title: FunctionSettingChanged
+      summary: تغيّر نموذج الإدارة لوظيفة أعمال في مدرسة.
+      x-phase: 1ب
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: FunctionSettingChanged
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: FunctionSetting
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - setting_id
+              - group_link_id
+              - function
+              - mode
+              - parameters
+              - valid_from
+              - valid_to
+              properties:
+                setting_id:
+                  $ref: '#/components/schemas/Uuid'
+                group_link_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                function:
+                  type: string
+                  enum:
+                  - finance
+                  - hr
+                  - procurement
+                  - attendance
+                  - approvals
+                  - reporting
+                mode:
+                  type: string
+                  enum:
+                  - centralized
+                  - school
+                  - hybrid
+                parameters:
+                  type: object
+                valid_from:
+                  type: string
+                  format: date
+                valid_to:
+                  oneOf:
+                  - type: string
+                    format: date
+                  - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f4a
+          event_type: FunctionSettingChanged
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: FunctionSetting
+            id: 00000000-0000-7000-8000-00000000d101
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            setting_id: 00000000-0000-7000-8000-00000000d101
+            group_link_id: 00000000-0000-7000-8000-00000000d001
+            function: procurement
+            mode: hybrid
+            parameters:
+              school_limit: '50000.00'
+              currency: SAR
+            valid_from: '2027-09-01'
+            valid_to: null
+    TenantPolicyChanged:
+      name: TenantPolicyChanged
+      title: TenantPolicyChanged
+      summary: تغيّرت سياسة المستأجر، مثل أول صف يحصل طلابه على حساب دخول.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: TenantPolicyChanged
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: TenantPolicy
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_login_min_grade
+              properties:
+                student_login_min_grade:
+                  type: integer
+                  minimum: 0
+                  maximum: 13
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f4b
+          event_type: TenantPolicyChanged
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: TenantPolicy
+            id: 00000000-0000-7000-8000-0000000001b1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_login_min_grade: 4
+    SubscriptionStateChanged:
+      name: SubscriptionStateChanged
+      title: SubscriptionStateChanged
+      summary: انتقل اشتراك بين مراحل دورة الحياة. يغني عن SubscriptionActivated (الانتقال إلى active).
+      x-phase: 1ب
+      x-tenant-scoped: false
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: SubscriptionStateChanged
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Subscription
+            tenant_id:
+              type: 'null'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - subscription_id
+              - customer_account_id
+              - product
+              - plan_code
+              - plan_version
+              - from_state
+              - to_state
+              - reason
+              - covered_tenant_ids
+              properties:
+                subscription_id:
+                  $ref: '#/components/schemas/Uuid'
+                customer_account_id:
+                  $ref: '#/components/schemas/Uuid'
+                product:
+                  $ref: '#/components/schemas/Product'
+                plan_code:
+                  type: string
+                  minLength: 1
+                plan_version:
+                  type: integer
+                from_state:
+                  oneOf:
+                  - $ref: '#/components/schemas/LifecycleState'
+                  - type: 'null'
+                to_state:
+                  $ref: '#/components/schemas/LifecycleState'
+                reason:
+                  type: string
+                  minLength: 1
+                covered_tenant_ids:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Uuid'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f4c
+          event_type: SubscriptionStateChanged
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: null
+          aggregate:
+            type: Subscription
+            id: 00000000-0000-7000-8000-0000000008e1
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            subscription_id: 00000000-0000-7000-8000-0000000008e1
+            customer_account_id: 00000000-0000-7000-8000-0000000006c2
+            product: sis
+            plan_code: sis-standard
+            plan_version: 1
+            from_state: trial
+            to_state: active
+            reason: payment_received
+            covered_tenant_ids:
+            - 00000000-0000-7000-8000-0000000001b1
+    EntitlementChanged:
+      name: EntitlementChanged
+      title: EntitlementChanged
+      summary: لقطة كاملة لصلاحيات مستأجر في منتج واحد. المستهلك يستبدل نسخته كلها بها.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: EntitlementChanged
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: EntitlementSet
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - product
+              - lifecycle_state
+              - source_subscription_id
+              - features
+              properties:
+                product:
+                  $ref: '#/components/schemas/Product'
+                lifecycle_state:
+                  $ref: '#/components/schemas/LifecycleState'
+                source_subscription_id:
+                  $ref: '#/components/schemas/Uuid'
+                features:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - feature_code
+                    - enabled
+                    - limit_value
+                    - overage
+                    properties:
+                      feature_code:
+                        type: string
+                        minLength: 1
+                      enabled:
+                        type: boolean
+                      limit_value:
+                        oneOf:
+                        - $ref: '#/components/schemas/Decimal'
+                        - type: 'null'
+                      overage:
+                        oneOf:
+                        - type: string
+                          enum:
+                          - warn_only
+                          - bill
+                          - block
+                        - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f4d
+          event_type: EntitlementChanged
+          schema_version: 1
+          producer: core
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: EntitlementSet
+            id: 00000000-0000-7000-8000-0000000001b1:sis
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            product: sis
+            lifecycle_state: active
+            source_subscription_id: 00000000-0000-7000-8000-0000000008e1
+            features:
+            - feature_code: sis.fees
+              enabled: true
+              limit_value: null
+              overage: null
+            - feature_code: sis.enrolled_students
+              enabled: true
+              limit_value: '1200'
+              overage: bill
+    StudentRegistered:
+      name: StudentRegistered
+      title: StudentRegistered
+      summary: سُجّل طالب في عام دراسي. لا يحمل بيانات شخصية؛ تُقرأ عبر الواجهات بصلاحية.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: StudentRegistered
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - profile_id
+              - person_id
+              - student_number
+              - academic_year
+              - grade
+              - section_id
+              - campus_unit_id
+              - enrollment_date
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                person_id:
+                  $ref: '#/components/schemas/Uuid'
+                student_number:
+                  type: string
+                  minLength: 1
+                academic_year:
+                  $ref: '#/components/schemas/AcademicYear'
+                grade:
+                  $ref: '#/components/schemas/GradeRef'
+                section_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                campus_unit_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                enrollment_date:
+                  type: string
+                  format: date
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f4e
+          event_type: StudentRegistered
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            profile_id: 00000000-0000-7000-8000-0000000003f9
+            person_id: 00000000-0000-7000-8000-0000000002d9
+            student_number: RW-2027-00412
+            academic_year: 2027-2028
+            grade:
+              code: G4
+              order: 4
+            section_id: 00000000-0000-7000-8000-00000000c010
+            campus_unit_id: null
+            enrollment_date: '2027-08-22'
+    StudentPlacementChanged:
+      name: StudentPlacementChanged
+      title: StudentPlacementChanged
+      summary: 'تغيّر صف الطالب أو شعبته أو فرعه: ترفيع، أو نقل شعبة، أو نقل فرع.'
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: StudentPlacementChanged
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - academic_year
+              - grade
+              - section_id
+              - campus_unit_id
+              - effective_date
+              - reason
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                academic_year:
+                  $ref: '#/components/schemas/AcademicYear'
+                grade:
+                  $ref: '#/components/schemas/GradeRef'
+                section_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                campus_unit_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                effective_date:
+                  type: string
+                  format: date
+                reason:
+                  type: string
+                  enum:
+                  - promotion
+                  - repeat
+                  - section_change
+                  - campus_change
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f4f
+          event_type: StudentPlacementChanged
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            academic_year: 2028-2029
+            grade:
+              code: G5
+              order: 5
+            section_id: null
+            campus_unit_id: null
+            effective_date: '2028-08-20'
+            reason: promotion
+    StudentTransferred:
+      name: StudentTransferred
+      title: StudentTransferred
+      summary: انتقل طالب لمدرسة أخرى. داخل المجموعة يُذكر المستأجر الهدف؛ خارجها لا.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: StudentTransferred
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - effective_date
+              - destination
+              - destination_tenant_id
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                effective_date:
+                  type: string
+                  format: date
+                destination:
+                  type: string
+                  enum:
+                  - group_school
+                  - external
+                destination_tenant_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f50
+          event_type: StudentTransferred
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            effective_date: '2028-01-15'
+            destination: external
+            destination_tenant_id: null
+    StudentWithdrawn:
+      name: StudentWithdrawn
+      title: StudentWithdrawn
+      summary: انسحب طالب. يحدد المستهلك ما يوقفه (النقل، الفوترة).
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: StudentWithdrawn
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - effective_date
+              - reason_code
+              - fee_policy
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                effective_date:
+                  type: string
+                  format: date
+                reason_code:
+                  type: string
+                  minLength: 1
+                fee_policy:
+                  type: string
+                  enum:
+                  - cancel_unissued
+                  - prorate_credit
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f51
+          event_type: StudentWithdrawn
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            effective_date: '2028-01-15'
+            reason_code: relocation
+            fee_policy: cancel_unissued
+    GuardianLinked:
+      name: GuardianLinked
+      title: GuardianLinked
+      summary: رُبط ولي أمر بطالب.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: GuardianLinked
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - guardian_profile_id
+              - guardian_person_id
+              - relationship
+              - is_financially_responsible
+              - is_authorized_pickup
+              - is_primary_contact
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                guardian_profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                guardian_person_id:
+                  $ref: '#/components/schemas/Uuid'
+                relationship:
+                  type: string
+                  enum:
+                  - father
+                  - mother
+                  - guardian
+                  - other
+                is_financially_responsible:
+                  type: boolean
+                is_authorized_pickup:
+                  type: boolean
+                is_primary_contact:
+                  type: boolean
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f52
+          event_type: GuardianLinked
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            guardian_profile_id: 00000000-0000-7000-8000-0000000003f1
+            guardian_person_id: 00000000-0000-7000-8000-0000000002d1
+            relationship: father
+            is_financially_responsible: true
+            is_authorized_pickup: true
+            is_primary_contact: true
+    GuardianLinkUpdated:
+      name: GuardianLinkUpdated
+      title: GuardianLinkUpdated
+      summary: 'تغيّرت صفة ولي الأمر: المسؤولية المالية، أو الاستلام، أو جهة الاتصال الأولى.'
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: GuardianLinkUpdated
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - guardian_profile_id
+              - relationship
+              - is_financially_responsible
+              - is_authorized_pickup
+              - is_primary_contact
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                guardian_profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                relationship:
+                  type: string
+                  enum:
+                  - father
+                  - mother
+                  - guardian
+                  - other
+                is_financially_responsible:
+                  type: boolean
+                is_authorized_pickup:
+                  type: boolean
+                is_primary_contact:
+                  type: boolean
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f53
+          event_type: GuardianLinkUpdated
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            guardian_profile_id: 00000000-0000-7000-8000-0000000003f1
+            relationship: father
+            is_financially_responsible: true
+            is_authorized_pickup: false
+            is_primary_contact: true
+    GuardianUnlinked:
+      name: GuardianUnlinked
+      title: GuardianUnlinked
+      summary: فُك ربط ولي أمر بطالب.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: GuardianUnlinked
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - guardian_profile_id
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                guardian_profile_id:
+                  $ref: '#/components/schemas/Uuid'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f54
+          event_type: GuardianUnlinked
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            guardian_profile_id: 00000000-0000-7000-8000-0000000003f1
+    FeeInvoiceIssued:
+      name: FeeInvoiceIssued
+      title: FeeInvoiceIssued
+      summary: صدرت فاتورة رسوم لولي أمر. الفاتورة الصادرة لا تُعدَّل.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: FeeInvoiceIssued
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: FeeInvoice
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - invoice_id
+              - number
+              - issued_at
+              - due_on
+              - guardian_profile_id
+              - academic_year
+              - installment_no
+              - currency
+              - subtotal
+              - discount_total
+              - tax_total
+              - total
+              - lines
+              - e_invoice
+              properties:
+                invoice_id:
+                  $ref: '#/components/schemas/Uuid'
+                number:
+                  type: string
+                  minLength: 1
+                issued_at:
+                  type: string
+                  format: date-time
+                due_on:
+                  type: string
+                  format: date
+                guardian_profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                academic_year:
+                  $ref: '#/components/schemas/AcademicYear'
+                installment_no:
+                  type: integer
+                  minimum: 0
+                currency:
+                  $ref: '#/components/schemas/Currency'
+                subtotal:
+                  $ref: '#/components/schemas/Decimal'
+                discount_total:
+                  $ref: '#/components/schemas/Decimal'
+                tax_total:
+                  $ref: '#/components/schemas/Decimal'
+                total:
+                  $ref: '#/components/schemas/Decimal'
+                lines:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - student_id
+                    - fee_item_code
+                    - amount
+                    - discount
+                    - tax_code
+                    - tax_rate
+                    - tax_amount
+                    properties:
+                      student_id:
+                        $ref: '#/components/schemas/Uuid'
+                      fee_item_code:
+                        type: string
+                        minLength: 1
+                      amount:
+                        $ref: '#/components/schemas/Decimal'
+                      discount:
+                        $ref: '#/components/schemas/Decimal'
+                      tax_code:
+                        type: string
+                        minLength: 1
+                      tax_rate:
+                        $ref: '#/components/schemas/Decimal'
+                      tax_amount:
+                        $ref: '#/components/schemas/Decimal'
+                e_invoice:
+                  oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required:
+                    - system
+                    - uuid
+                    - counter
+                    - status
+                    properties:
+                      system:
+                        type: string
+                        enum:
+                        - zatca
+                      uuid:
+                        $ref: '#/components/schemas/Uuid'
+                      counter:
+                        type: integer
+                        minimum: 1
+                      status:
+                        type: string
+                        enum:
+                        - pending
+                        - reported
+                        - cleared
+                        - rejected
+                  - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f55
+          event_type: FeeInvoiceIssued
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: FeeInvoice
+            id: 00000000-0000-7000-8000-00000000e001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            invoice_id: 00000000-0000-7000-8000-00000000e001
+            number: FEE-2027-000318
+            issued_at: '2027-08-25T07:12:00Z'
+            due_on: '2027-09-05'
+            guardian_profile_id: 00000000-0000-7000-8000-0000000003f1
+            academic_year: 2027-2028
+            installment_no: 1
+            currency: SAR
+            subtotal: '9000.00'
+            discount_total: '900.00'
+            tax_total: '0.00'
+            total: '8100.00'
+            lines:
+            - student_id: 00000000-0000-7000-8000-00000000a001
+              fee_item_code: tuition
+              amount: '9000.00'
+              discount: '900.00'
+              tax_code: VAT_EDU_CITIZEN
+              tax_rate: '0.00'
+              tax_amount: '0.00'
+            e_invoice:
+              system: zatca
+              uuid: 00000000-0000-7000-8000-00000000f001
+              counter: 318
+              status: reported
+    FeeCreditNoteIssued:
+      name: FeeCreditNoteIssued
+      title: FeeCreditNoteIssued
+      summary: صدر إشعار دائن على فاتورة رسوم.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: FeeCreditNoteIssued
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: FeeInvoice
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - credit_note_id
+              - number
+              - invoice_id
+              - issued_at
+              - currency
+              - subtotal
+              - tax_total
+              - total
+              - reason_code
+              properties:
+                credit_note_id:
+                  $ref: '#/components/schemas/Uuid'
+                number:
+                  type: string
+                  minLength: 1
+                invoice_id:
+                  $ref: '#/components/schemas/Uuid'
+                issued_at:
+                  type: string
+                  format: date-time
+                currency:
+                  $ref: '#/components/schemas/Currency'
+                subtotal:
+                  $ref: '#/components/schemas/Decimal'
+                tax_total:
+                  $ref: '#/components/schemas/Decimal'
+                total:
+                  $ref: '#/components/schemas/Decimal'
+                reason_code:
+                  type: string
+                  enum:
+                  - withdrawal_prorate
+                  - correction
+                  - discount_granted
+                  - other
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f56
+          event_type: FeeCreditNoteIssued
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: FeeInvoice
+            id: 00000000-0000-7000-8000-00000000e001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            credit_note_id: 00000000-0000-7000-8000-00000000e101
+            number: CN-2027-000004
+            invoice_id: 00000000-0000-7000-8000-00000000e001
+            issued_at: '2027-10-02T09:00:00Z'
+            currency: SAR
+            subtotal: '450.00'
+            tax_total: '0.00'
+            total: '450.00'
+            reason_code: discount_granted
+    FeePaymentReceived:
+      name: FeePaymentReceived
+      title: FeePaymentReceived
+      summary: سُجّلت دفعة وصدر إيصالها، مع توزيعها على الفواتير.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: FeePaymentReceived
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: FeePayment
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - payment_id
+              - receipt_number
+              - guardian_profile_id
+              - received_at
+              - currency
+              - amount
+              - method
+              - allocations
+              - unallocated_amount
+              properties:
+                payment_id:
+                  $ref: '#/components/schemas/Uuid'
+                receipt_number:
+                  type: string
+                  minLength: 1
+                guardian_profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                received_at:
+                  type: string
+                  format: date-time
+                currency:
+                  $ref: '#/components/schemas/Currency'
+                amount:
+                  $ref: '#/components/schemas/Decimal'
+                method:
+                  type: string
+                  enum:
+                  - cash
+                  - card
+                  - mada
+                  - apple_pay
+                  - sadad
+                  - bank_transfer
+                allocations:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - invoice_id
+                    - amount
+                    properties:
+                      invoice_id:
+                        $ref: '#/components/schemas/Uuid'
+                      amount:
+                        $ref: '#/components/schemas/Decimal'
+                unallocated_amount:
+                  $ref: '#/components/schemas/Decimal'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f57
+          event_type: FeePaymentReceived
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: FeePayment
+            id: 00000000-0000-7000-8000-00000000e201
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            payment_id: 00000000-0000-7000-8000-00000000e201
+            receipt_number: RC-2027-001102
+            guardian_profile_id: 00000000-0000-7000-8000-0000000003f1
+            received_at: '2027-09-03T15:40:00Z'
+            currency: SAR
+            amount: '8500.00'
+            method: mada
+            allocations:
+            - invoice_id: 00000000-0000-7000-8000-00000000e001
+              amount: '8100.00'
+            unallocated_amount: '400.00'
+    AttendanceRecorded:
+      name: AttendanceRecorded
+      title: AttendanceRecorded
+      summary: سُجّل حضور شعبة ليوم أو حصة. حدث واحد للشعبة كلها، لا لكل طالب.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: AttendanceRecorded
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: AttendanceSession
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - session_id
+              - date
+              - section_id
+              - period
+              - recorded_by_profile_id
+              - entries
+              properties:
+                session_id:
+                  $ref: '#/components/schemas/Uuid'
+                date:
+                  type: string
+                  format: date
+                section_id:
+                  $ref: '#/components/schemas/Uuid'
+                period:
+                  oneOf:
+                  - type: integer
+                    minimum: 1
+                  - type: 'null'
+                recorded_by_profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                entries:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - student_id
+                    - status
+                    - minutes_late
+                    properties:
+                      student_id:
+                        $ref: '#/components/schemas/Uuid'
+                      status:
+                        type: string
+                        enum:
+                        - present
+                        - absent
+                        - late
+                        - excused
+                      minutes_late:
+                        oneOf:
+                        - type: integer
+                          minimum: 1
+                        - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f58
+          event_type: AttendanceRecorded
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: AttendanceSession
+            id: 00000000-0000-7000-8000-00000000e301
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            session_id: 00000000-0000-7000-8000-00000000e301
+            date: '2027-09-06'
+            section_id: 00000000-0000-7000-8000-00000000c010
+            period: null
+            recorded_by_profile_id: 00000000-0000-7000-8000-0000000003f5
+            entries:
+            - student_id: 00000000-0000-7000-8000-00000000a001
+              status: late
+              minutes_late: 12
+            - student_id: 00000000-0000-7000-8000-00000000a002
+              status: present
+              minutes_late: null
+    ResultsPublished:
+      name: ResultsPublished
+      title: ResultsPublished
+      summary: نُشرت نتائج فترة تقييم لشعبة.
+      x-phase: 1ب
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: ResultsPublished
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: ResultsRelease
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - release_id
+              - academic_year
+              - term
+              - section_id
+              - student_count
+              - published_at
+              properties:
+                release_id:
+                  $ref: '#/components/schemas/Uuid'
+                academic_year:
+                  $ref: '#/components/schemas/AcademicYear'
+                term:
+                  type: string
+                  minLength: 1
+                section_id:
+                  $ref: '#/components/schemas/Uuid'
+                student_count:
+                  type: integer
+                  minimum: 0
+                published_at:
+                  type: string
+                  format: date-time
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f59
+          event_type: ResultsPublished
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: ResultsRelease
+            id: 00000000-0000-7000-8000-00000000e401
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            release_id: 00000000-0000-7000-8000-00000000e401
+            academic_year: 2027-2028
+            term: T1
+            section_id: 00000000-0000-7000-8000-00000000c010
+            student_count: 28
+            published_at: '2027-12-20T10:00:00Z'

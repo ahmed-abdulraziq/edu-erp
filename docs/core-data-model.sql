@@ -370,9 +370,9 @@ CREATE TABLE commerce.plan (
     name             jsonb NOT NULL,
     billing_period   text NOT NULL CHECK (billing_period IN ('monthly', 'yearly', 'academic_year')),
     pricing_metric   commerce.usage_metric NOT NULL,   -- أساس التسعير (القسم 2.5)
-    -- مدد المراحل بالأيام (السؤال المفتوح 3)؛ تُنسخ إلى الاشتراك عند إنشائه
+    -- مدد المراحل بالأيام (معتمدة في نموذج التسعير، القسم 7)؛ تُنسخ إلى الاشتراك عند إنشائه
     lifecycle_policy jsonb NOT NULL DEFAULT
-        '{"trial_days":30,"grace_days":14,"read_only_days":30,"suspended_days":60,"retention_days":90}',
+        '{"trial_days":30,"grace_days":30,"read_only_days":60,"suspended_days":60,"retention_days":180}',
     -- متى وكيف يُعدّ المقياس للفوترة (نموذج التسعير، القسم 4):
     -- يُفوتر الالتزام مقدمًا، ثم يُعدّ بعد count_after_days من بداية الفترة وتُفوتر الزيادة كاملة؛
     -- الإضافات بعد يوم العد لا تُفوتر، والنقص عن الالتزام لا يُرد.
@@ -385,7 +385,8 @@ CREATE TABLE commerce.plan (
 CREATE TABLE commerce.plan_feature (
     plan_id          uuid NOT NULL REFERENCES commerce.plan(id),
     feature_code     text NOT NULL REFERENCES commerce.feature(code),
-    limit_value      numeric,                 -- للحدود فقط؛ NULL = غير محدود
+    limit_value      numeric,                 -- للحدود فقط: الجزء الثابت؛ NULL مع limit_per_unit NULL = غير محدود
+    limit_per_unit   numeric CHECK (limit_per_unit > 0),  -- يُضاف لكل وحدة من committed_quantity في الاشتراك
     overage          commerce.overage_policy,
     PRIMARY KEY (plan_id, feature_code)
 );

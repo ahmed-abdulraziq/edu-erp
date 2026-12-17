@@ -69,7 +69,7 @@ Predefined bundles are sold commercially, for example Academic (Student Manageme
 
 Each product has its own plan, status, renewal date and limits. Cancelling one product never cancels another.
 
-### 2.5 Pricing metrics (proposed)
+### 2.5 Pricing metrics
 
 | Product | Primary metric | Secondary limits |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ Each product has its own plan, status, renewal date and limits. Cancelling one p
 | Administrative ERP | Active employees | Legal entities, users |
 | Transportation Management | Active vehicles | Transported students, tracking history retention |
 
-Prices and tier boundaries are a commercial decision and are not set here. Usage limits in section 10 enforce these metrics. The detailed proposal for Student Management is in `pricing-ar.md`.
+Usage limits in section 10 enforce these metrics. **Student Management prices are approved** in `pricing-ar.md`: two plans (Essentials and Complete), per enrolled student per academic year in graduated tiers with an annual minimum, and a group contract is priced on the total students of its schools. Transport and ERP prices are set in their phases.
 
 ## 3. Organizational structure and tenant boundary
 
@@ -349,7 +349,7 @@ A lapsed subscription degrades in steps, so a school never loses its data overni
 | Suspended | Read-only period ends | Account owners can sign in to export only |
 | Offboarded | Retention period ends | Data deleted, deletion certificate issued |
 
-The length of each period is a commercial decision; the stages and their order are architectural.
+The length of each period is a commercial decision; the stages and their order are architectural. Approved durations for Student Management: trial 30 days, grace 30, read-only 60, suspended 60, retention 180 (`pricing-ar.md`, section 7).
 
 ### 10.1 Rules
 
@@ -561,6 +561,10 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 | SaaS billing | Built inside the Core; payment gateways for collection only | Yes |
 | First market | Saudi Arabia: in-Kingdom hosting, e-invoicing through ZATCA (Fatoora) | Yes |
 | Student fees in plans | Included in every Student Management plan | Yes |
+| Student Management pricing | Two plans, per student in graduated tiers with a minimum; upfront commitment and one count 45 days in; groups priced on their total students (`pricing-ar.md`) | No |
+| Group analytics | Included in the group contract | No |
+| Lifecycle durations | Grace 30, read-only 60, suspended 60, retention 180 days | No |
+| Parent payments | Straight to the school's merchant account at the gateway, no commission for us in phase 1 | Yes |
 
 ### 17.2 v1 open questions and proposed answers
 
@@ -577,10 +581,8 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 
 ### 17.3 Open questions
 
-1. What are the prices and tier boundaries for each pricing metric in section 2.5? (Student Management proposal in `pricing-ar.md`, pending approval)
-2. How long are the grace, read-only, suspended and retention periods in section 10?
-3. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
-4. Is group analytics an add-on or part of a group bundle?
+1. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
+2. What are the Transport and ERP prices? (Set in their phases; the metrics are approved in section 2.5)
 
 ### 17.4 Vision
 

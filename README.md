@@ -19,7 +19,8 @@
 | `docs/phase1-ar.md` | تفصيل المرحلة الأولى: النواة وإدارة الطلاب مع الرسوم |
 | `docs/sis-data-model-ar.md` | نموذج بيانات إدارة الطلاب مع الرسوم وفاتورة (شرح) |
 | `docs/sis-data-model.sql` | مخطط إدارة الطلاب القابل للتنفيذ على PostgreSQL 16 |
-| `docs/pricing-ar.md` | نموذج التسعير وحدود الاستخدام (مقترح) |
+| `docs/pricing-ar.md` | نموذج التسعير وحدود الاستخدام (معتمد) |
+| `docs/pricing-seed.sql` | كتالوج إدارة الطلاب وأسعارها كبيانات أولية للنواة |
 | `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |
 | `docs/contracts/asyncapi.yaml` | عقود الأحداث (AsyncAPI 3.0) |
 | `docs/contracts/core-api.openapi.yaml` | واجهات النواة الداخلية (OpenAPI 3.1) |

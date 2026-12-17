@@ -5,6 +5,37 @@
 - الوثيقة v2 بالإنجليزي: https://claude.ai/artifact/D3RKg9VoDgCbM3xjoafawZ
 - الوثيقة v2 بالعربي: https://claude.ai/artifact/P7ouLpqzpV5NEHchRzcDSL
 
+## الكود (المرحلة 1 من الأساس)
+
+| المسار | المحتوى |
+|---|---|
+| `edu-erp.slnx` | حل ‎.NET 10: المنصة، وخدمتا النواة وإدارة الطلاب، والاختبارات |
+| `src/Platform` | المشترك بين الخدمتين، ومنه `TenantDataSource` الذي يضبط المستأجر لكل معاملة |
+| `services/core`, `services/sis` | لكل خدمة: الواجهة البرمجية، والعقود، ووحدة لكل schema، وترحيلات Flyway في `db/migrations` |
+| `tests/` | الاختبارات المعمارية، والسيناريوهات الموروثة (76)، واختبارات العزل بين المستأجرين |
+| `compose.yaml` | المنظومة كاملة محليًا |
+| `.github/workflows/ci.yml` | التكامل المستمر |
+
+**التشغيل محليًا** (يحتاج Docker و‎.NET 10 SDK):
+
+```bash
+docker compose up --build
+```
+
+النواة على `http://localhost:8081/health/ready`، وإدارة الطلاب على `http://localhost:8082/health/ready`، وRabbitMQ على `http://localhost:15672`، والبريد التجريبي على `http://localhost:8025`.
+
+**الاختبارات** (القاعدة من compose تعمل):
+
+```bash
+PGPASSWORD=postgres ./scripts/test-db.sh
+```
+
+```bash
+dotnet test --solution edu-erp.slnx
+```
+
+**مصدر الحقيقة للمخطط:** ملفات الترحيل في `services/*/db/migrations`. ملفا `docs/*.sql` هما التصميم الأساسي الذي بُنيت منه الترحيلات، ولا يُعدَّلان بعد الآن.
+
 ## المحتوى
 | الملف | الوصف |
 |---|---|

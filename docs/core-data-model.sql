@@ -102,6 +102,8 @@ CREATE TABLE org.group_school_link (
     -- قرار معتمد: المجاميع فقط افتراضيًا، والتفصيلية بموافقة المدرسة.
     student_data_visibility  org.group_visibility NOT NULL DEFAULT 'aggregates_only',
     approved_by_school_at    timestamptz,              -- موافقة المدرسة على رؤية تفصيلية
+    -- انضمام المدرسة لفهرس عائلات المجموعة (خصم الإخوة عبر المدارس). قرار المدرسة وحدها.
+    family_index_opt_in      boolean NOT NULL DEFAULT false,
     version                  integer NOT NULL DEFAULT 1,
     created_at               timestamptz NOT NULL DEFAULT now(),
     CHECK (group_org_id <> school_org_id),

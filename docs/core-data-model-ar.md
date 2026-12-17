@@ -97,6 +97,7 @@ erDiagram
 | `valid_from` / `valid_to` | فترة الرابط |
 | `student_data_visibility` | `aggregates_only` افتراضيًا، أو `detailed` |
 | `approved_by_school_at` | موافقة المدرسة على الرؤية التفصيلية |
+| `family_index_opt_in` | انضمام المدرسة لفهرس عائلات المجموعة، لحساب خصم الإخوة عبر المدارس (المرحلة الأولى، القسم 5.1) |
 
 القواعد المطبقة في قاعدة البيانات:
 

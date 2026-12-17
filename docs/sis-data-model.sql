@@ -1,5 +1,5 @@
 -- =====================================================================
--- نموذج بيانات إدارة الطلاب (Student Management) — الإصدار 0.1
+-- نموذج بيانات إدارة الطلاب (Student Management) — الإصدار 0.2
 -- Student Management data model — PostgreSQL 16, its own database
 --
 -- مرجع: docs/phase1-ar.md (القواعد المعتمدة للرسوم في القسم 4.3)
@@ -216,13 +216,16 @@ CREATE TABLE student.student (
 );
 
 -- البيانات الصحية في جدول منفصل: صلاحية خاصة، وكل قراءة تُسجَّل في تدقيق النواة.
+-- الحقول الطبية مشفرة في التطبيق قبل الكتابة (أهداف الجودة، القسم 5): نسخة من القاعدة أو
+-- النسخ الاحتياطية وحدها لا تكشفها. key_version يسمح بتدوير المفتاح.
 CREATE TABLE student.health_record (
     tenant_id        uuid NOT NULL,
     student_id       uuid NOT NULL,
-    allergies        text,
-    conditions       text,
-    medications      text,
-    transport_safety_notes text,              -- الجزء الوحيد الذي قد يدخل مجموعة حقول النقل
+    allergies_enc    bytea,
+    conditions_enc   bytea,
+    medications_enc  bytea,
+    key_version      smallint NOT NULL DEFAULT 1,
+    transport_safety_notes text,              -- غير مشفر عمدًا: الجزء الوحيد الذي قد يدخل مجموعة حقول النقل
     updated_at       timestamptz NOT NULL DEFAULT now(),
     updated_by       uuid NOT NULL,
     PRIMARY KEY (tenant_id, student_id),
@@ -640,10 +643,17 @@ GROUP BY p.tenant_id, p.guardian_profile_id;
 -- 4.1) قواعد الرسوم المطبقة في قاعدة البيانات
 -- ---------------------------------------------------------------------
 
+-- وضع الحذف النهائي: مهمة حذف مستأجر بعد نهاية الاحتفاظ تضبط app.purge_tenant على معرّفه،
+-- فتسمح ضوابط عدم التعديل بالحذف لهذا المستأجر وحده، داخل معاملة المهمة وحدها.
+CREATE FUNCTION platform.purging(p_tenant uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT current_setting('app.purge_tenant', true) = p_tenant::text
+$$;
+
 -- (أ) الفاتورة الصادرة وسطورها لا تُعدَّل ولا تُحذف.
 CREATE FUNCTION fees.forbid_issued_invoice_change() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF platform.purging(OLD.tenant_id) THEN RETURN OLD; END IF;
         IF OLD.status = 'issued' THEN RAISE EXCEPTION 'issued invoice % cannot be deleted', OLD.number; END IF;
         RETURN OLD;
     END IF;
@@ -660,7 +670,9 @@ DECLARE st text;
 BEGIN
     SELECT status INTO st FROM fees.invoice
         WHERE tenant_id = COALESCE(NEW.tenant_id, OLD.tenant_id) AND id = COALESCE(NEW.invoice_id, OLD.invoice_id);
-    IF st = 'issued' THEN RAISE EXCEPTION 'lines of an issued invoice are immutable'; END IF;
+    IF st = 'issued' AND NOT (TG_OP = 'DELETE' AND platform.purging(OLD.tenant_id)) THEN
+        RAISE EXCEPTION 'lines of an issued invoice are immutable';
+    END IF;
     RETURN COALESCE(NEW, OLD);
 END $$;
 CREATE TRIGGER invoice_line_immutable BEFORE INSERT OR UPDATE OR DELETE ON fees.invoice_line
@@ -677,6 +689,7 @@ BEGIN
     ELSE
         v_tenant := NEW.tenant_id; v_id := NEW.invoice_id;
     END IF;
+    IF platform.purging(v_tenant) THEN RETURN NULL; END IF;
     SELECT * INTO inv FROM fees.invoice WHERE tenant_id = v_tenant AND id = v_id;
     IF NOT FOUND THEN RETURN NULL; END IF;
     SELECT COALESCE(sum(amount), 0), COALESCE(sum(discount), 0), COALESCE(sum(tax_amount), 0), count(*)
@@ -698,6 +711,7 @@ CREATE CONSTRAINT TRIGGER invoice_totals_lines AFTER INSERT OR UPDATE OR DELETE 
 CREATE FUNCTION fees.check_balances() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE b record; p record;
 BEGIN
+    IF platform.purging(COALESCE(NEW.tenant_id, OLD.tenant_id)) THEN RETURN NULL; END IF;
     FOR b IN
         SELECT i.id, i.number, i.status, i.total,
                COALESCE((SELECT sum(c.total) FROM fees.credit_note c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id), 0) AS credited,
@@ -728,14 +742,19 @@ CREATE CONSTRAINT TRIGGER credit_note_balances AFTER INSERT OR UPDATE OR DELETE 
 
 -- صفوف التوزيع والإشعارات الدائنة والدفعات الناجحة لا تُعدَّل ولا تُحذف.
 CREATE FUNCTION fees.append_only() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$;
+BEGIN
+    IF TG_OP = 'DELETE' AND platform.purging(OLD.tenant_id) THEN RETURN OLD; END IF;
+    RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
+END $$;
 CREATE TRIGGER allocation_append_only BEFORE UPDATE OR DELETE ON fees.allocation
     FOR EACH ROW EXECUTE FUNCTION fees.append_only();
 CREATE TRIGGER credit_note_append_only BEFORE UPDATE OR DELETE ON fees.credit_note
     FOR EACH ROW EXECUTE FUNCTION fees.append_only();
 CREATE FUNCTION fees.forbid_succeeded_payment_change() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    IF OLD.status = 'succeeded' THEN RAISE EXCEPTION 'succeeded payment % is immutable', OLD.receipt_number; END IF;
+    IF OLD.status = 'succeeded' AND NOT (TG_OP = 'DELETE' AND platform.purging(OLD.tenant_id)) THEN
+        RAISE EXCEPTION 'succeeded payment % is immutable', OLD.receipt_number;
+    END IF;
     RETURN COALESCE(NEW, OLD);
 END $$;
 CREATE TRIGGER payment_immutable BEFORE UPDATE OR DELETE ON fees.payment
@@ -770,6 +789,8 @@ CREATE TABLE einvoice.zatca_document (
     invoice_id       uuid,
     credit_note_id   uuid,
     uuid             uuid NOT NULL UNIQUE,
+    issued_on        date NOT NULL,           -- بتوقيت الرياض؛ يحدد مدة الحفظ
+    xml_ref          text NOT NULL,           -- مسار ملف XML الأصلي (UBL 2.1) في تخزين داخل المملكة
     invoice_hash     text NOT NULL,           -- SHA-256 بصيغة base64
     previous_hash    text NOT NULL,           -- للمستند الأول: القيمة الابتدائية التي تحددها الهيئة
     profile          text NOT NULL CHECK (profile IN ('simplified', 'standard')),  -- مبسطة: إبلاغ؛ ضريبية: اعتماد مسبق
@@ -789,6 +810,69 @@ CREATE TABLE einvoice.zatca_document (
 );
 CREATE UNIQUE INDEX zatca_one_per_invoice ON einvoice.zatca_document (tenant_id, invoice_id) WHERE invoice_id IS NOT NULL;
 CREATE UNIQUE INDEX zatca_one_per_credit_note ON einvoice.zatca_document (tenant_id, credit_note_id) WHERE credit_note_id IS NOT NULL;
+
+-- أرشيف فاتورة المحفوظ بعد إنهاء الاشتراك (أهداف الجودة، القسم 6؛ قرار معتمد).
+-- حذف بيانات المدرسة عند نهاية الاحتفاظ يستثني هذا الجدول وملفاته فقط.
+-- بلا مفاتيح أجنبية عمدًا: يبقى بعد حذف الفواتير والطلاب. لا أسماء ولا بيانات صحية ولا درجات.
+-- مدة الحفظ: 6 سنوات من نهاية الفترة الضريبية؛ نهاية السنة الميلادية حد أعلى لأي فترة.
+CREATE TABLE einvoice.retained_document (
+    tenant_id        uuid NOT NULL,
+    icv              bigint NOT NULL,
+    document_type    text NOT NULL,
+    document_number  text NOT NULL,           -- رقم الفاتورة أو الإشعار الدائن
+    uuid             uuid NOT NULL,
+    issued_on        date NOT NULL,
+    seller_vat_no    text,
+    total            numeric(14,2) NOT NULL,
+    invoice_hash     text NOT NULL,
+    previous_hash    text NOT NULL,
+    xml_ref          text NOT NULL,
+    retain_until     date GENERATED ALWAYS AS (make_date(extract(year FROM issued_on)::int + 7, 1, 1)) STORED,
+    archived_at      timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, icv)
+);
+
+-- مستند فاتورة لا يُحذف إلا في وضع الحذف النهائي، وبعد نسخه إلى الأرشيف.
+CREATE FUNCTION einvoice.guard_document_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT platform.purging(OLD.tenant_id) THEN
+        RAISE EXCEPTION 'ZATCA document % cannot be deleted', OLD.icv;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM einvoice.retained_document r
+                   WHERE r.tenant_id = OLD.tenant_id AND r.icv = OLD.icv AND r.invoice_hash = OLD.invoice_hash) THEN
+        RAISE EXCEPTION 'ZATCA document % is not archived; run einvoice.archive_tenant first', OLD.icv;
+    END IF;
+    RETURN OLD;
+END $$;
+CREATE TRIGGER zatca_document_delete_guard BEFORE DELETE ON einvoice.zatca_document
+    FOR EACH ROW EXECUTE FUNCTION einvoice.guard_document_delete();
+
+-- الأرشيف إلحاق فقط، ولا يُحذف منه إلا ما انتهت مدة حفظه.
+CREATE FUNCTION einvoice.guard_retained() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND OLD.retain_until <= current_date THEN RETURN OLD; END IF;
+    RAISE EXCEPTION 'retained ZATCA document % is kept until %', OLD.document_number, OLD.retain_until;
+END $$;
+CREATE TRIGGER retained_document_guard BEFORE UPDATE OR DELETE ON einvoice.retained_document
+    FOR EACH ROW EXECUTE FUNCTION einvoice.guard_retained();
+
+-- تُستدعى في بداية مهمة الحذف لمستأجر: تنسخ كل مستنداته إلى الأرشيف، ثم يُحذف الباقي.
+CREATE FUNCTION einvoice.archive_tenant(p_tenant uuid) RETURNS integer LANGUAGE sql AS $$
+    WITH ins AS (
+        INSERT INTO einvoice.retained_document
+            (tenant_id, icv, document_type, document_number, uuid, issued_on, seller_vat_no, total,
+             invoice_hash, previous_hash, xml_ref)
+        SELECT z.tenant_id, z.icv, z.document_type, COALESCE(i.number, c.number), z.uuid, z.issued_on,
+               s.vat_registration_no, COALESCE(i.total, c.total), z.invoice_hash, z.previous_hash, z.xml_ref
+        FROM einvoice.zatca_document z
+        LEFT JOIN fees.invoice i ON i.tenant_id = z.tenant_id AND i.id = z.invoice_id
+        LEFT JOIN fees.credit_note c ON c.tenant_id = z.tenant_id AND c.id = z.credit_note_id
+        LEFT JOIN fees.settings s ON s.tenant_id = z.tenant_id
+        WHERE z.tenant_id = p_tenant
+        ON CONFLICT DO NOTHING
+        RETURNING 1)
+    SELECT count(*)::int FROM ins
+$$;
 
 -- ---------------------------------------------------------------------
 -- 6) التقييم والنتائج  (assessment) — 1ب

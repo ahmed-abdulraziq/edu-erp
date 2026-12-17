@@ -347,7 +347,7 @@ A lapsed subscription degrades in steps, so a school never loses its data overni
 | Grace | Renewal date passed without payment | Full use; daily reminders to billing contacts |
 | Read-only | Grace period ends | View and export only; no new records |
 | Suspended | Read-only period ends | Account owners can sign in to export only |
-| Offboarded | Retention period ends | Data deleted, deletion certificate issued |
+| Offboarded | Retention period ends | Data deleted, deletion certificate issued, except what the law requires us to keep (e-invoice documents, 6 years) |
 
 The length of each period is a commercial decision; the stages and their order are architectural. Approved durations for Student Management: trial 30 days, grace 30, read-only 60, suspended 60, retention 180 (`pricing-ar.md`, section 7).
 
@@ -441,18 +441,20 @@ Each product starts as a modular monolith. Only GPS tracking starts as a separat
 
 Modules inside a monolith talk through in-process interfaces and their own tables. They never read each other's tables, so a later split is a deployment change, not a redesign.
 
-### 13.2 Non-functional requirements (proposed targets, to confirm)
+### 13.2 Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Availability | 99.9% monthly for the Platform Core and each product |
-| Recovery | RPO 15 minutes, RTO 4 hours, tested every quarter |
-| Backups | Daily full backup plus point-in-time recovery; restore per tenant |
+| Availability | 99.5% during the pilot, then 99.9% monthly, 24/7, for the Platform Core and each product; planned maintenance up to 2 hours a month on Thursday night, no deploys in critical windows |
+| Recovery | Zone failure: RPO 0, RTO 15 minutes. Corrupted tenant data: RPO 5 minutes, RTO 4 hours. Loss of the cloud region: RPO 15 minutes, RTO 24 hours at a second provider. Tested every quarter |
+| Backups | Daily full backup and point-in-time recovery for 35 days, monthly backups kept 12 months; restore per tenant; all backups in the Kingdom |
 | GPS tracking | Position every 10 seconds per active vehicle; parent map lag under 30 seconds |
 | Driver app | Works offline for a full trip and syncs when back online |
-| Peak load | Survives admission season and the first school week without degraded response |
-| Security | Encryption in transit and at rest, MFA for staff, yearly penetration test |
-| Observability | Tracing, metrics and logs per tenant; alerts on dead-letter queues and failed postings |
+| Peak load | Latency targets hold at 3× the target size (100 schools, 80,000 students) on attendance mornings, due dates, invoice runs and the first week |
+| Security | Encryption in transit, at rest and for medical fields; MFA for staff; no standing production access; penetration test before launch, then yearly |
+| Observability | Tracing, metrics and logs per tenant, kept in the Kingdom and free of personal data; alerts on dead-letter queues and failed postings; weekly on-call, 15-minute response in school hours and critical windows, 60 outside |
+
+The measurable detail, with peak scenarios and phase gates, is in `quality-targets-ar.md`.
 
 ### 13.3 Compliance and localization
 
@@ -565,6 +567,10 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 | Group analytics | Included in the group contract | No |
 | Lifecycle durations | Grace 30, read-only 60, suspended 60, retention 180 days | No |
 | Parent payments | Straight to the school's merchant account at the gateway, no commission for us in phase 1 | Yes |
+| Quality targets | 99.9% 24/7 from launch, weekly on-call, target size 100 schools tested at 3× (`quality-targets-ar.md`) | No |
+| Cloud region loss | RTO 24 hours from backups at a second in-Kingdom provider | No |
+| E-invoice archive | Kept 6 years after a school's data is deleted | Yes |
+| Cloud provider | Three availability zones in the Kingdom plus a second provider for backups; chosen in January 2027 | Yes |
 
 ### 17.2 v1 open questions and proposed answers
 
@@ -581,8 +587,7 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 
 ### 17.3 Open questions
 
-1. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones? (Detailed proposal in `quality-targets-ar.md`, pending approval)
-2. What are the Transport and ERP prices? (Set in their phases; the metrics are approved in section 2.5)
+1. What are the Transport and ERP prices? (Set in their phases; the metrics are approved in section 2.5)
 
 ### 17.4 Vision
 

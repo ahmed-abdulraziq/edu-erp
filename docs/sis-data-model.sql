@@ -1,5 +1,5 @@
 -- =====================================================================
--- نموذج بيانات إدارة الطلاب (Student Management) — الإصدار 0.2
+-- نموذج بيانات إدارة الطلاب (Student Management) — الإصدار 0.3
 -- Student Management data model — PostgreSQL 16, its own database
 --
 -- مرجع: docs/phase1-ar.md (القواعد المعتمدة للرسوم في القسم 4.3)
@@ -375,7 +375,8 @@ CREATE TABLE fees.settings (
     tenant_id            uuid PRIMARY KEY,
     currency             char(3) NOT NULL,
     vat_registration_no  text,                -- الرقم الضريبي للمدرسة إن كانت مسجلة
-    discount_cap_percent numeric(5,2) NOT NULL DEFAULT 100 CHECK (discount_cap_percent BETWEEN 0 AND 100),
+    discount_cap_percent numeric(5,2) NOT NULL DEFAULT 30 CHECK (discount_cap_percent BETWEEN 0 AND 100),  -- حد مجموع الخصومات المتراكمة
+    invoice_lead_days    smallint NOT NULL DEFAULT 14 CHECK (invoice_lead_days BETWEEN 0 AND 60),     -- الإصدار قبل الاستحقاق
     default_withdrawal_policy text NOT NULL DEFAULT 'cancel_unissued'
                          CHECK (default_withdrawal_policy IN ('cancel_unissued', 'prorate_credit')),
     reminder_offsets_days integer[] NOT NULL DEFAULT '{-3,0,7}',  -- قبل الاستحقاق ويومه وبعده

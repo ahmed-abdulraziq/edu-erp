@@ -1,0 +1,160 @@
+using EduErp.Platform;
+using EduErp.Platform.Data;
+using Npgsql;
+
+namespace EduErp.Database.Tests;
+
+/// <summary>
+/// العزل بين المستأجرين على القاعدة نفسها، بدور التطبيق وعبر <see cref="TenantDataSource"/>،
+/// وهو المسار الذي يستخدمه كود الوحدات. البيانات من السيناريوهات (مدرستان وأكثر في كل قاعدة).
+/// </summary>
+public sealed class TenantIsolationTests
+{
+    /// <summary>جداول فيها tenant_id بلا أمان صفوف عمدًا، ولا يصل إليها دور التطبيق أصلًا (V0011 في النواة).</summary>
+    private static readonly Dictionary<string, string[]> OpsOnly = new()
+    {
+        ["core"] = ["commerce.saas_invoice_line", "commerce.subscription_coverage", "commerce.usage_snapshot"],
+        ["sis"] = [],
+    };
+
+    private const string TenantTables = """
+        SELECT n.nspname || '.' || c.relname AS name, c.relrowsecurity
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+        WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+        ORDER BY 1
+        """;
+
+    [Theory]
+    [InlineData("core")]
+    [InlineData("sis")]
+    public async Task Every_tenant_table_has_row_security_or_is_closed_to_the_app(string product)
+    {
+        await using var db = await TestDatabase.CreateAsync(product);
+        var tables = await db.QueryAsync(TenantTables, r => (Name: r.GetString(0), Rls: r.GetBoolean(1)));
+
+        Assert.NotEmpty(tables);
+        Assert.Equal(OpsOnly[product].Order(), tables.Where(t => !t.Rls).Select(t => t.Name).Order());
+        foreach (var name in OpsOnly[product])
+        {
+            Assert.Equal(0, await db.ScalarAsync($"SELECT count(*) FROM (SELECT 1 WHERE has_table_privilege('edu_app', '{name}', 'SELECT')) x"));
+        }
+    }
+
+    [Fact]
+    public async Task The_app_role_cannot_bypass_row_security()
+    {
+        await using var db = await TestDatabase.CreateAsync("core");
+
+        Assert.Equal(0, await db.ScalarAsync("SELECT count(*) FROM pg_roles WHERE rolname = 'edu_app' AND (rolsuper OR rolbypassrls)"));
+        Assert.Equal(0, await db.ScalarAsync("""
+            SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE pg_get_userbyid(c.relowner) IN ('edu_app', 'edu_test_app') AND n.nspname NOT LIKE 'pg_%'
+            """));
+    }
+
+    [Theory]
+    [InlineData("core")]
+    [InlineData("sis")]
+    public async Task Each_tenant_sees_exactly_its_own_rows_in_every_table(string product)
+    {
+        await using var db = await TestDatabase.CreateAsync(product);
+        var (exitCode, _, output) = await ScenarioRunner.RunAsync(db, product);
+        Assert.True(exitCode == 0, output);
+
+        // كل جداول المستأجر عدا المغلقة على دور التطبيق، سواء كانت حمايتها مفعّلة أم لا
+        var tables = (await db.QueryAsync(TenantTables, r => r.GetString(0)))
+            .Except(OpsOnly[product])
+            .ToList();
+        var tenants = await db.QueryAsync(
+            string.Join(" UNION ", tables.Select(t => $"SELECT tenant_id FROM {t} WHERE tenant_id IS NOT NULL")),
+            r => r.GetGuid(0));
+        Assert.True(tenants.Count >= 2, "Scenarios must seed at least two tenants.");
+
+        await using var source = TenantDataSource.Create(db.AppConnection);
+        var checkedRows = 0L;
+        foreach (var tenant in tenants)
+        {
+            await using var tx = await source.BeginAsync(new TenantId(tenant));
+            foreach (var table in tables)
+            {
+                var own = await db.ScalarAsync($"SELECT count(*) FROM {table} WHERE tenant_id = '{tenant}'");
+                await using var cmd = tx.CreateCommand($"SELECT count(*) FILTER (WHERE tenant_id IS NOT NULL), count(*) FILTER (WHERE tenant_id <> '{tenant}') FROM {table}");
+                // الصفوف بلا مستأجر (أدوار النظام وقوالبه) مشتركة عمدًا، فلا تُعد هنا
+                await using var reader = await cmd.ExecuteReaderAsync();
+                await reader.ReadAsync();
+                var (visible, foreign) = (reader.GetInt64(0), reader.GetInt64(1));
+
+                Assert.True(foreign == 0, $"{table}: tenant {tenant} sees {foreign} rows of other tenants");
+                Assert.True(own == visible, $"{table}: tenant {tenant} owns {own} rows but sees {visible}");
+                checkedRows += visible;
+            }
+        }
+
+        Assert.True(checkedRows > 0, "No rows were visible at all; the test would prove nothing.");
+    }
+
+    [Theory]
+    [InlineData("core")]
+    [InlineData("sis")]
+    public async Task Without_a_tenant_nothing_is_visible(string product)
+    {
+        await using var db = await TestDatabase.CreateAsync(product);
+        var (exitCode, _, output) = await ScenarioRunner.RunAsync(db, product);
+        Assert.True(exitCode == 0, output);
+        var tables = (await db.QueryAsync(TenantTables, r => r.GetString(0)))
+            .Except(OpsOnly[product]);
+
+        await using var conn = new NpgsqlConnection(db.AppConnection);
+        await conn.OpenAsync();
+        foreach (var table in tables)
+        {
+            await using var cmd = new NpgsqlCommand($"SELECT count(*) FROM {table} WHERE tenant_id IS NOT NULL", conn);
+            Assert.True((long)(await cmd.ExecuteScalarAsync())! == 0, $"{table} shows rows with no tenant set");
+        }
+    }
+
+    [Fact]
+    public async Task The_tenant_does_not_leak_to_the_next_use_of_a_pooled_connection()
+    {
+        await using var db = await TestDatabase.CreateAsync("core");
+        var (exitCode, _, output) = await ScenarioRunner.RunAsync(db, "core");
+        Assert.True(exitCode == 0, output);
+        var schoolA = new TenantId(Guid.Parse("00000000-0000-0000-0000-0000000001b1"));
+
+        await using var source = TenantDataSource.Create(db.AppConnection);
+        await using (var tx = await source.BeginAsync(schoolA))
+        {
+            await using var cmd = tx.CreateCommand("SELECT count(*) FROM identity.profile");
+            Assert.True((long)(await cmd.ExecuteScalarAsync())! > 0);
+            await tx.CommitAsync();
+        }
+
+        // الحجم الأقصى للمجمّع 1: هذا الاتصال نفسه الذي استُخدم للمدرسة أ
+        await using var conn = new NpgsqlConnection(db.AppConnection);
+        await conn.OpenAsync();
+        await using var check = new NpgsqlCommand("SELECT coalesce(current_setting('app.tenant_id', true), ''), (SELECT count(*) FROM identity.profile)", conn);
+        await using var reader = await check.ExecuteReaderAsync();
+        await reader.ReadAsync();
+        Assert.Equal(string.Empty, reader.GetString(0));
+        Assert.Equal(0L, reader.GetInt64(1));
+    }
+
+    [Fact]
+    public async Task A_tenant_cannot_write_a_row_for_another_tenant()
+    {
+        await using var db = await TestDatabase.CreateAsync("core");
+        var (exitCode, _, output) = await ScenarioRunner.RunAsync(db, "core");
+        Assert.True(exitCode == 0, output);
+        var schoolA = new TenantId(Guid.Parse("00000000-0000-0000-0000-0000000001b1"));
+        const string schoolB = "00000000-0000-0000-0000-0000000001b2";
+
+        await using var source = TenantDataSource.Create(db.AppConnection);
+        await using var tx = await source.BeginAsync(schoolA);
+        await using var cmd = tx.CreateCommand($"INSERT INTO org.tenant_policy (tenant_id) VALUES ('{schoolB}') ON CONFLICT DO NOTHING");
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+    }
+}

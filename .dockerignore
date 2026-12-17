@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+deck/
+deck-components/
+docs/

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- وحدة Academic: تعتمد على المنصة وعقود Sis فقط، لا على وحدة أخرى (اختبار معماري) -->
+  <ItemGroup>
+    <ProjectReference Include="../../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+    <ProjectReference Include="../../EduErp.Sis.Contracts/EduErp.Sis.Contracts.csproj" />
+  </ItemGroup>
+</Project>

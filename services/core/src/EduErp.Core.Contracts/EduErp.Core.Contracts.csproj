@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- الواجهات المعلنة بين وحدات Core: لا يعتمد إلا على المنصة -->
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+  </ItemGroup>
+</Project>

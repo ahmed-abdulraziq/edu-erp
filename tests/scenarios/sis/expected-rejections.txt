@@ -1,0 +1,44 @@
+second open academic year
+overlapping terms
+second homeroom teacher
+iqama not starting with 2
+Saudi national id with 9 digits
+duplicate id number in school
+installments not summing to 100
+second enrollment same year
+withdrawal without fee policy
+placement in section of another grade
+placement in section of another year
+overlapping placements
+second primary contact
+duplicate active guardian link
+second daily session for section
+minutes_late on absent
+sibling discount without rank
+percent discount above 100
+update issued invoice
+delete issued invoice
+add line to issued invoice
+second invoice same guardian & installment
+invoice header totals differ from lines
+wrong line tax amount (draft)
+draft with a number
+second open cash session
+cash payment without session
+succeeded payment without receipt
+duplicate gateway notification
+payment over-allocated
+modify succeeded payment
+delete allocation (append-only)
+invoice over-allocated
+credit notes exceed invoice
+credit note on paid invoice beyond outstanding
+broken hash chain
+gap in ICV counter
+second document for same invoice
+delete ZATCA document outside purge
+purge ZATCA document before archiving
+purge of another tenant does not unlock this one
+delete retained document before its date
+modify retained document
+family birth_month not first of month

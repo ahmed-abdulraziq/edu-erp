@@ -1,0 +1,100 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+
+namespace EduErp.Architecture.Tests;
+
+public sealed partial class ModuleBoundaryTests
+{
+    private static readonly string[] Services = ["Core", "Sis"];
+
+    private static IEnumerable<(string Service, string Project, string Path)> ModuleProjects() =>
+        Services.SelectMany(s =>
+            Directory.GetFiles(Path.Combine(RepoPaths.Root, "services", s.ToLowerInvariant(), "src", "Modules"), "*.csproj", SearchOption.AllDirectories)
+                .Select(p => (s, Path.GetFileNameWithoutExtension(p), p)));
+
+    [Fact]
+    public void Every_service_has_modules()
+    {
+        Assert.Equal(6, ModuleProjects().Count(m => m.Service == "Core"));
+        Assert.Equal(6, ModuleProjects().Count(m => m.Service == "Sis"));
+    }
+
+    [Fact]
+    public void A_module_references_only_the_platform_and_its_service_contracts()
+    {
+        var violations = ModuleProjects()
+            .SelectMany(m => ProjectReferenceRules.ModuleViolations(m.Project, m.Service, File.ReadAllText(m.Path)))
+            .ToList();
+
+        Assert.True(violations.Count == 0, "Module boundary violations:\n" + string.Join("\n", violations));
+    }
+
+    [Fact]
+    public void Contracts_reference_only_the_platform()
+    {
+        var violations = Services
+            .Select(s => (Project: $"EduErp.{s}.Contracts", Path: Path.Combine(RepoPaths.Root, "services", s.ToLowerInvariant(), "src", $"EduErp.{s}.Contracts", $"EduErp.{s}.Contracts.csproj")))
+            .SelectMany(c => ProjectReferenceRules.ContractsViolations(c.Project, File.ReadAllText(c.Path)))
+            .ToList();
+
+        Assert.True(violations.Count == 0, "Contracts violations:\n" + string.Join("\n", violations));
+    }
+
+    [Fact]
+    public void The_rule_catches_a_module_that_references_another_module()
+    {
+        const string offending = """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <ProjectReference Include="../../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+                <ProjectReference Include="../EduErp.Sis.Students/EduErp.Sis.Students.csproj" />
+              </ItemGroup>
+            </Project>
+            """;
+
+        var violations = ProjectReferenceRules.ModuleViolations("EduErp.Sis.Fees", "Sis", offending).ToList();
+
+        Assert.Equal(["EduErp.Sis.Fees -> EduErp.Sis.Students"], violations);
+    }
+
+    [Fact]
+    public void A_module_exposes_only_its_registration_class()
+    {
+        var offenders = ModuleAssemblies()
+            .SelectMany(a => a.GetExportedTypes()
+                .Where(t => t.Name != a.GetName().Name!.Split('.').Last() + "Module")
+                .Select(t => t.FullName))
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "Public types outside the module entry point (make them internal or move them to Contracts):\n" + string.Join("\n", offenders));
+    }
+
+    [Fact]
+    public void Each_schema_has_exactly_one_owning_module_and_all_schemas_are_owned()
+    {
+        foreach (var service in Services)
+        {
+            var owned = ModuleAssemblies()
+                .Where(a => a.GetName().Name!.StartsWith($"EduErp.{service}.", StringComparison.Ordinal))
+                .Select(a => (string)a.GetExportedTypes().Single().GetField("Schema")!.GetRawConstantValue()!)
+                .ToList();
+
+            Assert.Equal(owned.Count, owned.Distinct().Count());
+
+            var created = Directory.GetFiles(Path.Combine(RepoPaths.Root, "services", service.ToLowerInvariant(), "db", "migrations"), "*.sql")
+                .SelectMany(f => CreateSchema().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+                .Except(["platform"])          // مشتركة: Outbox وInbox والترقيم
+                .Except(["assessment", "family"]) // وحدات 1ب، بلا كود بعد
+                .Order()
+                .ToList();
+
+            Assert.Equal(created, owned.Order().ToList());
+        }
+    }
+
+    private static IEnumerable<Assembly> ModuleAssemblies() =>
+        ModuleProjects().Select(m => Assembly.Load(m.Project));
+
+    [GeneratedRegex(@"CREATE SCHEMA (\w+)")]
+    private static partial Regex CreateSchema();
+}

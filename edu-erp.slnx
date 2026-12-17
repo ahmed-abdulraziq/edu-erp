@@ -1,0 +1,37 @@
+<Solution>
+  <Folder Name="/services/" />
+  <Folder Name="/services/core/" />
+  <Folder Name="/services/core/src/">
+    <Project Path="services/core/src/EduErp.Core.Api/EduErp.Core.Api.csproj" />
+    <Project Path="services/core/src/EduErp.Core.Contracts/EduErp.Core.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/services/core/src/Modules/">
+    <Project Path="services/core/src/Modules/EduErp.Core.Audit/EduErp.Core.Audit.csproj" />
+    <Project Path="services/core/src/Modules/EduErp.Core.Commerce/EduErp.Core.Commerce.csproj" />
+    <Project Path="services/core/src/Modules/EduErp.Core.Identity/EduErp.Core.Identity.csproj" />
+    <Project Path="services/core/src/Modules/EduErp.Core.Notifications/EduErp.Core.Notifications.csproj" />
+    <Project Path="services/core/src/Modules/EduErp.Core.Sharing/EduErp.Core.Sharing.csproj" />
+    <Project Path="services/core/src/Modules/EduErp.Core.Tenancy/EduErp.Core.Tenancy.csproj" />
+  </Folder>
+  <Folder Name="/services/sis/" />
+  <Folder Name="/services/sis/src/">
+    <Project Path="services/sis/src/EduErp.Sis.Api/EduErp.Sis.Api.csproj" />
+    <Project Path="services/sis/src/EduErp.Sis.Contracts/EduErp.Sis.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/services/sis/src/Modules/">
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Academic/EduErp.Sis.Academic.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Attendance/EduErp.Sis.Attendance.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.EInvoice/EduErp.Sis.EInvoice.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Fees/EduErp.Sis.Fees.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Reference/EduErp.Sis.Reference.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Students/EduErp.Sis.Students.csproj" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Platform/">
+    <Project Path="src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EduErp.Architecture.Tests/EduErp.Architecture.Tests.csproj" />
+    <Project Path="tests/EduErp.Database.Tests/EduErp.Database.Tests.csproj" />
+  </Folder>
+</Solution>

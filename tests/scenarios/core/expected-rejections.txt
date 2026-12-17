@@ -1,0 +1,32 @@
+school in two groups at once
+detailed visibility without school approval
+same verified email on two persons (case-insensitive)
+login with unverified email
+username without tenant scope
+duplicate guardian profile in same tenant
+role scope unit from another tenant
+profile/tenant mismatch in assignment
+subscription for core product
+two group subscriptions covering same school/product
+second overlapping active relationship same pair
+school_owned with external provider
+update audit event
+delete audit event
+overlapping price tiers
+discount with both percent and amount
+draft invoice with a number
+issued invoice without number
+same school billed twice for same period
+two default payment methods
+duplicate gateway callback
+min grade out of range
+second copy of same template in same school
+system template without tenant
+assigning a template role
+gap between price tiers
+last tier not open-ended
+first tier not starting at zero
+tier without plan price in that currency
+negative minimum charge
+pricing in a currency with no price
+zero committed quantity

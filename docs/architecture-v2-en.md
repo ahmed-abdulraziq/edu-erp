@@ -536,7 +536,7 @@ Transportation follows, because it opens a second customer type: transport compa
 
 ## 17. Decisions, open questions and vision
 
-v2 proposes answers to all eight v1 open questions; six new questions remain before the architecture is final.
+v2 proposes answers to all eight v1 open questions; four new questions remain before the architecture is final.
 
 ### 17.1 Decision register
 
@@ -559,6 +559,8 @@ v2 proposes answers to all eight v1 open questions; six new questions remain bef
 | Group membership | A school belongs to at most one group at a time | Yes |
 | Group visibility | Aggregates only by default; student-level data needs the school's consent | Yes |
 | SaaS billing | Built inside the Core; payment gateways for collection only | Yes |
+| First market | Saudi Arabia: in-Kingdom hosting, e-invoicing through ZATCA (Fatoora) | Yes |
+| Student fees in plans | Included in every Student Management plan | Yes |
 
 ### 17.2 v1 open questions and proposed answers
 
@@ -575,12 +577,10 @@ v2 proposes answers to all eight v1 open questions; six new questions remain bef
 
 ### 17.3 Open questions
 
-1. Which market launches first? It sets the compliance, e-invoicing and payroll scope in section 13.3.
-2. What are the prices and tier boundaries for each pricing metric in section 2.5?
-3. How long are the grace, read-only, suspended and retention periods in section 10?
-4. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
-5. Is Student Fees included in every Student Management plan, or sold as an add-on?
-6. Is group analytics an add-on or part of a group bundle?
+1. What are the prices and tier boundaries for each pricing metric in section 2.5?
+2. How long are the grace, read-only, suspended and retention periods in section 10?
+3. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
+4. Is group analytics an add-on or part of a group bundle?
 
 ### 17.4 Vision
 

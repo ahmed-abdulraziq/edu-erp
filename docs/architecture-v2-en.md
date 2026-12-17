@@ -387,7 +387,7 @@ Events announce business changes, for example:
 - `ServiceRelationshipActivated`, `ServiceRelationshipEnded`
 - `TransportAssignmentUpdated`, `TripCompleted`
 
-A message broker such as RabbitMQ distributes them. An event catalog lists each event's owner, schema, version and consumers.
+The RabbitMQ message broker distributes them. An event catalog lists each event's owner, schema, version and consumers.
 
 ### 11.4 No central integration bus
 
@@ -571,6 +571,12 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 | Cloud region loss | RTO 24 hours from backups at a second in-Kingdom provider | No |
 | E-invoice archive | Kept 6 years after a school's data is deleted | Yes |
 | Cloud provider | Three availability zones in the Kingdom plus a second provider for backups; chosen in January 2027 | Yes |
+| Backend language | .NET 10 and ASP.NET Core for the Core and Student Management services; outbox and inbox written in-house on the model's tables | No |
+| Front ends | Mobile app in Flutter (parent, then driver); staff portal in React and TypeScript | No |
+| Identity server | Built inside the Core on OpenIddict, not Keycloak; penetration test before launch | No |
+| Operations | Managed Kubernetes, RabbitMQ, Argo CD, OpenTofu, Flyway, and OpenTelemetry with Grafana hosted in the Kingdom | No |
+| Payment gateway | Moyasar as primary through its Platform API, Tap as fallback; SADAD deferred to 1b | No |
+| Foundation build | Four developers, four sprints from 3 January to 25 February 2027; SMS provider chosen in sprint 1 (foundation-plan-ar.md) | No |
 
 ### 17.2 v1 open questions and proposed answers
 

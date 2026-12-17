@@ -17,6 +17,8 @@
 | `docs/core-data-model-ar.md` | نموذج بيانات نواة المنصة (شرح) |
 | `docs/core-data-model.sql` | المخطط القابل للتنفيذ على PostgreSQL 16 |
 | `docs/phase1-ar.md` | تفصيل المرحلة الأولى: النواة وإدارة الطلاب مع الرسوم |
+| `docs/sis-data-model-ar.md` | نموذج بيانات إدارة الطلاب مع الرسوم وفاتورة (شرح) |
+| `docs/sis-data-model.sql` | مخطط إدارة الطلاب القابل للتنفيذ على PostgreSQL 16 |
 | `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |
 | `docs/contracts/asyncapi.yaml` | عقود الأحداث (AsyncAPI 3.0) |
 | `docs/contracts/core-api.openapi.yaml` | واجهات النواة الداخلية (OpenAPI 3.1) |

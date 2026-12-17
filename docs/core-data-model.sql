@@ -1,5 +1,5 @@
 -- =====================================================================
--- نموذج بيانات نواة المنصة (Platform Core) — الإصدار 0.1
+-- نموذج بيانات نواة المنصة (Platform Core) — الإصدار 0.4
 -- Platform Core data model — PostgreSQL 16
 --
 -- مرجع: docs/architecture-v2-ar.md (الأقسام 2، 3، 5، 6، 7، 10، 11، 14)
@@ -350,7 +350,7 @@ CREATE TYPE commerce.feature_kind   AS ENUM ('flag', 'limit');
 CREATE TYPE commerce.usage_metric   AS ENUM
     ('enrolled_students', 'active_employees', 'active_vehicles',
      'transported_students', 'schools', 'legal_entities', 'users', 'storage_gb',
-     'gps_retention_days');
+     'gps_retention_days', 'sms_messages');   -- sms_messages تعدّها النواة من notify.message
 CREATE TYPE commerce.overage_policy AS ENUM ('warn_only', 'bill', 'block');
 
 CREATE TABLE commerce.feature (
@@ -373,6 +373,11 @@ CREATE TABLE commerce.plan (
     -- مدد المراحل بالأيام (السؤال المفتوح 3)؛ تُنسخ إلى الاشتراك عند إنشائه
     lifecycle_policy jsonb NOT NULL DEFAULT
         '{"trial_days":30,"grace_days":14,"read_only_days":30,"suspended_days":60,"retention_days":90}',
+    -- متى وكيف يُعدّ المقياس للفوترة (نموذج التسعير، القسم 4):
+    -- يُفوتر الالتزام مقدمًا، ثم يُعدّ بعد count_after_days من بداية الفترة وتُفوتر الزيادة كاملة؛
+    -- الإضافات بعد يوم العد لا تُفوتر، والنقص عن الالتزام لا يُرد.
+    count_policy     jsonb NOT NULL DEFAULT
+        '{"basis":"committed","count_after_days":45,"after_count_additions":"free","under_commitment":"no_refund"}',
     status           text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'retired')),
     UNIQUE (product, code, plan_version)
 );
@@ -426,6 +431,7 @@ CREATE TABLE commerce.subscription (
     current_period_start date NOT NULL,
     current_period_end   date NOT NULL,
     renews_on            date,
+    committed_quantity   numeric CHECK (committed_quantity > 0),  -- الكمية المتعاقد عليها وتُفوتر مقدمًا
     cancel_at_period_end boolean NOT NULL DEFAULT false,
     version              integer NOT NULL DEFAULT 1,
     created_at           timestamptz NOT NULL DEFAULT now(),
@@ -495,15 +501,27 @@ CREATE TABLE commerce.usage_snapshot (
 -- فوترة SaaS: ما يدفعه العميل لنا. تُبنى داخل النواة (قرار معتمد)، وبوابات الدفع
 -- للتحصيل فقط. لا علاقة لها بدفاتر العميل في ERP (القسم 9.5).
 
--- أسعار الخطة بشرائح لكل عملة. السعر جزء من إصدار الخطة: تغييره = إصدار جديد.
-CREATE TABLE commerce.plan_price_tier (
+-- سعر الخطة لكل عملة: طريقة الشرائح والحد الأدنى السنوي. السعر جزء من إصدار الخطة: تغييره = إصدار جديد.
+--   graduated: كل شريحة تُحسب بسعرها (أول 500 بسعر، وما بعدها بسعر أقل)
+--   volume:    الكمية كلها بسعر الشريحة التي تقع فيها
+CREATE TABLE commerce.plan_price (
     plan_id          uuid NOT NULL REFERENCES commerce.plan(id),
+    currency         char(3) NOT NULL,
+    tier_mode        text NOT NULL DEFAULT 'graduated' CHECK (tier_mode IN ('graduated', 'volume')),
+    minimum_charge   numeric(14,2) NOT NULL DEFAULT 0 CHECK (minimum_charge >= 0),  -- لكل فترة فوترة
+    PRIMARY KEY (plan_id, currency)
+);
+
+-- شرائح السعر. تبدأ من الصفر، متصلة بلا فجوات، وآخرها مفتوح (يُتحقق عند الالتزام).
+CREATE TABLE commerce.plan_price_tier (
+    plan_id          uuid NOT NULL,
     currency         char(3) NOT NULL,
     from_quantity    numeric NOT NULL CHECK (from_quantity >= 0),
     to_quantity      numeric,                 -- NULL = بلا حد أعلى
     unit_price       numeric(14,4) NOT NULL CHECK (unit_price >= 0),
     flat_fee         numeric(14,2) NOT NULL DEFAULT 0,
     PRIMARY KEY (plan_id, currency, from_quantity),
+    FOREIGN KEY (plan_id, currency) REFERENCES commerce.plan_price(plan_id, currency),
     CHECK (to_quantity IS NULL OR to_quantity > from_quantity),
     EXCLUDE USING gist (
         plan_id  WITH =,
@@ -511,6 +529,47 @@ CREATE TABLE commerce.plan_price_tier (
         numrange(from_quantity, to_quantity, '[)') WITH &&
     )
 );
+
+CREATE FUNCTION commerce.check_price_tiers() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE r record; expected numeric := 0; n int := 0; last_open boolean := false;
+        v_plan uuid := COALESCE(NEW.plan_id, OLD.plan_id); v_cur char(3) := COALESCE(NEW.currency, OLD.currency);
+BEGIN
+    FOR r IN SELECT from_quantity, to_quantity FROM commerce.plan_price_tier
+             WHERE plan_id = v_plan AND currency = v_cur ORDER BY from_quantity LOOP
+        n := n + 1;
+        IF r.from_quantity <> expected THEN
+            RAISE EXCEPTION 'price tiers of plan % (%) have a gap at %', v_plan, v_cur, expected;
+        END IF;
+        expected := r.to_quantity; last_open := r.to_quantity IS NULL;
+    END LOOP;
+    IF n > 0 AND NOT last_open THEN
+        RAISE EXCEPTION 'last price tier of plan % (%) must be open-ended', v_plan, v_cur;
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER price_tiers_contiguous AFTER INSERT OR UPDATE OR DELETE ON commerce.plan_price_tier
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION commerce.check_price_tiers();
+
+-- سعر كمية لفترة فوترة كاملة، قبل الخصومات والضريبة.
+CREATE FUNCTION commerce.price_for(p_plan uuid, p_currency char(3), p_qty numeric)
+RETURNS numeric(14,2) LANGUAGE plpgsql STABLE AS $$
+DECLARE pp commerce.plan_price; total numeric := 0; r record;
+BEGIN
+    SELECT * INTO pp FROM commerce.plan_price WHERE plan_id = p_plan AND currency = p_currency;
+    IF NOT FOUND THEN RAISE EXCEPTION 'plan % has no price in %', p_plan, p_currency; END IF;
+    FOR r IN SELECT * FROM commerce.plan_price_tier
+             WHERE plan_id = p_plan AND currency = p_currency ORDER BY from_quantity LOOP
+        IF pp.tier_mode = 'graduated' THEN
+            IF p_qty > r.from_quantity THEN
+                total := total + r.flat_fee
+                       + (LEAST(p_qty, COALESCE(r.to_quantity, p_qty)) - r.from_quantity) * r.unit_price;
+            END IF;
+        ELSIF p_qty >= r.from_quantity AND (r.to_quantity IS NULL OR p_qty < r.to_quantity) THEN
+            total := r.flat_fee + p_qty * r.unit_price;
+        END IF;
+    END LOOP;
+    RETURN round(GREATEST(total, pp.minimum_charge), 2);
+END $$;
 
 -- خصم متفاوض عليه لاشتراك بعينه، بفترة.
 CREATE TABLE commerce.subscription_discount (

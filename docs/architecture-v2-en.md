@@ -77,7 +77,7 @@ Each product has its own plan, status, renewal date and limits. Cancelling one p
 | Administrative ERP | Active employees | Legal entities, users |
 | Transportation Management | Active vehicles | Transported students, tracking history retention |
 
-Prices and tier boundaries are a commercial decision and are not set here. Usage limits in section 10 enforce these metrics.
+Prices and tier boundaries are a commercial decision and are not set here. Usage limits in section 10 enforce these metrics. The detailed proposal for Student Management is in `pricing-ar.md`.
 
 ## 3. Organizational structure and tenant boundary
 
@@ -577,7 +577,7 @@ v2 proposes answers to all eight v1 open questions; four new questions remain be
 
 ### 17.3 Open questions
 
-1. What are the prices and tier boundaries for each pricing metric in section 2.5?
+1. What are the prices and tier boundaries for each pricing metric in section 2.5? (Student Management proposal in `pricing-ar.md`, pending approval)
 2. How long are the grace, read-only, suspended and retention periods in section 10?
 3. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
 4. Is group analytics an add-on or part of a group bundle?

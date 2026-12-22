@@ -1,0 +1,26 @@
+# يُولَّد عند الإقلاع إلى conf.d/ (قوالب صورة nginx الرسمية، envsubst للمتغيرات المعرّفة فقط).
+# المحلّل من /etc/resolv.conf للحاوية (NGINX_ENTRYPOINT_LOCAL_RESOLVERS): محلّل Docker محليًا، وDNS العنقود في Kubernetes.
+# resolve: يُعاد حل الاسم دوريًا، فلا يتوقف nginx إن بدأ قبل الخدمات، ويتبع عنوانها إن تغيّر.
+# keepalive: اتصالات مُعادة إلى الخدمات. بدونه يفتح كل طلب اتصالًا جديدًا، فتنفد المنافذ المحلية تحت الحمل
+# (ظهر في اختبار الحمل: 502 «Cannot assign requested address» عند نحو 700 طلب في الثانية).
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+upstream core_api {
+    zone core_api 64k;
+    server ${CORE_API_ADDRESS} resolve;
+    keepalive 64;
+    keepalive_timeout 60s;
+}
+
+upstream sis_api {
+    zone sis_api 64k;
+    server ${SIS_API_ADDRESS} resolve;
+    keepalive 64;
+    keepalive_timeout 60s;
+}
+
+upstream otel_collector {
+    zone otel_collector 64k;
+    server ${OTEL_COLLECTOR_ADDRESS} resolve;
+    keepalive 8;
+}

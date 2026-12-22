@@ -17,6 +17,30 @@ internal sealed class AuthSettings
 
     /// <summary>رابط صفحة قبول الدعوة واستعادة كلمة المرور في بوابة الموظفين (المرحلة 4).</summary>
     public Uri PortalBaseUrl { get; set; } = new("http://localhost:5173/");
+
+    /// <summary>
+    /// مفاتيح توقيع الرموز (RSA، 2048 بت فأكثر) من ملفات PEM مركّبة من خزنة الأسرار. يوقّع منها (قاعدة OpenIddict)
+    /// الصالح الأبعد انتهاءً، فالشهادة الجديدة توقّع ما إن تبدأ صلاحيتها. الباقي يُنشر في JWKS فقط،
+    /// فتبقى الرموز الموقعة بالمفتاح السابق صالحة أثناء التدوير (runbook: docs/runbooks/key-rotation-ar.md).
+    /// </summary>
+    public IList<KeyFile> SigningKeys { get; } = [];
+
+    /// <summary>مفاتيح تشفير الرموز التي يقرؤها الخادم وحده (رموز التحديث)، RSA. يشفّر الأبعد انتهاءً، والباقي يفك ما سبق.</summary>
+    public IList<KeyFile> EncryptionKeys { get; } = [];
+
+    /// <summary>
+    /// مفاتيح مؤقتة تتجدد مع كل تشغيل، للتطوير المحلي والاختبارات فقط. خارجها تُرفض: مع أكثر من نسخة
+    /// يوقّع كل منها بمفتاح لا تعرفه الأخرى، ومع كل إعادة تشغيل يخرج الجميع.
+    /// </summary>
+    public bool EphemeralKeys { get; set; }
+}
+
+/// <summary>شهادة ومفتاحها بصيغة PEM، كما يركّبها سر TLS في Kubernetes (tls.crt وtls.key).</summary>
+internal sealed class KeyFile
+{
+    public string Certificate { get; set; } = "";
+
+    public string Key { get; set; } = "";
 }
 
 internal sealed class BootstrapOperator

@@ -20,6 +20,12 @@ WORKDIR /src/apps/mobile
 RUN flutter pub get && flutter build web --release --no-web-resources-cdn
 
 FROM nginx:1.29-alpine
+# عناوين الخدمات داخل الشبكة؛ تُغيَّر بمتغيرات البيئة عند النشر (infra/k8s)
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    CORE_API_ADDRESS=core-api:8080 \
+    SIS_API_ADDRESS=sis-api:8080 \
+    OTEL_COLLECTOR_ADDRESS=otel-collector:4318
+COPY infra/nginx/api-upstreams.conf.template /etc/nginx/templates/
 COPY infra/nginx/api-proxy.conf infra/nginx/guardian-headers.conf /etc/nginx/edu/
 COPY infra/nginx/guardian.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/apps/mobile/build/web /usr/share/nginx/html

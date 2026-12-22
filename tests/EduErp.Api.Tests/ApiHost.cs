@@ -83,6 +83,7 @@ public sealed class ApiHost : IAsyncLifetime
             });
             b.UseSetting("Auth:Issuer", Issuer);
             b.UseSetting("Auth:RequireHttps", "false");
+            b.UseSetting("Auth:EphemeralKeys", "true");
             b.UseSetting("Auth:SisServiceSecret", SisServiceSecret);
             b.UseSetting("Auth:BootstrapOperator:Email", OperatorEmail);
             b.UseSetting("Auth:BootstrapOperator:Password", OperatorPassword);

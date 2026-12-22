@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using EduErp.Core.Identity.Admin;
 using EduErp.Core.Identity.Login;
 using EduErp.Core.Identity.Storage;
@@ -56,9 +57,28 @@ public static class IdentityModule
                 o.SetAccessTokenLifetime(TimeSpan.FromMinutes(10)).SetRefreshTokenLifetime(TimeSpan.FromMinutes(30));
                 o.DisableAccessTokenEncryption();
 
-                // مفاتيح مؤقتة تتجدد مع كل تشغيل: كافية محليًا وفي الاختبارات.
-                // عند النشر تأتي من خزنة المفاتيح (المرحلة 5)، وإلا خرج الجميع مع كل إعادة تشغيل.
-                o.AddEphemeralEncryptionKey().AddEphemeralSigningKey();
+                // عند النشر: مفاتيح من خزنة الأسرار، ثابتة بين النسخ وعبر إعادة التشغيل. محليًا: مؤقتة.
+                if (settings.SigningKeys.Count > 0 && settings.EncryptionKeys.Count > 0)
+                {
+                    foreach (var key in settings.SigningKeys)
+                    {
+                        o.AddSigningCertificate(LoadKey(key));
+                    }
+
+                    foreach (var key in settings.EncryptionKeys)
+                    {
+                        o.AddEncryptionCertificate(LoadKey(key));
+                    }
+                }
+                else if (settings.EphemeralKeys)
+                {
+                    o.AddEphemeralEncryptionKey().AddEphemeralSigningKey();
+                }
+                else
+                {
+                    throw new InvalidOperationException(
+                        "Auth:SigningKeys and Auth:EncryptionKeys are required (Auth:EphemeralKeys is for local development and tests only).");
+                }
 
                 var aspNetCore = o.UseAspNetCore().EnableTokenEndpointPassthrough();
                 if (!settings.RequireHttps)
@@ -94,5 +114,23 @@ public static class IdentityModule
         await using var scope = services.CreateAsyncScope();
         await Bootstrap.RegisterClientsAsync(scope.ServiceProvider, cancellationToken);
         await Bootstrap.EnsureOperatorAsync(scope.ServiceProvider, cancellationToken);
+    }
+
+    /// <summary>
+    /// شهادة RSA بمفتاحها الخاص من ملفي PEM. RSA وحده: OpenIddict يرتّب مفاتيح X.509 بتاريخ انتهائها،
+    /// ومكتبة IdentityModel لا توقّع بـ X509SecurityKey إلا بـ RSA (RS256).
+    /// </summary>
+    private static X509Certificate2 LoadKey(KeyFile file)
+    {
+        var certificate = X509Certificate2.CreateFromPemFile(file.Certificate, file.Key);
+        using var rsa = certificate.GetRSAPublicKey();
+        if (rsa is null || rsa.KeySize < 2048)
+        {
+            var subject = certificate.Subject;
+            certificate.Dispose();
+            throw new InvalidOperationException($"Token key '{subject}' ({file.Certificate}) must be RSA with at least 2048 bits.");
+        }
+
+        return certificate;
     }
 }

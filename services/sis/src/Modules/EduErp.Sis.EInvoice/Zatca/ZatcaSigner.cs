@@ -16,7 +16,7 @@ internal sealed record SignedInvoice(string Xml, string InvoiceHash, string Sign
 /// توقيع فاتورة مبسطة كما في مواصفات أمان الفوترة الإلكترونية (المرحلة الثانية):
 /// 1) التجزئة: SHA-256 لنص الفاتورة بعد حذف UBLExtensions وcac:Signature ومرجع QR، بتطبيع C14N.
 /// 2) التوقيع: ECDSA على منحنى secp256k1 بخوارزمية SHA-256 فوق بايتات التجزئة.
-/// 3) خصائص XAdES (وقت التوقيع وبصمة الشهادة)، ثم إدراج كل ذلك في UBLExtensions.
+/// 3) خصائص XAdES (وقت التوقيع وبصمة الشهادة) وبصمتها بطريقة الهيئة (<see cref="SignedPropertiesDigest"/>)، ثم إدراج كل ذلك في UBLExtensions.
 /// 4) رمز QR بصيغة TLV (الوسوم 1 إلى 9) يُضاف مرجعًا في الفاتورة.
 /// المفتاح والشهادة من وحدة التوقيع (EGS) لكل مدرسة؛ في التجربة شهادة اختبار تُولَّد محليًا.
 /// </summary>
@@ -198,22 +198,88 @@ internal sealed class ZatcaSigner(ECDsa key, X509Certificate2 certificate)
         imported.RemoveAttribute("xmlns:ext"); // معلنة على الجذر
         imported.RemoveAttribute("xmlns:cbc");
 
-        // بصمة الخصائص الموقعة كما هي في موضعها من المستند (بتطبيع C14N يحمل مساحات الأسماء الموروثة)
         var ns = Namespaces(doc);
-        var properties = doc.SelectSingleNode("//xades:SignedProperties", ns)!;
+        var properties = (XmlElement)doc.SelectSingleNode("//xades:SignedProperties", ns)!;
         doc.SelectSingleNode("//ds:Reference[@URI='#xadesSignedProperties']/ds:DigestValue", ns)!.InnerText =
-            HexDigestBase64(CanonicalizeInPlace(properties));
+            SignedPropertiesDigest(properties);
     }
 
-    /// <summary>C14N لعنصر داخل مستند: مساحات الأسماء التي يراها من أسلافه تظهر عليه، كما يراها المتحقق.</summary>
-    private static byte[] CanonicalizeInPlace(XmlNode node)
+    /// <summary>
+    /// بصمة الخصائص الموقعة كما تحسبها الهيئة. أداتها الرسمية (Fatoora SDK) لا تطبّع العنصر بـ C14N كما في XAdES،
+    /// بل تجزّئ نصه كما يكتبه dom4j: كل عنصر يعلن مساحة اسمه ما لم يعلنها أحد أسلافه داخل الجزء المكتوب،
+    /// والعنصر الفارغ مغلق بـ «/&gt;»، والمسافات كما هي في المستند. ثُبِّت هذا بعيّنة الهيئة نفسها (EInvoiceTests).
+    /// </summary>
+    public static string SignedPropertiesDigest(XmlElement signedProperties)
     {
-        var transform = new XmlDsigC14NTransform(includeComments: false);
-        transform.LoadInput(node.SelectNodes("descendant-or-self::node() | descendant-or-self::*/@* | descendant-or-self::*/namespace::*")!);
-        using var output = (Stream)transform.GetOutput(typeof(Stream));
-        using var buffer = new MemoryStream();
-        output.CopyTo(buffer);
-        return buffer.ToArray();
+        ArgumentNullException.ThrowIfNull(signedProperties);
+        var text = new StringBuilder();
+        WriteAsZatcaHashes(signedProperties, text, []);
+        return HexDigestBase64(Encoding.UTF8.GetBytes(text.ToString()));
+    }
+
+    private static void WriteAsZatcaHashes(XmlElement element, StringBuilder text, List<(string Prefix, string Uri)> inScope)
+    {
+        var mark = inScope.Count;
+        text.Append('<').Append(element.Name);
+        Declare(element.Prefix, element.NamespaceURI);
+        foreach (XmlAttribute attribute in element.Attributes)
+        {
+            if (attribute.Name == "xmlns" || attribute.Prefix == "xmlns")
+            {
+                Declare(attribute.Prefix == "xmlns" ? attribute.LocalName : string.Empty, attribute.Value);
+            }
+        }
+
+        foreach (XmlAttribute attribute in element.Attributes)
+        {
+            if (attribute.Name != "xmlns" && attribute.Prefix != "xmlns")
+            {
+                text.Append(' ').Append(attribute.Name).Append("=\"").Append(Escape(attribute.Value, attribute: true)).Append('"');
+            }
+        }
+
+        if (!element.HasChildNodes)
+        {
+            text.Append("/>");
+        }
+        else
+        {
+            text.Append('>');
+            foreach (XmlNode child in element.ChildNodes)
+            {
+                switch (child.NodeType)
+                {
+                    case XmlNodeType.Element:
+                        WriteAsZatcaHashes((XmlElement)child, text, inScope);
+                        break;
+                    case XmlNodeType.Text or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace:
+                        text.Append(Escape(child.Value!, attribute: false));
+                        break;
+                    default:
+                        throw new InvalidOperationException($"Unexpected {child.NodeType} in xades:SignedProperties.");
+                }
+            }
+
+            text.Append("</").Append(element.Name).Append('>');
+        }
+
+        inScope.RemoveRange(mark, inScope.Count - mark);
+
+        void Declare(string prefix, string uri)
+        {
+            if (uri.Length > 0 && !inScope.Contains((prefix, uri)))
+            {
+                inScope.Add((prefix, uri));
+                text.Append(prefix.Length == 0 ? " xmlns" : " xmlns:" + prefix).Append("=\"").Append(uri).Append('"');
+            }
+        }
+
+        static string Escape(string value, bool attribute)
+        {
+            var escaped = value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
+                .Replace(">", "&gt;", StringComparison.Ordinal);
+            return attribute ? escaped.Replace("\"", "&quot;", StringComparison.Ordinal) : escaped;
+        }
     }
 
     private static void InsertQr(XmlDocument doc, string qr)

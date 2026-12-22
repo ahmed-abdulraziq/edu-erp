@@ -13,6 +13,9 @@ namespace EduErp.Api.Tests;
 /// </summary>
 public sealed class EInvoiceTests
 {
+    // هوية اختبار صالحة الشكل (10 أرقام تبدأ بـ 1، ورقم تحقق سليم)، لا تخص أحدًا
+    private const string StudentNationalId = "1000000008";
+
     private static readonly Seller School = new("مدارس النموذج الأهلية", "399999999900003", "1010010000",
         new SellerAddress("طريق الملك فهد", "1234", "العليا", "الرياض", "12211"));
 
@@ -23,8 +26,8 @@ public sealed class EInvoiceTests
         using var certificate = TestCertificate(key);
         var signer = new ZatcaSigner(key, certificate);
 
-        var first = signer.Sign(Invoice(1, SimplifiedInvoice.FirstPreviousHash), new DateTime(2027, 7, 20, 6, 0, 5, DateTimeKind.Utc));
-        var second = signer.Sign(Invoice(2, first.InvoiceHash), new DateTime(2027, 7, 20, 6, 5, 5, DateTimeKind.Utc));
+        var first = signer.Sign(Invoice(1, SimplifiedInvoice.FirstPreviousHash), new DateTime(2026, 9, 1, 6, 0, 5, DateTimeKind.Utc));
+        var second = signer.Sign(Invoice(2, first.InvoiceHash), new DateTime(2026, 9, 1, 6, 5, 5, DateTimeKind.Utc));
 
         foreach (var (signed, icv) in new[] { (first, 1), (second, 2) })
         {
@@ -43,10 +46,9 @@ public sealed class EInvoiceTests
             Assert.True(publicKey.VerifyData(Convert.FromBase64String(hash), Convert.FromBase64String(Text("//ds:SignatureValue")),
                 HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
 
-            // بصمة الخصائص الموقعة وبصمة الشهادة
-            var properties = doc.SelectSingleNode("//xades:SignedProperties", ns)!;
-            Assert.Equal(Text("//ds:Reference[@URI='#xadesSignedProperties']/ds:DigestValue"),
-                ZatcaSigner.HexDigestBase64(CanonicalInContext(properties)));
+            // بصمة الخصائص الموقعة (بطريقة الهيئة، مثبتة بعيّنتها في الاختبار التالي) وبصمة الشهادة
+            var properties = (XmlElement)doc.SelectSingleNode("//xades:SignedProperties", ns)!;
+            Assert.Equal(Text("//ds:Reference[@URI='#xadesSignedProperties']/ds:DigestValue"), ZatcaSigner.SignedPropertiesDigest(properties));
             Assert.Equal(ZatcaSigner.HexDigestBase64(Encoding.UTF8.GetBytes(Text("//ds:X509Certificate"))), Text("//xades:CertDigest/ds:DigestValue"));
 
             // رمز QR: الوسوم التسعة بقيمها
@@ -54,7 +56,7 @@ public sealed class EInvoiceTests
             Assert.Equal(Enumerable.Range(1, 9).Select(i => (byte)i), qr.Keys.Order());
             Assert.Equal(School.RegistrationName, Encoding.UTF8.GetString(qr[1]));
             Assert.Equal(School.VatNumber, Encoding.UTF8.GetString(qr[2]));
-            Assert.Equal("2027-07-20T09:0" + (icv == 1 ? "0" : "5") + ":00", Encoding.UTF8.GetString(qr[3]));
+            Assert.Equal("2026-09-01T09:0" + (icv == 1 ? "0" : "5") + ":00", Encoding.UTF8.GetString(qr[3]));
             Assert.Equal(Text("//cac:LegalMonetaryTotal/cbc:PayableAmount"), Encoding.UTF8.GetString(qr[4]));
             Assert.Equal(Text("/inv:Invoice/cac:TaxTotal[1]/cbc:TaxAmount"), Encoding.UTF8.GetString(qr[5]));
             Assert.Equal(hash, Encoding.UTF8.GetString(qr[6]));
@@ -77,12 +79,47 @@ public sealed class EInvoiceTests
         Assert.Equal("73.50", firstDoc.SelectSingleNode("/inv:Invoice/cac:TaxTotal[1]/cbc:TaxAmount", fns)!.InnerText);
         Assert.Equal("7563.50", firstDoc.SelectSingleNode("//cac:LegalMonetaryTotal/cbc:PayableAmount", fns)!.InnerText);
         Assert.Equal("VATEX-SA-EDU", firstDoc.SelectSingleNode("//cac:TaxSubtotal[cac:TaxCategory/cbc:ID='Z']//cbc:TaxExemptionReasonCode", fns)!.InnerText);
+        Assert.Equal(StudentNationalId, firstDoc.SelectSingleNode("//cac:AccountingCustomerParty//cac:PartyIdentification/cbc:ID[@schemeID='NAT']", fns)!.InnerText);
 
         var output = Path.Combine(RepoRoot(), "artifacts", "einvoice");
         Directory.CreateDirectory(output);
         File.WriteAllText(Path.Combine(output, "simplified-invoice-1.xml"), first.Xml);
         File.WriteAllText(Path.Combine(output, "simplified-invoice-2.xml"), second.Xml);
         File.WriteAllText(Path.Combine(output, "test-certificate.pem"), certificate.ExportCertificatePem());
+    }
+
+    [Fact]
+    public void Signed_properties_digest_matches_the_one_in_the_zatca_sample()
+    {
+        // الأداة الرسمية تقبل هذه العيّنة؛ بصمتها لا تساوي C14N للعنصر، فالحساب هنا يطابق الأداة لا XAdES المعتاد
+        var doc = new XmlDocument { PreserveWhitespace = true };
+        doc.Load(Path.Combine(RepoRoot(), "tests", "EduErp.Api.Tests", "EInvoice", "zatca-sample-signed-properties.xml"));
+        var ns = new XmlNamespaceManager(doc.NameTable);
+        ns.AddNamespace("xades", "http://uri.etsi.org/01903/v1.3.2#");
+        var properties = (XmlElement)doc.SelectSingleNode("//xades:SignedProperties", ns)!;
+
+        Assert.Equal("MjM2ZDJjYzM3MGViNzY2ODMwNDgzM2RlMTBkM2Y3YjBkMzU3NzdiZWU1MjczYjNiYTZmZDY3M2IwNmQwZWM4Ng==",
+            ZatcaSigner.SignedPropertiesDigest(properties));
+        Assert.NotEqual(ZatcaSigner.SignedPropertiesDigest(properties), ZatcaSigner.HexDigestBase64(CanonicalInContext(properties)));
+    }
+
+    [Fact]
+    public void An_education_exemption_without_the_citizen_national_id_is_refused()
+    {
+        using var key = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));
+        using var certificate = TestCertificate(key);
+        var signer = new ZatcaSigner(key, certificate);
+
+        foreach (var buyer in new Buyer?[] { null, new("ولي أمر", null), new("ولي أمر", "2000000006"), new("ولي أمر", "10000000") })
+        {
+            var invoice = Invoice(1, SimplifiedInvoice.FirstPreviousHash) with { Buyer = buyer };
+            var error = Assert.Throws<InvalidOperationException>(() => signer.Sign(invoice, DateTime.UtcNow));
+            Assert.StartsWith("BR-KSA-49", error.Message, StringComparison.Ordinal);
+        }
+
+        // فاتورة بلا إعفاء للمواطن لا تشترط الهوية
+        var books = Invoice(1, SimplifiedInvoice.FirstPreviousHash) with { Buyer = null, Lines = [new SimplifiedLine("كتب", 1, 100, 0, "S", 15)] };
+        Assert.NotEmpty(signer.Sign(books, DateTime.UtcNow).Xml);
     }
 
     [Fact]
@@ -105,7 +142,8 @@ public sealed class EInvoiceTests
     }
 
     private static SimplifiedInvoice Invoice(long icv, string previousHash) => new(
-        $"FEE-2027-{icv:000000}", Guid.CreateVersion7(), new DateTime(2027, 7, 20, 9, icv == 1 ? 0 : 5, 0), icv, previousHash, School, "ولي أمر",
+        $"FEE-2026-{icv:000000}", Guid.CreateVersion7(), new DateTime(2026, 9, 1, 9, icv == 1 ? 0 : 5, 0), icv, previousHash, School,
+        new Buyer("ولي أمر", StudentNationalId),
         [
             new SimplifiedLine("كتب الصف الرابع", 1, 500, 10, "S", 15),
             new SimplifiedLine("الرسوم الدراسية: القسط الأول", 1, 7000, 0, "Z", 0, "VATEX-SA-EDU", "Private education to citizen"),

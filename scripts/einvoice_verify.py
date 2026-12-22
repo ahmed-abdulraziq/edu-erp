@@ -17,6 +17,7 @@ NS = {
     "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
     "ext": "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2",
     "ds": "http://www.w3.org/2000/09/xmldsig#",
+    "xades": "http://uri.etsi.org/01903/v1.3.2#",
 }
 
 
@@ -27,6 +28,45 @@ def tlv(data: bytes) -> dict[int, bytes]:
         out[tag] = data[i + 2:i + 2 + length]
         i += 2 + length
     return out
+
+
+def zatca_form(element) -> str:
+    """نص العنصر كما تجزّئه أداة الهيئة (dom4j asXML): كل عنصر يعلن مساحة اسمه ما لم تُعلن في الجزء المكتوب،
+    والعنصر الفارغ مغلق بـ «/>»، والمسافات كما هي. كتابة مستقلة عن كود .NET."""
+    out: list[str] = []
+
+    def esc(value: str, attribute: bool) -> str:
+        value = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return value.replace('"', "&quot;") if attribute else value
+
+    def walk(node, scope: list[tuple[str | None, str]]) -> None:
+        scope = list(scope)
+        qname = etree.QName(node)
+        name = f"{node.prefix}:{qname.localname}" if node.prefix else qname.localname
+        out.append("<" + name)
+        parent = node.getparent()
+        own = {p: u for p, u in node.nsmap.items() if parent is None or parent.nsmap.get(p) != u}
+        for prefix, uri in [(node.prefix, qname.namespace)] + list(own.items()):
+            if uri and (prefix, uri) not in scope:
+                scope.append((prefix, uri))
+                out.append(f' xmlns:{prefix}="{uri}"' if prefix else f' xmlns="{uri}"')
+        for key, value in node.attrib.items():
+            out.append(f' {key}="{esc(value, True)}"')
+        if len(node) == 0 and not node.text:
+            out.append("/>")
+            return
+        out.append(">" + esc(node.text or "", False))
+        for child in node:
+            walk(child, scope)
+            out.append(esc(child.tail or "", False))
+        out.append(f"</{name}>")
+
+    walk(element, [])
+    return "".join(out)
+
+
+def hex_digest_b64(data: bytes) -> str:
+    return base64.b64encode(hashlib.sha256(data).hexdigest().encode()).decode()
 
 
 def check(path: Path) -> list[str]:
@@ -45,6 +85,18 @@ def check(path: Path) -> list[str]:
     declared = text("//ds:Reference[@Id='invoiceSignedData']/ds:DigestValue")
     if digest != declared:
         problems.append(f"invoice hash: computed {digest}, declared {declared}")
+
+    properties = doc.xpath("//xades:SignedProperties", namespaces=NS)[0]
+    if hex_digest_b64(zatca_form(properties).encode()) != text("//ds:Reference[@URI='#xadesSignedProperties']/ds:DigestValue"):
+        problems.append("signed properties digest does not match the ZATCA form")
+    if hex_digest_b64(text("//ds:X509Certificate").encode()) != text("//xades:CertDigest/ds:DigestValue"):
+        problems.append("certificate digest does not match")
+
+    exemptions = {e.text for e in doc.xpath("//cbc:TaxExemptionReasonCode", namespaces=NS)}
+    if exemptions & {"VATEX-SA-EDU", "VATEX-SA-HEA"}:
+        ids = doc.xpath("//cac:AccountingCustomerParty//cac:PartyIdentification/cbc:ID[@schemeID='NAT']", namespaces=NS)
+        if not ids or not (len(ids[0].text) == 10 and ids[0].text.startswith("1") and ids[0].text.isdigit()):
+            problems.append("BR-KSA-49: citizen exemption without the buyer's national ID")
 
     qr = tlv(base64.b64decode(text("//cac:AdditionalDocumentReference[cbc:ID='QR']//cbc:EmbeddedDocumentBinaryObject")))
     if sorted(qr) != list(range(1, 10)):

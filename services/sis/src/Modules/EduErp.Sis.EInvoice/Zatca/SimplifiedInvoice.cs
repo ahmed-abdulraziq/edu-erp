@@ -20,13 +20,22 @@ internal sealed record SimplifiedLine(string Name, decimal Quantity, decimal Uni
 }
 
 /// <summary>
+/// المشتري. الهوية الوطنية (BT-46 بالنوع NAT) شرط لكل فاتورة فيها إعفاء التعليم أو الصحة للمواطن
+/// (VATEX-SA-EDU، VATEX-SA-HEA؛ القاعدة BR-KSA-49): هوية المواطن المستفيد، أي الطالب.
+/// </summary>
+internal sealed record Buyer(string? Name, string? NationalId);
+
+/// <summary>
 /// فاتورة ضريبية مبسطة (لولي أمر فرد): تُبلَّغ للهيئة خلال 24 ساعة، ولا تنتظر اعتمادها.
 /// ICV عدّاد المستندات المتتالي للمستأجر، وPIH تجزئة المستند السابق (السلسلة في einvoice.zatca_document).
 /// </summary>
 internal sealed record SimplifiedInvoice(
-    string Number, Guid Uuid, DateTime IssuedAtRiyadh, long Icv, string PreviousHash, Seller Seller, string? BuyerName,
+    string Number, Guid Uuid, DateTime IssuedAtRiyadh, long Icv, string PreviousHash, Seller Seller, Buyer? Buyer,
     IReadOnlyList<SimplifiedLine> Lines, string Currency = "SAR")
 {
+    /// <summary>أسباب الإعفاء التي تشترط هوية المواطن المستفيد.</summary>
+    public static readonly IReadOnlySet<string> CitizenExemptions = new HashSet<string>(StringComparer.Ordinal) { "VATEX-SA-EDU", "VATEX-SA-HEA" };
+
     /// <summary>PIH للمستند الأول: تجزئة SHA-256 للرقم «0» بصيغة Base64، كما تحددها الهيئة.</summary>
     public const string FirstPreviousHash = "NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOQ==";
 
@@ -57,6 +66,14 @@ internal static class UblInvoiceWriter
     public static XDocument Write(SimplifiedInvoice invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
+        var citizenId = invoice.Buyer?.NationalId;
+        if (invoice.Lines.Any(l => l.ExemptionCode is not null && SimplifiedInvoice.CitizenExemptions.Contains(l.ExemptionCode))
+            && (citizenId is null || citizenId.Length != 10 || citizenId[0] != '1' || !citizenId.All(char.IsAsciiDigit)))
+        {
+            throw new InvalidOperationException(
+                "BR-KSA-49: an education or health exemption needs the citizen's national ID (10 digits starting with 1) as the buyer ID.");
+        }
+
         var c = invoice.Currency;
         var seller = invoice.Seller;
         var root = new XElement(Inv + "Invoice",
@@ -87,7 +104,8 @@ internal static class UblInvoiceWriter
                 new XElement(Cac + "PartyTaxScheme", new XElement(Cbc + "CompanyID", seller.VatNumber), TaxScheme()),
                 new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", seller.RegistrationName)))),
             new XElement(Cac + "AccountingCustomerParty", new XElement(Cac + "Party",
-                invoice.BuyerName is null ? null : new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", invoice.BuyerName)))),
+                citizenId is null ? null : new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "NAT"), citizenId)),
+                invoice.Buyer?.Name is null ? null : new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", invoice.Buyer.Name)))),
             new XElement(Cac + "PaymentMeans", new XElement(Cbc + "PaymentMeansCode", "10")),
             new XElement(Cac + "TaxTotal", Amount("TaxAmount", invoice.TaxTotal, c)),
             new XElement(Cac + "TaxTotal", Amount("TaxAmount", invoice.TaxTotal, c),

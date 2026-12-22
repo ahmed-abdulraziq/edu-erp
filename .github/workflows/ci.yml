@@ -62,7 +62,13 @@ jobs:
       - name: Test (architecture, tenant isolation, both APIs, events over RabbitMQ, AsyncAPI contract)
         run: dotnet test --solution edu-erp.slnx -c Release --no-build
 
-      - name: E-invoice trial (UBL 2.1 schema, independent hash and signature check)
+      - name: Cache the ZATCA Fatoora SDK (pinned version and checksum)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/edu-erp/zatca-sdk-238-R3.3.8
+          key: zatca-sdk-238-R3.3.8
+
+      - name: E-invoice trial (UBL 2.1 schema, independent checks, ZATCA's official validator)
         env:
           NO_BUILD: "1"
           CONFIGURATION: Release

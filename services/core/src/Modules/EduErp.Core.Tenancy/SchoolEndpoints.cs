@@ -4,6 +4,7 @@ using EduErp.Core.Contracts;
 using EduErp.Platform;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Platform.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -99,6 +100,21 @@ internal static partial class SchoolEndpoints
                 await cmd.ExecuteNonQueryAsync(ct);
                 campuses.Add(new CampusCreated(id, campus.Code));
             }
+
+            // المنتجات تجهّز المدرسة عندها من هذين الحدثين (إدارة الطلاب: نسختها المرجعية وإعدادات الرسوم)
+            await Outbox.AddAsync(tx, new OutboxEvent("organization", "OrganizationUpdated", 1, "Organization", organizationId.ToString(), 1, new
+            {
+                organization_id = organizationId,
+                kind = "school",
+                name = JsonDocument.Parse(request.Name.ToJson()).RootElement,
+                country_code = "SA",
+                timezone = request.Timezone ?? "Asia/Riyadh",
+                default_locale = "ar",
+                calendar = "gregorian",
+                status = "active",
+            }), ct);
+            await Outbox.AddAsync(tx, new OutboxEvent("tenant-policy", "TenantPolicyChanged", 1, "TenantPolicy", tenant.ToString(), 1,
+                new { student_login_min_grade = 4 }), ct);
 
             await tx.CommitAsync(ct);
         }

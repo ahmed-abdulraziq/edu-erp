@@ -8,7 +8,7 @@ namespace EduErp.Sis.Fees;
 
 internal sealed record FeeSettings(bool Configured, string? Currency, decimal? DiscountCapPercent, int? InvoiceLeadDays);
 
-/// <summary>إعدادات الرسوم للمدرسة. تجهيزها للمدرسة الجديدة بحدث من النواة في المرحلة 3.</summary>
+/// <summary>إعدادات الرسوم للمدرسة. تُجهَّز للمدرسة الجديدة من حدث النواة (<see cref="SchoolProvisioning"/>).</summary>
 internal static class FeeSettingsEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints) =>

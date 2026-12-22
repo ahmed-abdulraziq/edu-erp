@@ -117,6 +117,7 @@ internal static class TrialEndpoints
                 reader.IsDBNull(2) ? [] : reader.GetFieldValue<string[]>(2));
         }
 
+        await EntitlementEvents.PublishSnapshotAsync(tx, "sis", ct);
         await tx.CommitAsync(ct);
         await audit.WriteAsync(new AuditEntry("billing", "subscription.trial_started", "success",
             CurrentUser.From(http.User).PersonId, Tenant: tenant, ResourceType: "subscription",

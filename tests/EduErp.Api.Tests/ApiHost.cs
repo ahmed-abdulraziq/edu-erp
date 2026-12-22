@@ -1,4 +1,8 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
 using EduErp.Database.Tests;
+using EduErp.Platform.Messaging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -21,6 +25,16 @@ public sealed class ApiHost : IAsyncLifetime
     public const string OperatorPassword = "operator-password-1";
     public const string SisServiceSecret = "test-sis-service-secret";
 
+    /// <summary>الوسيط من compose (محليًا) أو خدمة التكامل المستمر. لكل تشغيل vhost خاص يُحذف بعده.</summary>
+    public static readonly string BrokerHost = Environment.GetEnvironmentVariable("EDU_TEST_RABBITMQ_HOST") ?? "localhost";
+
+    public string VirtualHost { get; } = $"test-{Guid.NewGuid():N}";
+
+    public string BrokerUri => $"amqp://guest:guest@{BrokerHost}:5672/{VirtualHost}";
+
+    /// <summary>واجهة إدارة الوسيط، لقراءة أعداد الرسائل في الطوابير.</summary>
+    public HttpClient BrokerAdmin { get; } = new() { BaseAddress = new Uri($"http://{BrokerHost}:15672/api/") };
+
     private TestDatabase? _coreDb;
     private TestDatabase? _sisDb;
 
@@ -34,8 +48,13 @@ public sealed class ApiHost : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
+        Traces.EnsureStarted();
         _coreDb = await TestDatabase.CreateAsync("core");
         _sisDb = await TestDatabase.CreateAsync("sis");
+
+        BrokerAdmin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.ASCII.GetBytes("guest:guest")));
+        (await BrokerAdmin.PutAsJsonAsync($"vhosts/{VirtualHost}", new { })).EnsureSuccessStatusCode();
+        (await BrokerAdmin.PutAsJsonAsync($"permissions/{VirtualHost}/guest", new { configure = ".*", write = ".*", read = ".*" })).EnsureSuccessStatusCode();
 
 #pragma warning disable CA2000 // تُغلق في DisposeAsync
         Core = new WebApplicationFactory<Core.Api.ApiAssemblyMarker>().WithWebHostBuilder(b =>
@@ -43,6 +62,9 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseEnvironment("Testing");
             b.UseSetting("ConnectionStrings:Core", _coreDb.ConnectionAs(TestDatabase.AppLogin));
             b.UseSetting("ConnectionStrings:CoreOps", _coreDb.ConnectionAs(TestDatabase.OpsLogin));
+            b.UseSetting("ConnectionStrings:CoreRelay", _coreDb.ConnectionAs(TestDatabase.RelayLogin));
+            b.UseSetting("Messaging:Uri", BrokerUri);
+            b.ConfigureTestServices(Fast);
             b.UseSetting("Auth:Issuer", Issuer);
             b.UseSetting("Auth:RequireHttps", "false");
             b.UseSetting("Auth:SisServiceSecret", SisServiceSecret);
@@ -55,6 +77,14 @@ public sealed class ApiHost : IAsyncLifetime
         {
             b.UseEnvironment("Testing");
             b.UseSetting("ConnectionStrings:Sis", _sisDb.ConnectionAs(TestDatabase.AppLogin));
+            b.UseSetting("ConnectionStrings:SisRelay", _sisDb.ConnectionAs(TestDatabase.RelayLogin));
+            b.UseSetting("Messaging:Uri", BrokerUri);
+            b.ConfigureTestServices(s =>
+            {
+                Fast(s);
+                s.AddEventSubscriber<FlakySubscriber>();
+                s.AddEventSubscriber<BrokenSubscriber>();
+            });
             b.UseSetting("Auth:Issuer", Issuer);
             // Configure لا PostConfigure: معالج JwtBearer يبني عميل HTTP من الإعداد في مرحلة PostConfigure
             b.ConfigureTestServices(s => s.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
@@ -64,10 +94,21 @@ public sealed class ApiHost : IAsyncLifetime
 #pragma warning restore CA2000
     }
 
+    /// <summary>إعادة المحاولة بأجزاء من الثانية، والناقل كل 100 ملّي ثانية، فلا تطول الاختبارات.</summary>
+    private static void Fast(IServiceCollection services) => services.Configure<MessagingOptions>(o =>
+    {
+        o.RetryDelays.Clear();
+        o.RetryDelays.Add(TimeSpan.FromMilliseconds(200));
+        o.RetryDelays.Add(TimeSpan.FromMilliseconds(400));
+        o.RelayInterval = TimeSpan.FromMilliseconds(100);
+    });
+
     public async ValueTask DisposeAsync()
     {
         await Sis.DisposeAsync();
         await Core.DisposeAsync();
+        await BrokerAdmin.DeleteAsync($"vhosts/{VirtualHost}");
+        BrokerAdmin.Dispose();
         await _sisDb!.DisposeAsync();
         await _coreDb!.DisposeAsync();
     }

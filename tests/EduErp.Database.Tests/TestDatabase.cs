@@ -13,6 +13,8 @@ public sealed class TestDatabase : IAsyncDisposable
 
     public const string OpsLogin = "edu_test_ops";
 
+    public const string RelayLogin = "edu_test_relay";
+
     private TestDatabase(string name) => Name = name;
 
     public string Name { get; }
@@ -61,6 +63,15 @@ public sealed class TestDatabase : IAsyncDisposable
               IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{OpsLogin}')
                  AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_ops') THEN
                 CREATE ROLE {OpsLogin} LOGIN PASSWORD '{AppPassword}' IN ROLE edu_ops;
+              END IF;
+            EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+            END $$
+            """);
+        await Exec(conn, $"""
+            DO $$ BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{RelayLogin}')
+                 AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_relay') THEN
+                CREATE ROLE {RelayLogin} LOGIN PASSWORD '{AppPassword}' IN ROLE edu_relay;
               END IF;
             EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
             END $$

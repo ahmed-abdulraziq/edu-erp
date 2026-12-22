@@ -39,8 +39,7 @@ public sealed class OnboardingTests(ApiHost host)
         var me = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/me", admin), HttpStatusCode.OK);
         Assert.Equal(school.TenantId, me.GetProperty("tenant_id").GetGuid());
         await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/students", admin), HttpStatusCode.OK);
-        var fees = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/fees/settings", admin), HttpStatusCode.OK);
-        Assert.False(fees.GetProperty("configured").GetBoolean()); // تجهيزها بحدث في المرحلة 3
+        await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/fees/settings", admin), HttpStatusCode.OK); // تجهيزها بالحدث: EventFlowTests
     }
 
     [Fact]

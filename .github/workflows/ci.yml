@@ -25,6 +25,12 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 3s --health-timeout 3s --health-retries 30
+      rabbitmq:
+        image: rabbitmq:4.4-management-alpine
+        ports: ["5672:5672", "15672:15672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 30
     env:
       PGHOST: localhost
       PGPORT: "5432"
@@ -50,7 +56,7 @@ jobs:
       - name: Migrate test templates with Flyway
         run: ./scripts/test-db.sh
 
-      - name: Test (architecture, 76 scenarios, tenant isolation)
+      - name: Test (architecture, 76 scenarios, tenant isolation, both APIs and events over RabbitMQ)
         run: dotnet test --solution edu-erp.slnx -c Release --no-build
 
       - name: Build service images

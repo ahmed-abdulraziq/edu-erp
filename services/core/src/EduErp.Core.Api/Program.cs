@@ -6,6 +6,8 @@ using EduErp.Core.Notifications;
 using EduErp.Core.Sharing;
 using EduErp.Core.Tenancy;
 using EduErp.Platform.Data;
+using EduErp.Platform.Messaging;
+using EduErp.Platform.Telemetry;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +15,10 @@ var connectionString = builder.Configuration.GetConnectionString("Core")
     ?? throw new InvalidOperationException("ConnectionStrings:Core is not configured.");
 var opsConnectionString = builder.Configuration.GetConnectionString("CoreOps")
     ?? throw new InvalidOperationException("ConnectionStrings:CoreOps is not configured.");
+var relayConnectionString = builder.Configuration.GetConnectionString("CoreRelay")
+    ?? throw new InvalidOperationException("ConnectionStrings:CoreRelay is not configured.");
+
+builder.AddEduErpTelemetry("core-api");
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
 builder.Services.AddProblemDetails();
@@ -20,6 +26,11 @@ builder.Services.AddProblemDetails();
 builder.Services
     .AddTenantDataSource(connectionString)
     .AddOpsDataSource(opsConnectionString)
+    .AddMessaging(o =>
+    {
+        o.Product = "core";
+        o.Uri = builder.Configuration["Messaging:Uri"];
+    }, relayConnectionString)
     .AddTenancyModule()
     .AddIdentityModule(builder.Configuration, connectionString)
     .AddCommerceModule()
@@ -31,6 +42,7 @@ var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseTenantTelemetry();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapGet("/health/ready", async (TenantDataSource db, CancellationToken ct) =>

@@ -1,3 +1,4 @@
+using EduErp.Platform.Messaging;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,7 +9,8 @@ public static class FeesModule
 {
     public const string Schema = "fees";
 
-    public static IServiceCollection AddFeesModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddFeesModule(this IServiceCollection services) =>
+        services.AddEventSubscriber<SchoolProvisioning>();
 
     public static IEndpointRouteBuilder MapFeesEndpoints(this IEndpointRouteBuilder endpoints)
     {

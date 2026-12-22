@@ -1,6 +1,8 @@
 using System.Text.Json;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Platform.Messaging;
+using EduErp.Platform.Telemetry;
 using EduErp.Sis.Academic;
 using EduErp.Sis.Attendance;
 using EduErp.Sis.EInvoice;
@@ -12,6 +14,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("Sis")
     ?? throw new InvalidOperationException("ConnectionStrings:Sis is not configured.");
+var relayConnectionString = builder.Configuration.GetConnectionString("SisRelay")
+    ?? throw new InvalidOperationException("ConnectionStrings:SisRelay is not configured.");
+
+builder.AddEduErpTelemetry("sis-api");
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
 builder.Services.AddProblemDetails();
@@ -19,6 +25,11 @@ builder.Services.AddEduErpResourceServer(builder.Configuration, EduAudiences.Sis
 
 builder.Services
     .AddTenantDataSource(connectionString)
+    .AddMessaging(o =>
+    {
+        o.Product = "sis";
+        o.Uri = builder.Configuration["Messaging:Uri"];
+    }, relayConnectionString)
     .AddReferenceModule()
     .AddAcademicModule()
     .AddStudentsModule()
@@ -30,6 +41,7 @@ var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseTenantTelemetry();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapGet("/health/ready", async (TenantDataSource db, CancellationToken ct) =>

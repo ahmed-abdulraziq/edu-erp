@@ -1,4 +1,6 @@
+using EduErp.Platform.Security;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Sis.Students;
@@ -8,11 +10,19 @@ public static class StudentsModule
 {
     public const string Schema = "student";
 
-    public static IServiceCollection AddStudentsModule(this IServiceCollection services) => services;
+    /// <summary>مفاتيح الحقول الصحية من القسم <c>FieldEncryption</c>، ومهمة تدويرها.</summary>
+    public static IServiceCollection AddStudentsModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddFieldEncryption(configuration);
+        services.AddSingleton<HealthKeyRotation>();
+        services.AddHostedService(sp => sp.GetRequiredService<HealthKeyRotation>());
+        return services;
+    }
 
     public static IEndpointRouteBuilder MapStudentsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         StudentEndpoints.Map(endpoints);
+        HealthEndpoints.Map(endpoints);
         return endpoints;
     }
 }

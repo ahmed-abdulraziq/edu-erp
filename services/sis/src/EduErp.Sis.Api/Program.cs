@@ -39,7 +39,7 @@ builder.Services
     }, relayConnectionString)
     .AddReferenceModule()
     .AddAcademicModule()
-    .AddStudentsModule()
+    .AddStudentsModule(builder.Configuration)
     .AddAttendanceModule()
     .AddFeesModule()
     .AddEInvoiceModule();

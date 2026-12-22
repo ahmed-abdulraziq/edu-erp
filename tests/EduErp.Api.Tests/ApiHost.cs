@@ -25,6 +25,8 @@ public sealed class ApiHost : IAsyncLifetime
     public const string OperatorEmail = "ops@edu-erp.test";
     public const string OperatorPassword = "operator-password-1";
     public const string SisServiceSecret = "test-sis-service-secret";
+    public static readonly string FieldKeyV1 = Convert.ToBase64String(Encoding.ASCII.GetBytes("test-field-key-version-1--------"));
+    public static readonly string FieldKeyV2 = Convert.ToBase64String(Encoding.ASCII.GetBytes("test-field-key-version-2--------"));
 
     /// <summary>
     /// الوسيط وخادم البريد من compose (محليًا) أو خدمات التكامل المستمر، على مضيف واحد.
@@ -93,6 +95,10 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseDefaultServiceProvider(o => o.ValidateScopes = o.ValidateOnBuild = true); // كما في التطوير
             b.UseSetting("ConnectionStrings:Sis", _sisDb.ConnectionAs(TestDatabase.AppLogin));
             b.UseSetting("ConnectionStrings:SisRelay", _sisDb.ConnectionAs(TestDatabase.RelayLogin));
+            b.UseSetting("FieldEncryption:CurrentVersion", "1");
+            b.UseSetting("FieldEncryption:Keys:1", FieldKeyV1);
+            b.UseSetting("FieldEncryption:Keys:2", FieldKeyV2); // يُقرأ به ما يدوّره اختبار التدوير، ولا يُكتب به
+            b.UseSetting("FieldEncryption:RotationInterval", "01:00:00"); // الاختبارات تدوّر بنفسها
             b.UseSetting("Messaging:Uri", BrokerUri);
             b.ConfigureTestServices(s =>
             {

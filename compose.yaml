@@ -97,6 +97,9 @@ services:
       Messaging__Uri: amqp://guest:guest@rabbitmq:5672/
       Auth__Issuer: http://core-api:8080/
       ForwardedHeaders__KnownNetworks: 172.16.0.0/12
+      # مفتاح تطوير فقط؛ في الإنتاج من خزنة الأسرار
+      FieldEncryption__CurrentVersion: "1"
+      FieldEncryption__Keys__1: ZGV2LW9ubHktZmllbGQta2V5LXZlcnNpb24tMS0tLS0=
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
     ports: ["8082:8080"]

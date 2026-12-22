@@ -16,6 +16,66 @@ class StudentsApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'GET /students/{studentId}/health' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<Response> getStudentHealthWithHttpInfo(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/students/{studentId}/health'.replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<HealthRecord?> getStudentHealth(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getStudentHealthWithHttpInfo(
+      studentId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'HealthRecord',
+      ) as HealthRecord;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /students' operation and returns the [Response].
   Future<Response> listStudentsWithHttpInfo({
     Future<void>? abortTrigger,
@@ -63,6 +123,73 @@ class StudentsApi {
               responseBody, 'List<StudentItem>') as List)
           .cast<StudentItem>()
           .toList(growable: false);
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'PUT /students/{studentId}/health' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [HealthRecordUpdate] healthRecordUpdate (required):
+  Future<Response> updateStudentHealthWithHttpInfo(
+    String studentId,
+    HealthRecordUpdate healthRecordUpdate, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/students/{studentId}/health'.replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = healthRecordUpdate;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [HealthRecordUpdate] healthRecordUpdate (required):
+  Future<HealthRecord?> updateStudentHealth(
+    String studentId,
+    HealthRecordUpdate healthRecordUpdate, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await updateStudentHealthWithHttpInfo(
+      studentId,
+      healthRecordUpdate,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'HealthRecord',
+      ) as HealthRecord;
     }
     return null;
   }

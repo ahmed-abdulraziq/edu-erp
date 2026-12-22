@@ -402,6 +402,21 @@ channels:
           autoDelete: false
           vhost: /
         bindingVersion: 0.3.0
+  dataAccessed:
+    address: audit.DataAccessed.v1
+    messages:
+      DataAccessed:
+        $ref: '#/components/messages/DataAccessed'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
 operations:
   publishPersonUpdated:
     action: send
@@ -585,6 +600,13 @@ operations:
       $ref: '#/channels/resultsPublished'
     messages:
     - $ref: '#/channels/resultsPublished/messages/ResultsPublished'
+  publishDataAccessed:
+    action: send
+    summary: sis ينشر DataAccessed (سطر تدقيق)، والنواة تُلحقه بسجل التدقيق
+    channel:
+      $ref: '#/channels/dataAccessed'
+    messages:
+    - $ref: '#/channels/dataAccessed/messages/DataAccessed'
 components:
   schemas:
     Uuid:
@@ -2868,3 +2890,97 @@ components:
             section_id: 00000000-0000-7000-8000-00000000c010
             student_count: 28
             published_at: '2027-12-20T10:00:00Z'
+    DataAccessed:
+      name: DataAccessed
+      title: DataAccessed
+      summary: >-
+        اطلاع على بيانات حساسة (صحية أو مالية) أو كتابتها في إدارة الطلاب. تستهلكه النواة وحدها وتُلحقه بسجل التدقيق
+        (أهداف الجودة: كل اطلاع على البيانات الصحية له سطر). يحمل معرّفات لا محتوى، ولا عنوان IP.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: DataAccessed
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: AuditEntry
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - category
+              - action
+              - outcome
+              - actor_person_id
+              - actor_profile_id
+              - resource_type
+              - resource_id
+              - occurred_at
+              properties:
+                category:
+                  type: string
+                  enum:
+                  - security
+                  - data_access
+                  - admin
+                  - billing
+                action:
+                  type: string
+                  pattern: ^[a-z_]+(\.[a-z_]+)+$
+                outcome:
+                  type: string
+                  enum:
+                  - success
+                  - denied
+                  - error
+                actor_person_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                actor_profile_id:
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+                resource_type:
+                  type: string
+                resource_id:
+                  type: string
+                occurred_at:
+                  type: string
+                  format: date-time
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f60
+          event_type: DataAccessed
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-06T09:15:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: AuditEntry
+            id: 01890a5d-ac96-774b-bcce-b302099a1f61
+            version: 1
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            category: data_access
+            action: student.health.read
+            outcome: success
+            actor_person_id: 00000000-0000-7000-8000-0000000002a1
+            actor_profile_id: 00000000-0000-7000-8000-0000000003f7
+            resource_type: student
+            resource_id: 00000000-0000-7000-8000-00000000a001
+            occurred_at: '2027-09-06T09:15:00Z'

@@ -34,10 +34,13 @@ part 'api/me_api.dart';
 part 'api/students_api.dart';
 
 part 'model/fee_settings.dart';
+part 'model/health_record.dart';
+part 'model/health_record_update.dart';
 part 'model/http_validation_problem_details.dart';
 part 'model/localized_text.dart';
 part 'model/problem_details.dart';
 part 'model/sis_me.dart';
+part 'model/student_invoice.dart';
 part 'model/student_item.dart';
 
 /// An [ApiClient] instance that uses the default values obtained from

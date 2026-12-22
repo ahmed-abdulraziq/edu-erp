@@ -15,6 +15,7 @@ public static class FeesModule
     public static IEndpointRouteBuilder MapFeesEndpoints(this IEndpointRouteBuilder endpoints)
     {
         FeeSettingsEndpoints.Map(endpoints);
+        StudentInvoicesEndpoint.Map(endpoints);
         return endpoints;
     }
 }

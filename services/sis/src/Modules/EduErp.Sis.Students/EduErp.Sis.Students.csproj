@@ -3,5 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
     <ProjectReference Include="../../EduErp.Sis.Contracts/EduErp.Sis.Contracts.csproj" />
+    <InternalsVisibleTo Include="EduErp.Api.Tests" />
   </ItemGroup>
 </Project>

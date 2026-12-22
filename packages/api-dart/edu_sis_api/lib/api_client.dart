@@ -206,6 +206,10 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'FeeSettings':
           return FeeSettings.fromJson(value);
+        case 'HealthRecord':
+          return HealthRecord.fromJson(value);
+        case 'HealthRecordUpdate':
+          return HealthRecordUpdate.fromJson(value);
         case 'HttpValidationProblemDetails':
           return HttpValidationProblemDetails.fromJson(value);
         case 'LocalizedText':
@@ -214,6 +218,8 @@ class ApiClient {
           return ProblemDetails.fromJson(value);
         case 'SisMe':
           return SisMe.fromJson(value);
+        case 'StudentInvoice':
+          return StudentInvoice.fromJson(value);
         case 'StudentItem':
           return StudentItem.fromJson(value);
         default:

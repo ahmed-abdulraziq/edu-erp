@@ -19,12 +19,18 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _tab, children: const [HomeScreen(), SettingsScreen()])),
+      body: SafeArea(
+        child: IndexedStack(index: _tab, children: const [HomeScreen(), SettingsScreen()]),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: l.guardianNavHome),
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: l.guardianNavHome,
+          ),
           NavigationDestination(
             icon: const Icon(Icons.settings_outlined),
             selectedIcon: const Icon(Icons.settings),

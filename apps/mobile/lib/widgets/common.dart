@@ -10,14 +10,17 @@ class Logo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: Container(
-          width: 56,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: EduColors.primary, borderRadius: BorderRadius.circular(14)),
-          child: const Text('م', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: EduFont.bold)),
-        ),
-      );
+    child: Container(
+      width: 56,
+      height: 56,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: EduColors.primary, borderRadius: BorderRadius.circular(14)),
+      child: const Text(
+        'م',
+        style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: EduFont.bold),
+      ),
+    ),
+  );
 }
 
 /// زر اللغة الأخرى، باسمها بلغتها؛ يبدّل الاتجاه فورًا دون إعادة تشغيل.
@@ -47,14 +50,17 @@ class ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        liveRegion: true,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(EduSpace.md),
-          decoration: BoxDecoration(color: EduColors.dangerSoft, borderRadius: BorderRadius.circular(EduRadius.md)),
-          child: Text(message, style: const TextStyle(color: EduColors.danger, fontSize: EduFont.md)),
-        ),
-      );
+    liveRegion: true,
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(EduSpace.md),
+      decoration: BoxDecoration(color: EduColors.dangerSoft, borderRadius: BorderRadius.circular(EduRadius.md)),
+      child: Text(
+        message,
+        style: const TextStyle(color: EduColors.danger, fontSize: EduFont.md),
+      ),
+    ),
+  );
 }
 
 /// حقل بعنوان فوقه كما في لوحة الشاشات؛ العنوان نفسه اسم الحقل لقارئ الشاشة.
@@ -65,15 +71,18 @@ class LabeledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ExcludeSemantics(
-            child: Text(label, style: const TextStyle(fontSize: EduFont.sm, color: EduColors.textMuted)),
-          ),
-          const SizedBox(height: EduSpace.sm),
-          child,
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ExcludeSemantics(
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: EduFont.sm, color: EduColors.textMuted),
+        ),
+      ),
+      const SizedBox(height: EduSpace.sm),
+      child,
+    ],
+  );
 }
 
 /// النص المكتوب باتجاه ثابت من اليسار (رقم الجوال) داخل جملة عربية.

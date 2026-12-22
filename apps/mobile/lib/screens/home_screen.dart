@@ -67,7 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        return RefreshIndicator(onRefresh: _reload, child: _Home(data: snapshot.data!));
+        return RefreshIndicator(
+          onRefresh: _reload,
+          child: _Home(data: snapshot.data!),
+        );
       },
     );
   }
@@ -118,18 +121,27 @@ class _Home extends StatelessWidget {
                   border: Border.all(color: EduColors.borderStrong),
                   borderRadius: BorderRadius.circular(EduRadius.pill),
                 ),
-                child: Text(school, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: EduFont.sm)),
+                child: Text(
+                  school,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: EduFont.sm),
+                ),
               ),
           ],
         ),
         const SizedBox(height: EduSpace.xl),
         Semantics(
           header: true,
-          child: Text(l.guardianHomeChildren, style: const TextStyle(fontSize: EduFont.lg, fontWeight: EduFont.bold)),
+          child: Text(
+            l.guardianHomeChildren,
+            style: const TextStyle(fontSize: EduFont.lg, fontWeight: EduFont.bold),
+          ),
         ),
         const SizedBox(height: 10),
         if (data.children.isEmpty)
-          _Card(child: Text(l.guardianHomeNoChildren, style: const TextStyle(color: EduColors.textMuted)))
+          _Card(
+            child: Text(l.guardianHomeNoChildren, style: const TextStyle(color: EduColors.textMuted)),
+          )
         else
           for (final (i, child) in data.children.indexed) ...[
             if (i > 0) const SizedBox(height: EduSpace.sm),
@@ -146,14 +158,14 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: EduSpace.md),
-        decoration: BoxDecoration(
-          color: EduColors.surface,
-          border: Border.all(color: EduColors.border),
-          borderRadius: BorderRadius.circular(EduRadius.lg),
-        ),
-        child: child,
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: EduSpace.md),
+    decoration: BoxDecoration(
+      color: EduColors.surface,
+      border: Border.all(color: EduColors.border),
+      borderRadius: BorderRadius.circular(EduRadius.lg),
+    ),
+    child: child,
+  );
 }
 
 class _ChildCard extends StatelessWidget {

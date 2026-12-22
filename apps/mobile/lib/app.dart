@@ -16,21 +16,21 @@ class GuardianApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([settings, session]),
-        builder: (context, _) => AppScope(
-          settings: settings,
-          session: session,
-          child: MaterialApp(
-            onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-            debugShowCheckedModeBanner: false,
-            theme: buildTheme(),
-            // تغيير اللغة يعيد بناء التطبيق بلغته واتجاهه فورًا
-            locale: settings.locale,
-            supportedLocales: Settings.supportedLocales,
-            localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
-            // تبديل الجلسة يبدّل الشاشة الأولى؛ المفتاح يبدأ الرئيسية من جديد مع كل دخول
-            home: session.signedIn ? const Shell(key: ValueKey('shell')) : const PhoneScreen(key: ValueKey('phone')),
-          ),
-        ),
-      );
+    listenable: Listenable.merge([settings, session]),
+    builder: (context, _) => AppScope(
+      settings: settings,
+      session: session,
+      child: MaterialApp(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        // تغيير اللغة يعيد بناء التطبيق بلغته واتجاهه فورًا
+        locale: settings.locale,
+        supportedLocales: Settings.supportedLocales,
+        localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
+        // تبديل الجلسة يبدّل الشاشة الأولى؛ المفتاح يبدأ الرئيسية من جديد مع كل دخول
+        home: session.signedIn ? const Shell(key: ValueKey('shell')) : const PhoneScreen(key: ValueKey('phone')),
+      ),
+    ),
+  );
 }

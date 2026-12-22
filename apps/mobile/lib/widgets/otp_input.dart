@@ -30,7 +30,10 @@ class _OtpInputState extends State<OtpInput> {
         })
         .replaceAll(RegExp(r'\D'), '');
     final capped = text.length > OtpInput.length ? text.substring(0, OtpInput.length) : text;
-    return TextEditingValue(text: capped, selection: TextSelection.collapsed(offset: capped.length));
+    return TextEditingValue(
+      text: capped,
+      selection: TextSelection.collapsed(offset: capped.length),
+    );
   });
 
   @override
@@ -73,7 +76,10 @@ class _OtpInputState extends State<OtpInput> {
                 children: [
                   for (var i = 0; i < OtpInput.length; i++) ...[
                     if (i > 0) const SizedBox(width: EduSpace.sm),
-                    _Cell(digit: i < text.length ? text[i] : '', active: _focus.hasFocus && i == text.length.clamp(0, 5)),
+                    _Cell(
+                      digit: i < text.length ? text[i] : '',
+                      active: _focus.hasFocus && i == text.length.clamp(0, 5),
+                    ),
                   ],
                 ],
               ),
@@ -119,14 +125,17 @@ class _Cell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: EduSize.control,
-        height: EduSize.otpCell,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: EduColors.surface,
-          borderRadius: BorderRadius.circular(EduRadius.md),
-          border: Border.all(color: active ? EduColors.primary : EduColors.borderStrong, width: active ? 2 : 1.5),
-        ),
-        child: Text(digit, style: const TextStyle(fontSize: 22, fontWeight: EduFont.semibold, color: EduColors.text)),
-      );
+    width: EduSize.control,
+    height: EduSize.otpCell,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: EduColors.surface,
+      borderRadius: BorderRadius.circular(EduRadius.md),
+      border: Border.all(color: active ? EduColors.primary : EduColors.borderStrong, width: active ? 2 : 1.5),
+    ),
+    child: Text(
+      digit,
+      style: const TextStyle(fontSize: 22, fontWeight: EduFont.semibold, color: EduColors.text),
+    ),
+  );
 }

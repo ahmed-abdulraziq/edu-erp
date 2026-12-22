@@ -5,7 +5,7 @@
 - الوثيقة v2 بالإنجليزي: https://claude.ai/artifact/D3RKg9VoDgCbM3xjoafawZ
 - الوثيقة v2 بالعربي: https://claude.ai/artifact/P7ouLpqzpV5NEHchRzcDSL
 
-## الكود (المراحل 1 إلى 3 من الأساس)
+## الكود (المراحل 1 إلى 4 من الأساس)
 
 | المسار | المحتوى |
 |---|---|
@@ -13,6 +13,11 @@
 | `src/Platform` | المشترك بين الخدمتين: `TenantDataSource` الذي يضبط المستأجر لكل معاملة، ومكتبة فحص الصلاحيات من الرمز (`Auth`)، والأحداث (`Messaging`: الـ Outbox والناقل والمستهلك)، والمراقبة (`Telemetry`) |
 | `services/core`, `services/sis` | لكل خدمة: الواجهة البرمجية، والعقود، ووحدة لكل schema، وترحيلات Flyway في `db/migrations` |
 | `tests/` | الاختبارات المعمارية، والسيناريوهات الموروثة (76)، واختبارات العزل بين المستأجرين، واختبارات الواجهتين عبر HTTP (الدخول والجلسات والصلاحيات والأحداث والإشعارات)، وفحص الأحداث على `docs/contracts/asyncapi.yaml` |
+| `apps/web` | بوابة الموظفين ولوحة التشغيل (React وMantine)، والعرض في المتصفح `e2e/demo-stage4.mjs` |
+| `apps/mobile` | تطبيق ولي الأمر (Flutter: أندرويد والمتصفح) |
+| `packages/i18n`, `packages/design-tokens` | مصدر الترجمة والألوان الواحد للتطبيقين |
+| `packages/api-dart`, `apps/web/src/api` | عملاء الواجهتين المولّدون من `docs/contracts/*-app.openapi.json` بـ `scripts/codegen.sh` |
+| `infra/nginx` | خدمة الواجهتين وتمرير `/api` إلى الخدمتين من الأصل نفسه |
 | `scripts/demo-stage2.py`, `scripts/demo-stage3.py` | عرضا المرحلتين 2 و3 على المنظومة المحلية |
 | `infra/otel`, `infra/grafana` | مجمّع المراقبة (يحجب البيانات الشخصية)، ولوحة Grafana وتنبيه Dead-Letter |
 | `compose.yaml` | المنظومة كاملة محليًا |
@@ -24,7 +29,7 @@
 docker compose up --build
 ```
 
-النواة على `http://localhost:8081/health/ready`، وإدارة الطلاب على `http://localhost:8082/health/ready`، وRabbitMQ على `http://localhost:15672` (guest/guest)، والبريد التجريبي على `http://localhost:8025`، وGrafana على `http://localhost:3000` (admin/admin) وفيها التتبع والمقاييس والسجلات ولوحة «edu-erp: overview».
+بوابة الموظفين على `http://localhost:8080` (ولوحة التشغيل على `/ops/login`)، وتطبيق ولي الأمر في المتصفح على `http://localhost:8083`. النواة على `http://localhost:8081/health/ready`، وإدارة الطلاب على `http://localhost:8082/health/ready`، وRabbitMQ على `http://localhost:15672` (guest/guest)، والبريد التجريبي على `http://localhost:8025`، وGrafana على `http://localhost:3000` (admin/admin) وفيها التتبع والمقاييس والسجلات ولوحة «edu-erp: overview».
 
 **عرض المرحلة 2** (المنظومة تعمل، ويحتاج Python 3 وحده):
 
@@ -36,6 +41,18 @@ python3 scripts/demo-stage2.py
 
 ```bash
 python3 scripts/demo-stage3.py
+```
+
+**عرض المرحلة 4** (الواجهات الثلاث في متصفح حقيقي، مع لقطات بالعربية والإنجليزية في `artifacts/stage4/`):
+
+```bash
+cd apps/web && npm ci && npx playwright install chromium && npm run demo
+```
+
+**بعد تعديل الترجمة أو الألوان أو عقد OpenAPI** (يحتاج Node وJava 17 وFlutter):
+
+```bash
+./scripts/codegen.sh
 ```
 
 موظف التشغيل الأول يُنشأ عند أول تشغيل، وبياناته للتطوير وحده في `services/core/src/EduErp.Core.Api/appsettings.Development.json` (`Auth:BootstrapOperator`). والبريد يصل إلى خادم البريد التجريبي، والرسائل القصيرة وهمية. وكلاهما يُقرأ برموزه من `http://localhost:8081/dev/messages` (للتطوير وحده).

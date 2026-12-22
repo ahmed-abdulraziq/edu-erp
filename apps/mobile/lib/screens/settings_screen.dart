@@ -59,7 +59,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (!widget.standalone) ...[
           Semantics(
             header: true,
-            child: Text(l.guardianNavSettings, style: const TextStyle(fontSize: EduFont.h2, fontWeight: EduFont.bold)),
+            child: Text(
+              l.guardianNavSettings,
+              style: const TextStyle(fontSize: EduFont.h2, fontWeight: EduFont.bold),
+            ),
           ),
           const SizedBox(height: EduSpace.xl),
         ],

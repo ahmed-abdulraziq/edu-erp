@@ -4,7 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('Saudi mobile in any common form', () {
-    for (final input in ['0551234567', '551234567', '+966551234567', '00966551234567', '966 55 123 4567', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷']) {
+    for (final input in [
+      '0551234567',
+      '551234567',
+      '+966551234567',
+      '00966551234567',
+      '966 55 123 4567',
+      '٠٥٥١٢٣٤٥٦٧',
+      '۰۵۵۱۲۳۴۵۶۷',
+    ]) {
       expect(normalizeSaudiMobile(input), '+966551234567', reason: input);
     }
   });

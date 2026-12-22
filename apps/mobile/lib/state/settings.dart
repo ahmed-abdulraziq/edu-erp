@@ -11,9 +11,8 @@ class Settings extends ChangeNotifier {
   static const _serverKey = 'edu.server';
 
   /// في المتصفح يخدم التطبيقَ والواجهتين nginx نفسه؛ على الجهاز يُعطى العنوان عند البناء أو من الإعدادات.
-  static String get defaultServer => kIsWeb
-      ? Uri.base.origin
-      : const String.fromEnvironment('EDU_SERVER', defaultValue: 'http://10.0.2.2:8080');
+  static String get defaultServer =>
+      kIsWeb ? Uri.base.origin : const String.fromEnvironment('EDU_SERVER', defaultValue: 'http://10.0.2.2:8080');
 
   final SharedPreferences _prefs;
   Locale _locale;

@@ -133,6 +133,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Format (the generated tokens.dart is checked by the codegen job)
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart' | grep -v '^lib/theme/tokens.dart$')
       - name: Analyze
         run: flutter analyze
       - name: Test

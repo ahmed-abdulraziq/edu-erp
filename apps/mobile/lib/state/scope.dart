@@ -28,5 +28,4 @@ String localizedText(core.LocalizedText text, Locale locale) => _pick(text.ar, t
 
 String localizedSisText(sis.LocalizedText text, Locale locale) => _pick(text.ar, text.en, locale);
 
-String _pick(String? ar, String? en, Locale locale) =>
-    (locale.languageCode == 'en' ? (en ?? ar) : (ar ?? en)) ?? '';
+String _pick(String? ar, String? en, Locale locale) => (locale.languageCode == 'en' ? (en ?? ar) : (ar ?? en)) ?? '';

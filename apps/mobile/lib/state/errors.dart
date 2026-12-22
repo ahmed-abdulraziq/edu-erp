@@ -39,14 +39,14 @@ class AppError implements Exception {
 }
 
 String errorText(AppLocalizations l, Object error) => switch (AppError.from(error).code) {
-      'network' => l.errorNetwork,
-      'invalid_credentials' => l.errorInvalidCredentials,
-      'too_many_attempts' => l.errorTooManyAttempts,
-      'invalid_code' => l.errorInvalidCode,
-      'invalid_token' => l.errorInvalidToken,
-      'no_profile' => l.errorNoProfile,
-      'profile_not_available' => l.errorProfileNotAvailable,
-      'forbidden' => l.errorForbidden,
-      'validation' => l.errorValidation,
-      _ => l.errorGeneric,
-    };
+  'network' => l.errorNetwork,
+  'invalid_credentials' => l.errorInvalidCredentials,
+  'too_many_attempts' => l.errorTooManyAttempts,
+  'invalid_code' => l.errorInvalidCode,
+  'invalid_token' => l.errorInvalidToken,
+  'no_profile' => l.errorNoProfile,
+  'profile_not_available' => l.errorProfileNotAvailable,
+  'forbidden' => l.errorForbidden,
+  'validation' => l.errorValidation,
+  _ => l.errorGeneric,
+};

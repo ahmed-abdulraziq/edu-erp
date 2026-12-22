@@ -33,7 +33,12 @@ class FakeServer {
         'display_name': {'ar': 'عبدالله القحطاني', 'en': 'Abdullah Alqahtani'},
         'locale': 'ar',
         'is_operator': false,
-        'profile': {'profile_id': 'g1', 'tenant_id': 't1', 'kind': 'guardian', 'school_name': {'ar': 'مدرسة المثال', 'en': 'Example School'}},
+        'profile': {
+          'profile_id': 'g1',
+          'tenant_id': 't1',
+          'kind': 'guardian',
+          'school_name': {'ar': 'مدرسة المثال', 'en': 'Example School'},
+        },
         'permissions': <String>[],
         'features': <String>[],
       });
@@ -41,7 +46,12 @@ class FakeServer {
     if (path == '/api/core/auth/me/locale') return http.Response('', 204);
     if (path == '/api/sis/my/children') {
       return _json([
-        {'id': 's1', 'student_number': 'S-0001', 'legal_name': {'ar': 'سارة', 'en': 'Sarah'}, 'status': 'active'},
+        {
+          'id': 's1',
+          'student_number': 'S-0001',
+          'legal_name': {'ar': 'سارة', 'en': 'Sarah'},
+          'status': 'active',
+        },
       ]);
     }
     return http.Response('', 404);

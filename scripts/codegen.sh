@@ -42,5 +42,6 @@ for service in core sis; do
   rm -rf "packages/api-dart/edu_${service}_api/.openapi-generator"
 done
 
-dart format packages/api-dart apps/mobile/lib/theme >/dev/null
+# عرض ثابت، لا يتبع analysis_options.yaml الذي قد لا يُقرأ قبل flutter pub get
+dart format --page-width 80 packages/api-dart apps/mobile/lib/theme/tokens.dart >/dev/null
 echo "codegen: done"

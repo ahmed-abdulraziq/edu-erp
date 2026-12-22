@@ -17,8 +17,10 @@ ThemeData buildTheme() {
     error: EduColors.danger,
   );
   final radius = BorderRadius.circular(EduRadius.md);
-  OutlineInputBorder border(Color color, double width) =>
-      OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: color, width: width));
+  OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+    borderRadius: radius,
+    borderSide: BorderSide(color: color, width: width),
+  );
   final base = ThemeData(colorScheme: scheme, fontFamily: EduFont.family, useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: EduColors.background,

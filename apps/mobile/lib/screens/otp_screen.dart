@@ -132,7 +132,10 @@ class _OtpScreenState extends State<OtpScreen> {
           ],
         ),
         if (_notice != null)
-          Text(_notice!, style: const TextStyle(fontSize: EduFont.md, color: EduColors.success)),
+          Text(
+            _notice!,
+            style: const TextStyle(fontSize: EduFont.md, color: EduColors.success),
+          ),
         if (_error != null) ...[const SizedBox(height: EduSpace.md), ErrorBanner(_error!)],
       ],
     );

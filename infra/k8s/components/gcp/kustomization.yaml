@@ -1,0 +1,28 @@
+# ما يخص Google Cloud (المرشح الأول: منطقة الدمام me-central2 بثلاث مناطق إتاحة، docs/foundation-plan-ar.md).
+# عند اختيار مزوّد آخر يُستبدل هذا المكوّن وحده، ويبقى base/ كما هو. النطاقات تطابق infra/tofu/modules/platform-gcp.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - gateway.yaml
+  - network-policies.yaml
+  - backup.yaml
+patches:
+  # عنوان العميل: الخدمتان تثقان بـ X-Forwarded-For من nginx (نطاق القرون)، وnginx يثق به من الموازن (النطاق الوكيل)
+  - target: { kind: ConfigMap, name: core-api }
+    patch: |-
+      - { op: add, path: /data/ForwardedHeaders__KnownNetworks, value: 10.16.0.0/14 }
+  - target: { kind: ConfigMap, name: sis-api }
+    patch: |-
+      - { op: add, path: /data/ForwardedHeaders__KnownNetworks, value: 10.16.0.0/14 }
+  - target: { kind: Deployment, name: web }
+    patch: |-
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: TRUSTED_PROXY_CIDR, value: 10.10.64.0/23 } }
+  - target: { kind: Deployment, name: guardian }
+    patch: |-
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: TRUSTED_PROXY_CIDR, value: 10.10.64.0/23 } }
+configMapGenerator:
+  - name: backup-export
+    literals:   # تحددها كل بيئة من مخرجات infra/tofu
+      - PROJECT=PROJECT_ID
+      - INSTANCE=edu-erp-db
+      - BUCKET=PROJECT_ID-edu-erp-monthly-backups

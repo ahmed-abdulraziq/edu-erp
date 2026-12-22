@@ -1,0 +1,48 @@
+# الخدمات في Kubernetes، مستقلة عن المزوّد. ما يخص المزوّد في components/، وما يخص البيئة في overlays/،
+# والأسرار في secrets/ (تطبيق Argo CD مستقل يُزامَن قبل هذا). الشرح في infra/k8s/README-ar.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: edu-erp
+labels:
+  - pairs: { app.kubernetes.io/part-of: edu-erp }
+resources:
+  - core-api.yaml
+  - sis-api.yaml
+  - web.yaml
+  - guardian.yaml
+  - otel-collector.yaml
+  - rabbitmq.yaml
+  - migrations.yaml
+  - network-policies.yaml
+  - routes.yaml
+configMapGenerator:
+  - name: core-api
+    literals:
+      - ASPNETCORE_ENVIRONMENT=Production
+      # المُصدِر ثابت وداخلي، كما في Compose: إدارة الطلاب تجلب المفاتيح منه داخل العنقود، والعملاء لا يتحققون
+      # من الرموز بأنفسهم. لذلك يُقبل HTTP داخل العنقود: TLS ينتهي عند البوابة العامة، والسياسات تقصر الوصول.
+      - Auth__Issuer=http://core-api:8080/
+      - Auth__RequireHttps=false
+      - Auth__PortalBaseUrl=https://portal.edu-erp.invalid/
+      - Notifications__Smtp__Port=587
+      - Notifications__Smtp__UseTls=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+  - name: sis-api
+    literals:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Auth__Issuer=http://core-api:8080/
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+  - name: otel-collector
+    literals:
+      - OTLP_EXPORT_ENDPOINT=otlp-gateway.monitoring:4317
+      - OTLP_EXPORT_INSECURE=true
+      - MEMORY_LIMIT_MIB=400
+# أسماء الصور مجردة هنا؛ كل بيئة تحدد السجل والبصمة (digest) التي يكتبها خط النشر.
+images:
+  - { name: edu-erp/core-api }
+  - { name: edu-erp/sis-api }
+  - { name: edu-erp/web }
+  - { name: edu-erp/guardian }
+  - { name: edu-erp/otel-collector }
+  - { name: edu-erp/migrate-core }
+  - { name: edu-erp/migrate-sis }

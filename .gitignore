@@ -14,3 +14,9 @@ artifacts/
 dist/
 *.tsbuildinfo
 .venv/
+
+# OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

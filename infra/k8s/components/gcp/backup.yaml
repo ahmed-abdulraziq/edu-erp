@@ -1,0 +1,66 @@
+# النسخة الشهرية (أهداف الجودة: تُحفظ 12 شهرًا داخل المملكة، بمفتاح غير مفتاح القاعدة). النسخ اليومية والاسترجاع
+# إلى لحظة (35 يومًا) من القاعدة المُدارة نفسها (infra/tofu). هنا تصدير كل قاعدة أول كل شهر إلى حاوية تخزين في
+# المنطقة نفسها، مشفرة بمفتاح KMS مستقل، وبقفل احتفاظ سنة: لا يحذفها أحد قبل انقضائها، ولا من يملك الحساب.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backup-export
+  annotations:
+    iam.gke.io/gcp-service-account: edu-erp-backup-export@PROJECT_ID.iam.gserviceaccount.com   # تحدده كل بيئة
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-export
+spec:
+  schedule: "17 1 1 * *"
+  timeZone: Asia/Riyadh
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: backup-export, app.kubernetes.io/component: backup }
+        spec:
+          serviceAccountName: backup-export
+          automountServiceAccountToken: false   # هوية الحمل من خادم بيانات العقدة، لا رمز Kubernetes
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: export
+              image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1-alpine
+              envFrom:
+                - configMapRef: { name: backup-export }
+              env:
+                - { name: CLOUDSDK_CONFIG, value: /tmp/gcloud }
+              command: [/bin/sh, -ec]
+              args:
+                - |
+                  month=$(date +%Y-%m)
+                  for db in edu_core edu_sis; do
+                    # --offload: نسخة مؤقتة من الخادم تصدّر، فلا يتأثر أداء القاعدة الأساسية
+                    gcloud sql export sql "$INSTANCE" "gs://$BUCKET/monthly/$month/$db.sql.gz" \
+                      --project "$PROJECT" --database "$db" --offload --quiet
+                    echo "exported $db to gs://$BUCKET/monthly/$month/"
+                  done
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+          volumes:
+            - { name: tmp, emptyDir: { sizeLimit: 256Mi } }

@@ -1,0 +1,153 @@
+# لا شيء يدخل أو يخرج إلا ما يُسمح به أدناه. قاعدة البيانات خارج العنقود، فقاعدتها في مكوّن المزوّد
+# (components/gcp) بنطاقها. ودخول البوابات من موازن الأحمال كذلك.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# أسماء الخدمات تُحل من DNS العنقود
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# web: يمرر الطلبات إلى الخدمتين، وتتبع المتصفح إلى المجمّع.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web-egress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: core-api } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: sis-api } }
+      ports: [{ port: 8080, protocol: TCP }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: otel-collector } }
+      ports: [{ port: 4318, protocol: TCP }]
+---
+# guardian: يمرر الطلبات إلى الخدمتين، وتتبع المتصفح إلى المجمّع.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: guardian-egress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: guardian } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: core-api } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: sis-api } }
+      ports: [{ port: 8080, protocol: TCP }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: otel-collector } }
+      ports: [{ port: 4318, protocol: TCP }]
+---
+# النواة: من البوابتين، ومن إدارة الطلاب (مفاتيح الرموز JWKS). تخرج إلى الوسيط والمجمّع،
+# وإلى البريد والرسائل خارج العنقود (لا إلى الشبكات الخاصة).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: core-api
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: core-api } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: guardian } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: sis-api } }
+      ports: [{ port: 8080, protocol: TCP }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+      ports: [{ port: 5672, protocol: TCP }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: otel-collector } }
+      ports: [{ port: 4317, protocol: TCP }]
+    - to:
+        - ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16] }
+      ports: [{ port: 443, protocol: TCP }, { port: 465, protocol: TCP }, { port: 587, protocol: TCP }]
+---
+# إدارة الطلاب: من البوابتين فقط. تخرج إلى النواة (المفاتيح) والوسيط والمجمّع.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sis-api
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: sis-api } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: guardian } }
+      ports: [{ port: 8080, protocol: TCP }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: core-api } }
+      ports: [{ port: 8080, protocol: TCP }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+      ports: [{ port: 5672, protocol: TCP }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: otel-collector } }
+      ports: [{ port: 4317, protocol: TCP }]
+---
+# الوسيط: AMQP من الخدمتين، وبين عقده، وواجهة الإدارة لمشغّل الوسيط وحده.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: core-api } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: sis-api } }
+      ports: [{ port: 5672, protocol: TCP }]
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+      ports: [{ port: 4369, protocol: TCP }, { port: 25672, protocol: TCP }, { port: 5672, protocol: TCP }, { port: 15672, protocol: TCP }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: rabbitmq-system } }
+      ports: [{ port: 15672, protocol: TCP }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+      ports: [{ port: 4369, protocol: TCP }, { port: 25672, protocol: TCP }, { port: 5672, protocol: TCP }, { port: 15672, protocol: TCP }]
+---
+# المجمّع: من الخدمتين (gRPC) والبوابتين (تتبع المتصفح)، ويخرج إلى خلفية المراقبة في monitoring.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: otel-collector
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: otel-collector } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: core-api } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: sis-api } }
+      ports: [{ port: 4317, protocol: TCP }]
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: guardian } }
+      ports: [{ port: 4318, protocol: TCP }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 4317, protocol: TCP }]

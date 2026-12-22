@@ -1,0 +1,51 @@
+# ما قبل الإنتاج: البيئة التي يُعاد عليها اختبار الحمل بثلاثة أضعاف الحجم المستهدف.
+# النطاقات مؤقتة (.invalid) حتى يُحسم اسم المنتج والكيان. البصمات يكتبها خط النشر:
+#   kustomize edit set image edu-erp/core-api=<registry>/core-api@sha256:<digest>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: edu-erp
+resources:
+  - ../../base
+components:
+  - ../../components/gcp
+images:
+  - { name: edu-erp/core-api, newName: me-central2-docker.pkg.dev/edu-erp-staging/edu-erp/core-api, newTag: unreleased }
+  - { name: edu-erp/sis-api, newName: me-central2-docker.pkg.dev/edu-erp-staging/edu-erp/sis-api, newTag: unreleased }
+  - { name: edu-erp/web, newName: me-central2-docker.pkg.dev/edu-erp-staging/edu-erp/web, newTag: unreleased }
+  - { name: edu-erp/guardian, newName: me-central2-docker.pkg.dev/edu-erp-staging/edu-erp/guardian, newTag: unreleased }
+  - { name: edu-erp/otel-collector, newName: me-central2-docker.pkg.dev/edu-erp-staging/edu-erp/otel-collector, newTag: unreleased }
+  - { name: edu-erp/migrate-core, newName: me-central2-docker.pkg.dev/edu-erp-staging/edu-erp/migrate-core, newTag: unreleased }
+  - { name: edu-erp/migrate-sis, newName: me-central2-docker.pkg.dev/edu-erp-staging/edu-erp/migrate-sis, newTag: unreleased }
+patches:
+  - target: { kind: HTTPRoute, name: portal }
+    patch: |-
+      - { op: replace, path: /spec/hostnames, value: [portal.staging.edu-erp.invalid] }
+  - target: { kind: HTTPRoute, name: guardian }
+    patch: |-
+      - { op: replace, path: /spec/hostnames, value: [app.staging.edu-erp.invalid] }
+  - target: { kind: Certificate, name: edu-erp-public-tls }
+    patch: |-
+      - { op: replace, path: /spec/dnsNames, value: [portal.staging.edu-erp.invalid, app.staging.edu-erp.invalid] }
+  - target: { kind: ServiceAccount, name: backup-export }
+    patch: |-
+      - { op: replace, path: /metadata/annotations/iam.gke.io~1gcp-service-account, value: edu-erp-backup-export@edu-erp-staging.iam.gserviceaccount.com }
+  - target: { kind: HorizontalPodAutoscaler, name: core-api }
+    patch: |-
+      - { op: replace, path: /spec/maxReplicas, value: 4 }
+  - target: { kind: HorizontalPodAutoscaler, name: sis-api }
+    patch: |-
+      - { op: replace, path: /spec/maxReplicas, value: 4 }
+  - target: { kind: RabbitmqCluster, name: rabbitmq }
+    patch: |-
+      - { op: replace, path: /spec/persistence/storage, value: 10Gi }
+  - target: { kind: ConfigMap, name: backup-export }
+    patch: |-
+      - { op: replace, path: /data/PROJECT, value: edu-erp-staging }
+      - { op: replace, path: /data/BUCKET, value: edu-erp-staging-edu-erp-monthly-backups }
+configMapGenerator:
+  - name: core-api
+    behavior: merge
+    literals:
+      - Auth__PortalBaseUrl=https://portal.staging.edu-erp.invalid/
+      - Notifications__Smtp__Host=smtp.edu-erp.invalid
+      - Notifications__Smtp__From=no-reply@staging.edu-erp.invalid

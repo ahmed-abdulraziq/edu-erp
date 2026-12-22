@@ -82,9 +82,12 @@ jobs:
         run: |
           docker build -q -f services/core/Dockerfile -t edu-erp-core-api .
           docker build -q -f services/sis/Dockerfile -t edu-erp-sis-api .
+          docker build -q -f services/core/db/Dockerfile -t edu-erp-migrate-core .
+          docker build -q -f services/sis/db/Dockerfile -t edu-erp-migrate-sis .
+          docker build -q -f infra/otel/Dockerfile -t edu-erp-otel-collector .
 
       - name: Scan service images (a fixable critical vulnerability fails the build)
-        run: ./scripts/security-scan.sh image edu-erp-core-api edu-erp-sis-api
+        run: ./scripts/security-scan.sh image edu-erp-core-api edu-erp-sis-api edu-erp-migrate-core edu-erp-migrate-sis edu-erp-otel-collector
 
   web:
     runs-on: ubuntu-24.04
@@ -228,3 +231,18 @@ jobs:
         run: ./scripts/security-scan.sh selftest
       - name: Scan dependencies
         run: ./scripts/security-scan.sh deps
+
+  infrastructure:
+    # ملفات Kubernetes والبنية بالكود: تُبنى ويُتحقق منها بمخططاتها وقواعدنا، ولا يُطبَّق شيء
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate Kubernetes manifests and OpenTofu (nothing is applied)
+        run: ./scripts/infra-validate.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: infrastructure
+          path: artifacts/infra/
+          retention-days: 30

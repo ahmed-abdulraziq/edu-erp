@@ -1,0 +1,93 @@
+# الترحيلات قبل كل نشر: Argo CD يشغّلها في موجة المزامنة السابقة للخدمات (PreSync)، فلا تبدأ نسخة جديدة على
+# قاعدة لم تُرحَّل. Flyway يأخذ قفلًا في القاعدة، فلا يتعارض تشغيلان. الدخول بدور الترحيل وحده (edu_migrator).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-core
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: migrate-core, app.kubernetes.io/component: migration, edu-erp/database-client: "true" }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: flyway
+          image: edu-erp/migrate-core
+          args: [migrate]
+          envFrom:
+            - secretRef: { name: migrate-core }   # FLYWAY_URL وUSER وPASSWORD وكلمات مرور أدوار الخدمات
+          env:
+            - { name: FLYWAY_CONNECT_RETRIES, value: "10" }
+            - { name: FLYWAY_VALIDATE_MIGRATION_NAMING, value: "true" }
+            - { name: JAVA_TOOL_OPTIONS, value: "-Djava.io.tmpdir=/tmp" }
+          volumeMounts:
+            - { name: db-ca, mountPath: /etc/edu-erp/db-ca, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - { name: db-ca, secret: { secretName: db-server-ca } }
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-sis
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: migrate-sis, app.kubernetes.io/component: migration, edu-erp/database-client: "true" }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: flyway
+          image: edu-erp/migrate-sis
+          args: [migrate]
+          envFrom:
+            - secretRef: { name: migrate-sis }   # FLYWAY_URL وUSER وPASSWORD وكلمات مرور أدوار الخدمات
+          env:
+            - { name: FLYWAY_CONNECT_RETRIES, value: "10" }
+            - { name: FLYWAY_VALIDATE_MIGRATION_NAMING, value: "true" }
+            - { name: JAVA_TOOL_OPTIONS, value: "-Djava.io.tmpdir=/tmp" }
+          volumeMounts:
+            - { name: db-ca, mountPath: /etc/edu-erp/db-ca, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - { name: db-ca, secret: { secretName: db-server-ca } }
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }

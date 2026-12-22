@@ -19,13 +19,21 @@ COPY --chown=builder apps/mobile apps/mobile
 WORKDIR /src/apps/mobile
 RUN flutter pub get && flutter build web --release --no-web-resources-cdn
 
-FROM nginx:1.29-alpine
-# عناوين الخدمات داخل الشبكة؛ تُغيَّر بمتغيرات البيئة عند النشر (infra/k8s)
+# صورة nginx الرسمية بلا root (تستمع على 8080)، لتعمل تحت معيار «restricted» في Kubernetes.
+FROM nginxinc/nginx-unprivileged:1.29-alpine
+# حزم النظام بآخر إصلاحاتها عند كل بناء: الصورة الرسمية قد تتأخر عن إصلاح حرج (فحص الصور يُفشل البناء عليه)
+USER root
+RUN apk upgrade --no-cache
+USER 101
+# عناوين الخدمات داخل الشبكة؛ تُغيَّر بمتغيرات البيئة عند النشر (infra/k8s). القوالب تُولَّد إلى conf.d عند الإقلاع،
+# والمرشّح يقصر الاستبدال على هذه الأسماء فلا يمس متغيرات nginx مثل $uri.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER="^(NGINX_LOCAL_RESOLVERS|TRUSTED_PROXY_CIDR|CORE_API_ADDRESS|SIS_API_ADDRESS|OTEL_COLLECTOR_ADDRESS)\$" \
+    TRUSTED_PROXY_CIDR=127.0.0.1/32 \
     CORE_API_ADDRESS=core-api:8080 \
     SIS_API_ADDRESS=sis-api:8080 \
     OTEL_COLLECTOR_ADDRESS=otel-collector:4318
 COPY infra/nginx/api-upstreams.conf.template /etc/nginx/templates/
+COPY infra/nginx/guardian.conf /etc/nginx/templates/default.conf.template
 COPY infra/nginx/api-proxy.conf infra/nginx/guardian-headers.conf /etc/nginx/edu/
-COPY infra/nginx/guardian.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/apps/mobile/build/web /usr/share/nginx/html

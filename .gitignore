@@ -6,3 +6,5 @@ obj/
 TestResults/
 *.swp
 .env
+
+__pycache__/

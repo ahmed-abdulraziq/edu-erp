@@ -177,7 +177,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(edu_events_consumed_total{outcome=\"dead_lettered\"}[1h])) or vector(0)",
+          "expr": "sum(increase(edu_events_dead_lettered_total[1h])) or vector(0)",
           "legendFormat": "dead-lettered",
           "datasource": {
             "type": "prometheus",

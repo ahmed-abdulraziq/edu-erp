@@ -56,6 +56,27 @@ public sealed class EventFlowTests(ApiHost host)
     }
 
     [Fact]
+    public async Task An_event_left_in_the_outbox_is_published_later()
+    {
+        // كأن الخدمة توقفت بعد حفظ الطلب وقبل النشر: الصف في الـ Outbox وحده، والناقل ينشره متى عمل
+        var school = await _api.CreateSchoolAsync(plan: null);
+        var id = Guid.CreateVersion7();
+        await host.CoreDb.ExecuteAsync($$"""
+            INSERT INTO platform.outbox (id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version, tenant_id,
+                                         correlation_id, traceparent, payload, routing_key)
+            VALUES ('{{id}}', 'OrganizationUpdated', 1, 'Organization', '{{school.TenantId}}', 9, '{{school.TenantId}}', '{{Guid.CreateVersion7()}}',
+                    '00-{{Guid.NewGuid():N}}-{{Guid.NewGuid().ToString("N")[..16]}}-01',
+                    '{"organization_id": "{{school.TenantId}}", "kind": "school", "name": {"ar": "بعد التوقف"}, "country_code": "SA",
+                      "timezone": "Asia/Riyadh", "default_locale": "ar", "calendar": "gregorian", "status": "active"}',
+                    'organization.OrganizationUpdated.v1')
+            """);
+
+        await EventuallyAsync(async () => await SisAsync($"SELECT count(*) FROM ref.organization WHERE tenant_id = '{school.TenantId}' AND version = 9") == 1,
+            "The relay did not publish the stored event.");
+        Assert.Equal(1, await host.CoreDb.ScalarAsync($"SELECT count(*) FROM platform.outbox WHERE id = '{id}' AND published_at IS NOT NULL"));
+    }
+
+    [Fact]
     public async Task A_redelivered_event_is_not_applied_twice()
     {
         var school = await _api.CreateSchoolAsync(plan: null);

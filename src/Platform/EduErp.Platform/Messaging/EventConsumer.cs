@@ -120,6 +120,7 @@ public sealed partial class EventConsumer(
 
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += (_, delivery) => OnReceivedAsync(channel, republish, queue, group, delivery, settings);
+        MessagingTelemetry.DeadLettered.Add(0, new KeyValuePair<string, object?>("consumer", queue));
         await channel.BasicConsumeAsync(queue, autoAck: false, consumer, ct).ConfigureAwait(false);
     }
 
@@ -174,6 +175,11 @@ public sealed partial class EventConsumer(
             new KeyValuePair<string, object?>("consumer", queue),
             new KeyValuePair<string, object?>("event_type", envelope?.EventType ?? "unknown"),
             new KeyValuePair<string, object?>("outcome", outcome));
+        if (outcome == "dead_lettered")
+        {
+            MessagingTelemetry.DeadLettered.Add(1, new KeyValuePair<string, object?>("consumer", queue));
+        }
+
         await channel.BasicAckAsync(delivery.DeliveryTag, false).ConfigureAwait(false);
     }
 

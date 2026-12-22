@@ -87,6 +87,13 @@ public sealed class TestDatabase : IAsyncDisposable
         return Convert.ToInt64(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    public async Task ExecuteAsync(string sql)
+    {
+        await using var conn = new NpgsqlConnection(AdminConnection);
+        await conn.OpenAsync();
+        await Exec(conn, sql);
+    }
+
     public async Task<List<T>> QueryAsync<T>(string sql, Func<NpgsqlDataReader, T> map)
     {
         await using var conn = new NpgsqlConnection(AdminConnection);

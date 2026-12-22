@@ -17,7 +17,7 @@ groups:
           severity: warning
           team: platform
         annotations:
-          summary: "{{ $labels.consumer }}: {{ $labels.event_type }} reached the dead-letter queue."
+          summary: "{{ $labels.consumer }}: an event reached the dead-letter queue."
           description: >-
             افحص الرسالة في طابور «{{ $labels.consumer }}.dlq» (واجهة RabbitMQ)، ورأسَي x-edu-reason وx-edu-error.
             بعد الإصلاح تُعاد إلى الطابور الرئيسي (shovel).
@@ -28,7 +28,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: sum by (consumer, event_type) (increase(edu_events_consumed_total{outcome="dead_lettered"}[5m]))
+              expr: sum by (consumer) (increase(edu_events_dead_lettered_total[5m]))
           - refId: C
             datasourceUid: __expr__
             model:

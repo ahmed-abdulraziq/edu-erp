@@ -5,15 +5,16 @@
 - الوثيقة v2 بالإنجليزي: https://claude.ai/artifact/D3RKg9VoDgCbM3xjoafawZ
 - الوثيقة v2 بالعربي: https://claude.ai/artifact/P7ouLpqzpV5NEHchRzcDSL
 
-## الكود (المرحلتان 1 و2 من الأساس)
+## الكود (المراحل 1 إلى 3 من الأساس)
 
 | المسار | المحتوى |
 |---|---|
 | `edu-erp.slnx` | حل ‎.NET 10: المنصة، وخدمتا النواة وإدارة الطلاب، والاختبارات |
-| `src/Platform` | المشترك بين الخدمتين: `TenantDataSource` الذي يضبط المستأجر لكل معاملة، ومكتبة فحص الصلاحيات من الرمز (`Auth`) |
+| `src/Platform` | المشترك بين الخدمتين: `TenantDataSource` الذي يضبط المستأجر لكل معاملة، ومكتبة فحص الصلاحيات من الرمز (`Auth`)، والأحداث (`Messaging`: الـ Outbox والناقل والمستهلك)، والمراقبة (`Telemetry`) |
 | `services/core`, `services/sis` | لكل خدمة: الواجهة البرمجية، والعقود، ووحدة لكل schema، وترحيلات Flyway في `db/migrations` |
-| `tests/` | الاختبارات المعمارية، والسيناريوهات الموروثة (76)، واختبارات العزل بين المستأجرين، واختبارات الواجهتين عبر HTTP (الدخول والجلسات والصلاحيات) |
-| `scripts/demo-stage2.py` | عرض المرحلة 2 على المنظومة المحلية |
+| `tests/` | الاختبارات المعمارية، والسيناريوهات الموروثة (76)، واختبارات العزل بين المستأجرين، واختبارات الواجهتين عبر HTTP (الدخول والجلسات والصلاحيات والأحداث والإشعارات)، وفحص الأحداث على `docs/contracts/asyncapi.yaml` |
+| `scripts/demo-stage2.py`, `scripts/demo-stage3.py` | عرضا المرحلتين 2 و3 على المنظومة المحلية |
+| `infra/otel`, `infra/grafana` | مجمّع المراقبة (يحجب البيانات الشخصية)، ولوحة Grafana وتنبيه Dead-Letter |
 | `compose.yaml` | المنظومة كاملة محليًا |
 | `.github/workflows/ci.yml` | التكامل المستمر |
 
@@ -23,7 +24,7 @@
 docker compose up --build
 ```
 
-النواة على `http://localhost:8081/health/ready`، وإدارة الطلاب على `http://localhost:8082/health/ready`، وRabbitMQ على `http://localhost:15672`، والبريد التجريبي على `http://localhost:8025`.
+النواة على `http://localhost:8081/health/ready`، وإدارة الطلاب على `http://localhost:8082/health/ready`، وRabbitMQ على `http://localhost:15672` (guest/guest)، والبريد التجريبي على `http://localhost:8025`، وGrafana على `http://localhost:3000` (admin/admin) وفيها التتبع والمقاييس والسجلات ولوحة «edu-erp: overview».
 
 **عرض المرحلة 2** (المنظومة تعمل، ويحتاج Python 3 وحده):
 
@@ -31,9 +32,15 @@ docker compose up --build
 python3 scripts/demo-stage2.py
 ```
 
-موظف التشغيل الأول يُنشأ عند أول تشغيل، وبياناته للتطوير وحده في `services/core/src/EduErp.Core.Api/appsettings.Development.json` (`Auth:BootstrapOperator`). والرسائل الوهمية (البريد والجوال) تُقرأ من `http://localhost:8081/dev/messages`.
+**عرض المرحلة 3** (الأحداث بين الخدمتين، والتكرار، وDead-Letter وتنبيهه، والتتبع):
 
-**الاختبارات** (القاعدة من compose تعمل):
+```bash
+python3 scripts/demo-stage3.py
+```
+
+موظف التشغيل الأول يُنشأ عند أول تشغيل، وبياناته للتطوير وحده في `services/core/src/EduErp.Core.Api/appsettings.Development.json` (`Auth:BootstrapOperator`). والبريد يصل إلى خادم البريد التجريبي، والرسائل القصيرة وهمية. وكلاهما يُقرأ برموزه من `http://localhost:8081/dev/messages` (للتطوير وحده).
+
+**الاختبارات** (القاعدة والوسيط وخادم البريد من compose تعمل: `docker compose up -d postgres rabbitmq mailpit`):
 
 ```bash
 PGPASSWORD=postgres ./scripts/test-db.sh
@@ -65,6 +72,7 @@ dotnet test --solution edu-erp.slnx
 | `docs/foundation-plan-ar.md` | خطة بناء الأساس: خمس مراحل يبنيها Claude، والتقنية وبوابة الدفع (معتمد) |
 | `docs/stage1-report-ar.md` | تقرير المرحلة 1 من الأساس: ما أُنجز، والاختبارات، وما تغيّر في النموذج |
 | `docs/stage2-report-ar.md` | تقرير المرحلة 2 من الأساس: الهوية والمستأجر، والاختيارات المأخوذة، والتحقق المتعدد للموظفين |
+| `docs/stage3-report-ar.md` | تقرير المرحلة 3 من الأساس: الأحداث بين الخدمتين، والإشعارات، والمراقبة |
 | `docs/prerequisites-ar.md` | متطلبات الإطلاق خارج الكود: الخطوات عند وجود الكيان، ورسائل جاهزة للبوابات والسحابة والمستشارين |
 | `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |
 | `docs/contracts/asyncapi.yaml` | عقود الأحداث (AsyncAPI 3.0) |

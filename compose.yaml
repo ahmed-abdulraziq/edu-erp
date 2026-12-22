@@ -76,6 +76,7 @@ services:
       Notifications__Smtp__Host: mailpit
       Auth__Issuer: http://core-api:8080/     # المُصدِر ثابت؛ إدارة الطلاب تجلب المفاتيح منه داخل الشبكة
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
     ports: ["8081:8080"]
     depends_on:
       migrate-core:
@@ -94,6 +95,7 @@ services:
       Messaging__Uri: amqp://guest:guest@rabbitmq:5672/
       Auth__Issuer: http://core-api:8080/
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
     ports: ["8082:8080"]
     depends_on:
       migrate-sis:

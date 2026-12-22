@@ -42,5 +42,12 @@ public static class MessagingTelemetry
     /// <summary>outcome: processed، duplicate، retried، dead_lettered.</summary>
     public static readonly Counter<long> Consumed = Meter.CreateCounter<long>("edu.events.consumed", "{event}", "أحداث وصلت للمستهلك، بنتيجتها");
 
-    public static readonly Histogram<double> OutboxLag = Meter.CreateHistogram<double>("edu.outbox.lag", "s", "من الكتابة في الـ Outbox حتى النشر");
+    /// <summary>
+    /// ما انتهى في Dead-Letter، لكل مستهلك. يبدأ بصفر عند تشغيل المستهلك، فيرى التنبيه أول حدث
+    /// (زيادة عدّاد يظهر أول مرة بقيمة 1 لا تُحسب في Prometheus).
+    /// </summary>
+    public static readonly Counter<long> DeadLettered = Meter.CreateCounter<long>("edu.events.dead_lettered", "{event}", "أحداث انتهت في طابور Dead-Letter");
+
+    public static readonly Histogram<double> OutboxLag = Meter.CreateHistogram<double>("edu.outbox.lag", "s", "من الكتابة في الـ Outbox حتى النشر",
+        tags: null, advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300] });
 }

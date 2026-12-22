@@ -67,6 +67,7 @@ public sealed class ApiHost : IAsyncLifetime
         Core = new WebApplicationFactory<Core.Api.ApiAssemblyMarker>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Testing");
+            b.UseDefaultServiceProvider(o => o.ValidateScopes = o.ValidateOnBuild = true); // كما في التطوير
             b.UseSetting("ConnectionStrings:Core", _coreDb.ConnectionAs(TestDatabase.AppLogin));
             b.UseSetting("ConnectionStrings:CoreOps", _coreDb.ConnectionAs(TestDatabase.OpsLogin));
             b.UseSetting("ConnectionStrings:CoreRelay", _coreDb.ConnectionAs(TestDatabase.RelayLogin));
@@ -89,6 +90,7 @@ public sealed class ApiHost : IAsyncLifetime
         Sis = new WebApplicationFactory<Sis.Api.ApiAssemblyMarker>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Testing");
+            b.UseDefaultServiceProvider(o => o.ValidateScopes = o.ValidateOnBuild = true); // كما في التطوير
             b.UseSetting("ConnectionStrings:Sis", _sisDb.ConnectionAs(TestDatabase.AppLogin));
             b.UseSetting("ConnectionStrings:SisRelay", _sisDb.ConnectionAs(TestDatabase.RelayLogin));
             b.UseSetting("Messaging:Uri", BrokerUri);

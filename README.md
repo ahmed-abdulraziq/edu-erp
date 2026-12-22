@@ -5,7 +5,7 @@
 - الوثيقة v2 بالإنجليزي: https://claude.ai/artifact/D3RKg9VoDgCbM3xjoafawZ
 - الوثيقة v2 بالعربي: https://claude.ai/artifact/P7ouLpqzpV5NEHchRzcDSL
 
-## الكود (المراحل 1 إلى 4 من الأساس)
+## الكود (مراحل الأساس الخمس)
 
 | المسار | المحتوى |
 |---|---|
@@ -20,6 +20,11 @@
 | `infra/nginx` | خدمة الواجهتين وتمرير `/api` إلى الخدمتين من الأصل نفسه |
 | `scripts/demo-stage2.py`, `scripts/demo-stage3.py` | عرضا المرحلتين 2 و3 على المنظومة المحلية |
 | `infra/otel`, `infra/grafana` | مجمّع المراقبة (يحجب البيانات الشخصية)، ولوحة Grafana وتنبيه Dead-Letter |
+| `infra/k8s`, `infra/tofu` | ملفات Kubernetes (Kustomize وArgo CD) والبنية بالكود (OpenTofu، Google Cloud في الدمام)، مُتحقق منها ولم تُطبَّق؛ انظر `README-ar.md` في كل منهما |
+| `tools/tenant-restore` | أداة استعادة مدرسة واحدة إلى لحظة سابقة (`docs/runbooks/tenant-restore-ar.md`) |
+| `tests/load` | اختبار الأحمال (k6) وتجهيز بياناته؛ النتائج في `docs/load-baseline-ar.md` |
+| `scripts/restore-drill.sh`, `scripts/security-scan.sh`, `scripts/einvoice-check.sh`, `scripts/infra-validate.sh` | تمرين الاستعادة، وفحص التبعيات والصور، وتجربة الفاتورة مع أداة الهيئة الرسمية، والتحقق من ملفات النشر؛ كلها في التكامل المستمر |
+| `docs/runbooks` | أدلة التشغيل: استعادة مدرسة، وتدوير المفاتيح |
 | `compose.yaml` | المنظومة كاملة محليًا |
 | `.github/workflows/ci.yml` | التكامل المستمر |
 
@@ -47,6 +52,28 @@ python3 scripts/demo-stage3.py
 
 ```bash
 cd apps/web && npm ci && npx playwright install chromium && npm run demo
+```
+
+**المرحلة 5** (كل أمر يعمل وحده، ويحتاج المنظومة المحلية أو Docker):
+
+```bash
+./scripts/restore-drill.sh
+```
+
+```bash
+./scripts/einvoice-check.sh
+```
+
+```bash
+./scripts/security-scan.sh deps
+```
+
+```bash
+./scripts/infra-validate.sh
+```
+
+```bash
+python3 tests/load/prepare.py && k6 run tests/load/baseline.js
 ```
 
 **بعد تعديل الترجمة أو الألوان أو عقد OpenAPI** (يحتاج Node وJava 17 وFlutter):

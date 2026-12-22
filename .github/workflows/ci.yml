@@ -67,6 +67,91 @@ jobs:
           docker build -q -f services/core/Dockerfile -t edu-erp-core-api .
           docker build -q -f services/sis/Dockerfile -t edu-erp-sis-api .
 
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test (both directions, translations complete, no hand-written API calls)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Build image
+        working-directory: .
+        run: docker build -q -f apps/web/Dockerfile -t edu-erp-web .
+
+  codegen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - name: Regenerate clients, translations and tokens
+        run: ./scripts/codegen.sh
+      - name: Generated files match the committed ones
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)" || { git diff --stat; echo "::error::run scripts/codegen.sh and commit the result"; exit 1; }
+
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Build for the browser
+        run: flutter build web --release --no-web-resources-cdn
+      - name: Build the demo APK (cleartext HTTP to a local server)
+        env:
+          ORG_GRADLE_PROJECT_eduCleartext: "true"
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+      - name: Build image
+        working-directory: .
+        run: docker build -q -f apps/mobile/Dockerfile -t edu-erp-guardian .
+
   secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

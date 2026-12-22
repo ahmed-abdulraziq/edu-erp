@@ -1,0 +1,101 @@
+{
+  "@@locale": "ar",
+  "appName": "منصة المدرسة",
+  "langSwitch": "English",
+  "langSwitchLabel": "التبديل إلى الإنجليزية",
+  "actionContinue": "متابعة",
+  "actionBack": "رجوع",
+  "actionCancel": "إلغاء",
+  "actionSave": "حفظ",
+  "actionRetry": "إعادة المحاولة",
+  "actionSignOut": "تسجيل الخروج",
+  "greetingMorning": "صباح الخير، {name}",
+  "@greetingMorning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "greetingEvening": "مساء الخير، {name}",
+  "@greetingEvening": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLabel": "رمز التحقق",
+  "otpDigit": "الرقم {n}",
+  "@otpDigit": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "otpResendIn": "إعادة الإرسال بعد {time}",
+  "@otpResendIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "otpResend": "إعادة إرسال الرمز",
+  "otpResent": "أرسلنا رمزًا جديدًا",
+  "errorGeneric": "تعذّر إتمام الطلب. حاول مرة أخرى.",
+  "errorNetwork": "تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مرة أخرى.",
+  "errorInvalidCredentials": "بيانات الدخول غير صحيحة.",
+  "errorTooManyAttempts": "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
+  "errorInvalidCode": "الرمز غير صحيح أو انتهت صلاحيته.",
+  "errorInvalidMfaToken": "انتهت مهلة الدخول. ابدأ من جديد.",
+  "errorInvalidToken": "الرابط غير صالح أو انتهت صلاحيته.",
+  "errorIdentifierTaken": "البريد أو الجوال مستخدم لحساب آخر.",
+  "errorShortCodeTaken": "الرمز المختصر مستخدم لمدرسة أخرى.",
+  "errorNoProfile": "لا يوجد حساب فعّال لهذا الدخول في أي مدرسة.",
+  "errorProfileNotAvailable": "هذا الحساب غير متاح الآن.",
+  "errorForbidden": "ليست لديك صلاحية لهذا.",
+  "errorValidation": "راجع الحقول المظللة.",
+  "guardianPhoneTitle": "الدخول برقم الجوال",
+  "guardianPhoneHint": "أدخل الرقم المسجّل لدى المدرسة. سنرسل رمز تحقق، ولا تحتاج كلمة مرور.",
+  "guardianPhoneLabel": "رقم الجوال",
+  "guardianPhoneInvalid": "أدخل جوالًا سعوديًا يبدأ بـ 05",
+  "guardianPhoneSend": "إرسال الرمز",
+  "guardianOtpTitle": "أدخل رمز التحقق",
+  "guardianOtpHint": "أرسلنا رمزًا من 6 أرقام إلى {phone}. لا تحتاج كلمة مرور.",
+  "@guardianOtpHint": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianOtpChange": "تغيير الرقم",
+  "guardianOtpConfirm": "تأكيد والدخول",
+  "guardianOtpFooter": "الرقم مسجّل لدى المدرسة باسم ولي الأمر. إن لم يصلك الرمز تواصل مع المدرسة لتحديث رقمك.",
+  "guardianHomeChildren": "أبنائي",
+  "guardianHomeNoChildren": "لا يوجد أبناء مرتبطون بحسابك بعد. تواصل مع المدرسة.",
+  "guardianHomeStudentNumber": "رقم الطالب {number}",
+  "@guardianHomeStudentNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianNavHome": "الرئيسية",
+  "guardianNavSettings": "الإعدادات",
+  "guardianSettingsLanguage": "اللغة",
+  "guardianSettingsServer": "عنوان الخادم (للتجربة)",
+  "guardianSettingsServerHint": "مثل http://192.168.1.10:8080",
+  "guardianStatusActive": "منتظم",
+  "guardianStatusOther": "{status}",
+  "@guardianStatusOther": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  }
+}

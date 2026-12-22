@@ -75,6 +75,8 @@ services:
       Messaging__Uri: amqp://guest:guest@rabbitmq:5672/
       Notifications__Smtp__Host: mailpit
       Auth__Issuer: http://core-api:8080/     # المُصدِر ثابت؛ إدارة الطلاب تجلب المفاتيح منه داخل الشبكة
+      Auth__PortalBaseUrl: http://localhost:8080/   # روابط الدعوة واستعادة كلمة المرور في الرسائل
+      ForwardedHeaders__KnownNetworks: 172.16.0.0/12   # عنوان العميل من nginx (شبكة Docker)، لحدود المحاولات لكل عنوان
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
     ports: ["8081:8080"]
@@ -94,6 +96,7 @@ services:
       ConnectionStrings__SisRelay: Host=postgres;Database=edu_sis;Username=edu_sis_relay;Password=dev-only;Gss Encryption Mode=Disable
       Messaging__Uri: amqp://guest:guest@rabbitmq:5672/
       Auth__Issuer: http://core-api:8080/
+      ForwardedHeaders__KnownNetworks: 172.16.0.0/12
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
     ports: ["8082:8080"]
@@ -104,6 +107,14 @@ services:
         condition: service_healthy
       core-api:
         condition: service_started
+
+  # بوابة الموظفين (/) ولوحة التشغيل (/ops): http://localhost:8080
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports: ["8080:80"]
+    depends_on: [core-api, sis-api, otel-collector]
 
 volumes:
   pgdata:

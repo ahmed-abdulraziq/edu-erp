@@ -1,0 +1,109 @@
+import { AppShell, Burger, Button, Center, Group, Loader, NavLink, Stack, Text } from '@mantine/core';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { createContext, useContext } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink as RouterLink, Outlet, useNavigate } from 'react-router';
+import { staffApi, unwrap, type CoreModel } from '../../api/client';
+import { sessions } from '../../auth/session';
+import { LoadState, Logo, useLoad } from '../../components/common';
+import { LanguageSwitch, useLocale } from '../../components/locale';
+import { localized } from '../../i18n';
+import { tokens } from '../../theme/tokens';
+
+type Me = CoreModel<'MeResponse'>;
+const MeContext = createContext<Me | undefined>(undefined);
+export const useMe = (): Me => useContext(MeContext)!;
+
+export const can = (me: Me, feature: string, permission: string) => me.features.includes(feature) && me.permissions.includes(permission);
+
+/** هيكل بوابة الموظفين كما في لوحة الشاشات: قائمة جانبية (يمين في العربية) والمحتوى. */
+export function StaffShell() {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const navigate = useNavigate();
+  const [opened, { toggle, close }] = useDisclosure();
+  const desktop = useMediaQuery('(min-width: 48em)'); // نقطة sm: الشريط العلوي للجوال وحده
+  const me = useLoad(() => unwrap(staffApi.core.GET('/auth/me')), []);
+
+  const signOut = () => {
+    sessions.clear('staff');
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <LoadState loaded={me}>
+      {(data) => {
+        const school = localized(data.profile?.school_name, locale);
+        const items = [
+          { to: '/', label: t('nav.home'), show: true },
+          { to: '/students', label: t('nav.students'), show: can(data, 'sis.students', 'sis.student.read') },
+          { to: '/fees', label: t('nav.fees'), show: can(data, 'sis.fees', 'sis.fees.read') },
+        ];
+        return (
+          <MeContext.Provider value={data}>
+            <AppShell navbar={{ width: tokens.size.sidebar, breakpoint: 'sm', collapsed: { mobile: !opened } }} header={{ height: 56, collapsed: desktop }} padding={0}>
+              <AppShell.Header hiddenFrom="sm" px="md">
+                <Group h="100%" justify="space-between">
+                  <Burger opened={opened} onClick={toggle} size="sm" aria-label={t('nav.main')} />
+                  <Text fw={700}>{school}</Text>
+                  <LanguageSwitch variant="subtle" />
+                </Group>
+              </AppShell.Header>
+              <AppShell.Navbar p="md" style={{ borderColor: tokens.color.border }}>
+                <Stack gap="lg" h="100%">
+                  <Group gap={10} wrap="nowrap">
+                    <Logo size={36} />
+                    <div style={{ minWidth: 0 }}>
+                      <Text fw={700} fz={tokens.font.size.body} truncate data-testid="school-name">
+                        {school}
+                      </Text>
+                    </div>
+                  </Group>
+                  <nav aria-label={t('nav.main')}>
+                    <Stack gap={2}>
+                      {items.filter((i) => i.show).map((item) => (
+                        <NavLink
+                          key={item.to}
+                          component={RouterLink}
+                          to={item.to}
+                          end
+                          label={item.label}
+                          onClick={close}
+                          styles={{ root: { borderRadius: tokens.radius.sm, minHeight: tokens.size.control }, label: { fontSize: tokens.font.size.body } }}
+                        />
+                      ))}
+                    </Stack>
+                  </nav>
+                  <Stack gap="xs" mt="auto" pt="md" style={{ borderTop: `1px solid ${tokens.color.divider}` }}>
+                    <Text fz="xs" c="dimmed" truncate>
+                      {localized(data.display_name, locale)}
+                    </Text>
+                    <Group gap="xs" visibleFrom="sm">
+                      <LanguageSwitch />
+                    </Group>
+                    <Button variant="subtle" color="gray" size="sm" onClick={signOut} justify="flex-start">
+                      {t('action.signOut')}
+                    </Button>
+                  </Stack>
+                </Stack>
+              </AppShell.Navbar>
+              <AppShell.Main>
+                <Stack p={{ base: 'md', sm: tokens.space.page }} gap="lg" maw={1200}>
+                  <Outlet />
+                </Stack>
+              </AppShell.Main>
+            </AppShell>
+          </MeContext.Provider>
+        );
+      }}
+    </LoadState>
+  );
+}
+
+export function PageLoader() {
+  return (
+    <Center py="xl">
+      <Loader size="sm" />
+    </Center>
+  );
+}

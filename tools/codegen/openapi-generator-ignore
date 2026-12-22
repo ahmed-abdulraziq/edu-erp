@@ -1,0 +1,8 @@
+# ما لا نحتاجه من ناتج المولّد: الوثائق والاختبارات القالبية وسكربتات النشر
+doc/**
+test/**
+.travis.yml
+git_push.sh
+.gitignore
+README.md
+analysis_options.yaml

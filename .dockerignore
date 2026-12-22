@@ -5,3 +5,8 @@
 deck/
 deck-components/
 docs/
+**/node_modules/
+apps/web/dist/
+apps/mobile/build/
+**/.dart_tool/
+tools/codegen/.cache/

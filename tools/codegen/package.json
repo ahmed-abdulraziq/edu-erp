@@ -1,0 +1,8 @@
+{
+  "name": "@edu-erp/codegen",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
+  }
+}

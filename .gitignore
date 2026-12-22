@@ -8,3 +8,6 @@ TestResults/
 .env
 
 __pycache__/
+node_modules/
+tools/codegen/.cache/
+artifacts/

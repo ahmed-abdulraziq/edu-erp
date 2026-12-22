@@ -46,6 +46,7 @@ builder.Services
 
 var app = builder.Build();
 
+app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseTenantTelemetry();

@@ -19,7 +19,7 @@ public static class NotificationsModule
             .AddSingleton<IChannelAdapter, SmtpEmailAdapter>()
             .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Sms))
             .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Push))
-            .AddScoped<IMessageSender, NotificationSender>();
+            .AddSingleton<IMessageSender, NotificationSender>();
     }
 
     /// <summary>

@@ -1,0 +1,39 @@
+# تنبيه: حدث انتهى في طابور Dead-Letter (معطوب، أو استنفد إعادة المحاولة).
+# يُرى في Grafana > Alerting. نقطة الاتصال (بريد/Slack) تُضبط مع بيئة التشغيل.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: events
+    folder: edu-erp
+    interval: 10s
+    rules:
+      - uid: edu-events-dead-lettered
+        title: Event dead-lettered
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "{{ $labels.consumer }}: {{ $labels.event_type }} reached the dead-letter queue."
+          description: >-
+            افحص الرسالة في طابور «{{ $labels.consumer }}.dlq» (واجهة RabbitMQ)، ورأسَي x-edu-reason وx-edu-error.
+            بعد الإصلاح تُعاد إلى الطابور الرئيسي (shovel).
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum by (consumer, event_type) (increase(edu_events_consumed_total{outcome="dead_lettered"}[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }

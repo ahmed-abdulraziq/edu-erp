@@ -142,7 +142,8 @@ public sealed partial class EventConsumer(
         try
         {
             envelope = Parse(delivery.Body);
-            activity?.SetTag("edu.tenant_id", envelope.TenantId?.ToString());
+            activity?.SetTag(Telemetry.TelemetryExtensions.TenantTag, envelope.TenantId?.ToString());
+            activity?.SetBaggage(Telemetry.TelemetryExtensions.TenantTag, envelope.TenantId?.ToString()); // وسم استعلامات القاعدة تحته
             activity?.SetBaggage(Outbox.CorrelationBaggage, envelope.CorrelationId.ToString());
             outcome = await ApplyAsync(queue, group, envelope, routingKey).ConfigureAwait(false) ? "processed" : "duplicate";
         }

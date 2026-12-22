@@ -1,4 +1,8 @@
-# مجمّع التتبع المحلي: يستقبل OTLP ويطبع ملخصًا. لوحات Grafana في المرحلة 3.
+# مجمّع المراقبة المحلي: يستقبل OTLP من الخدمتين، ويحجب البيانات الشخصية، ثم يرسل إلى lgtm
+# (Tempo للتتبع، وPrometheus للمقاييس، وLoki للسجلات، وGrafana على المنفذ 3000).
+#
+# الخدمات لا تكتب بيانات شخصية في التتبع والسجلات أصلًا (المستأجر معرّف، لا اسم).
+# هذه طبقة ثانية: أي قيمة تشبه بريدًا أو جوالًا سعوديًا أو رقم هوية/إقامة تُستبدل بنجوم قبل الحفظ.
 receivers:
   otlp:
     protocols:
@@ -8,23 +12,36 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+  redaction:
+    allow_all_keys: true
+    blocked_values:
+      - "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"   # بريد
+      - "(\\+|00)?9665[0-9]{8}"                             # جوال سعودي دولي
+      - "\\b05[0-9]{8}\\b"                                   # جوال سعودي محلي
+      - "\\b[12][0-9]{9}\\b"                                 # هوية وطنية (1) أو إقامة (2)
+    summary: info
   batch: {}
 
 exporters:
-  debug:
-    verbosity: basic
+  otlp_grpc/lgtm:
+    endpoint: lgtm:4317
+    tls:
+      insecure: true
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [debug]
+      processors: [memory_limiter, redaction, batch]
+      exporters: [otlp_grpc/lgtm]
     metrics:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [debug]
+      processors: [memory_limiter, redaction, batch]
+      exporters: [otlp_grpc/lgtm]
     logs:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [debug]
+      processors: [memory_limiter, redaction, batch]
+      exporters: [otlp_grpc/lgtm]

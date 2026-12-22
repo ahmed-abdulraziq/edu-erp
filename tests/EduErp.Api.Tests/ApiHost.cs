@@ -4,6 +4,7 @@ using System.Text;
 using EduErp.Database.Tests;
 using EduErp.Platform.Messaging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -72,7 +73,11 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("Messaging:Uri", BrokerUri);
             b.UseSetting("Notifications:CaptureForDevelopment", "true");
             b.UseSetting("Notifications:Smtp:Host", BrokerHost);
-            b.ConfigureTestServices(Fast);
+            b.ConfigureTestServices(s =>
+            {
+                Fast(s);
+                s.AddTransient<IStartupFilter, ClientIpFilter>();
+            });
             b.UseSetting("Auth:Issuer", Issuer);
             b.UseSetting("Auth:RequireHttps", "false");
             b.UseSetting("Auth:SisServiceSecret", SisServiceSecret);
@@ -100,6 +105,35 @@ public sealed class ApiHost : IAsyncLifetime
         });
         _ = Sis.Server;
 #pragma warning restore CA2000
+    }
+
+    /// <summary>
+    /// خادم الاختبار لا يعرف عنوان العميل، فتبدو الاختبارات كلها من عنوان واحد ويتشارك حدودَ العنوان
+    /// (طلبات رمز OTP مثلًا). لكل عميل اختبار عنوان خاص يحمله هذا الرأس.
+    /// </summary>
+    public const string ClientIpHeader = "X-Test-Client-Ip";
+
+    public static HttpClient WithClientIp(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Add(ClientIpHeader, $"10.{Random.Shared.Next(256)}.{Random.Shared.Next(256)}.{Random.Shared.Next(1, 255)}");
+        return client;
+    }
+
+    private sealed class ClientIpFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                if (System.Net.IPAddress.TryParse(context.Request.Headers[ClientIpHeader], out var ip))
+                {
+                    context.Connection.RemoteIpAddress = ip;
+                }
+
+                return nextMiddleware(context);
+            });
+            next(app);
+        };
     }
 
     /// <summary>إعادة المحاولة بأجزاء من الثانية، والناقل كل 100 ملّي ثانية، فلا تطول الاختبارات.</summary>

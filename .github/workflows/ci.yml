@@ -59,7 +59,7 @@ jobs:
       - name: Migrate test templates with Flyway
         run: ./scripts/test-db.sh
 
-      - name: Test (architecture, 76 scenarios, tenant isolation, both APIs and events over RabbitMQ)
+      - name: Test (architecture, tenant isolation, both APIs, events over RabbitMQ, AsyncAPI contract)
         run: dotnet test --solution edu-erp.slnx -c Release --no-build
 
       - name: Build service images

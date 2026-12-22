@@ -40,7 +40,7 @@ public sealed class Flows(ApiHost host)
     private static readonly SemaphoreSlim OperatorGate = new(1, 1);
     private static Session? _operator;
 
-    public HttpClient Core { get; } = host.Core.CreateClient();
+    public HttpClient Core { get; } = ApiHost.WithClientIp(host.Core.CreateClient());
 
     public HttpClient Sis { get; } = host.Sis.CreateClient();
 

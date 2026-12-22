@@ -82,6 +82,7 @@ public static class IdentityModule
     {
         TokenEndpoint.Map(endpoints);
         LoginEndpoints.Map(endpoints);
+        MeEndpoints.Map(endpoints);
         StaffEndpoints.Map(endpoints);
         ResolveProfileEndpoint.Map(endpoints);
         return endpoints;

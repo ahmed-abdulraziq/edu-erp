@@ -15,6 +15,7 @@ public static class CommerceModule
     public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder endpoints)
     {
         TrialEndpoints.Map(endpoints);
+        PlanEndpoints.Map(endpoints);
         return endpoints;
     }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using EduErp.Core.Contracts;
 using EduErp.Platform;
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
@@ -13,24 +14,20 @@ using NpgsqlTypes;
 
 namespace EduErp.Core.Tenancy;
 
-internal sealed record LocalizedName(string? Ar, string? En)
-{
-    public bool IsValid => !string.IsNullOrWhiteSpace(Ar) || !string.IsNullOrWhiteSpace(En);
+internal sealed record CampusRequest(string Code, LocalizedText Name);
 
-    public string ToJson() => JsonSerializer.Serialize(
-        new Dictionary<string, string?> { ["ar"] = Ar, ["en"] = En }.Where(p => !string.IsNullOrWhiteSpace(p.Value))
-            .ToDictionary(p => p.Key, p => p.Value));
-}
-
-internal sealed record CampusRequest(string Code, LocalizedName Name);
-
-internal sealed record CreateSchoolRequest(LocalizedName Name, string ShortCode, string? Timezone, IReadOnlyList<CampusRequest> Campuses);
+internal sealed record CreateSchoolRequest(LocalizedText Name, string ShortCode, string? Timezone, IReadOnlyList<CampusRequest> Campuses);
 
 internal sealed record CampusCreated(Guid Id, string Code);
 
 internal sealed record SchoolCreated(Guid OrganizationId, Guid TenantId, IReadOnlyList<CampusCreated> Campuses);
 
-internal sealed record SchoolListItem(Guid TenantId, string ShortCode, JsonElement Name, string Status, DateTimeOffset CreatedAt);
+internal sealed record SchoolSubscription(string Plan, LocalizedText PlanName, string State, DateOnly PeriodEnd);
+
+/// <summary>سطر في قائمة المدارس. AdminStatus: none أو invited أو active للمسؤول الأول.</summary>
+internal sealed record SchoolListItem(
+    Guid TenantId, string ShortCode, LocalizedText Name, string Status, DateTimeOffset CreatedAt,
+    int CampusCount, SchoolSubscription? Subscription, string AdminStatus);
 
 /// <summary>اللوحة الداخلية: إنشاء مدرسة (مؤسسة ومستأجر وفروع) وعرض المدارس. لموظفي التشغيل وحدهم.</summary>
 internal static partial class SchoolEndpoints
@@ -38,8 +35,8 @@ internal static partial class SchoolEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         var ops = endpoints.MapGroup("/ops/schools").RequireOperator();
-        ops.MapPost("", CreateAsync);
-        ops.MapGet("", ListAsync);
+        ops.MapPost("", CreateAsync).Returns<SchoolCreated>("createSchool", "Ops", StatusCodes.Status201Created);
+        ops.MapGet("", ListAsync).Returns<IReadOnlyList<SchoolListItem>>("listSchools", "Ops");
     }
 
     private static async Task<IResult> CreateAsync(
@@ -130,16 +127,19 @@ internal static partial class SchoolEndpoints
     {
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         await using var cmd = tx.CreateCommand("""
-            SELECT t.id, o.short_code, o.name, t.status::text, t.created_at
-            FROM org.tenant t JOIN org.organization o ON o.id = t.organization_id
-            WHERE o.kind = 'school' ORDER BY t.created_at DESC LIMIT 500
+            SELECT tenant_id, short_code, name::text, status, created_at, campus_count,
+                   plan_code, plan_name::text, subscription_state, period_end, admin_status
+            FROM org.ops_school_overview()
             """);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         var items = new List<SchoolListItem>();
         while (await reader.ReadAsync(ct))
         {
+            var subscription = reader.IsDBNull(6) ? null : new SchoolSubscription(reader.GetString(6),
+                LocalizedText.FromJson(reader.GetString(7)), reader.GetString(8), reader.GetFieldValue<DateOnly>(9));
             items.Add(new SchoolListItem(reader.GetGuid(0), reader.GetString(1),
-                JsonDocument.Parse(reader.GetString(2)).RootElement.Clone(), reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4)));
+                LocalizedText.FromJson(reader.GetString(2)), reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4),
+                reader.GetInt32(5), subscription, reader.GetString(10)));
         }
 
         return Results.Ok(items);

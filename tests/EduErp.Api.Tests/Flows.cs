@@ -87,6 +87,9 @@ public sealed class Flows(ApiHost host)
     public static Task<HttpResponseMessage> PostAsync(HttpClient client, string url, object body, Session? session = null) =>
         SendAsync(client, HttpMethod.Post, url, session, JsonContent.Create(body, options: Json));
 
+    public static Task<HttpResponseMessage> PutAsync(HttpClient client, string url, object body, Session? session = null) =>
+        SendAsync(client, HttpMethod.Put, url, session, JsonContent.Create(body, options: Json));
+
     public static Task<HttpResponseMessage> GetAsync(HttpClient client, string url, Session? session = null) =>
         SendAsync(client, HttpMethod.Get, url, session);
 

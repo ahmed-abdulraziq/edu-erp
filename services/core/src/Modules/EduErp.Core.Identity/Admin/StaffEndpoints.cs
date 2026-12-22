@@ -1,6 +1,6 @@
-using System.Text.Json;
 using EduErp.Core.Contracts;
 using EduErp.Platform;
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace EduErp.Core.Identity.Admin;
 
-internal sealed record InviteStaffRequest(string? Email, JsonElement DisplayName, string? Role, Guid? CampusId, string? Kind, string? Locale, string? Phone = null);
+internal sealed record InviteStaffRequest(string? Email, LocalizedText? DisplayName, string? Role, Guid? CampusId, string? Kind, string? Locale, string? Phone = null);
 
 internal sealed record InviteResponse(Guid PersonId, Guid ProfileId, DateTimeOffset ExpiresAt);
 
@@ -20,8 +20,10 @@ internal static class StaffEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/ops/schools/{tenantId:guid}/admins", InviteAdminAsync).RequireOperator();
+        endpoints.MapPost("/ops/schools/{tenantId:guid}/admins", InviteAdminAsync)
+            .Returns<InviteResponse>("inviteSchoolAdmin", "Ops", StatusCodes.Status201Created).RequireOperator();
         endpoints.MapPost("/staff/invitations", InviteStaffAsync)
+            .Returns<InviteResponse>("inviteStaff", "Staff", StatusCodes.Status201Created)
             .RequirePermission("core.users.invite")
             .RequirePermission("core.roles.assign");
     }
@@ -80,8 +82,7 @@ internal static class StaffEndpoints
             errors["phone"] = ["Invalid phone number."];
         }
 
-        if (request.DisplayName.ValueKind != JsonValueKind.Object
-            || !(request.DisplayName.TryGetProperty("ar", out _) || request.DisplayName.TryGetProperty("en", out _)))
+        if (request.DisplayName is not { IsValid: true })
         {
             errors["display_name"] = ["Arabic or English name is required."];
         }
@@ -117,7 +118,7 @@ internal static class StaffEndpoints
         }
 
         var issued = await Invitations.CreateAsync(tx, new Invitations.Request(
-            email!, request.DisplayName, kind, role!.Value.RoleId, request.CampusId, actorPerson, actorProfile, phone), ct);
+            email!, request.DisplayName!.ToJsonElement(), kind, role!.Value.RoleId, request.CampusId, actorPerson, actorProfile, phone), ct);
         if (issued is null)
         {
             return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Already a member",

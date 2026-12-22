@@ -1,10 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using EduErp.Core.Audit;
 using EduErp.Core.Commerce;
 using EduErp.Core.Identity;
 using EduErp.Core.Notifications;
 using EduErp.Core.Sharing;
 using EduErp.Core.Tenancy;
+using EduErp.Platform.Api;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
 using EduErp.Platform.Telemetry;
@@ -20,8 +22,15 @@ var relayConnectionString = builder.Configuration.GetConnectionString("CoreRelay
 
 builder.AddEduErpTelemetry("core-api");
 
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
+    o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict; // الأرقام أرقام في العقد، لا نصوص
+});
 builder.Services.AddProblemDetails();
+builder.Services.AddEduErpOpenApi("edu-erp core: app API",
+    "الدخول والهوية ولوحة التشغيل، لبوابة الموظفين وتطبيق ولي الأمر. واجهات الخدمات في core-api.openapi.yaml.",
+    EduErp.Core.Api.TokenEndpointDocument.Describe);
 
 builder.Services
     .AddTenantDataSource(connectionString)
@@ -54,6 +63,11 @@ app.MapCommerceEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapNotificationsDevEndpoints();
+}
+
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+{
+    app.MapEduErpOpenApi();
 }
 
 await app.Services.InitializeIdentityAsync();

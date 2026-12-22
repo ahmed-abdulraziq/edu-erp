@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
@@ -19,8 +21,13 @@ var relayConnectionString = builder.Configuration.GetConnectionString("SisRelay"
 
 builder.AddEduErpTelemetry("sis-api");
 
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
+    o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict; // الأرقام أرقام في العقد، لا نصوص
+});
 builder.Services.AddProblemDetails();
+builder.Services.AddEduErpOpenApi("edu-erp sis: app API", "إدارة الطلاب، لبوابة الموظفين وتطبيق ولي الأمر.");
 builder.Services.AddEduErpResourceServer(builder.Configuration, EduAudiences.Sis);
 
 builder.Services
@@ -51,19 +58,16 @@ app.MapGet("/health/ready", async (TenantDataSource db, CancellationToken ct) =>
 app.MapGet("/me", (HttpContext http) =>
 {
     var user = CurrentUser.From(http.User);
-    return Results.Ok(new
-    {
-        person_id = user.PersonId,
-        profile_id = user.ProfileId,
-        tenant_id = user.Tenant?.Value,
-        profile_kind = user.ProfileKind,
-        permissions = user.Permissions.Order(StringComparer.Ordinal),
-        features = user.Features.Order(StringComparer.Ordinal),
-    });
-}).RequireTenantUser();
+    return Results.Ok(new EduErp.Sis.Api.SisMe(user.PersonId!.Value, user.ProfileId!.Value, user.Tenant!.Value.Value, user.ProfileKind!,
+        [.. user.Permissions.Order(StringComparer.Ordinal)], [.. user.Features.Order(StringComparer.Ordinal)]));
+}).Returns<EduErp.Sis.Api.SisMe>("getSisMe", "Me").RequireTenantUser();
 
 app.MapStudentsEndpoints();
 app.MapFeesEndpoints();
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+{
+    app.MapEduErpOpenApi();
+}
 
 await app.RunAsync();
 
@@ -71,4 +75,8 @@ namespace EduErp.Sis.Api
 {
     /// <summary>علامة على هذا التجميع لاختبارات التكامل (WebApplicationFactory).</summary>
     public sealed class ApiAssemblyMarker;
+
+    /// <summary>المستخدم كما تراه إدارة الطلاب: من رمز الوصول وحده.</summary>
+    internal sealed record SisMe(
+        Guid PersonId, Guid ProfileId, Guid TenantId, string ProfileKind, IReadOnlyList<string> Permissions, IReadOnlyList<string> Features);
 }

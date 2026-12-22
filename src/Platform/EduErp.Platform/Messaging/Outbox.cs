@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using EduErp.Platform.Data;
+using Npgsql;
 using NpgsqlTypes;
 
 namespace EduErp.Platform.Messaging;
@@ -14,7 +15,11 @@ public static class Outbox
     /// <summary>مفتاح في Baggage يربط أحداث عملية أعمال واحدة، ويعبر من الحدث إلى ما يُنتجه عند المستهلك.</summary>
     public const string CorrelationBaggage = "edu.correlation_id";
 
-    public static async Task<Guid> AddAsync(TenantTransaction tx, OutboxEvent outboxEvent, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// يُكتب الحدث بمستأجر المعاملة إن كانت مقيّدة بمستأجر، وإلا بلا مستأجر (أحداث الشخص مثل PersonUpdated)،
+    /// وسياسات القاعدة تحدد أي أحداث المنصة يكتبها التطبيق.
+    /// </summary>
+    public static async Task<Guid> AddAsync(DataTransaction tx, OutboxEvent outboxEvent, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tx);
         ArgumentNullException.ThrowIfNull(outboxEvent);
@@ -31,7 +36,7 @@ public static class Outbox
         cmd.Parameters.AddWithValue(outboxEvent.AggregateType);
         cmd.Parameters.AddWithValue(outboxEvent.AggregateId);
         cmd.Parameters.AddWithValue(outboxEvent.AggregateVersion);
-        cmd.Parameters.AddWithValue(tx.Tenant.Value);
+        cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = tx is TenantTransaction t ? t.Tenant.Value : DBNull.Value });
         cmd.Parameters.AddWithValue(CurrentCorrelation());
         cmd.Parameters.AddWithValue(CurrentTraceparent());
         cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, JsonSerializer.Serialize(outboxEvent.Data, EventEnvelope.Json));

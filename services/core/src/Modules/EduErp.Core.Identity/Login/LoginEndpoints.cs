@@ -2,6 +2,7 @@ using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Crypto;
 using EduErp.Core.Identity.Storage;
 using EduErp.Platform;
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -33,7 +34,7 @@ internal sealed record ResetPasswordRequest(string? Token, string? Password);
 
 internal sealed record AcceptInvitationRequest(string? Token, string? Password);
 
-internal sealed record ProfileItem(Guid ProfileId, Guid TenantId, string Kind, string Status, System.Text.Json.JsonElement SchoolName);
+internal sealed record ProfileItem(Guid ProfileId, Guid TenantId, string Kind, string Status, LocalizedText SchoolName);
 
 /// <summary>
 /// خطوات الدخول قبل نقطة الرموز. الإجابة لا تكشف أبدًا هل الحساب موجود:
@@ -44,14 +45,15 @@ internal static class LoginEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         var auth = endpoints.MapGroup("/auth");
-        auth.MapPost("/password", PasswordAsync);
-        auth.MapPost("/mfa/totp/setup", TotpSetupAsync);
-        auth.MapPost("/mfa/sms/resend", ResendSmsAsync);
-        auth.MapPost("/otp", RequestOtpAsync);
-        auth.MapPost("/password/forgot", ForgotPasswordAsync);
-        auth.MapPost("/password/reset", ResetPasswordAsync);
-        auth.MapPost("/invitations/accept", AcceptInvitationAsync);
-        auth.MapGet("/profiles", ProfilesAsync).RequireAuthorization();
+        auth.MapPost("/password", PasswordAsync).Returns<PasswordLoginResponse>("loginWithPassword", "Auth");
+        auth.MapPost("/mfa/totp/setup", TotpSetupAsync).Returns<TotpSetupResponse>("setupTotp", "Auth");
+        auth.MapPost("/mfa/sms/resend", ResendSmsAsync).Returns<PasswordLoginResponse>("resendSmsCode", "Auth");
+        auth.MapPost("/otp", RequestOtpAsync).ReturnsNothing("requestOtp", "Auth", StatusCodes.Status202Accepted);
+        auth.MapPost("/password/forgot", ForgotPasswordAsync).ReturnsNothing("forgotPassword", "Auth", StatusCodes.Status202Accepted);
+        auth.MapPost("/password/reset", ResetPasswordAsync).ReturnsNothing("resetPassword", "Auth", StatusCodes.Status204NoContent);
+        auth.MapPost("/invitations/accept", AcceptInvitationAsync)
+            .ReturnsNothing("acceptInvitation", "Auth", StatusCodes.Status204NoContent);
+        auth.MapGet("/profiles", ProfilesAsync).Returns<IReadOnlyList<ProfileItem>>("listMyProfiles", "Auth").RequireAuthorization();
     }
 
     private static IResult Problem(int status, string code) =>
@@ -408,6 +410,6 @@ internal static class LoginEndpoints
 
         var rows = await factory.ProfilesOfPersonAsync(personId, ct);
         return Results.Ok(rows.Where(r => r.Status is "active" or "invited").Select(r => new ProfileItem(
-            r.ProfileId, r.TenantId, r.Kind, r.Status, System.Text.Json.JsonDocument.Parse(r.OrganizationName).RootElement.Clone())));
+            r.ProfileId, r.TenantId, r.Kind, r.Status, LocalizedText.FromJson(r.OrganizationName))));
     }
 }

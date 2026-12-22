@@ -1,5 +1,6 @@
 using EduErp.Core.Contracts;
 using EduErp.Platform;
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -20,7 +21,8 @@ internal sealed record TrialStarted(Guid SubscriptionId, string Plan, DateOnly P
 internal static class TrialEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost("/ops/schools/{tenantId:guid}/trial", StartAsync).RequireOperator();
+        endpoints.MapPost("/ops/schools/{tenantId:guid}/trial", StartAsync)
+            .Returns<TrialStarted>("startTrial", "Ops", StatusCodes.Status201Created).RequireOperator();
 
     private static async Task<IResult> StartAsync(
         Guid tenantId, StartTrialRequest request, OpsDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)

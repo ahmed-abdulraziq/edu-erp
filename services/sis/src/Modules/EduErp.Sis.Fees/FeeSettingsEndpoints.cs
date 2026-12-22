@@ -1,3 +1,4 @@
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -12,7 +13,7 @@ internal sealed record FeeSettings(bool Configured, string? Currency, decimal? D
 internal static class FeeSettingsEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGet("/fees/settings", GetAsync).RequireFeature("sis.fees").RequirePermission("sis.fees.read");
+        endpoints.MapGet("/fees/settings", GetAsync).Returns<FeeSettings>("getFeeSettings", "Fees").RequireFeature("sis.fees").RequirePermission("sis.fees.read");
 
     private static async Task<IResult> GetAsync(TenantDataSource db, HttpContext http, CancellationToken ct)
     {

@@ -1,4 +1,5 @@
-using System.Text.Json;
+using EduErp.Platform;
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -7,7 +8,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace EduErp.Sis.Students;
 
-internal sealed record StudentItem(Guid Id, string StudentNumber, JsonElement LegalName, string Status);
+internal sealed record StudentItem(Guid Id, string StudentNumber, LocalizedText LegalName, string Status);
 
 /// <summary>
 /// أول قراءتين على بيانات الطلاب، لإثبات الطبقات كلها: الرمز، والميزة في الاشتراك، والإذن، والمستأجر من الرمز.
@@ -17,8 +18,9 @@ internal static class StudentEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/students", ListAsync).RequireFeature("sis.students").RequirePermission("sis.student.read");
-        endpoints.MapGet("/my/children", ChildrenAsync).RequireFeature("sis.parent_app").RequirePermission("sis.child.read");
+        endpoints.MapGet("/students", ListAsync).Returns<IReadOnlyList<StudentItem>>("listStudents", "Students").RequireFeature("sis.students").RequirePermission("sis.student.read");
+        endpoints.MapGet("/my/children", ChildrenAsync).Returns<IReadOnlyList<StudentItem>>("listMyChildren", "Guardian")
+            .RequireFeature("sis.parent_app").RequirePermission("sis.child.read");
     }
 
     private static async Task<IResult> ListAsync(TenantDataSource db, HttpContext http, CancellationToken ct)
@@ -52,7 +54,7 @@ internal static class StudentEndpoints
         while (await reader.ReadAsync(ct))
         {
             items.Add(new StudentItem(reader.GetGuid(0), reader.GetString(1),
-                JsonDocument.Parse(reader.GetString(2)).RootElement.Clone(), reader.GetString(3)));
+                LocalizedText.FromJson(reader.GetString(2)), reader.GetString(3)));
         }
 
         return items;

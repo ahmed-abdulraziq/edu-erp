@@ -105,6 +105,7 @@ public static class IdentityModule
         MeEndpoints.Map(endpoints);
         StaffEndpoints.Map(endpoints);
         ResolveProfileEndpoint.Map(endpoints);
+        CreateProfileEndpoint.Map(endpoints);
         return endpoints;
     }
 

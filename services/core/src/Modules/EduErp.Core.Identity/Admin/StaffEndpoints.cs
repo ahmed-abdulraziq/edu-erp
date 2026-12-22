@@ -13,6 +13,10 @@ internal sealed record InviteStaffRequest(string? Email, LocalizedText? DisplayN
 
 internal sealed record InviteResponse(Guid PersonId, Guid ProfileId, DateTimeOffset ExpiresAt);
 
+internal sealed record StaffRole(string Code, LocalizedText Name, Guid? CampusId);
+
+internal sealed record StaffMember(Guid ProfileId, Guid PersonId, LocalizedText DisplayName, string Kind, string Status, string? Email, IReadOnlyList<StaffRole> Roles);
+
 /// <summary>
 /// دعوة الموظفين: موظف التشغيل يدعو مسؤول المدرسة، ومسؤول المدرسة يدعو موظفيها بدور وفرع.
 /// </summary>
@@ -26,6 +30,43 @@ internal static class StaffEndpoints
             .Returns<InviteResponse>("inviteStaff", "Staff", StatusCodes.Status201Created)
             .RequirePermission("core.users.invite")
             .RequirePermission("core.roles.assign");
+        endpoints.MapGet("/staff", ListStaffAsync)
+            .Returns<IReadOnlyList<StaffMember>>("listStaff", "Staff")
+            .RequirePermission("core.users.read");
+    }
+
+    /// <summary>موظفو المدرسة ومعلموها بأدوارهم السارية، ومن لم يقبل دعوته بعد.</summary>
+    private static async Task<IResult> ListStaffAsync(TenantDataSource db, HttpContext http, CancellationToken ct)
+    {
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        await using var cmd = tx.CreateCommand("""
+            SELECT p.id, p.person_id, coalesce(p.display_name, pe.display_name)::text, p.kind::text, p.status::text,
+                   (SELECT i.value_normalized FROM identity.person_identifier i
+                    WHERE i.person_id = p.person_id AND i.kind = 'email' ORDER BY i.is_primary DESC, i.created_at LIMIT 1),
+                   coalesce((SELECT json_agg(json_build_object('code', r.code, 'name', r.name, 'campus_id', a.scope_unit_id) ORDER BY r.code)
+                             FROM identity.role_assignment a JOIN identity.role r ON r.id = a.role_id
+                             WHERE a.profile_id = p.id AND (a.valid_to IS NULL OR a.valid_to > now())), '[]')::text
+            FROM identity.profile p JOIN identity.person pe ON pe.id = p.person_id
+            WHERE p.kind IN ('staff', 'teacher') AND p.status <> 'ended'
+            ORDER BY p.kind, pe.display_name->>'ar', p.id
+            """);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        var items = new List<StaffMember>();
+        while (await reader.ReadAsync(ct))
+        {
+            var roles = new List<StaffRole>();
+            foreach (var r in System.Text.Json.JsonDocument.Parse(reader.GetString(6)).RootElement.EnumerateArray())
+            {
+                roles.Add(new StaffRole(r.GetProperty("code").GetString()!, LocalizedText.FromJson(r.GetProperty("name").GetRawText()),
+                    r.GetProperty("campus_id").ValueKind == System.Text.Json.JsonValueKind.Null ? null : r.GetProperty("campus_id").GetGuid()));
+            }
+
+            items.Add(new StaffMember(reader.GetGuid(0), reader.GetGuid(1), LocalizedText.FromJson(reader.GetString(2)), reader.GetString(3),
+                reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), roles));
+        }
+
+        return Results.Ok(items);
     }
 
     private static async Task<IResult> InviteAdminAsync(

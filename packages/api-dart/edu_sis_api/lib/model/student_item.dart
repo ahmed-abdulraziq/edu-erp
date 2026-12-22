@@ -17,6 +17,8 @@ class StudentItem {
     required this.studentNumber,
     required this.legalName,
     required this.status,
+    required this.gradeName,
+    required this.sectionCode,
   });
 
   String id;
@@ -27,6 +29,10 @@ class StudentItem {
 
   String status;
 
+  LocalizedText? gradeName;
+
+  String? sectionCode;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -34,7 +40,9 @@ class StudentItem {
           other.id == id &&
           other.studentNumber == studentNumber &&
           other.legalName == legalName &&
-          other.status == status;
+          other.status == status &&
+          other.gradeName == gradeName &&
+          other.sectionCode == sectionCode;
 
   @override
   int get hashCode =>
@@ -42,11 +50,13 @@ class StudentItem {
       (id.hashCode) +
       (studentNumber.hashCode) +
       (legalName.hashCode) +
-      (status.hashCode);
+      (status.hashCode) +
+      (gradeName == null ? 0 : gradeName!.hashCode) +
+      (sectionCode == null ? 0 : sectionCode!.hashCode);
 
   @override
   String toString() =>
-      'StudentItem[id=$id, studentNumber=$studentNumber, legalName=$legalName, status=$status]';
+      'StudentItem[id=$id, studentNumber=$studentNumber, legalName=$legalName, status=$status, gradeName=$gradeName, sectionCode=$sectionCode]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -54,6 +64,16 @@ class StudentItem {
     json[r'student_number'] = this.studentNumber;
     json[r'legal_name'] = this.legalName;
     json[r'status'] = this.status;
+    if (this.gradeName != null) {
+      json[r'grade_name'] = this.gradeName;
+    } else {
+      json[r'grade_name'] = null;
+    }
+    if (this.sectionCode != null) {
+      json[r'section_code'] = this.sectionCode;
+    } else {
+      json[r'section_code'] = null;
+    }
     return json;
   }
 
@@ -84,6 +104,10 @@ class StudentItem {
             'Required key "StudentItem[status]" is missing from JSON.');
         assert(json[r'status'] != null,
             'Required key "StudentItem[status]" has a null value in JSON.');
+        assert(json.containsKey(r'grade_name'),
+            'Required key "StudentItem[grade_name]" is missing from JSON.');
+        assert(json.containsKey(r'section_code'),
+            'Required key "StudentItem[section_code]" is missing from JSON.');
         return true;
       }());
 
@@ -92,6 +116,8 @@ class StudentItem {
         studentNumber: mapValueOfType<String>(json, r'student_number')!,
         legalName: LocalizedText.fromJson(json[r'legal_name'])!,
         status: mapValueOfType<String>(json, r'status')!,
+        gradeName: LocalizedText.fromJson(json[r'grade_name']),
+        sectionCode: mapValueOfType<String>(json, r'section_code'),
       );
     }
     return null;
@@ -152,5 +178,7 @@ class StudentItem {
     'student_number',
     'legal_name',
     'status',
+    'grade_name',
+    'section_code',
   };
 }

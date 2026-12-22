@@ -958,6 +958,9 @@ components:
                 valid_from:
                   type: string
                   format: date
+                display_name:
+                  $ref: '#/components/schemas/LocalizedText'
+                  description: الاسم المعروض عند بدء العضوية، لتملأ المنتجات نسختها دون انتظار PersonUpdated.
       examples:
       - name: example
         payload:
@@ -978,6 +981,9 @@ components:
             person_id: 00000000-0000-7000-8000-0000000002d1
             kind: guardian
             valid_from: '2027-08-20'
+            display_name:
+              ar: أحمد علي
+              en: Ahmed Ali
     ProfileEnded:
       name: ProfileEnded
       title: ProfileEnded

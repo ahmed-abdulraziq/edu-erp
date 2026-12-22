@@ -171,7 +171,7 @@ public sealed class SessionTests(ApiHost host)
 
         var seenByA = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/students", adminA), HttpStatusCode.OK);
         var seenByB = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/students", adminB), HttpStatusCode.OK);
-        Assert.Equal(["A-1"], seenByA.EnumerateArray().Select(s => s.GetProperty("student_number").GetString()));
-        Assert.Equal(["B-1", "B-2"], seenByB.EnumerateArray().Select(s => s.GetProperty("student_number").GetString()));
+        Assert.Equal(["A-1"], seenByA.GetProperty("items").EnumerateArray().Select(s => s.GetProperty("student_number").GetString()));
+        Assert.Equal(["B-1", "B-2"], seenByB.GetProperty("items").EnumerateArray().Select(s => s.GetProperty("student_number").GetString()));
     }
 }

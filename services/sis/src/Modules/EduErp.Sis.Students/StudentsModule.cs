@@ -14,6 +14,9 @@ public static class StudentsModule
     public static IServiceCollection AddStudentsModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddFieldEncryption(configuration);
+        services.Configure<CoreClientOptions>(configuration.GetSection("Core"));
+        services.AddHttpClient(CoreProfiles.ClientName);
+        services.AddSingleton<CoreProfiles>();
         services.AddSingleton<HealthKeyRotation>();
         services.AddHostedService(sp => sp.GetRequiredService<HealthKeyRotation>());
         return services;
@@ -23,6 +26,8 @@ public static class StudentsModule
     {
         StudentEndpoints.Map(endpoints);
         HealthEndpoints.Map(endpoints);
+        GuardianEndpoints.Map(endpoints);
+        PlacementEndpoints.Map(endpoints);
         return endpoints;
     }
 }

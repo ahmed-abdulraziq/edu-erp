@@ -11,5 +11,7 @@ public static class ReferenceModule
     public static IServiceCollection AddReferenceModule(this IServiceCollection services) => services
         .AddEventSubscriber<OrganizationUpdatedSubscriber>()
         .AddEventSubscriber<TenantPolicyChangedSubscriber>()
-        .AddEventSubscriber<EntitlementChangedSubscriber>();
+        .AddEventSubscriber<EntitlementChangedSubscriber>()
+        .AddEventSubscriber<ProfileActivatedSubscriber>()
+        .AddEventSubscriber<PersonUpdatedSubscriber>();
 }

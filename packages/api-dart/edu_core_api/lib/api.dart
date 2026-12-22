@@ -55,6 +55,8 @@ part 'model/reset_password_request.dart';
 part 'model/school_created.dart';
 part 'model/school_list_item.dart';
 part 'model/school_subscription.dart';
+part 'model/staff_member.dart';
+part 'model/staff_role.dart';
 part 'model/start_trial_request.dart';
 part 'model/token_error.dart';
 part 'model/token_response.dart';

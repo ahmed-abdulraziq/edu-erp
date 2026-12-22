@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Sis.Academic;
@@ -8,4 +9,10 @@ public static class AcademicModule
     public const string Schema = "academic";
 
     public static IServiceCollection AddAcademicModule(this IServiceCollection services) => services;
+
+    public static IEndpointRouteBuilder MapAcademicEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        AcademicEndpoints.Map(endpoints);
+        return endpoints;
+    }
 }

@@ -204,8 +204,44 @@ class ApiClient {
           return valueString == 'true' || valueString == '1';
         case 'DateTime':
           return value is DateTime ? value : DateTime.tryParse(value);
+        case 'AcademicStructure':
+          return AcademicStructure.fromJson(value);
+        case 'AssignmentInput':
+          return AssignmentInput.fromJson(value);
+        case 'AssignmentItem':
+          return AssignmentItem.fromJson(value);
+        case 'AssignmentsRequest':
+          return AssignmentsRequest.fromJson(value);
+        case 'AutoPlacementRequest':
+          return AutoPlacementRequest.fromJson(value);
+        case 'CreateStudentRequest':
+          return CreateStudentRequest.fromJson(value);
+        case 'CreateYearRequest':
+          return CreateYearRequest.fromJson(value);
+        case 'CreatedRef':
+          return CreatedRef.fromJson(value);
+        case 'EnrollmentInfo':
+          return EnrollmentInfo.fromJson(value);
         case 'FeeSettings':
           return FeeSettings.fromJson(value);
+        case 'GradeBrief':
+          return GradeBrief.fromJson(value);
+        case 'GradeNode':
+          return GradeNode.fromJson(value);
+        case 'GradeRef':
+          return GradeRef.fromJson(value);
+        case 'GradeRequest':
+          return GradeRequest.fromJson(value);
+        case 'GuardianChild':
+          return GuardianChild.fromJson(value);
+        case 'GuardianFlags':
+          return GuardianFlags.fromJson(value);
+        case 'GuardianInput':
+          return GuardianInput.fromJson(value);
+        case 'GuardianLinkItem':
+          return GuardianLinkItem.fromJson(value);
+        case 'GuardianListItem':
+          return GuardianListItem.fromJson(value);
         case 'HealthRecord':
           return HealthRecord.fromJson(value);
         case 'HealthRecordUpdate':
@@ -214,14 +250,66 @@ class ApiClient {
           return HttpValidationProblemDetails.fromJson(value);
         case 'LocalizedText':
           return LocalizedText.fromJson(value);
+        case 'PersonBrief':
+          return PersonBrief.fromJson(value);
+        case 'PersonRef':
+          return PersonRef.fromJson(value);
+        case 'PlacementItem':
+          return PlacementItem.fromJson(value);
+        case 'PlacementRequest':
+          return PlacementRequest.fromJson(value);
+        case 'PlacementResult':
+          return PlacementResult.fromJson(value);
+        case 'PlacementsRequest':
+          return PlacementsRequest.fromJson(value);
         case 'ProblemDetails':
           return ProblemDetails.fromJson(value);
+        case 'SectionDetail':
+          return SectionDetail.fromJson(value);
+        case 'SectionNode':
+          return SectionNode.fromJson(value);
+        case 'SectionRequest':
+          return SectionRequest.fromJson(value);
+        case 'SectionStudent':
+          return SectionStudent.fromJson(value);
+        case 'SiblingItem':
+          return SiblingItem.fromJson(value);
         case 'SisMe':
           return SisMe.fromJson(value);
+        case 'StageNode':
+          return StageNode.fromJson(value);
+        case 'StageRequest':
+          return StageRequest.fromJson(value);
+        case 'StatusEntry':
+          return StatusEntry.fromJson(value);
+        case 'StudentCounts':
+          return StudentCounts.fromJson(value);
         case 'StudentInvoice':
           return StudentInvoice.fromJson(value);
         case 'StudentItem':
           return StudentItem.fromJson(value);
+        case 'StudentListItem':
+          return StudentListItem.fromJson(value);
+        case 'StudentPage':
+          return StudentPage.fromJson(value);
+        case 'StudentProfile':
+          return StudentProfile.fromJson(value);
+        case 'SubjectItem':
+          return SubjectItem.fromJson(value);
+        case 'SubjectRequest':
+          return SubjectRequest.fromJson(value);
+        case 'TemplateRequest':
+          return TemplateRequest.fromJson(value);
+        case 'TermInput':
+          return TermInput.fromJson(value);
+        case 'TermItem':
+          return TermItem.fromJson(value);
+        case 'UpdateStudentRequest':
+          return UpdateStudentRequest.fromJson(value);
+        case 'YearItem':
+          return YearItem.fromJson(value);
+        case 'YearStatusRequest':
+          return YearStatusRequest.fromJson(value);
         default:
           dynamic match;
           if (value is List &&

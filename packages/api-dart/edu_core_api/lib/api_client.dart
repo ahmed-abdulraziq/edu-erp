@@ -250,6 +250,10 @@ class ApiClient {
           return SchoolListItem.fromJson(value);
         case 'SchoolSubscription':
           return SchoolSubscription.fromJson(value);
+        case 'StaffMember':
+          return StaffMember.fromJson(value);
+        case 'StaffRole':
+          return StaffRole.fromJson(value);
         case 'StartTrialRequest':
           return StartTrialRequest.fromJson(value);
         case 'TokenError':

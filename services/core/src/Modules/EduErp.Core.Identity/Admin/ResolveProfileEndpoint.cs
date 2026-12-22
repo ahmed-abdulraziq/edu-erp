@@ -167,16 +167,25 @@ internal static class ResolveProfileEndpoint
         }
 
         Guid profileId;
+        bool profileCreated;
         await using (var cmd = tx.CreateCommand("""
             INSERT INTO identity.profile (person_id, tenant_id, kind, status) VALUES ($1, $2, $3::identity.profile_kind, 'invited')
             ON CONFLICT (person_id, tenant_id, kind) DO UPDATE SET version = identity.profile.version
-            RETURNING id
+            RETURNING id, xmax = 0
             """))
         {
             cmd.Parameters.AddWithValue(personId);
             cmd.Parameters.AddWithValue(tenantId);
             cmd.Parameters.AddWithValue(request.Kind!);
-            profileId = (Guid)(await cmd.ExecuteScalarAsync(ct))!;
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            await reader.ReadAsync(ct);
+            (profileId, profileCreated) = (reader.GetGuid(0), reader.GetBoolean(1));
+        }
+
+        if (profileCreated)
+        {
+            await IdentityEvents.ProfileActivatedAsync(tx, profileId, personId, request.Kind!,
+                await IdentityEvents.DisplayNameAsync(tx, personId, ct), ct);
         }
 
         if (request.Kind == "guardian")

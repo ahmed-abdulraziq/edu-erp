@@ -185,7 +185,8 @@ class _ChildCard extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final name = localizedSisText(student.legalName, Localizations.localeOf(context));
     final (background, foreground) = _avatars[index % _avatars.length];
-    final active = student.status == 'active';
+    final active = student.status == 'enrolled';
+    final grade = student.gradeName == null ? null : localizedSisText(student.gradeName!, Localizations.localeOf(context));
     return _Card(
       child: Row(
         children: [
@@ -205,6 +206,13 @@ class _ChildCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name, style: const TextStyle(fontWeight: EduFont.semibold)),
+                if (grade != null)
+                  Text(
+                    student.sectionCode == null
+                        ? l.guardianHomeNoSection(grade)
+                        : l.guardianHomeGradeSection(grade, ltr(student.sectionCode!)),
+                    style: const TextStyle(fontSize: EduFont.sm, color: EduColors.textNav),
+                  ),
                 Text(
                   l.guardianHomeStudentNumber(ltr(student.studentNumber)),
                   style: const TextStyle(fontSize: EduFont.xs, color: EduColors.textMuted),

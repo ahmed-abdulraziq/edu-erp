@@ -36,8 +36,10 @@ export function StaffShell() {
         const school = localized(data.profile?.school_name, locale);
         const items = [
           { to: '/', label: t('nav.home'), show: true },
+          { to: '/academic', label: t('nav.academic'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/students', label: t('nav.students'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/fees', label: t('nav.fees'), show: can(data, 'sis.fees', 'sis.fees.read') },
+          { to: '/staff', label: t('nav.staff'), show: data.permissions.includes('core.users.read') },
         ];
         return (
           <MeContext.Provider value={data}>
@@ -66,7 +68,7 @@ export function StaffShell() {
                           key={item.to}
                           component={RouterLink}
                           to={item.to}
-                          end
+                          end={item.to === '/'}
                           label={item.label}
                           onClick={close}
                           styles={{ root: { borderRadius: tokens.radius.sm, minHeight: tokens.size.control }, label: { fontSize: tokens.font.size.body } }}

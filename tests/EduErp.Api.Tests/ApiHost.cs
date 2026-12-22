@@ -108,6 +108,9 @@ public sealed class ApiHost : IAsyncLifetime
                 s.AddEventSubscriber<BrokenSubscriber>();
             });
             b.UseSetting("Auth:Issuer", Issuer);
+            b.UseSetting("Core:BaseUrl", Issuer);
+            b.UseSetting("Core:ServiceSecret", SisServiceSecret);
+            b.ConfigureTestServices(s => s.AddHttpClient("core").ConfigurePrimaryHttpMessageHandler(() => Core.Server.CreateHandler()));
             // Configure لا PostConfigure: معالج JwtBearer يبني عميل HTTP من الإعداد في مرحلة PostConfigure
             b.ConfigureTestServices(s => s.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
                 o => o.BackchannelHttpHandler = Core.Server.CreateHandler()));

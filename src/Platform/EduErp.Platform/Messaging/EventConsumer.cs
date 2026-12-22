@@ -26,6 +26,18 @@ public interface IEventSubscriber
     Task HandleAsync(EventEnvelope envelope, TenantTransaction tx, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// معالج حدث بلا مستأجر (أحداث الشخص مثل PersonUpdated): يعمل في معاملة بلا مستأجر، فلا يرى ولا يكتب
+/// إلا الجداول العامة. الحدث بمستأجر لا يصله، والحدث بلا مستأجر لا يصل غيره.
+/// </summary>
+public interface IGlobalEventSubscriber : IEventSubscriber
+{
+    Task HandleGlobalAsync(EventEnvelope envelope, DataTransaction tx, CancellationToken cancellationToken);
+
+    Task IEventSubscriber.HandleAsync(EventEnvelope envelope, TenantTransaction tx, CancellationToken cancellationToken) =>
+        throw new EventRejectedException($"{envelope?.EventType}: a person event must not carry tenant_id.");
+}
+
 public static class MessagingServiceCollectionExtensions
 {
     /// <summary>الناقل والمستهلك. <paramref name="relayConnectionString"/> لدور الناقل (لا يقرأ إلا الـ Outbox).</summary>
@@ -201,12 +213,20 @@ public sealed partial class EventConsumer(
     /// <returns>false إن كان الحدث طُبّق من قبل.</returns>
     private async Task<bool> ApplyAsync(string consumer, IReadOnlyList<IEventSubscriber> group, EventEnvelope envelope, string routingKey)
     {
-        if (envelope.TenantId is not { } tenant)
+        var matching = group.Where(h => h.RoutingKey == routingKey).ToList();
+        if (matching.Count == 0)
+        {
+            throw new EventRejectedException($"No subscriber for {routingKey}.");
+        }
+
+        if (envelope.TenantId is null && !matching.All(h => h is IGlobalEventSubscriber))
         {
             throw new EventRejectedException("Tenant-scoped handlers need tenant_id.");
         }
 
-        await using var tx = await db.BeginAsync(new TenantId(tenant)).ConfigureAwait(false);
+        await using var tx = envelope.TenantId is { } tenant
+            ? await db.BeginAsync(new TenantId(tenant)).ConfigureAwait(false)
+            : await db.BeginWithoutTenantAsync().ConfigureAwait(false);
         await using (var inbox = tx.CreateCommand("INSERT INTO platform.inbox (event_id, consumer) VALUES ($1, $2) ON CONFLICT DO NOTHING"))
         {
             inbox.Parameters.AddWithValue(envelope.EventId);
@@ -217,15 +237,16 @@ public sealed partial class EventConsumer(
             }
         }
 
-        var matching = group.Where(h => h.RoutingKey == routingKey).ToList();
-        if (matching.Count == 0)
-        {
-            throw new EventRejectedException($"No subscriber for {routingKey}.");
-        }
-
         foreach (var handler in matching)
         {
-            await handler.HandleAsync(envelope, tx, CancellationToken.None).ConfigureAwait(false);
+            if (tx is TenantTransaction tenantTx)
+            {
+                await handler.HandleAsync(envelope, tenantTx, CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                await ((IGlobalEventSubscriber)handler).HandleGlobalAsync(envelope, tx, CancellationToken.None).ConfigureAwait(false);
+            }
         }
 
         await tx.CommitAsync().ConfigureAwait(false);

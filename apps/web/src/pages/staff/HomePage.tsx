@@ -47,7 +47,7 @@ export function HomePage() {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const me = useMe();
-  const students = useLoad(() => (can(me, 'sis.students', 'sis.student.read') ? optional(unwrap(staffApi.sis.GET('/students'))) : Promise.resolve(null)), [me]);
+  const students = useLoad(() => (can(me, 'sis.students', 'sis.student.read') ? optional(unwrap(staffApi.sis.GET('/students', { params: { query: { page_size: 1 } } }))) : Promise.resolve(null)), [me]);
   const fees = useLoad(() => (can(me, 'sis.fees', 'sis.fees.read') ? optional(unwrap(staffApi.sis.GET('/fees/settings'))) : Promise.resolve(null)), [me]);
 
   const now = new Date();
@@ -71,8 +71,8 @@ export function HomePage() {
           <Stat
             testId="stat-students"
             label={t('staff.home.students')}
-            value={students.loading ? <Skeleton h={34} w={60} /> : (students.data?.length ?? '—')}
-            note={students.data?.length === 0 ? t('staff.home.studentsNone') : undefined}
+            value={students.loading ? <Skeleton h={34} w={60} /> : (students.data?.counts.enrolled ?? '—')}
+            note={students.data?.counts.enrolled === 0 ? t('staff.home.studentsNone') : undefined}
           />
         )}
         {fees.data !== null && (

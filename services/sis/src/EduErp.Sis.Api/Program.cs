@@ -63,6 +63,7 @@ app.MapGet("/me", (HttpContext http) =>
         [.. user.Permissions.Order(StringComparer.Ordinal)], [.. user.Features.Order(StringComparer.Ordinal)]));
 }).Returns<EduErp.Sis.Api.SisMe>("getSisMe", "Me").RequireTenantUser();
 
+app.MapAcademicEndpoints();
 app.MapStudentsEndpoints();
 app.MapFeesEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))

@@ -52,10 +52,11 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
         }
 
         Guid profileId;
+        bool created;
         await using (var cmd = tx.CreateCommand("""
             INSERT INTO identity.profile (person_id, tenant_id, kind, status) VALUES ($1, $2, $3::identity.profile_kind, 'invited')
             ON CONFLICT (person_id, tenant_id, kind) DO UPDATE SET version = identity.profile.version
-            RETURNING id, status::text
+            RETURNING id, status::text, xmax = 0
             """))
         {
             cmd.Parameters.AddWithValue(personId);
@@ -68,6 +69,14 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
             {
                 return null;
             }
+
+            created = reader.GetBoolean(2);
+        }
+
+        if (created)
+        {
+            await IdentityEvents.ProfileActivatedAsync(tx, profileId, personId, request.ProfileKind,
+                await IdentityEvents.DisplayNameAsync(tx, personId, ct), ct);
         }
 
         await AssignRoleAsync(tx, profileId, request.RoleId, request.UnitId, request.InvitedByProfile, ct);

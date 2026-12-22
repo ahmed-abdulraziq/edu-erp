@@ -43,6 +43,7 @@ spec:
             - { name: ConnectionStrings__Sis, valueFrom: { secretKeyRef: { name: sis-api, key: ConnectionStrings__Sis } } }
             - { name: ConnectionStrings__SisRelay, valueFrom: { secretKeyRef: { name: sis-api, key: ConnectionStrings__SisRelay } } }
             - { name: Messaging__Uri, valueFrom: { secretKeyRef: { name: sis-api, key: Messaging__Uri } } }
+            - { name: Core__ServiceSecret, valueFrom: { secretKeyRef: { name: sis-api, key: Core__ServiceSecret } } }
           # مفاتيح تشفير الحقول الطبية: FieldEncryption__CurrentVersion وFieldEncryption__Keys__<n>، كلها في سر واحد
           # فيكون التدوير تغييرًا واحدًا في الخزنة (docs/runbooks/key-rotation-ar.md)
           envFrom:

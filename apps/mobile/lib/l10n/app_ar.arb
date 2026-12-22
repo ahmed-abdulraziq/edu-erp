@@ -57,6 +57,22 @@
   "errorProfileNotAvailable": "هذا الحساب غير متاح الآن.",
   "errorForbidden": "ليست لديك صلاحية لهذا.",
   "errorValidation": "راجع الحقول المظللة.",
+  "errorNotFound": "لم يُعثر على المطلوب. ربما حُذف أو نُقل.",
+  "errorStaleVersion": "عدّل غيرك هذا السجل للتو. أعد التحميل ثم عدّل.",
+  "errorStudentExists": "طالب آخر مسجل بهذا الرقم.",
+  "errorSectionFull": "الشعبة مكتملة العدد.",
+  "errorSectionGenderMismatch": "الشعبة لا تناسب جنس الطالب.",
+  "errorSectionNotInGrade": "الشعبة ليست في هذا الصف أو العام.",
+  "errorNoOpenYear": "لا يوجد عام دراسي مفتوح. افتحه من الهيكل الأكاديمي.",
+  "errorAlreadyLinked": "ولي الأمر مرتبط بالطالب من قبل.",
+  "errorSectionExists": "رمز الشعبة مستخدم في هذا العام.",
+  "errorYearExists": "رمز العام مستخدم.",
+  "errorAnotherYearOpen": "يوجد عام مفتوح آخر. أغلقه أولًا.",
+  "errorTermsOverlap": "الفصول متداخلة في التواريخ.",
+  "errorCapacityBelowEnrolled": "السعة أقل من عدد الطلاب في الشعبة.",
+  "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
+  "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
+  "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
   "guardianPhoneTitle": "الدخول برقم الجوال",
   "guardianPhoneHint": "أدخل الرقم المسجّل لدى المدرسة. سنرسل رمز تحقق، ولا تحتاج كلمة مرور.",
   "guardianPhoneLabel": "رقم الجوال",
@@ -82,6 +98,25 @@
   "@guardianHomeStudentNumber": {
     "placeholders": {
       "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianHomeGradeSection": "{grade} · الشعبة {section}",
+  "@guardianHomeGradeSection": {
+    "placeholders": {
+      "grade": {
+        "type": "String"
+      },
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianHomeNoSection": "{grade} · لم تُحدَّد الشعبة بعد",
+  "@guardianHomeNoSection": {
+    "placeholders": {
+      "grade": {
         "type": "String"
       }
     }

@@ -86,6 +86,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/schools/{tenantId}/trial": {
         parameters: {
             query?: never;
@@ -418,6 +434,23 @@ export interface components {
             /** Format: date */
             period_end: string;
         };
+        StaffMember: {
+            /** Format: uuid */
+            profile_id: string;
+            /** Format: uuid */
+            person_id: string;
+            display_name: components["schemas"]["LocalizedText"];
+            kind: string;
+            status: string;
+            email: string | null;
+            roles: components["schemas"]["StaffRole"][];
+        };
+        StaffRole: {
+            code: string;
+            name: components["schemas"]["LocalizedText"];
+            /** Format: uuid */
+            campus_id: string | null;
+        };
         StartTrialRequest: {
             plan: string;
             /** Format: double */
@@ -504,6 +537,8 @@ export type ResetPasswordRequest = components['schemas']['ResetPasswordRequest']
 export type SchoolCreated = components['schemas']['SchoolCreated'];
 export type SchoolListItem = components['schemas']['SchoolListItem'];
 export type SchoolSubscription = components['schemas']['SchoolSubscription'];
+export type StaffMember = components['schemas']['StaffMember'];
+export type StaffRole = components['schemas']['StaffRole'];
 export type StartTrialRequest = components['schemas']['StartTrialRequest'];
 export type TokenError = components['schemas']['TokenError'];
 export type TokenRequest = components['schemas']['TokenRequest'];
@@ -795,6 +830,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InviteResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"][];
                 };
             };
             /** @description Bad Request */

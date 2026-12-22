@@ -96,6 +96,8 @@ services:
       ConnectionStrings__SisRelay: Host=postgres;Database=edu_sis;Username=edu_sis_relay;Password=dev-only;Gss Encryption Mode=Disable
       Messaging__Uri: amqp://guest:guest@rabbitmq:5672/
       Auth__Issuer: http://core-api:8080/
+      Core__BaseUrl: http://core-api:8080/
+      Core__ServiceSecret: dev-only-sis-secret   # كما في appsettings.Development للنواة
       ForwardedHeaders__KnownNetworks: 172.16.0.0/12
       # مفتاح تطوير فقط؛ في الإنتاج من خزنة الأسرار
       FieldEncryption__CurrentVersion: "1"

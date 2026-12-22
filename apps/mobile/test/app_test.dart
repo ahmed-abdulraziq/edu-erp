@@ -50,7 +50,9 @@ class FakeServer {
           'id': 's1',
           'student_number': 'S-0001',
           'legal_name': {'ar': 'سارة', 'en': 'Sarah'},
-          'status': 'active',
+          'status': 'enrolled',
+          'grade_name': {'ar': 'الخامس الابتدائي', 'en': 'Grade 5'},
+          'section_code': '5A',
         },
       ]);
     }
@@ -108,6 +110,7 @@ void main() {
     expect(find.text('مدرسة المثال'), findsOneWidget);
     expect(find.text('سارة'), findsOneWidget);
     expect(find.text('منتظم'), findsOneWidget);
+    expect(find.textContaining('الخامس الابتدائي · الشعبة'), findsOneWidget);
     expect(server.paths, contains('PUT /api/core/auth/me/locale'));
   });
 

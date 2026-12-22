@@ -74,6 +74,8 @@
   "guardianOtpChange": "تغيير الرقم",
   "guardianOtpConfirm": "تأكيد والدخول",
   "guardianOtpFooter": "الرقم مسجّل لدى المدرسة باسم ولي الأمر. إن لم يصلك الرمز تواصل مع المدرسة لتحديث رقمك.",
+  "guardianHomeMorning": "صباح الخير",
+  "guardianHomeEvening": "مساء الخير",
   "guardianHomeChildren": "أبنائي",
   "guardianHomeNoChildren": "لا يوجد أبناء مرتبطون بحسابك بعد. تواصل مع المدرسة.",
   "guardianHomeStudentNumber": "رقم الطالب {number}",
@@ -89,6 +91,8 @@
   "guardianSettingsLanguage": "اللغة",
   "guardianSettingsServer": "عنوان الخادم (للتجربة)",
   "guardianSettingsServerHint": "مثل http://192.168.1.10:8080",
+  "guardianSettingsServerInvalid": "أدخل عنوانًا يبدأ بـ http:// أو https://",
+  "guardianSettingsSaved": "حُفظ",
   "guardianStatusActive": "منتظم",
   "guardianStatusOther": "{status}",
   "@guardianStatusOther": {

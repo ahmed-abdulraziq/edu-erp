@@ -1,0 +1,25 @@
+# تطبيق ولي الأمر في المتصفح: يُبنى بإصدار Flutter المثبّت (بتحقق SHA-256) ويُخدم بـ nginx مع تمرير /api. السياق جذر المستودع.
+FROM debian:bookworm-slim AS build
+ARG FLUTTER_VERSION=3.50.4
+ARG FLUTTER_SHA256=42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" -o /tmp/flutter.tar.xz \
+ && echo "${FLUTTER_SHA256}  /tmp/flutter.tar.xz" | sha256sum -c - \
+ && tar -xJf /tmp/flutter.tar.xz -C /opt \
+ && rm /tmp/flutter.tar.xz
+RUN useradd -m builder && chown -R builder /opt/flutter
+USER builder
+ENV PATH=/opt/flutter/bin:$PATH
+RUN flutter config --no-analytics >/dev/null && flutter precache --web >/dev/null
+WORKDIR /src
+COPY --chown=builder packages/api-dart packages/api-dart
+COPY --chown=builder apps/mobile apps/mobile
+WORKDIR /src/apps/mobile
+RUN flutter pub get && flutter build web --release --no-web-resources-cdn
+
+FROM nginx:1.29-alpine
+COPY infra/nginx/api-proxy.conf infra/nginx/guardian-headers.conf /etc/nginx/edu/
+COPY infra/nginx/guardian.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /src/apps/mobile/build/web /usr/share/nginx/html

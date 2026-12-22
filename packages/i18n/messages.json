@@ -161,6 +161,8 @@
     "guardian.otp.change": { "ar": "تغيير الرقم", "en": "Change number" },
     "guardian.otp.confirm": { "ar": "تأكيد والدخول", "en": "Confirm and sign in" },
     "guardian.otp.footer": { "ar": "الرقم مسجّل لدى المدرسة باسم ولي الأمر. إن لم يصلك الرمز تواصل مع المدرسة لتحديث رقمك.", "en": "The number is registered with the school under the guardian's name. If no code arrives, contact the school to update your number." },
+    "guardian.home.morning": { "ar": "صباح الخير", "en": "Good morning" },
+    "guardian.home.evening": { "ar": "مساء الخير", "en": "Good evening" },
     "guardian.home.children": { "ar": "أبنائي", "en": "My children" },
     "guardian.home.noChildren": { "ar": "لا يوجد أبناء مرتبطون بحسابك بعد. تواصل مع المدرسة.", "en": "No children are linked to your account yet. Contact the school." },
     "guardian.home.studentNumber": { "ar": "رقم الطالب {number}", "en": "Student no. {number}" },
@@ -169,6 +171,8 @@
     "guardian.settings.language": { "ar": "اللغة", "en": "Language" },
     "guardian.settings.server": { "ar": "عنوان الخادم (للتجربة)", "en": "Server address (demo)" },
     "guardian.settings.serverHint": { "ar": "مثل http://192.168.1.10:8080", "en": "Such as http://192.168.1.10:8080" },
+    "guardian.settings.serverInvalid": { "ar": "أدخل عنوانًا يبدأ بـ http:// أو https://", "en": "Enter an address starting with http:// or https://" },
+    "guardian.settings.saved": { "ar": "حُفظ", "en": "Saved" },
     "guardian.status.active": { "ar": "منتظم", "en": "Enrolled" },
     "guardian.status.other": { "ar": "{status}", "en": "{status}" }
   }

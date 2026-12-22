@@ -1,0 +1,42 @@
+name: edu_guardian
+description: تطبيق ولي الأمر (أندرويد والمتصفح).
+publish_to: none
+version: 0.4.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  http: ^1.2.0
+  edu_core_api:
+    path: ../../packages/api-dart/edu_core_api
+  edu_sis_api:
+    path: ../../packages/api-dart/edu_sis_api
+  shared_preferences: ^2.5.6
+  flutter_secure_storage: ^11.2.0
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  generate: true
+  uses-material-design: true
+  fonts:
+    - family: IBM Plex Sans Arabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700

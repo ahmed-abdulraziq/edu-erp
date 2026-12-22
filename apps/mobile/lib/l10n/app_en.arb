@@ -39,6 +39,8 @@
   "guardianOtpChange": "Change number",
   "guardianOtpConfirm": "Confirm and sign in",
   "guardianOtpFooter": "The number is registered with the school under the guardian's name. If no code arrives, contact the school to update your number.",
+  "guardianHomeMorning": "Good morning",
+  "guardianHomeEvening": "Good evening",
   "guardianHomeChildren": "My children",
   "guardianHomeNoChildren": "No children are linked to your account yet. Contact the school.",
   "guardianHomeStudentNumber": "Student no. {number}",
@@ -47,6 +49,8 @@
   "guardianSettingsLanguage": "Language",
   "guardianSettingsServer": "Server address (demo)",
   "guardianSettingsServerHint": "Such as http://192.168.1.10:8080",
+  "guardianSettingsServerInvalid": "Enter an address starting with http:// or https://",
+  "guardianSettingsSaved": "Saved",
   "guardianStatusActive": "Enrolled",
   "guardianStatusOther": "{status}"
 }

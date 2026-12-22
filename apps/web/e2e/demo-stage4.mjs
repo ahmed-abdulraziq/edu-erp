@@ -66,10 +66,10 @@ async function freshTotp(secret) {
 const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
 const saveState = () => writeFileSync(STATE, JSON.stringify(state));
 
-async function shot(page, name) {
+async function shot(page, name, fullPage = true) {
   mkdirSync(SHOTS, { recursive: true });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage });
 }
 
 async function typeCode(page, code) {
@@ -204,32 +204,40 @@ async function main() {
     await json(`${CORE}/tenants/${tenant}/profiles/resolve`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${service.access_token}`, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
-      body: JSON.stringify({ kind: 'guardian', display_name: { ar: 'عبدالله القحطاني', en: 'Abdullah Alqahtani' }, identifiers: [{ type: 'phone', value: phone }], invite: false }),
+      body: JSON.stringify({ kind: 'guardian', display_name: { ar: 'عبدالله القحطاني', en: 'Abdullah Alqahtani' }, identifiers: [{ kind: 'phone', value: phone }], invite: true }),
     });
     const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'ar-SA' };
     const guardian = await (await browser.newContext(mobile)).newPage();
     await guardian.goto(GUARDIAN);
-    await guardian.locator('flt-semantics-placeholder').click({ force: true }).catch(() => undefined);
+    // Flutter في المتصفح يبني شجرة الوصول عند طلبها، كما يفعل قارئ الشاشة
+    await guardian.locator('flt-semantics-placeholder').waitFor({ state: 'attached', timeout: 30000 });
+    await guardian.evaluate(() => document.querySelector('flt-semantics-placeholder').click());
     const phoneField = guardian.getByLabel(/رقم الجوال/);
     await phoneField.waitFor({ timeout: 30000 });
     await phoneField.fill(`0${phone.slice(4)}`);
-    await shot(guardian, 'guardian-1-phone-ar');
+    await shot(guardian, 'guardian-1-phone-ar', false); // Flutter يرسم الشاشة كلها في لوحة واحدة
     await guardian.getByRole('button', { name: 'إرسال الرمز' }).click();
+    await guardian.getByText('أدخل رمز التحقق').waitFor();
     const code = await wait('otp', async () => {
       const messages = await json(`${CORE}/dev/messages?to=${encodeURIComponent(phone)}`);
-      return messages.at(-1)?.parameters?.code;
+      return messages.find((m) => m.parameters?.code)?.parameters.code;
     }, 15);
     check('رمز OTP من المحوّل الوهمي', Boolean(code));
-    await guardian.getByLabel(/^(الرقم|Digit) 1$/).waitFor();
-    await typeCode(guardian, code);
-    await shot(guardian, 'guardian-2-otp-ar');
+    await guardian.getByLabel(/^رمز التحقق/).fill(code);
+    await shot(guardian, 'guardian-2-otp-ar', false); // Flutter يرسم الشاشة كلها في لوحة واحدة
     await guardian.getByRole('button', { name: 'تأكيد والدخول' }).click();
     await guardian.getByText('أبنائي').waitFor({ timeout: 20000 });
-    check('ولي الأمر في الرئيسية', true, await guardian.getByText('عبدالله القحطاني').first().textContent());
-    await shot(guardian, 'guardian-3-home-ar');
-    await guardian.getByRole('button', { name: 'English' }).first().click();
+    check('ولي الأمر في الرئيسية', await guardian.getByText('عبدالله القحطاني').isVisible(), 'عبدالله القحطاني');
+    check('اسم مدرسته', await guardian.getByText(`مدرسة العرض ${suffix}`).isVisible());
+    await shot(guardian, 'guardian-3-home-ar', false); // Flutter يرسم الشاشة كلها في لوحة واحدة
+    await guardian.getByRole('tab', { name: /الإعدادات/ }).or(guardian.getByRole('button', { name: /الإعدادات/ })).first().click();
+    await guardian.getByText('English', { exact: true }).click();
+    await guardian.getByRole('heading', { name: 'Settings' }).waitFor();
+    await shot(guardian, 'guardian-4-settings-en', false); // Flutter يرسم الشاشة كلها في لوحة واحدة
+    await guardian.getByRole('tab', { name: /Home/ }).or(guardian.getByRole('button', { name: /Home/ })).first().click();
     await guardian.getByText('My children').waitFor();
-    await shot(guardian, 'guardian-4-home-en');
+    check('الإنجليزية من اليسار', await guardian.getByText('Abdullah Alqahtani').isVisible());
+    await shot(guardian, 'guardian-5-home-en', false); // Flutter يرسم الشاشة كلها في لوحة واحدة
     check('تبديل لغة التطبيق دون إعادة تشغيل', true);
   }
 

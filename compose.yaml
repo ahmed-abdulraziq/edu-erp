@@ -116,5 +116,12 @@ services:
     ports: ["8080:80"]
     depends_on: [core-api, sis-api, otel-collector]
 
+  guardian:
+    build:
+      context: .
+      dockerfile: apps/mobile/Dockerfile
+    ports: ["8083:80"]
+    depends_on: [core-api, sis-api, otel-collector]
+
 volumes:
   pgdata:

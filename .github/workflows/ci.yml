@@ -154,6 +154,26 @@ jobs:
         working-directory: .
         run: docker build -q -f apps/mobile/Dockerfile -t edu-erp-guardian .
 
+  restore-drill:
+    # معيار الخروج 7: مدرسة واحدة تعود إلى لحظة سابقة من النسخة الاحتياطية وWAL، دون مس غيرها
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Backup, point-in-time recovery, single-tenant restore, verification
+        run: ./scripts/restore-drill.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restore-drill
+          path: |
+            artifacts/restore-drill/*.json
+            artifacts/restore-drill/*.log
+          retention-days: 30
+
   secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

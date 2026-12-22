@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- أداة تشغيل: استعادة مستأجر واحد من نسخة مستعادة إلى لحظة سابقة (docs/runbooks/tenant-restore-ar.md) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>edu-tenant-restore</AssemblyName>
+    <RootNamespace>EduErp.TenantRestore</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+</Project>

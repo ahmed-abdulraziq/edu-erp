@@ -35,4 +35,7 @@
     <Project Path="tests/EduErp.Architecture.Tests/EduErp.Architecture.Tests.csproj" />
     <Project Path="tests/EduErp.Database.Tests/EduErp.Database.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/tenant-restore/EduErp.TenantRestore.csproj" />
+  </Folder>
 </Solution>

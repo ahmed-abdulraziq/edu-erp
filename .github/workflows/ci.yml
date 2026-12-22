@@ -67,6 +67,9 @@ jobs:
           docker build -q -f services/core/Dockerfile -t edu-erp-core-api .
           docker build -q -f services/sis/Dockerfile -t edu-erp-sis-api .
 
+      - name: Scan service images (a fixable critical vulnerability fails the build)
+        run: ./scripts/security-scan.sh image edu-erp-core-api edu-erp-sis-api
+
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -90,6 +93,9 @@ jobs:
       - name: Build image
         working-directory: .
         run: docker build -q -f apps/web/Dockerfile -t edu-erp-web .
+      - name: Scan image
+        working-directory: .
+        run: ./scripts/security-scan.sh image edu-erp-web
 
   codegen:
     runs-on: ubuntu-24.04
@@ -153,6 +159,9 @@ jobs:
       - name: Build image
         working-directory: .
         run: docker build -q -f apps/mobile/Dockerfile -t edu-erp-guardian .
+      - name: Scan image
+        working-directory: .
+        run: ./scripts/security-scan.sh image edu-erp-guardian
 
   restore-drill:
     # معيار الخروج 7: مدرسة واحدة تعود إلى لحظة سابقة من النسخة الاحتياطية وWAL، دون مس غيرها
@@ -183,3 +192,23 @@ jobs:
           fetch-depth: 0
       - name: Scan history for secrets
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.0 git /repo --no-banner --redact
+      - name: Self-test, a planted token is caught
+        run: |
+          # رمز بشكل رمز GitHub يُولَّد هنا ولا يدخل المستودع؛ يجب أن يفشل الفحص عليه
+          dir=$(mktemp -d)
+          printf 'token = "ghp_%s"\n' "$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 36)" > "$dir/config.txt"
+          if docker run --rm -v "$dir:/scan" zricethezav/gitleaks:v8.30.0 dir /scan --no-banner --redact; then
+            echo "gitleaks missed a planted token" >&2; exit 1
+          fi
+          echo "OK: a planted token fails the scan."
+
+  dependencies:
+    # مكتبات npm وpub (NuGet يفحصها البناء نفسه)؛ الحرجة تُفشل البناء
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: The gate works (a known critical vulnerability must fail)
+        run: ./scripts/security-scan.sh selftest
+      - name: Scan dependencies
+        run: ./scripts/security-scan.sh deps

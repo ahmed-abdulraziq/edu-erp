@@ -1,0 +1,10 @@
+# إعداد gitleaks: القواعد الافتراضية كلها، واستثناء واحد ضيق.
+[extend]
+useDefault = true
+
+[[allowlists]]
+# مفاتيح التطوير المحلي في compose وappsettings.Development.json قيمتها Base64 لنص يبدأ بـ «dev-only-»،
+# فلا يطابق الاستثناء إلا ما يُعلن نفسه مفتاح تطوير. أي مفتاح حقيقي بشكل آخر يُكشف.
+description = "Development-only keys: base64 of text starting with dev-only-"
+regexTarget = "match"
+regexes = ['''ZGV2LW9ubHkt[A-Za-z0-9+/]*={0,2}''']

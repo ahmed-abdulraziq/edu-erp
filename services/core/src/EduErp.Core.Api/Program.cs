@@ -35,7 +35,7 @@ builder.Services
     .AddIdentityModule(builder.Configuration, connectionString)
     .AddCommerceModule()
     .AddSharingModule()
-    .AddNotificationsModule()
+    .AddNotificationsModule(builder.Configuration)
     .AddAuditModule();
 
 var app = builder.Build();

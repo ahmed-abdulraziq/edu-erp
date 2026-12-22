@@ -7,7 +7,7 @@ using NpgsqlTypes;
 
 namespace EduErp.Core.Identity.Admin;
 
-internal sealed record InvitationIssued(Guid PersonId, Guid ProfileId, string Token, DateTimeOffset ExpiresAt, string Email);
+internal sealed record InvitationIssued(Guid PersonId, Guid ProfileId, string Token, DateTimeOffset ExpiresAt, string Email, Guid Tenant);
 
 /// <summary>
 /// دعوة موظف إلى مدرسة: الشخص (بالبريد الموثّق إن وُجد، وإلا شخص جديد)، والملف، وإسناد الدور، ورابط الدعوة.
@@ -90,7 +90,7 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
-        return new InvitationIssued(personId, profileId, $"{tx.Tenant.Value:N}.{secret}", expiresAt, request.Email);
+        return new InvitationIssued(personId, profileId, $"{tx.Tenant.Value:N}.{secret}", expiresAt, request.Email, tx.Tenant.Value);
     }
 
     public Task SendAsync(InvitationIssued invitation, string locale, CancellationToken ct)
@@ -101,7 +101,7 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
             {
                 ["link"] = new Uri(settings.Value.PortalBaseUrl, $"accept-invitation?token={invitation.Token}").ToString(),
                 ["token"] = invitation.Token,
-            }), ct);
+            }, invitation.Tenant, invitation.PersonId), ct);
     }
 
     public static async Task AssignRoleAsync(TenantTransaction tx, Guid profileId, Guid roleId, Guid? unitId, Guid? grantedBy, CancellationToken ct)

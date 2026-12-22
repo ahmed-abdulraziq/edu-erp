@@ -255,7 +255,7 @@ internal static class LoginEndpoints
         cmd.Parameters.AddWithValue(login.Kind);
         cmd.Parameters.AddWithValue(login.Value);
         cmd.Parameters.AddWithValue(SecretTokens.Hash(token));
-        if (await cmd.ExecuteScalarAsync(ct) is null)
+        if (await cmd.ExecuteScalarAsync(ct) is not Guid person)
         {
             return Results.Accepted();
         }
@@ -266,7 +266,7 @@ internal static class LoginEndpoints
             {
                 ["link"] = new Uri(settings.Value.PortalBaseUrl, $"reset-password?token={token}").ToString(),
                 ["token"] = token,
-            }), ct);
+            }, PersonId: person), ct);
         return Results.Accepted();
     }
 

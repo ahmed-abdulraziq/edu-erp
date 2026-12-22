@@ -25,12 +25,18 @@ public sealed class ApiHost : IAsyncLifetime
     public const string OperatorPassword = "operator-password-1";
     public const string SisServiceSecret = "test-sis-service-secret";
 
-    /// <summary>الوسيط من compose (محليًا) أو خدمة التكامل المستمر. لكل تشغيل vhost خاص يُحذف بعده.</summary>
+    /// <summary>
+    /// الوسيط وخادم البريد من compose (محليًا) أو خدمات التكامل المستمر، على مضيف واحد.
+    /// لكل تشغيل vhost خاص في الوسيط يُحذف بعده.
+    /// </summary>
     public static readonly string BrokerHost = Environment.GetEnvironmentVariable("EDU_TEST_RABBITMQ_HOST") ?? "localhost";
 
     public string VirtualHost { get; } = $"test-{Guid.NewGuid():N}";
 
     public string BrokerUri => $"amqp://guest:guest@{BrokerHost}:5672/{VirtualHost}";
+
+    /// <summary>واجهة mailpit (خادم البريد التجريبي)، على المضيف نفسه.</summary>
+    public HttpClient Mailpit { get; } = new() { BaseAddress = new Uri($"http://{BrokerHost}:8025/api/v1/") };
 
     /// <summary>واجهة إدارة الوسيط، لقراءة أعداد الرسائل في الطوابير.</summary>
     public HttpClient BrokerAdmin { get; } = new() { BaseAddress = new Uri($"http://{BrokerHost}:15672/api/") };
@@ -64,6 +70,8 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("ConnectionStrings:CoreOps", _coreDb.ConnectionAs(TestDatabase.OpsLogin));
             b.UseSetting("ConnectionStrings:CoreRelay", _coreDb.ConnectionAs(TestDatabase.RelayLogin));
             b.UseSetting("Messaging:Uri", BrokerUri);
+            b.UseSetting("Notifications:CaptureForDevelopment", "true");
+            b.UseSetting("Notifications:Smtp:Host", BrokerHost);
             b.ConfigureTestServices(Fast);
             b.UseSetting("Auth:Issuer", Issuer);
             b.UseSetting("Auth:RequireHttps", "false");
@@ -109,6 +117,7 @@ public sealed class ApiHost : IAsyncLifetime
         await Core.DisposeAsync();
         await BrokerAdmin.DeleteAsync($"vhosts/{VirtualHost}");
         BrokerAdmin.Dispose();
+        Mailpit.Dispose();
         await _sisDb!.DisposeAsync();
         await _coreDb!.DisposeAsync();
     }

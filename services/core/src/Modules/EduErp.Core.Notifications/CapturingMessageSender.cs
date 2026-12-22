@@ -2,7 +2,7 @@ using EduErp.Core.Contracts;
 
 namespace EduErp.Core.Notifications;
 
-/// <summary>المحوّل الوهمي: لا يرسل شيئًا، ويحفظ آخر 500 رسالة في الذاكرة.</summary>
+/// <summary>للتطوير والاختبار: يحفظ آخر 500 رسالة في الذاكرة كما طُلبت (قبل الحجب). لا يُفعَّل في الإنتاج.</summary>
 internal sealed class CapturingMessageSender : IMessageSender
 {
     private const int Capacity = 500;

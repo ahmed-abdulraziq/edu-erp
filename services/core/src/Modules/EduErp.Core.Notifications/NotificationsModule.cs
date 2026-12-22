@@ -2,6 +2,7 @@ using EduErp.Core.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Core.Notifications;
@@ -11,12 +12,18 @@ public static class NotificationsModule
 {
     public const string Schema = "notify";
 
-    public static IServiceCollection AddNotificationsModule(this IServiceCollection services) =>
-        services.AddSingleton<CapturingMessageSender>()
-            .AddSingleton<IMessageSender>(sp => sp.GetRequiredService<CapturingMessageSender>());
+    public static IServiceCollection AddNotificationsModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.Section));
+        return services.AddSingleton<CapturingMessageSender>()
+            .AddSingleton<IChannelAdapter, SmtpEmailAdapter>()
+            .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Sms))
+            .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Push))
+            .AddScoped<IMessageSender, NotificationSender>();
+    }
 
     /// <summary>
-    /// للتطوير فقط: الرسائل التي «أُرسلت» عبر المحوّل الوهمي (رموز OTP والدعوات)، الأحدث أولًا.
+    /// للتطوير فقط: آخر الرسائل المرسلة بمعاملاتها (رموز OTP والدعوات)، الأحدث أولًا.
     /// لا تُربط هذه النقطة خارج بيئة التطوير.
     /// </summary>
     public static IEndpointRouteBuilder MapNotificationsDevEndpoints(this IEndpointRouteBuilder endpoints)

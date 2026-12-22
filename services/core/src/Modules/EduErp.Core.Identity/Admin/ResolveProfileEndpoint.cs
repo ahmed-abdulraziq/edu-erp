@@ -186,6 +186,7 @@ internal static class ResolveProfileEndpoint
 
         var sent = false;
         InvitationIssued? staffInvite = null;
+        string? welcomePhone = null;
         if (request.Invite && request.Kind is "staff" or "teacher")
         {
             var email = identifiers.First(i => i.Item1 == "email").Item2;
@@ -196,8 +197,7 @@ internal static class ResolveProfileEndpoint
         else if (request.Invite && request.Kind == "guardian" && identifiers.FirstOrDefault(i => i.Item1 == "phone") is { Item2: { } phone })
         {
             sent = true;
-            await sender.SendAsync(new OutboundMessage(MessageChannels.Sms, phone, "guardian.welcome", "ar",
-                new Dictionary<string, string>()), ct);
+            welcomePhone = phone;
         }
 
         var response = new ResolveProfileResponse(personId, profileId, outcome, sent);
@@ -219,6 +219,13 @@ internal static class ResolveProfileEndpoint
         if (staffInvite is not null)
         {
             await invitations.SendAsync(staffInvite, "ar", ct);
+        }
+
+        // بعد الحفظ: سجل الإرسال يشير إلى الشخص، وقد يكون أُنشئ في هذه المعاملة
+        if (welcomePhone is not null)
+        {
+            await sender.SendAsync(new OutboundMessage(MessageChannels.Sms, welcomePhone, "guardian.welcome", "ar",
+                new Dictionary<string, string>(), tenantId, personId), ct);
         }
 
         return Results.Text(json, "application/json", statusCode: StatusCodes.Status200OK);

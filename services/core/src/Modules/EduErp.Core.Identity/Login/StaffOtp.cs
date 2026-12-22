@@ -148,7 +148,7 @@ internal sealed class StaffOtp(TenantDataSource db, Throttle throttle, IMessageS
 
         await tx.CommitAsync(ct);
         await sender.SendAsync(new OutboundMessage(MessageChannels.Sms, phone, "auth.otp", "ar",
-            new Dictionary<string, string> { ["code"] = code }), ct);
+            new Dictionary<string, string> { ["code"] = code }, PersonId: person), ct);
         return new SmsSent(id, phone);
     }
 

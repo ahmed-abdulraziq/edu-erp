@@ -131,7 +131,28 @@ def main():
     expect("إدارة الطلاب: قائمة الطلاب", call("GET", f"{SIS}/students", token=admin), 200)
     expect("رفض: اللوحة الداخلية للمسؤول", call("GET", f"{CORE}/ops/schools", token=admin), 403)
 
-    print("4) ولي الأمر")
+    print("4) موظف: رمز برسالة عند الجهاز الجديد")
+    staff_email = f"registrar.{code}@school.test"
+    staff_phone = "+9665" + str(uuid.uuid4().int % 90_000_000 + 10_000_000)
+    expect("المسؤول يدعو مسجّلًا بجواله", call("POST", f"{CORE}/staff/invitations", {
+        "email": staff_email, "display_name": {"ar": "مسجّل العرض"}, "role": "registrar", "phone": staff_phone}, admin), 201)
+    expect("قبول الدعوة", call("POST", f"{CORE}/auth/invitations/accept",
+           {"token": last_message(staff_email, "token"), "password": "demo-staff-password"}), 204)
+    step1 = expect("كلمة المرور من جهاز جديد", call("POST", f"{CORE}/auth/password",
+                   {"login": staff_email, "password": "demo-staff-password"}), 200)
+    print(f"     الخطوة الثانية: {step1['mfa']}، إلى {step1['phone_hint']}")
+    tokens = expect("الدخول برمز الرسالة", call("POST", f"{CORE}/connect/token", form={
+        "grant_type": "urn:edu-erp:grant-type:mfa", "client_id": "staff-portal",
+        "mfa_token": step1["mfa_token"], "code": last_message(staff_phone, "code")}), 200)
+    step2 = expect("كلمة المرور من الجهاز نفسه", call("POST", f"{CORE}/auth/password", {
+        "login": staff_email, "password": "demo-staff-password", "device_token": tokens["device_token"]}), 200)
+    print(f"     الخطوة الثانية: {step2['mfa']} (جهاز موثوق، بلا رمز)")
+    registrar = expect("الدخول بالجهاز الموثوق", call("POST", f"{CORE}/connect/token", form={
+        "grant_type": "urn:edu-erp:grant-type:mfa", "client_id": "staff-portal", "mfa_token": step2["mfa_token"]}), 200)["access_token"]
+    expect("إدارة الطلاب: قائمة الطلاب", call("GET", f"{SIS}/students", token=registrar), 200)
+    expect("رفض: إعدادات الرسوم للمسجّل", call("GET", f"{SIS}/fees/settings", token=registrar), 403)
+
+    print("5) ولي الأمر")
     service = expect("رمز خدمة إدارة الطلاب", call("POST", f"{CORE}/connect/token", form={
         "grant_type": "client_credentials", "client_id": "sis-service", "client_secret": SIS_SECRET,
         "scope": "core.profiles.write"}), 200)["access_token"]

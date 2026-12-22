@@ -28,7 +28,7 @@ internal static class TokenEndpoint
 
     private static async Task<IResult> ExchangeAsync(
         HttpContext http, PrincipalFactory factory, MfaTickets tickets, Throttle throttle, TenantDataSource db,
-        IAuditLog audit, CancellationToken ct)
+        StaffOtp staffOtp, IAuditLog audit, CancellationToken ct)
     {
         var request = http.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
@@ -43,6 +43,7 @@ internal static class TokenEndpoint
 
         Guid personId;
         string action;
+        var trustDevice = false;
         if (request.IsRefreshTokenGrantType())
         {
             var result = await http.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
@@ -70,7 +71,15 @@ internal static class TokenEndpoint
                 return Reject("too_many_attempts");
             }
 
-            if (!await VerifyTotpAsync(db, tickets, ticket, (string?)request["code"], ct))
+            var code = (string?)request["code"];
+            var verified = ticket.Mode switch
+            {
+                MfaTicket.Verify or MfaTicket.Enroll => await VerifyTotpAsync(db, tickets, ticket, code, ct),
+                MfaTicket.Sms => await staffOtp.VerifyAsync(personId, ticket.ChallengeId, code, ct),
+                MfaTicket.Device => await staffOtp.UseDeviceAsync(personId, ticket.DeviceId, ct),
+                _ => false,
+            };
+            if (!verified)
             {
                 await throttle.HitAsync(mfaKey, blockAt: 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15), ct);
                 await audit.WriteAsync(new AuditEntry("security", "login.mfa_failed", "denied", personId, IpAddress: ip), ct);
@@ -79,6 +88,7 @@ internal static class TokenEndpoint
 
             await throttle.ResetAsync(mfaKey, ct);
             action = ticket.Mode == MfaTicket.Enroll ? "login.mfa_enrolled" : "login.succeeded";
+            trustDevice = ticket.Mode == MfaTicket.Sms;
         }
         else if (request.GrantType == Grants.Otp)
         {
@@ -107,8 +117,16 @@ internal static class TokenEndpoint
         }
 
         await audit.WriteAsync(new AuditEntry("security", action, "success", personId, outcome.ProfileId, outcome.Tenant,
-            IpAddress: ip, Details: new Dictionary<string, string> { ["client"] = request.ClientId ?? "" }), ct);
-        return Results.SignIn(outcome.Principal, authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            IpAddress: ip, Details: new Dictionary<string, string> { ["client"] = request.ClientId ?? "", ["new_device"] = trustDevice ? "1" : "0" }), ct);
+
+        // بعد رمز الرسالة يصير الجهاز موثوقًا: يحفظ العميل device_token ويرسله مع كلمة المرور في الدخول التالي
+        var properties = new AuthenticationProperties();
+        if (trustDevice)
+        {
+            properties.Parameters[StaffOtp.DeviceTokenParameter] = await staffOtp.IssueDeviceAsync(personId, ct);
+        }
+
+        return Results.SignIn(outcome.Principal, properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
     private static IResult Reject(string reason, string error = Errors.InvalidGrant) =>
@@ -200,7 +218,7 @@ internal static class TokenEndpoint
         byte[] hash;
         await using (var cmd = tx.CreateCommand("""
             SELECT id, code_hash FROM identity.otp_challenge
-            WHERE phone = $1 AND consumed_at IS NULL AND expires_at > now() AND attempts < 5
+            WHERE phone = $1 AND person_id IS NULL AND consumed_at IS NULL AND expires_at > now() AND attempts < 5
             ORDER BY created_at DESC LIMIT 1 FOR UPDATE
             """))
         {

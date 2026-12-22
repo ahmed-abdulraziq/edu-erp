@@ -13,9 +13,13 @@ using OpenIddict.Abstractions;
 
 namespace EduErp.Core.Identity.Login;
 
-internal sealed record PasswordLoginRequest(string? Login, string? Password);
+internal sealed record PasswordLoginRequest(string? Login, string? Password, string? DeviceToken);
 
-internal sealed record PasswordLoginResponse(string MfaToken, string Mfa);
+/// <summary>
+/// نتيجة كلمة المرور. mfa: verify أو enroll (تطبيق المصادقة)، أو sms (رمز برسالة إلى الرقم المقنّع في phone_hint)،
+/// أو device (جهاز موثوق: المنحة بالتذكرة وحدها).
+/// </summary>
+internal sealed record PasswordLoginResponse(string MfaToken, string Mfa, string? PhoneHint = null);
 
 internal sealed record MfaTokenRequest(string? MfaToken);
 
@@ -42,6 +46,7 @@ internal static class LoginEndpoints
         var auth = endpoints.MapGroup("/auth");
         auth.MapPost("/password", PasswordAsync);
         auth.MapPost("/mfa/totp/setup", TotpSetupAsync);
+        auth.MapPost("/mfa/sms/resend", ResendSmsAsync);
         auth.MapPost("/otp", RequestOtpAsync);
         auth.MapPost("/password/forgot", ForgotPasswordAsync);
         auth.MapPost("/password/reset", ResetPasswordAsync);
@@ -54,7 +59,7 @@ internal static class LoginEndpoints
             extensions: new Dictionary<string, object?> { ["code"] = code });
 
     private static async Task<IResult> PasswordAsync(
-        PasswordLoginRequest request, TenantDataSource db, Throttle throttle, MfaTickets tickets, IAuditLog audit,
+        PasswordLoginRequest request, TenantDataSource db, Throttle throttle, MfaTickets tickets, StaffOtp staffOtp, IAuditLog audit,
         HttpContext http, CancellationToken ct)
     {
         var login = Identifiers.Normalize(request.Login);
@@ -100,8 +105,51 @@ internal static class LoginEndpoints
         }
 
         await throttle.ResetAsync(throttleKey, ct);
+        var person = personId!.Value;
+
+        // تطبيق المصادقة لمن سجّله، ولمسؤولي المدارس وموظفي التشغيل دائمًا
+        if (hasTotp || await staffOtp.RequiresAuthenticatorAsync(person, ct))
+        {
+            return TotpStep(tickets, person, hasTotp);
+        }
+
+        // بقية الموظفين: الجهاز الموثوق لا يُسأل، والجهاز الجديد يصله رمز برسالة
+        if (await staffOtp.TrustedDeviceAsync(person, request.DeviceToken, ct) is { } device)
+        {
+            return Results.Ok(new PasswordLoginResponse(tickets.Issue(new MfaTicket(person, MfaTicket.Device, DeviceId: device)), MfaTicket.Device));
+        }
+
+        return await SmsStepAsync(staffOtp, tickets, person, ct) ?? TotpStep(tickets, person, hasTotp: false);
+    }
+
+    private static IResult TotpStep(MfaTickets tickets, Guid person, bool hasTotp)
+    {
         var mode = hasTotp ? MfaTicket.Verify : MfaTicket.Enroll;
-        return Results.Ok(new PasswordLoginResponse(tickets.Issue(new MfaTicket(personId!.Value, mode)), mode));
+        return Results.Ok(new PasswordLoginResponse(tickets.Issue(new MfaTicket(person, mode)), mode));
+    }
+
+    /// <returns>null إن لم يكن للشخص رقم يصلح، فيسجّل تطبيق مصادقة بدله.</returns>
+    private static async Task<IResult?> SmsStepAsync(StaffOtp staffOtp, MfaTickets tickets, Guid person, CancellationToken ct)
+    {
+        var sent = await staffOtp.SendAsync(person, ct);
+        return sent switch
+        {
+            null => null,
+            { Throttled: true } => Problem(StatusCodes.Status429TooManyRequests, "too_many_attempts"),
+            _ => Results.Ok(new PasswordLoginResponse(
+                tickets.Issue(new MfaTicket(person, MfaTicket.Sms, ChallengeId: sent.ChallengeId)), MfaTicket.Sms, StaffOtp.Mask(sent.Phone))),
+        };
+    }
+
+    private static async Task<IResult> ResendSmsAsync(MfaTokenRequest request, MfaTickets tickets, StaffOtp staffOtp, CancellationToken ct)
+    {
+        var ticket = tickets.Read(request.MfaToken);
+        if (ticket is null || ticket.Mode != MfaTicket.Sms)
+        {
+            return Problem(StatusCodes.Status400BadRequest, "invalid_mfa_token");
+        }
+
+        return await SmsStepAsync(staffOtp, tickets, ticket.PersonId, ct) ?? Problem(StatusCodes.Status400BadRequest, "invalid_mfa_token");
     }
 
     private static async Task<IResult> TotpSetupAsync(
@@ -167,7 +215,7 @@ internal static class LoginEndpoints
         var code = SecretTokens.NewOtpCode();
         var id = Guid.CreateVersion7();
         await using (var cmd = tx.CreateCommand("""
-            WITH previous AS (UPDATE identity.otp_challenge SET consumed_at = now() WHERE phone = $1 AND consumed_at IS NULL)
+            WITH previous AS (UPDATE identity.otp_challenge SET consumed_at = now() WHERE phone = $1 AND person_id IS NULL AND consumed_at IS NULL)
             INSERT INTO identity.otp_challenge (id, phone, code_hash, expires_at) VALUES ($2, $1, $3, now() + interval '5 minutes')
             """))
         {
@@ -247,10 +295,11 @@ internal static class LoginEndpoints
 
             personId = id;
             await SetPasswordAsync(tx, personId, request.Password!, ct);
+            await StaffOtp.RevokeDevicesAsync(tx, personId, ct);
             await tx.CommitAsync(ct);
         }
 
-        // كلمة مرور جديدة تُبطل كل الجلسات القائمة
+        // كلمة مرور جديدة تُبطل كل الجلسات القائمة والأجهزة الموثوقة
         await foreach (var token in tokens.FindBySubjectAsync(personId.ToString(), ct))
         {
             await tokens.TryRevokeAsync(token, ct);

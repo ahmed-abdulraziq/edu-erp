@@ -36,6 +36,7 @@ public sealed class Flows(ApiHost host)
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private static readonly ConcurrentDictionary<string, TotpState> Authenticators = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, string> Devices = new(StringComparer.OrdinalIgnoreCase);
     private static readonly SemaphoreSlim OperatorGate = new(1, 1);
     private static Session? _operator;
 
@@ -115,30 +116,54 @@ public sealed class Flows(ApiHost host)
 
     // ------------------------------------------------------------- الدخول
 
-    /// <summary>كلمة المرور ثم رمز تطبيق المصادقة؛ يسجّل التطبيق في أول دخول.</summary>
+    /// <summary>
+    /// كلمة المرور ثم الخطوة الثانية أيًّا كانت: تطبيق المصادقة (يُسجَّل في أول دخول)، أو رمز الرسالة
+    /// (ويُحفظ رمز الجهاز الموثوق)، أو الجهاز الموثوق بلا رمز.
+    /// </summary>
     public async Task<Session> PasswordLoginAsync(string login, string password, string clientId = "staff-portal", string? profileId = null)
     {
-        var step1 = await ReadAsync(await PostAsync(Core, "/auth/password", new { login, password }), HttpStatusCode.OK);
+        var step1 = await ReadAsync(await PostAsync(Core, "/auth/password",
+            new { login, password, device_token = Devices.GetValueOrDefault(login) }), HttpStatusCode.OK);
         var mfaToken = step1.GetProperty("mfa_token").GetString()!;
-        if (step1.GetProperty("mfa").GetString() == "enroll")
+        var mode = step1.GetProperty("mfa").GetString();
+        if (mode == "enroll")
         {
             var setup = await ReadAsync(await PostAsync(Core, "/auth/mfa/totp/setup", new { mfa_token = mfaToken }), HttpStatusCode.OK);
             Authenticators[login] = new TotpState(Base32Decode(setup.GetProperty("secret").GetString()!));
             mfaToken = setup.GetProperty("mfa_token").GetString()!;
         }
 
-        var form = new List<(string, string)>
+        var form = new List<(string, string)> { ("grant_type", "urn:edu-erp:grant-type:mfa"), ("client_id", clientId), ("mfa_token", mfaToken) };
+        if (mode is "enroll" or "verify")
         {
-            ("grant_type", "urn:edu-erp:grant-type:mfa"), ("client_id", clientId),
-            ("mfa_token", mfaToken), ("code", Authenticators[login].Next()),
-        };
+            form.Add(("code", Authenticators[login].Next()));
+        }
+        else if (mode == "sms")
+        {
+            form.Add(("code", LastOtp(SmsPhones[login])));
+        }
+
         if (profileId is not null)
         {
             form.Add(("profile_id", profileId));
         }
 
-        return await TokenOkAsync([.. form]);
+        var json = await ReadAsync(await TokenAsync([.. form]), HttpStatusCode.OK);
+        if (json.TryGetProperty("device_token", out var device))
+        {
+            Devices[login] = device.GetString()!;
+        }
+
+        return new Session(json.GetProperty("access_token").GetString()!,
+            json.TryGetProperty("refresh_token", out var r) ? r.GetString() : null);
     }
+
+    /// <summary>جوال كل موظف أُعطي رقمًا في دعوته، لقراءة رمز الرسالة من المحوّل الوهمي.</summary>
+    public static readonly ConcurrentDictionary<string, string> SmsPhones = new(StringComparer.OrdinalIgnoreCase);
+
+    public static string? DeviceOf(string login) => Devices.GetValueOrDefault(login);
+
+    public static void ForgetDevice(string login) => Devices.TryRemove(login, out _);
 
     public static TotpState AuthenticatorOf(string login) => Authenticators[login];
 
@@ -208,14 +233,23 @@ public sealed class Flows(ApiHost host)
         return (email, await PasswordLoginAsync(email, "admin-password-1"));
     }
 
-    /// <summary>موظف بدور (وفرع اختياري)، يدعوه مسؤول المدرسة.</summary>
-    public async Task<Session> StaffAsync(Session admin, string role, Guid? campusId = null, string kind = "staff")
+    /// <summary>موظف بدور (وفرع وجوال اختياريين)، يدعوه مسؤول المدرسة.</summary>
+    public async Task<Session> StaffAsync(Session admin, string role, Guid? campusId = null, string kind = "staff") =>
+        (await InvitedStaffAsync(admin, role, campusId, kind)).Session;
+
+    public async Task<(string Email, Session Session)> InvitedStaffAsync(
+        Session admin, string role, Guid? campusId = null, string kind = "staff", string? phone = null)
     {
         var email = UniqueEmail(role);
         await ReadAsync(await PostAsync(Core, "/staff/invitations",
-            new { email, display_name = new { ar = "موظف" }, role, campus_id = campusId, kind }, admin), HttpStatusCode.Created);
+            new { email, display_name = new { ar = "موظف" }, role, campus_id = campusId, kind, phone }, admin), HttpStatusCode.Created);
+        if (phone is not null)
+        {
+            SmsPhones[email] = phone;
+        }
+
         await AcceptAsync(LastToken(email), "staff-password-1");
-        return await PasswordLoginAsync(email, "staff-password-1");
+        return (email, await PasswordLoginAsync(email, "staff-password-1"));
     }
 
     /// <summary>ولي أمر تضيفه إدارة الطلاب برمز خدمة، ثم يدخل برقمه ورمز OTP.</summary>

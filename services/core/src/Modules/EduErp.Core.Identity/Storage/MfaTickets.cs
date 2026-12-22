@@ -4,11 +4,16 @@ using Microsoft.AspNetCore.DataProtection;
 
 namespace EduErp.Core.Identity.Storage;
 
-/// <summary>تذكرة بين خطوة كلمة المرور وخطوة التحقق المتعدد: تثبت أن كلمة المرور صحيحة، وتنتهي بعد 5 دقائق.</summary>
-internal sealed record MfaTicket(Guid PersonId, string Mode, string? PendingSecret = null)
+/// <summary>
+/// تذكرة بين خطوة كلمة المرور وخطوة التحقق المتعدد: تثبت أن كلمة المرور صحيحة، وتنتهي بعد 5 دقائق.
+/// وتحمل الطريقة: تطبيق المصادقة (تحقق أو تسجيل)، أو رمز برسالة لجهاز جديد، أو جهاز موثوق لا يُطلب منه رمز.
+/// </summary>
+internal sealed record MfaTicket(Guid PersonId, string Mode, string? PendingSecret = null, Guid? ChallengeId = null, Guid? DeviceId = null)
 {
     public const string Verify = "verify";
     public const string Enroll = "enroll";
+    public const string Sms = "sms";
+    public const string Device = "device";
 }
 
 internal sealed class MfaTickets(IDataProtectionProvider provider)

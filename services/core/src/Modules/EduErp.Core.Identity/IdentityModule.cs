@@ -31,6 +31,7 @@ public static class IdentityModule
 
         services.AddSingleton<Throttle>()
             .AddSingleton<MfaTickets>()
+            .AddScoped<StaffOtp>()
             .AddSingleton<Invitations>()
             .AddScoped<PrincipalFactory>();
 

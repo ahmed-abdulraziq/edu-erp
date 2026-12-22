@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace EduErp.Core.Identity.Admin;
 
-internal sealed record InviteStaffRequest(string? Email, JsonElement DisplayName, string? Role, Guid? CampusId, string? Kind, string? Locale);
+internal sealed record InviteStaffRequest(string? Email, JsonElement DisplayName, string? Role, Guid? CampusId, string? Kind, string? Locale, string? Phone = null);
 
 internal sealed record InviteResponse(Guid PersonId, Guid ProfileId, DateTimeOffset ExpiresAt);
 
@@ -74,6 +74,12 @@ internal static class StaffEndpoints
             errors["email"] = ["A valid email is required."];
         }
 
+        var phone = Identifiers.NormalizePhone(request.Phone);
+        if (request.Phone is not null && phone is null)
+        {
+            errors["phone"] = ["Invalid phone number."];
+        }
+
         if (request.DisplayName.ValueKind != JsonValueKind.Object
             || !(request.DisplayName.TryGetProperty("ar", out _) || request.DisplayName.TryGetProperty("en", out _)))
         {
@@ -111,7 +117,7 @@ internal static class StaffEndpoints
         }
 
         var issued = await Invitations.CreateAsync(tx, new Invitations.Request(
-            email!, request.DisplayName, kind, role!.Value.RoleId, request.CampusId, actorPerson, actorProfile), ct);
+            email!, request.DisplayName, kind, role!.Value.RoleId, request.CampusId, actorPerson, actorProfile, phone), ct);
         if (issued is null)
         {
             return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Already a member",

@@ -17,7 +17,7 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
 
-    public sealed record Request(string Email, JsonElement DisplayName, string ProfileKind, Guid RoleId, Guid? UnitId, Guid? InvitedByPerson, Guid? InvitedByProfile);
+    public sealed record Request(string Email, JsonElement DisplayName, string ProfileKind, Guid RoleId, Guid? UnitId, Guid? InvitedByPerson, Guid? InvitedByProfile, string? Phone = null);
 
     public static async Task<(Guid RoleId, string[] AllowedKinds)?> FindRoleAsync(TenantTransaction tx, string code, CancellationToken ct)
     {
@@ -33,7 +33,23 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
     /// <returns>الدعوة، أو null إن كان الملف نشطًا بالفعل.</returns>
     public static async Task<InvitationIssued?> CreateAsync(TenantTransaction tx, Request request, CancellationToken ct)
     {
-        var (personId, identifierId) = await FindOrCreatePersonAsync(tx, request, ct);
+        var (personId, identifierId, matchedVerified) = await FindOrCreatePersonAsync(tx, request, ct);
+
+        // جوال الموظف لرمز الدخول من جهاز جديد، غير موثّق حتى أول رمز صحيح. ولا يُضاف لشخص
+        // موثّق من قبل: مدرسة لا تضع رقمًا يستقبل رموز شخص سجّل في غيرها.
+        if (request.Phone is { } phone && !matchedVerified)
+        {
+            await using var cmd = tx.CreateCommand("""
+                INSERT INTO identity.person_identifier (person_id, kind, value_normalized, usable_for_login, is_primary)
+                SELECT $1, 'phone', $2, false,
+                       NOT EXISTS (SELECT 1 FROM identity.person_identifier WHERE person_id = $1 AND kind = 'phone')
+                WHERE NOT EXISTS (SELECT 1 FROM identity.person_identifier
+                                  WHERE person_id = $1 AND kind = 'phone' AND value_normalized = $2)
+                """);
+            cmd.Parameters.AddWithValue(personId);
+            cmd.Parameters.AddWithValue(phone);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
 
         Guid profileId;
         await using (var cmd = tx.CreateCommand("""
@@ -109,13 +125,13 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
     /// المطابقة على البريد الموثّق وحده (لا على الاسم). وإلا: بريد غير موثق لشخص له ملف في هذه المدرسة
     /// (دعوة سابقة لم تُقبل). وإلا: شخص جديد ببريد غير موثق، يُوثَّق بقبول الدعوة.
     /// </summary>
-    private static async Task<(Guid PersonId, Guid IdentifierId)> FindOrCreatePersonAsync(TenantTransaction tx, Request request, CancellationToken ct)
+    private static async Task<(Guid PersonId, Guid IdentifierId, bool MatchedVerified)> FindOrCreatePersonAsync(TenantTransaction tx, Request request, CancellationToken ct)
     {
         await using (var cmd = tx.CreateCommand("""
-            SELECT i.person_id, i.id FROM identity.person_identifier i
+            SELECT i.person_id, i.id, true FROM identity.person_identifier i
             WHERE i.kind = 'email' AND i.value_normalized = $1 AND i.verified_at IS NOT NULL
             UNION ALL
-            (SELECT i.person_id, i.id FROM identity.person_identifier i
+            (SELECT i.person_id, i.id, false FROM identity.person_identifier i
              JOIN identity.profile p ON p.person_id = i.person_id
              WHERE i.kind = 'email' AND i.value_normalized = $1 AND i.verified_at IS NULL
              ORDER BY i.created_at LIMIT 1)
@@ -126,7 +142,7 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             if (await reader.ReadAsync(ct))
             {
-                return (reader.GetGuid(0), reader.GetGuid(1));
+                return (reader.GetGuid(0), reader.GetGuid(1), reader.GetBoolean(2));
             }
         }
 
@@ -145,6 +161,6 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
-        return (personId, identifierId);
+        return (personId, identifierId, false);
     }
 }

@@ -13,3 +13,4 @@ tools/codegen/.cache/
 artifacts/
 dist/
 *.tsbuildinfo
+.venv/

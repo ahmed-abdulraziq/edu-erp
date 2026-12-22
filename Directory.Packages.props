@@ -7,6 +7,7 @@
     <!-- تبعية غير مباشرة (Microsoft.IdentityModel.Tokens) رُفعت لإصلاح GHSA-jhxf-6qff-p2jg -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />

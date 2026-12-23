@@ -1,5 +1,5 @@
 import { Badge, Group, Paper, Text, Title, type PaperProps } from '@mantine/core';
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tokens } from '../../theme/tokens';
 
@@ -22,7 +22,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Card({ children, ...props }: PaperProps & { children: ReactNode }) {
+export function Card({ children, ...props }: PaperProps & Pick<HTMLAttributes<HTMLDivElement>, 'role' | 'aria-label'> & { children: ReactNode }) {
   return (
     <Paper withBorder radius="lg" style={{ borderColor: tokens.color.border, overflow: 'hidden' }} {...props}>
       {children}

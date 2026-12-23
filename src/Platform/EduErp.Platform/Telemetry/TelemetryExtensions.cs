@@ -2,6 +2,8 @@ using System.Diagnostics;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Messaging;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -38,6 +40,12 @@ public static class TelemetryExtensions
                     o.Filter = http => !http.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal);
                     o.EnrichWithHttpResponse = (activity, response) =>
                     {
+                        // رابط يحمل إذنه في مساره (/pay/{token} و/documents/{token}): يُحفظ قالبه لا قيمته
+                        if (response.HttpContext.Request.RouteValues.ContainsKey("token") && response.HttpContext.GetEndpoint() is RouteEndpoint route)
+                        {
+                            activity.SetTag("url.path", route.RoutePattern.RawText);
+                        }
+
                         if (CurrentUser.From(response.HttpContext.User).Tenant is { } tenant)
                         {
                             activity.SetTag(TenantTag, tenant.Value.ToString());

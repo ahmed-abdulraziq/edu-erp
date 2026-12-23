@@ -230,6 +230,8 @@ class ApiClient {
           return CheckoutLink.fromJson(value);
         case 'CloseTillRequest':
           return CloseTillRequest.fromJson(value);
+        case 'CollectionSummary':
+          return CollectionSummary.fromJson(value);
         case 'ConnectGatewayRequest':
           return ConnectGatewayRequest.fromJson(value);
         case 'CopiedSections':
@@ -310,6 +312,8 @@ class ApiClient {
           return ImportMappingEntry.fromJson(value);
         case 'ImportMappingRequest':
           return ImportMappingRequest.fromJson(value);
+        case 'InstallmentCollection':
+          return InstallmentCollection.fromJson(value);
         case 'InstallmentPlan':
           return InstallmentPlan.fromJson(value);
         case 'InvoiceDetail':

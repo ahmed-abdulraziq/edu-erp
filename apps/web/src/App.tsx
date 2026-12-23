@@ -2,18 +2,21 @@ import { Route, Routes } from 'react-router';
 import { RequireSession } from './components/common';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AcceptInvitationPage, ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordPages';
+import { PayPage } from './pages/public/PayPage';
 import { CreateSchoolPage } from './pages/ops/CreateSchoolPage';
 import { OpsShell } from './pages/ops/OpsShell';
 import { SchoolsPage } from './pages/ops/SchoolsPage';
 import { AcademicPage } from './pages/staff/AcademicPage';
 import { AddStudentPage } from './pages/staff/AddStudentPage';
 import { ImportReviewPage, ImportStartPage } from './pages/staff/ImportPage';
+import { CollectPage } from './pages/staff/CollectPage';
 import { FeeSetupPage } from './pages/staff/FeeSetupPage';
 import { HomePage } from './pages/staff/HomePage';
 import { InvoicePage } from './pages/staff/InvoicePage';
 import { InvoicesPage } from './pages/staff/InvoicesPage';
 import { OpeningBalancesPage } from './pages/staff/OpeningBalancesPage';
 import { RolloverPage } from './pages/staff/RolloverPage';
+import { LeavePage } from './pages/staff/LeavePage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
 import { StudentProfilePage } from './pages/staff/StudentProfilePage';
@@ -30,6 +33,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      <Route path="/pay/:token" element={<PayPage />} />
       <Route path="/ops/login" element={<LoginPage app="ops" />} />
       <Route
         path="/ops"
@@ -59,6 +63,8 @@ export function App() {
         <Route path="students/import/:importId" element={<ImportReviewPage />} />
         <Route path="students/new" element={<AddStudentPage />} />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
+        <Route path="students/:studentId/leave" element={<LeavePage />} />
+        <Route path="collect" element={<CollectPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="fees" element={<FeeSetupPage />} />
         <Route path="invoices" element={<InvoicesPage />} />

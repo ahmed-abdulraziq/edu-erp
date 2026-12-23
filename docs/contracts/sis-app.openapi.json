@@ -5533,6 +5533,91 @@
         ]
       }
     },
+    "/fees/summary": {
+      "get": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "getCollectionSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/fees/reconciliation": {
       "get": {
         "tags": [
@@ -8874,6 +8959,61 @@
           }
         }
       },
+      "CollectionSummary": {
+        "required": [
+          "currency",
+          "installment",
+          "outstanding",
+          "overdue",
+          "overdue_guardians",
+          "arrears",
+          "arrears_guardians",
+          "reminders_today"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "installment": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/InstallmentCollection"
+              }
+            ]
+          },
+          "outstanding": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdue": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdue_guardians": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "arrears": {
+            "type": "number",
+            "format": "double"
+          },
+          "arrears_guardians": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reminders_today": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ConnectGatewayRequest": {
         "required": [
           "secret_key"
@@ -10281,6 +10421,33 @@
               "$ref": "#/components/schemas/ImportMappingEntry"
             },
             "nullable": true
+          }
+        }
+      },
+      "InstallmentCollection": {
+        "required": [
+          "seq",
+          "due_on",
+          "billed",
+          "collected"
+        ],
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "billed": {
+            "type": "number",
+            "format": "double"
+          },
+          "collected": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -12992,6 +13159,7 @@
           "year_code",
           "grade",
           "payer",
+          "payer_id",
           "is_saudi",
           "sibling_rank",
           "sibling_discount",
@@ -13031,6 +13199,11 @@
                 "$ref": "#/components/schemas/LocalizedText"
               }
             ]
+          },
+          "payer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           },
           "is_saudi": {
             "type": "boolean"
@@ -13863,9 +14036,7 @@
       "WithdrawRequest": {
         "required": [
           "effective_date",
-          "reason_code",
-          "fee_policy",
-          "note"
+          "reason_code"
         ],
         "type": "object",
         "properties": {

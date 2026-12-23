@@ -37,7 +37,9 @@ export function StudentFeesTab({ studentId }: { studentId: string }) {
 function Fees({ fees, onChange }: { fees: StudentFees; onChange: (f: StudentFees) => void }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const editable = can(useMe(), 'sis.fees', 'sis.fees.manage');
+  const me = useMe();
+  const editable = can(me, 'sis.fees', 'sis.fees.manage');
+  const collects = can(me, 'sis.fees', 'sis.fees.collect');
   const [error, setError] = useState<unknown>();
   const path = { studentId: fees.student_id };
   const run = async (call: () => Promise<StudentFees>) => {
@@ -66,7 +68,14 @@ function Fees({ fees, onChange }: { fees: StudentFees; onChange: (f: StudentFees
           <Stack p="lg" gap="sm">
             <Group justify="space-between">
               <Text c="dimmed">{t('studentFees.payer')}</Text>
-              <Text fw={600}>{fees.payer ? localized(fees.payer, locale) : '—'}</Text>
+              <Group gap="sm">
+                <Text fw={600}>{fees.payer ? localized(fees.payer, locale) : '—'}</Text>
+                {fees.payer_id && collects && (
+                  <Button component={Link} to={`/collect?guardian=${fees.payer_id}`} size="compact-sm">
+                    {t('collect.family')}
+                  </Button>
+                )}
+              </Group>
             </Group>
             <Group justify="space-between">
               <Text c="dimmed">{t('studentFees.taxRule')}</Text>

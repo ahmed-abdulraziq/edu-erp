@@ -7,6 +7,7 @@ import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { EInvoiceSettings } from './EInvoiceSettings';
+import { GatewaySettings } from './GatewaySettings';
 import { FeeYear } from './FeeYear';
 import { money } from './money';
 import { can, useMe } from './StaffShell';
@@ -27,6 +28,7 @@ const newCode = (prefix: string, taken: string[]) => {
 /** إعداد الرسوم، والربط مع منصة فاتورة: تبويبان لعام واحد. */
 export function FeeSetupPage() {
   const { t } = useTranslation();
+  const manages = can(useMe(), 'sis.fees', 'sis.fees.manage');
   return (
     <FeeYear>
       {(yearId, picker) => (
@@ -34,12 +36,16 @@ export function FeeSetupPage() {
           <Tabs.List mb="lg">
             <Tabs.Tab value="fees">{t('feeSetup.tab.fees')}</Tabs.Tab>
             <Tabs.Tab value="einvoice">{t('feeSetup.tab.einvoice')}</Tabs.Tab>
+            {manages && <Tabs.Tab value="gateway">{t('feeSetup.tab.gateway')}</Tabs.Tab>}
           </Tabs.List>
           <Tabs.Panel value="fees">
             <Setup key={yearId} yearId={yearId} picker={picker} />
           </Tabs.Panel>
           <Tabs.Panel value="einvoice">
             <EInvoiceSettings />
+          </Tabs.Panel>
+          <Tabs.Panel value="gateway">
+            <GatewaySettings />
           </Tabs.Panel>
         </Tabs>
       )}

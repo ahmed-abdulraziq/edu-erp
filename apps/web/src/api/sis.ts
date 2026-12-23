@@ -789,6 +789,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fees/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCollectionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fees/reconciliation": {
         parameters: {
             query?: never;
@@ -1305,6 +1321,22 @@ export interface components {
             counted_cash: number | null;
             note: string | null;
         };
+        CollectionSummary: {
+            currency: string;
+            installment: (null) | components["schemas"]["InstallmentCollection"];
+            /** Format: double */
+            outstanding: number;
+            /** Format: double */
+            overdue: number;
+            /** Format: int32 */
+            overdue_guardians: number;
+            /** Format: double */
+            arrears: number;
+            /** Format: int32 */
+            arrears_guardians: number;
+            /** Format: int32 */
+            reminders_today: number;
+        };
         ConnectGatewayRequest: {
             secret_key: string | null;
         };
@@ -1670,6 +1702,16 @@ export interface components {
         };
         ImportMappingRequest: {
             mapping: components["schemas"]["ImportMappingEntry"][] | null;
+        };
+        InstallmentCollection: {
+            /** Format: int32 */
+            seq: number;
+            /** Format: date */
+            due_on: string;
+            /** Format: double */
+            billed: number;
+            /** Format: double */
+            collected: number;
         };
         InstallmentPlan: {
             /** Format: uuid */
@@ -2472,6 +2514,8 @@ export interface components {
             year_code: string;
             grade: components["schemas"]["LocalizedText"];
             payer: (null) | components["schemas"]["LocalizedText"];
+            /** Format: uuid */
+            payer_id: string | null;
             is_saudi: boolean;
             /** Format: int32 */
             sibling_rank: number;
@@ -2695,8 +2739,8 @@ export interface components {
             /** Format: date */
             effective_date: string | null;
             reason_code: string | null;
-            fee_policy: string | null;
-            note: string | null;
+            fee_policy?: string | null;
+            note?: string | null;
         };
         YearItem: {
             /** Format: uuid */
@@ -2732,6 +2776,7 @@ export type BlockedStudent = components['schemas']['BlockedStudent'];
 export type CanceledInstallment = components['schemas']['CanceledInstallment'];
 export type CheckoutLink = components['schemas']['CheckoutLink'];
 export type CloseTillRequest = components['schemas']['CloseTillRequest'];
+export type CollectionSummary = components['schemas']['CollectionSummary'];
 export type ConnectGatewayRequest = components['schemas']['ConnectGatewayRequest'];
 export type CopiedSections = components['schemas']['CopiedSections'];
 export type CreatedRef = components['schemas']['CreatedRef'];
@@ -2773,6 +2818,7 @@ export type ImportColumn = components['schemas']['ImportColumn'];
 export type ImportIssueItem = components['schemas']['ImportIssueItem'];
 export type ImportMappingEntry = components['schemas']['ImportMappingEntry'];
 export type ImportMappingRequest = components['schemas']['ImportMappingRequest'];
+export type InstallmentCollection = components['schemas']['InstallmentCollection'];
 export type InstallmentPlan = components['schemas']['InstallmentPlan'];
 export type InvoiceDetail = components['schemas']['InvoiceDetail'];
 export type InvoiceLine = components['schemas']['InvoiceLine'];
@@ -7072,6 +7118,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeavingPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getCollectionSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"];
                 };
             };
             /** @description Bad Request */

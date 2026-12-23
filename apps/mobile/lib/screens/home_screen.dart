@@ -130,7 +130,15 @@ class _DueCard extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
     final open = invoices.items.where((i) => i.outstanding > 0).toList()..sort((a, b) => a.dueOn.compareTo(b.dueOn));
-    if (open.isEmpty) return EduCard(child: Text(l.guardianFeesNothingDue));
+    if (open.isEmpty) {
+      return EduCard(
+        child: Text(
+          invoices.credit > 0
+              ? '${l.guardianFeesNothingDue} ${l.guardianFeesCredit(money(invoices.credit))}'
+              : l.guardianFeesNothingDue,
+        ),
+      );
+    }
     final next = open.first;
     const soft = TextStyle(fontSize: EduFont.sm, color: Colors.white);
     return Container(
@@ -225,10 +233,12 @@ class _ChildCard extends StatelessWidget {
               color: active ? EduColors.successSoft : EduColors.warningSoft,
               borderRadius: BorderRadius.circular(EduRadius.pill),
             ),
-            child: Text(
-              active ? l.guardianStatusActive : l.guardianStatusOther(student.status),
-              style: TextStyle(fontSize: EduFont.xs, color: active ? EduColors.success : EduColors.warningStrong),
-            ),
+            child: Text(switch (student.status) {
+              'enrolled' => l.guardianStatusActive,
+              'withdrawn' => l.guardianStatusWithdrawn,
+              'transferred_out' => l.guardianStatusTransferred,
+              _ => l.guardianStatusGraduated,
+            }, style: TextStyle(fontSize: EduFont.xs, color: active ? EduColors.success : EduColors.warningStrong)),
           ),
         ],
       ),

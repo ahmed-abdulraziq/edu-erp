@@ -47,6 +47,9 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
     public const string Name = "moyasar";
     public const string ClientName = "moyasar";
 
+    /// <summary>أقل مبلغ تقبله صفحة ميسر: 100 هللة.</summary>
+    public const decimal Minimum = 1m;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     internal sealed record Source(string? Type, string? Company);
@@ -118,7 +121,8 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
         try
         {
             using var response = await clients.CreateClient(ClientName).SendAsync(request, ct);
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            // 405 عند ميسر: مفتاح حساب لم يُفعَّل بعد
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.MethodNotAllowed)
             {
                 throw new GatewayException("gateway_key_rejected", "The gateway refused the school's key.");
             }

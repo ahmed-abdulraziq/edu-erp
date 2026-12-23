@@ -18,6 +18,7 @@ class StudentFees {
     required this.yearCode,
     required this.grade,
     required this.payer,
+    required this.payerId,
     required this.isSaudi,
     required this.siblingRank,
     required this.siblingDiscount,
@@ -39,6 +40,8 @@ class StudentFees {
   LocalizedText grade;
 
   LocalizedText? payer;
+
+  String? payerId;
 
   bool isSaudi;
 
@@ -69,6 +72,7 @@ class StudentFees {
           other.yearCode == yearCode &&
           other.grade == grade &&
           other.payer == payer &&
+          other.payerId == payerId &&
           other.isSaudi == isSaudi &&
           other.siblingRank == siblingRank &&
           other.siblingDiscount == siblingDiscount &&
@@ -88,6 +92,7 @@ class StudentFees {
       (yearCode.hashCode) +
       (grade.hashCode) +
       (payer == null ? 0 : payer!.hashCode) +
+      (payerId == null ? 0 : payerId!.hashCode) +
       (isSaudi.hashCode) +
       (siblingRank.hashCode) +
       (siblingDiscount == null ? 0 : siblingDiscount!.hashCode) +
@@ -101,7 +106,7 @@ class StudentFees {
 
   @override
   String toString() =>
-      'StudentFees[studentId=$studentId, yearId=$yearId, yearCode=$yearCode, grade=$grade, payer=$payer, isSaudi=$isSaudi, siblingRank=$siblingRank, siblingDiscount=$siblingDiscount, planId=$planId, planLocked=$planLocked, plans=$plans, discounts=$discounts, grantable=$grantable, installments=$installments, yearTotal=$yearTotal]';
+      'StudentFees[studentId=$studentId, yearId=$yearId, yearCode=$yearCode, grade=$grade, payer=$payer, payerId=$payerId, isSaudi=$isSaudi, siblingRank=$siblingRank, siblingDiscount=$siblingDiscount, planId=$planId, planLocked=$planLocked, plans=$plans, discounts=$discounts, grantable=$grantable, installments=$installments, yearTotal=$yearTotal]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -113,6 +118,11 @@ class StudentFees {
       json[r'payer'] = this.payer;
     } else {
       json[r'payer'] = null;
+    }
+    if (this.payerId != null) {
+      json[r'payer_id'] = this.payerId;
+    } else {
+      json[r'payer_id'] = null;
     }
     json[r'is_saudi'] = this.isSaudi;
     json[r'sibling_rank'] = this.siblingRank;
@@ -164,6 +174,8 @@ class StudentFees {
             'Required key "StudentFees[grade]" has a null value in JSON.');
         assert(json.containsKey(r'payer'),
             'Required key "StudentFees[payer]" is missing from JSON.');
+        assert(json.containsKey(r'payer_id'),
+            'Required key "StudentFees[payer_id]" is missing from JSON.');
         assert(json.containsKey(r'is_saudi'),
             'Required key "StudentFees[is_saudi]" is missing from JSON.');
         assert(json[r'is_saudi'] != null,
@@ -209,6 +221,7 @@ class StudentFees {
         yearCode: mapValueOfType<String>(json, r'year_code')!,
         grade: LocalizedText.fromJson(json[r'grade'])!,
         payer: LocalizedText.fromJson(json[r'payer']),
+        payerId: mapValueOfType<String>(json, r'payer_id'),
         isSaudi: mapValueOfType<bool>(json, r'is_saudi')!,
         siblingRank: mapValueOfType<int>(json, r'sibling_rank')!,
         siblingDiscount: LocalizedText.fromJson(json[r'sibling_discount']),
@@ -280,6 +293,7 @@ class StudentFees {
     'year_code',
     'grade',
     'payer',
+    'payer_id',
     'is_saudi',
     'sibling_rank',
     'sibling_discount',

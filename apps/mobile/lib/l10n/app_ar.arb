@@ -153,7 +153,7 @@
       }
     }
   },
-  "guardianFeesView": "عرض الفاتورة",
+  "guardianFeesView": "عرض الفاتورة والدفع",
   "guardianFeesSar": "{amount} ر.س",
   "@guardianFeesSar": {
     "placeholders": {
@@ -204,7 +204,44 @@
       }
     }
   },
-  "guardianFeesPaid": "المدفوع",
+  "guardianFeesPaidOn": "مدفوع في {date} · {method}",
+  "@guardianFeesPaidOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesCredit": "رصيد دائن لك: {amount} ر.س. يُخصم من فاتورتك القادمة.",
+  "@guardianFeesCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesPay": "ادفع {amount} ر.س",
+  "@guardianFeesPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesPayDirect": "الدفع يذهب مباشرة إلى حساب المدرسة",
+  "guardianFeesChecking": "نتأكد من الدفع. يظهر هنا خلال لحظات.",
+  "guardianFeesDone": "تم الدفع. يصلك الإيصال برسالة.",
+  "guardianFeesPayFailed": "تعذّر فتح صفحة الدفع. حاول مرة أخرى.",
+  "guardianMethodCash": "نقدي",
+  "guardianMethodMada": "مدى",
+  "guardianMethodTransfer": "تحويل بنكي",
+  "guardianMethodCard": "بطاقة ائتمانية",
+  "guardianErrorGateway": "بوابة الدفع لا تجيب الآن. حاول بعد دقائق.",
+  "guardianErrorMinimum": "الدفع الإلكتروني يبدأ من ريال واحد. ادفع المتبقي في المدرسة.",
+  "guardianErrorSettled": "الفاتورة مسددة.",
   "guardianFeesLeft": "المتبقي",
   "guardianFeesQr": "رمز الفاتورة الإلكترونية",
   "guardianFeesQrNote": "فاتورة إلكترونية. امسح الرمز بتطبيق الهيئة للتحقق منها.",
@@ -216,12 +253,7 @@
   "guardianSettingsServerInvalid": "أدخل عنوانًا يبدأ بـ http:// أو https://",
   "guardianSettingsSaved": "حُفظ",
   "guardianStatusActive": "منتظم",
-  "guardianStatusOther": "{status}",
-  "@guardianStatusOther": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  }
+  "guardianStatusWithdrawn": "منسحب",
+  "guardianStatusTransferred": "منقول",
+  "guardianStatusGraduated": "متخرج"
 }

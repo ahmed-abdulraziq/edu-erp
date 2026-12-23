@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { sessions } from '../auth/session';
 import { applyLocale } from '../i18n';
 import { ImportReviewPage, ImportStartPage } from '../pages/staff/ImportPage';
+import { LeavePage } from '../pages/staff/LeavePage';
 import { RolloverPage } from '../pages/staff/RolloverPage';
 import { StaffShell } from '../pages/staff/StaffShell';
 import { StudentProfilePage } from '../pages/staff/StudentProfilePage';
@@ -101,7 +102,7 @@ describe('Excel import', () => {
 });
 
 describe('leaving the school', () => {
-  it('needs a reason and a fee policy to withdraw a student', async () => {
+  it('needs a reason to withdraw, and applies the school fee policy when the registrar does not see fees', async () => {
     const user = userEvent.setup();
     const profile = {
       id: 's1', student_number: '2025-0001', legal_name: t('ريم القحطاني'), birth_date: '2016-03-14', gender: 'female', nationality: 'SA', id_type: 'national_id', id_number: '1000000008',
@@ -109,29 +110,35 @@ describe('leaving the school', () => {
       enrollment: { id: 'e', year_code: '2025-2026', enrolled_on: '2025-08-24', ended_on: null, grade: { id: 'g5', code: 'G5', order: 5, name: t('الخامس') }, section_id: 'a', section_code: '5A', campus_unit_id: null },
       history: [{ from_status: null, to_status: 'enrolled', effective_date: '2025-08-24', reason_code: 'imported', note: null, recorded_at: '2026-01-01T00:00:00Z' }],
     };
+    let left = false;
     const calls = mockApi({
       ...shell,
-      'GET /api/sis/students/s1': () => json(profile),
-      'POST /api/sis/students/s1/withdrawal': () =>
-        json({
+      'GET /api/sis/students/s1': () => json(left ? gone : profile),
+      'POST /api/sis/students/s1/withdrawal': () => json(gone),
+    });
+    const gone = {
           ...profile, status: 'withdrawn', enrollment: { ...profile.enrollment, ended_on: '2026-01-15' },
           history: [{ from_status: 'enrolled', to_status: 'withdrawn', effective_date: '2026-01-15', reason_code: 'relocation', note: 'إلى جدة', recorded_at: '2026-01-15T00:00:00Z' }, ...profile.history],
-        }),
-    });
-    renderAt('/students/s1', <Route path="/" element={<StaffShell />}><Route path="students/:studentId" element={<StudentProfilePage />} /></Route>);
-    await user.click(await screen.findByRole('button', { name: 'تسجيل انسحاب' }));
-    const dialog = await screen.findByRole('dialog');
-    const confirm = within(dialog).getByRole('button', { name: 'تسجيل انسحاب' });
+    };
+    const view = renderAt('/students/s1', <Route path="/" element={<StaffShell />}><Route path="students/:studentId" element={<StudentProfilePage />} /><Route path="students/:studentId/leave" element={<LeavePage />} /></Route>);
+    await user.click(await screen.findByRole('link', { name: 'تسجيل انسحاب' }));
+    const confirm = await screen.findByRole('button', { name: 'تأكيد الانسحاب' });
     expect(confirm).toBeDisabled();
-    await user.click(within(dialog).getByRole('combobox', { name: 'السبب' }));
+    expect(screen.getByText(/تُطبَّق سياسة الرسوم في المدرسة آليًا/)).toBeInTheDocument(); // المسجّل لا يرى الرسوم ولا يختار سياستها
+    await user.click(screen.getByRole('combobox', { name: 'السبب' }));
     await user.click(await screen.findByText('انتقال السكن', { selector: '[role=option] *' }));
-    expect(confirm).toBeDisabled();
-    await user.click(within(dialog).getByLabelText('إلغاء الأقساط التي لم تصدر'));
     await user.click(confirm);
 
+    expect(await screen.findByText('سُجّل الخروج.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'تأكيد الانسحاب' })).not.toBeInTheDocument();
+    expect(JSON.parse(calls.find((c) => c.key.startsWith('POST'))!.body)).toMatchObject({ reason_code: 'relocation', fee_policy: null, note: null });
+    expect(calls.some((c) => c.key.includes('leaving-fees'))).toBe(false);
+
+    view.unmount();
+    left = true;
+    renderAt('/students/s1', <Route path="/" element={<StaffShell />}><Route path="students/:studentId" element={<StudentProfilePage />} /></Route>);
     expect(await screen.findByText('منسحب')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'تسجيل انسحاب' })).not.toBeInTheDocument();
-    expect(JSON.parse(calls.find((c) => c.key.startsWith('POST'))!.body)).toMatchObject({ reason_code: 'relocation', fee_policy: 'cancel_unissued', note: null });
+    expect(screen.queryByRole('link', { name: 'تسجيل انسحاب' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'السجل' }));
     expect(await screen.findByText('انسحب من المدرسة')).toBeInTheDocument();
     expect(screen.getByText('إلى جدة')).toBeInTheDocument();

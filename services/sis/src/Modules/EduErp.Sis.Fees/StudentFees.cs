@@ -28,7 +28,7 @@ internal sealed record PlanChoice(Guid Id, LocalizedText Name, bool IsDefault);
 
 /// <summary>PlanLocked: صدر له قسط، فخطته ثابتة لهذا العام ما لم تُعَد فاتورته.</summary>
 internal sealed record StudentFees(
-    Guid StudentId, Guid YearId, string YearCode, LocalizedText Grade, LocalizedText? Payer, bool IsSaudi, int SiblingRank, LocalizedText? SiblingDiscount,
+    Guid StudentId, Guid YearId, string YearCode, LocalizedText Grade, LocalizedText? Payer, Guid? PayerId, bool IsSaudi, int SiblingRank, LocalizedText? SiblingDiscount,
     Guid? PlanId, bool PlanLocked, IReadOnlyList<PlanChoice> Plans, IReadOnlyList<StudentDiscount> Discounts, IReadOnlyList<GrantableDiscount> Grantable,
     IReadOnlyList<StudentInstallment> Installments, decimal YearTotal);
 
@@ -42,7 +42,7 @@ internal static class StudentFeesEndpoints
     private const string Feature = "sis.fees";
 
     internal sealed record Enrollment(
-        Guid Id, Guid YearId, string YearCode, Guid GradeId, LocalizedText Grade, string Nationality, Guid? PlanId, LocalizedText? Payer, int Rank, bool Billed);
+        Guid Id, Guid YearId, string YearCode, Guid GradeId, LocalizedText Grade, string Nationality, Guid? PlanId, LocalizedText? Payer, int Rank, bool Billed, Guid? PayerId);
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
@@ -184,7 +184,7 @@ internal static class StudentFeesEndpoints
             -- ترتيب student.v_sibling_rank نفسه، لكن على أسرة الطالب وحدها لا على المدرسة كلها. وMATERIALIZED كي تُحسب كل خطوة
             -- مرة واحدة أيًا كانت إحصاءات القاعدة.
             WITH payer AS MATERIALIZED (
-                SELECT g.guardian_person_id FROM student.guardian_link g WHERE g.student_id = $1 AND g.is_financially_responsible AND g.valid_to IS NULL
+                SELECT g.guardian_person_id, g.guardian_profile_id FROM student.guardian_link g WHERE g.student_id = $1 AND g.is_financially_responsible AND g.valid_to IS NULL
                 ORDER BY g.is_primary_contact DESC, g.valid_from, g.id LIMIT 1
             ), family AS MATERIALIZED (
                 SELECT DISTINCT g.tenant_id, g.student_id FROM student.guardian_link g
@@ -198,7 +198,7 @@ internal static class StudentFeesEndpoints
                 JOIN academic.grade gr ON gr.tenant_id = p.tenant_id AND gr.id = p.grade_id
             )
             SELECT e.id, y.id, y.code, p.grade_id, g.name::text, s.nationality, e.installment_plan_id, pe.display_name::text, coalesce(r.sibling_rank, 1),
-                   EXISTS (SELECT 1 FROM fees.billed_installment b WHERE b.tenant_id = e.tenant_id AND b.enrollment_id = e.id AND b.installment_seq > 0 AND b.released_by IS NULL)
+                   EXISTS (SELECT 1 FROM fees.billed_installment b WHERE b.tenant_id = e.tenant_id AND b.enrollment_id = e.id AND b.installment_seq > 0 AND b.released_by IS NULL), payer.guardian_profile_id
             FROM student.enrollment e
             JOIN academic.academic_year y ON y.tenant_id = e.tenant_id AND y.id = e.academic_year_id
             JOIN student.student s ON s.tenant_id = e.tenant_id AND s.id = e.student_id
@@ -215,7 +215,7 @@ internal static class StudentFeesEndpoints
         return await reader.ReadAsync(ct)
             ? new Enrollment(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetGuid(3), LocalizedText.FromJson(reader.GetString(4)), reader.GetString(5),
                 await reader.IsDBNullAsync(6, ct) ? null : reader.GetGuid(6), await reader.IsDBNullAsync(7, ct) ? null : LocalizedText.FromJson(reader.GetString(7)),
-                (int)reader.GetInt64(8), reader.GetBoolean(9))
+                (int)reader.GetInt64(8), reader.GetBoolean(9), await reader.IsDBNullAsync(10, ct) ? null : reader.GetGuid(10))
             : null;
     }
 
@@ -246,7 +246,7 @@ internal static class StudentFeesEndpoints
         }
 
         var types = rules.DiscountTypes.Values.ToList();
-        return new StudentFees(studentId, e.YearId, e.YearCode, e.Grade, e.Payer, saudi, e.Rank,
+        return new StudentFees(studentId, e.YearId, e.YearCode, e.Grade, e.Payer, e.PayerId, saudi, e.Rank,
             types.FirstOrDefault(t => t.Kind == "sibling" && e.Rank >= t.MinSiblingRank && e.Rank <= (t.MaxSiblingRank ?? int.MaxValue))?.Name,
             plan?.Id, e.Billed, [.. plans.Select(p => new PlanChoice(p.Id!.Value, p.Name, p.IsDefault))], await ReadDiscountsAsync(tx, e.Id, ct),
             [.. types.Where(t => t.Kind != "sibling").Select(t => new GrantableDiscount(t.Code, t.Name, t.Calc, t.Value, t.Value is null))],

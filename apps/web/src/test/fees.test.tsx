@@ -170,7 +170,7 @@ const invoice = {
   students: [{ student_id: 's1', name: t('سارة'), number: '26-1', grade: t('الخامس') }],
   lines: [line('l1', 'الدراسية', 4800, 0), line('l2', 'الكتب', 500, 15, { credited_amount: 333.34, credited_tax: 50 })],
   subtotal: 5300, discount: 0, tax: 75, total: 5375, credited: 383.34, paid: 0, outstanding: 4991.66,
-  reporting: { status: 'rejected', counter: 1, uuid: 'u', submitted_at: '2026-09-01T03:01:00Z', error: 'BR-KSA-49' }, credit_notes: [],
+  reporting: { status: 'rejected', counter: 1, uuid: 'u', submitted_at: '2026-09-01T03:01:00Z', error: 'BR-KSA-49' }, credit_notes: [], payments: [],
 };
 
 describe('credit note', () => {

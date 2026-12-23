@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:edu_sis_api/api.dart' as sis;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,6 +26,14 @@ String invoiceTitle(AppLocalizations l, int seq, bool opening) =>
     opening ? l.guardianFeesOpening : l.guardianFeesInstallment(ltr('$seq'));
 
 bool isOverdue(DateTime due) => DateUtils.dateOnly(DateTime.now()).isAfter(DateUtils.dateOnly(due));
+
+String methodText(AppLocalizations l, String method) => switch (method) {
+  'cash' => l.guardianMethodCash,
+  'mada' => l.guardianMethodMada,
+  'bank_transfer' => l.guardianMethodTransfer,
+  'apple_pay' => 'Apple Pay',
+  _ => l.guardianMethodCard,
+};
 
 String dueText(AppLocalizations l, DateTime due, Locale locale) =>
     isOverdue(due) ? l.guardianFeesOverdue(longDate(due, locale)) : l.guardianFeesDueOn(longDate(due, locale));
@@ -138,8 +148,89 @@ class _Invoice extends StatefulWidget {
 }
 
 class _InvoiceState extends State<_Invoice> {
+  static const _askEvery = Duration(seconds: 3);
+  static const _askTimes = 20;
+
+  late final AppLifecycleListener _lifecycle;
+  late sis.MyInvoiceDetail _data = widget.data;
+  Timer? _timer;
+  bool _away = false; // فُتحت صفحة الدفع، ولم يعد بعد
+  int _asksLeft = 0;
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _returned);
+  }
+
+  @override
+  void didUpdateWidget(_Invoice old) {
+    super.didUpdateWidget(old);
+    if (old.data != widget.data) _data = widget.data; // سحب للتحديث
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// صفحة الدفع عند البوابة: لا تمر بيانات البطاقة بالتطبيق.
+  Future<void> _pay() async {
+    final l = AppLocalizations.of(context);
+    final session = AppScope.of(context).session;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      final link = await session.authed((_, s) => sis.GuardianApi(s).startMyCheckout(_data.invoice.id));
+      _away = await launchUrl(Uri.parse(link!.url), mode: LaunchMode.externalApplication);
+      if (!_away) error = l.guardianFeesPayFailed;
+    } on AppError catch (e) {
+      error = errorText(l, e);
+    } catch (_) {
+      error = l.guardianFeesPayFailed;
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+    }
+  }
+
+  /// عاد إلى التطبيق بعد صفحة الدفع: نسأل حتى تُسجَّل الدفعة أو تنقضي دقيقة.
+  void _returned() {
+    if (!_away) return;
+    _away = false;
+    setState(() => _asksLeft = _askTimes);
+    _ask();
+  }
+
+  Future<void> _ask() async {
+    final session = AppScope.of(context).session;
+    sis.MyInvoiceDetail? next;
+    try {
+      next = await session.authed((_, s) => sis.GuardianApi(s).getMyInvoice(_data.invoice.id));
+    } catch (_) {
+      // انقطاع عابر: السؤال التالي بعد ثوانٍ
+    }
+    if (!mounted) return;
+    setState(() {
+      final recorded = next != null && next.invoice.outstanding < _data.invoice.outstanding;
+      _data = next ?? _data;
+      _asksLeft = recorded ? 0 : _asksLeft - 1;
+      _paidNow = _paidNow || recorded;
+    });
+    if (_asksLeft > 0) _timer = Timer(_askEvery, _ask);
+  }
+
+  bool _paidNow = false;
 
   /// الرابط مؤقت (5 دقائق) ويفتحه المتصفح أو قارئ PDF في الجهاز بلا رمز الدخول.
   Future<void> _openPdf() async {
@@ -151,7 +242,7 @@ class _InvoiceState extends State<_Invoice> {
     });
     String? error;
     try {
-      final link = await scope.session.authed((_, s) => sis.GuardianApi(s).createMyInvoiceLink(widget.data.invoice.id));
+      final link = await scope.session.authed((_, s) => sis.GuardianApi(s).createMyInvoiceLink(_data.invoice.id));
       final opened = await launchUrl(
         Uri.parse('${scope.settings.server}/api/sis/${link!.path}'),
         mode: LaunchMode.externalApplication,
@@ -174,8 +265,8 @@ class _InvoiceState extends State<_Invoice> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
-    final i = widget.data.invoice;
-    final hijri = localizedSisText(widget.data.dueOnHijri, locale);
+    final i = _data.invoice;
+    final hijri = localizedSisText(_data.dueOnHijri, locale);
     final due = longDate(i.dueOn, locale);
     const small = TextStyle(fontSize: EduFont.xs, color: EduColors.textMuted);
     return ListView(
@@ -204,7 +295,15 @@ class _InvoiceState extends State<_Invoice> {
               _row(l.guardianFeesTotal, money(i.total), weight: EduFont.semibold),
               for (final n in i.creditNotes)
                 _row(l.guardianFeesCredited(ltr(n.number)), money(-n.total), color: EduColors.success),
-              if (i.paid > 0) _row(l.guardianFeesPaid, money(-i.paid), color: EduColors.success),
+              for (final p in i.payments)
+                _row(
+                  l.guardianFeesPaidOn(
+                    longDate(p.receivedAt.toLocal(), locale, weekday: false),
+                    methodText(l, p.method),
+                  ),
+                  money(-p.amount),
+                  color: EduColors.success,
+                ),
               const Divider(color: EduColors.divider),
               _row(l.guardianFeesLeft, l.guardianFeesSar(money(i.outstanding)), weight: EduFont.bold, size: EduFont.h3),
               if (i.outstanding > 0)
@@ -218,7 +317,27 @@ class _InvoiceState extends State<_Invoice> {
             ],
           ),
         ),
+        if (_asksLeft > 0 || _paidNow) ...[
+          const SizedBox(height: EduSpace.lg),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _paidNow ? l.guardianFeesDone : l.guardianFeesChecking,
+              style: TextStyle(color: _paidNow ? EduColors.success : EduColors.textNav, fontWeight: EduFont.semibold),
+            ),
+          ),
+        ],
         const SizedBox(height: EduSpace.lg),
+        if (i.outstanding > 0 && _data.canPayOnline) ...[
+          FilledButton(
+            key: const Key('pay'),
+            onPressed: _busy ? null : _pay,
+            child: Text(l.guardianFeesPay(money(i.outstanding))),
+          ),
+          const SizedBox(height: EduSpace.sm),
+          Text(l.guardianFeesPayDirect, style: small, textAlign: TextAlign.center),
+          const SizedBox(height: EduSpace.lg),
+        ],
         OutlinedButton(key: const Key('open-pdf'), onPressed: _busy ? null : _openPdf, child: Text(l.guardianFeesPdf)),
         if (_error != null) ...[const SizedBox(height: EduSpace.md), ErrorBanner(_error!)],
         const SizedBox(height: EduSpace.lg),
@@ -227,9 +346,9 @@ class _InvoiceState extends State<_Invoice> {
           child: Column(
             children: [
               // كبير عمدًا: بيانات الفاتورة وتوقيعها نحو 100 خلية في الصف، والأصغر لا يقرؤه هاتف آخر
-              if (widget.data.qr != null) QrView(widget.data.qr!, size: 232, label: l.guardianFeesQr),
+              if (_data.qr != null) QrView(_data.qr!, size: 232, label: l.guardianFeesQr),
               Text(
-                widget.data.qr == null ? l.guardianFeesOpeningNote : l.guardianFeesQrNote,
+                _data.qr == null ? l.guardianFeesOpeningNote : l.guardianFeesQrNote,
                 style: small,
                 textAlign: TextAlign.center,
               ),

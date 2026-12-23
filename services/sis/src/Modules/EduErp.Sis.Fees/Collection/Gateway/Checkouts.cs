@@ -49,6 +49,11 @@ internal sealed partial class Checkouts(TenantDataSource db, IPaymentGateway gat
                 throw new GatewayException("invoice_settled", "Nothing is left to pay on this invoice.");
             }
 
+            if (amount < MoyasarGateway.Minimum)
+            {
+                throw new GatewayException("amount_below_minimum", "The gateway does not take less than one riyal; pay it at the school.");
+            }
+
             await Payments.LockGuardianAsync(tx, guardian, ct);
             await using (var cmd = tx.CreateCommand("""
                 SELECT url FROM fees.checkout WHERE invoice_id = $1 AND status = 'open' AND amount = $2 AND url IS NOT NULL AND expires_at > $3 ORDER BY created_at DESC LIMIT 1

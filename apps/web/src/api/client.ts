@@ -54,6 +54,10 @@ const formBody = (body: Record<string, unknown>) =>
 export const publicCore = createClient<CorePaths>({ baseUrl: coreUrl, fetch: currentFetch });
 publicCore.use(tracingMiddleware('core', () => undefined));
 
+/** عميل الطلاب بلا جلسة: صفحة الدفع من رابط الرسالة وحدها. */
+export const publicSis = createClient<SisPaths>({ baseUrl: sisUrl, fetch: currentFetch });
+publicSis.use(tracingMiddleware('sis', () => undefined));
+
 export async function requestToken(body: CoreModel<'TokenRequest'>): Promise<Tokens & { deviceToken?: string }> {
   const data = await unwrap(
     publicCore.POST('/connect/token', {

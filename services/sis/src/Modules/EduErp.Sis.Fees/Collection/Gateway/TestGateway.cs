@@ -81,6 +81,11 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
             return Results.Unauthorized();
         }
 
+        if (body.Amount < 100)
+        {
+            return Results.BadRequest(new { type = "validation_error", message = "Data validation failed", errors = new { amount = "must be at least 100" } });
+        }
+
         var page = new Page
         {
             Id = Guid.CreateVersion7().ToString(),

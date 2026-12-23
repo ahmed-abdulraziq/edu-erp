@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -93,6 +95,10 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         Assert.Equal((9100m, 3, "RC-2026-000001", "RC-2026-000003", 6500m),
             (Num(till, "total"), till.GetProperty("receipts").GetInt32(), till.GetProperty("first_receipt").GetString(), till.GetProperty("last_receipt").GetString(), Num(till, "expected_cash")));
         Assert.Equal(["cash", "mada", "bank_transfer"], till.GetProperty("methods").EnumerateArray().Select(m => m.GetProperty("method").GetString()));
+
+        var summary = await GetAsync("/fees/summary", cashier);
+        Assert.Equal((2, 3600m, 3600m, 0m), (summary.GetProperty("installment").GetProperty("seq").GetInt32(), Num(summary.GetProperty("installment"), "billed"),
+            Num(summary.GetProperty("installment"), "collected"), Num(summary, "overdue")));
 
         // النقص يحتاج تفسيرًا، وبعد الإقفال لا دفعة
         Assert.Equal("difference_needs_note", await RefusedAsync(await Flows.PostAsync(Api.Sis, "/fees/till/close", new { counted_cash = 6490 }, cashier)));
@@ -268,6 +274,22 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         await ConnectAsync(s);
         Assert.Equal(0, await Host.SisDb.ScalarAsync($"SELECT count(*) FROM fees.gateway_account WHERE tenant_id = '{s.School.TenantId}' AND encode(secret_key_enc, 'escape') LIKE '%sk_test%'"));
 
+        // الرابط إذن: يبقى قالبه في التتبع لا قيمته
+        var spans = new ConcurrentQueue<Activity>();
+        using (var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Microsoft.AspNetCore",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = spans.Enqueue,
+        })
+        {
+            ActivitySource.AddActivityListener(listener);
+            await Flows.ReadAsync(await Flows.GetAsync(Api.Sis, $"/pay/{token}"), HttpStatusCode.OK);
+            await RegistrationTests.EventuallyAsync(() => Task.FromResult(JsonSerializer.SerializeToElement(spans.Any(a => (string?)a.GetTagItem("url.path") == "/pay/{token}"))), x => x.GetBoolean());
+        }
+
+        Assert.DoesNotContain(spans, a => a.TagObjects.Any(tag => tag.Value is string v && v.Contains(token, StringComparison.Ordinal)));
+
         // صفحة واحدة لمن ضغط مرتين
         var url = (await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/pay/{token}/checkout", new { }), HttpStatusCode.OK)).GetProperty("url").GetString()!;
         Assert.Equal(url, (await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/pay/{token}/checkout", new { }), HttpStatusCode.OK)).GetProperty("url").GetString());
@@ -318,6 +340,19 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         Assert.Equal(0, Num(detail.GetProperty("invoice"), "outstanding"));
         var payment = Assert.Single(detail.GetProperty("invoice").GetProperty("payments").EnumerateArray());
         Assert.Equal(("RC-2026-000001", "apple_pay"), (payment.GetProperty("receipt_number").GetString(), payment.GetProperty("method").GetString()));
+    }
+
+    [Fact]
+    public async Task Less_than_one_riyal_is_paid_at_the_school_because_the_gateway_refuses_it()
+    {
+        var s = await SetupAsync();
+        var family = await FamilyAsync(s);
+        await IssueAsync(s, First);
+        await ConnectAsync(s);
+        await Flows.ReadAsync(await PayAsync(await CashierAsync(s), family.Guardian, FirstBill - 0.50m), HttpStatusCode.Created);
+        var token = await TokenAsync((await OnlyInvoiceAsync(s)).GetProperty("id").GetGuid());
+        var problem = await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/pay/{token}/checkout", new { }), HttpStatusCode.Conflict);
+        Assert.Contains("amount_below_minimum", problem.ToString(), StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------- الرسائل والتذكير

@@ -10,7 +10,8 @@ using NpgsqlTypes;
 
 namespace EduErp.Sis.Students;
 
-internal sealed record WithdrawRequest(DateOnly? EffectiveDate, string? ReasonCode, string? FeePolicy, string? Note);
+/// <summary>FeePolicy فارغة: سياسة المدرسة. وغيرها استثناء من المالية.</summary>
+internal sealed record WithdrawRequest(DateOnly? EffectiveDate, string? ReasonCode, string? FeePolicy = null, string? Note = null);
 
 /// <summary>FeePolicy فارغة: سياسة المدرسة.</summary>
 internal sealed record TransferRequest(DateOnly? EffectiveDate, string? DestinationName, string? FeePolicy = null);
@@ -39,13 +40,13 @@ internal static class LeavingEndpoints
             errors["reason_code"] = [$"One of {string.Join(", ", Reasons)}."];
         }
 
-        if (request.FeePolicy is not ("cancel_unissued" or "prorate_credit"))
+        if (request.FeePolicy is not (null or "cancel_unissued" or "prorate_credit"))
         {
             errors["fee_policy"] = ["cancel_unissued or prorate_credit."];
         }
 
         return await LeaveAsync(studentId, request.EffectiveDate, request.Note, errors, "withdrawn", request.ReasonCode, request.FeePolicy,
-            version => StudentEvents.Withdrawn(studentId, version, request.EffectiveDate!.Value, request.ReasonCode!, request.FeePolicy!), db, fees, http, ct);
+            (version, policy) => StudentEvents.Withdrawn(studentId, version, request.EffectiveDate!.Value, request.ReasonCode!, policy), db, fees, http, ct);
     }
 
     private static Task<IResult> TransferAsync(Guid studentId, TransferRequest request, TenantDataSource db, ILeavingFees fees, HttpContext http, CancellationToken ct)
@@ -57,12 +58,12 @@ internal static class LeavingEndpoints
         }
 
         return LeaveAsync(studentId, request.EffectiveDate, request.DestinationName, errors, "transferred_out", null, request.FeePolicy,
-            version => StudentEvents.TransferredOut(studentId, version, request.EffectiveDate!.Value), db, fees, http, ct);
+            (version, _) => StudentEvents.TransferredOut(studentId, version, request.EffectiveDate!.Value), db, fees, http, ct);
     }
 
     private static async Task<IResult> LeaveAsync(
         Guid studentId, DateOnly? effective, string? note, Dictionary<string, string[]> errors, string status, string? reasonCode, string? feePolicy,
-        Func<int, OutboxEvent> leaving, TenantDataSource db, ILeavingFees fees, HttpContext http, CancellationToken ct)
+        Func<int, string, OutboxEvent> leaving, TenantDataSource db, ILeavingFees fees, HttpContext http, CancellationToken ct)
     {
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (note is { Length: > 200 })
@@ -113,9 +114,10 @@ internal static class LeavingEndpoints
         }
 
         // قبل إنهاء التسجيل: الحساب يقرأ خطته وخصوماته وهو قائم
+        string applied;
         try
         {
-            feePolicy = await fees.ApplyAsync(tx, studentId, effective!.Value, feePolicy, user, ct);
+            applied = await fees.ApplyAsync(tx, studentId, effective!.Value, feePolicy, user, ct);
         }
         catch (LeavingFeesException e)
         {
@@ -133,7 +135,7 @@ internal static class LeavingEndpoints
             cmd.Parameters.AddWithValue(studentId);
             cmd.Parameters.AddWithValue(effective!.Value);
             cmd.Parameters.AddWithValue(status);
-            cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)feePolicy ?? DBNull.Value);
+            cmd.Parameters.AddWithValue(applied);
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -162,7 +164,7 @@ internal static class LeavingEndpoints
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
-        await Outbox.AddAsync(tx, leaving(version), ct);
+        await Outbox.AddAsync(tx, leaving(version, applied), ct);
         var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, fullId: true, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);

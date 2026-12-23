@@ -195,6 +195,26 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
         </Table.ScrollContainer>
       </Card>
 
+      {invoice.payments.length > 0 && (
+        <Card>
+          <CardTitle>{t('invoice.payments')}</CardTitle>
+          <Table verticalSpacing="sm" horizontalSpacing="lg">
+            <Table.Tbody>
+              {invoice.payments.map((p) => (
+                <Table.Tr key={p.receipt_number}>
+                  <Table.Td fw={600}>
+                    <Ltr>{p.receipt_number}</Ltr>
+                  </Table.Td>
+                  <Table.Td>{t(`method.${p.method}`)}</Table.Td>
+                  <Table.Td>{formatDate(p.received_at, locale)}</Table.Td>
+                  <Table.Td fw={600}>{money(p.amount)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Card>
+      )}
+
       {invoice.credit_notes.length > 0 && (
         <Card>
           <CardTitle>{t('invoice.creditNotes')}</CardTitle>

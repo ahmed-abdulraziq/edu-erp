@@ -48,6 +48,7 @@ public static class FeesModule
         CollectEndpoints.Map(endpoints);
         PayEndpoints.Map(endpoints);
         LeavingFees.Map(endpoints);
+        SummaryEndpoint.Map(endpoints);
         Reconciliation.Map(endpoints);
         return endpoints;
     }

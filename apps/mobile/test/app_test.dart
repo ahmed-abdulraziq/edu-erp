@@ -64,6 +64,7 @@ class FakeServer {
       return _json({
         'currency': 'SAR',
         'outstanding': 17545.5,
+        'credit': 0,
         'next_due_on': '2099-09-15',
         'next_due_on_hijri': _hijri,
         'items': [_item],
@@ -74,6 +75,7 @@ class FakeServer {
         'school': {'ar': 'مدرسة المثال', 'en': null},
         'due_on_hijri': _hijri,
         'qr': base64Encode(List.filled(380, 7)),
+        'can_pay_online': true,
         'invoice': {
           ..._item..remove('due_on_hijri'),
           'year_code': '2099-2100',
@@ -94,9 +96,18 @@ class FakeServer {
           'tax': 166.5,
           'total': 13476.5,
           'credited': 100,
-          'paid': 0,
-          'outstanding': 13376.5,
+          'paid': paid ? 13376.5 : 0,
+          'outstanding': paid ? 0 : 13376.5,
           'reporting': null,
+          'payments': [
+            if (paid)
+              {
+                'receipt_number': 'RC-2099-000009',
+                'received_at': '2099-09-03T06:00:00Z',
+                'amount': 13376.5,
+                'method': 'mada',
+              },
+          ],
           'credit_notes': [
             {
               'id': 'c1',
@@ -119,10 +130,12 @@ class FakeServer {
     if (path == '/api/sis/my/invoices/i1/link') {
       return _json({'path': 'documents/tok', 'expires_at': '2099-09-01T00:05:00Z'});
     }
+    if (path == '/api/sis/my/invoices/i1/checkout') return _json({'url': 'https://gateway.test/i/1'});
     return http.Response('', 404);
   });
 
   bool fees = true;
+  bool paid = false;
 
   static Map<String, Object?> _text(String ar) => {'ar': ar, 'en': null};
   static const _hijri = {'ar': '19 محرم 1523هـ', 'en': '19 Muharram 1523 AH'};
@@ -276,7 +289,7 @@ void main() {
     expect(find.textContaining('17,545.50'), findsOneWidget);
     expect(find.textContaining('15 سبتمبر 2099'), findsOneWidget);
 
-    await tester.tap(find.text('عرض الفاتورة'));
+    await tester.tap(find.text('عرض الفاتورة والدفع'));
     await tester.pumpAndSettle();
     expect(find.textContaining('فاتورة القسط'), findsOneWidget);
     expect(find.text('سارة · الخامس'), findsOneWidget);
@@ -296,6 +309,30 @@ void main() {
     await tester.tap(find.byKey(const Key('open-pdf')));
     await tester.pumpAndSettle();
     expect(find.text('تعذّر فتح الملف. حاول مرة أخرى.'), findsOneWidget);
+  });
+
+  testWidgets('the guardian pays on the gateway page and sees the payment on return', (tester) async {
+    final launcher = FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    final (server, _) = await start(tester, refreshToken: 'refresh');
+    await tester.tap(find.text('عرض الفاتورة والدفع'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('pay')));
+    expect(find.textContaining('13,376.50'), findsWidgets);
+    await tester.tap(find.byKey(const Key('pay')));
+    await tester.pumpAndSettle();
+    expect(launcher.opened, ['https://gateway.test/i/1']);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('نتأكد من الدفع. يظهر هنا خلال لحظات.'), findsOneWidget);
+    server.paid = true;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('تم الدفع. يصلك الإيصال برسالة.'), findsOneWidget);
+    expect(find.textContaining('مدفوع في'), findsOneWidget);
+    expect(find.byKey(const Key('pay')), findsNothing);
   });
 
   testWidgets('a school without fees still opens, without a due card', (tester) async {

@@ -9,7 +9,6 @@ import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
-import { LeaveStudent } from './LeaveStudent';
 import { can, useMe } from './StaffShell';
 import { StudentFeesTab } from './StudentFeesTab';
 import { Card, CardTitle, formatDate, isolate, Ltr, StatusBadge } from './ui';
@@ -199,8 +198,12 @@ export function StudentProfilePage() {
                   <EditStudent profile={p} onDone={setCurrent} />
                   {p.status === 'enrolled' && (
                     <>
-                      <LeaveStudent kind="transfer" profile={p} onDone={setCurrent} />
-                      <LeaveStudent kind="withdraw" profile={p} onDone={setCurrent} />
+                      <Button component={Link} to={`/students/${p.id}/leave?kind=transfer`} variant="default">
+                        {t('student.leave.transfer')}
+                      </Button>
+                      <Button component={Link} to={`/students/${p.id}/leave?kind=withdraw`} variant="default" c="red">
+                        {t('student.leave.withdraw')}
+                      </Button>
                     </>
                   )}
                 </Group>

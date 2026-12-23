@@ -15,8 +15,8 @@ class WithdrawRequest {
   WithdrawRequest({
     required this.effectiveDate,
     required this.reasonCode,
-    required this.feePolicy,
-    required this.note,
+    this.feePolicy,
+    this.note,
   });
 
   DateTime? effectiveDate;
@@ -88,10 +88,6 @@ class WithdrawRequest {
             'Required key "WithdrawRequest[effective_date]" is missing from JSON.');
         assert(json.containsKey(r'reason_code'),
             'Required key "WithdrawRequest[reason_code]" is missing from JSON.');
-        assert(json.containsKey(r'fee_policy'),
-            'Required key "WithdrawRequest[fee_policy]" is missing from JSON.');
-        assert(json.containsKey(r'note'),
-            'Required key "WithdrawRequest[note]" is missing from JSON.');
         return true;
       }());
 
@@ -158,7 +154,5 @@ class WithdrawRequest {
   static const requiredKeys = <String>{
     'effective_date',
     'reason_code',
-    'fee_policy',
-    'note',
   };
 }

@@ -48,5 +48,8 @@ String errorText(AppLocalizations l, Object error) => switch (AppError.from(erro
   'profile_not_available' => l.errorProfileNotAvailable,
   'forbidden' => l.errorForbidden,
   'validation' => l.errorValidation,
+  'gateway_unavailable' || 'gateway_not_connected' || 'gateway_key_rejected' => l.guardianErrorGateway,
+  'amount_below_minimum' => l.guardianErrorMinimum,
+  'invoice_settled' => l.guardianErrorSettled,
   _ => l.errorGeneric,
 };

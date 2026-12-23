@@ -58,7 +58,9 @@ public sealed class Flows(ApiHost host)
             lock (this)
             {
                 var current = Totp.StepAt(DateTimeOffset.UtcNow);
-                var step = Math.Max(current - 1, _last + 1);
+                // أقدم رمز مقبول يوفر الانتظار، إلا قرب نهاية الخطوة: قد تنتهي قبل أن يصل فيُرفض
+                var oldest = Totp.StepAt(DateTimeOffset.UtcNow.AddSeconds(8)) - 1;
+                var step = Math.Max(oldest, _last + 1);
                 while (step > current + 1)
                 {
                     Thread.Sleep(1000);

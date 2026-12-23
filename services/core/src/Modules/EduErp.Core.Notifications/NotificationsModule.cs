@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EduErp.Core.Notifications;
 
@@ -15,10 +16,12 @@ public static class NotificationsModule
     public static IServiceCollection AddNotificationsModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.Section));
+        services.AddHttpClient(FcmAdapter.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10));
+        services.TryAddSingleton(TimeProvider.System);
         return services.AddSingleton<CapturingMessageSender>()
             .AddSingleton<IChannelAdapter, SmtpEmailAdapter>()
             .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Sms))
-            .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Push))
+            .AddSingleton<IChannelAdapter, FcmAdapter>()
             .AddSingleton<IChannelAdapter, InAppAdapter>()
             .AddSingleton<IMessageSender, NotificationSender>();
     }
@@ -26,6 +29,8 @@ public static class NotificationsModule
     public static IEndpointRouteBuilder MapNotificationsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         SendNotificationEndpoint.Map(endpoints);
+        DeviceEndpoints.Map(endpoints);
+        InboxEndpoints.Map(endpoints);
         return endpoints;
     }
 

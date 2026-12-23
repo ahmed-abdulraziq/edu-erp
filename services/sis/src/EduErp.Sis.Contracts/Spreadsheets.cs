@@ -10,7 +10,7 @@ public sealed class SpreadsheetException(string code) : Exception(code)
     public string Code { get; } = code;
 }
 
-/// <summary>قراءة ملفات Excel المرفوعة بحدودها، وكتابة قالب بسيط، في مكان واحد (وحدة الطلاب).</summary>
+/// <summary>قراءة ملفات Excel المرفوعة بحدودها، وكتابة القوالب والتقارير، في مكان واحد (وحدة الطلاب).</summary>
 public interface ISpreadsheets
 {
     const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -19,6 +19,8 @@ public interface ISpreadsheets
     SpreadsheetData Read(MemoryStream file, Func<string?, bool> knownHeader);
 
     byte[] Write(bool rightToLeft, string sheetName, IReadOnlyList<(string Title, bool Required)> columns, IReadOnlyList<IReadOnlyList<string?>> rows, IReadOnlyList<string> help);
+
+    byte[] WriteReport(ReportLanguage language, IReadOnlyList<ReportSheet> sheets);
 
     /// <summary>مفتاح مقارنة لنص مكتوب باليد: بلا تشكيل ولا مسافات، وبهمزات وأرقام موحّدة.</summary>
     string Key(string? text);

@@ -24,6 +24,8 @@ public static class AttendanceModule
     {
         DayEndpoints.Map(endpoints);
         SheetEndpoints.Map(endpoints);
+        TeacherReminders.Map(endpoints);
+        AttendanceReports.Map(endpoints);
         StudentAttendanceEndpoints.Map(endpoints);
         return endpoints;
     }

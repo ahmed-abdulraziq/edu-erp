@@ -21,6 +21,8 @@ class EInvoiceStatus {
     required this.reportedCount,
     required this.rejectedCount,
     required this.overdueCount,
+    required this.reportedThisMonth,
+    required this.lastReportedAt,
   });
 
   SellerDetails? seller;
@@ -39,6 +41,10 @@ class EInvoiceStatus {
 
   int overdueCount;
 
+  int reportedThisMonth;
+
+  DateTime? lastReportedAt;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -50,7 +56,9 @@ class EInvoiceStatus {
           other.pendingCount == pendingCount &&
           other.reportedCount == reportedCount &&
           other.rejectedCount == rejectedCount &&
-          other.overdueCount == overdueCount;
+          other.overdueCount == overdueCount &&
+          other.reportedThisMonth == reportedThisMonth &&
+          other.lastReportedAt == lastReportedAt;
 
   @override
   int get hashCode =>
@@ -62,11 +70,13 @@ class EInvoiceStatus {
       (pendingCount.hashCode) +
       (reportedCount.hashCode) +
       (rejectedCount.hashCode) +
-      (overdueCount.hashCode);
+      (overdueCount.hashCode) +
+      (reportedThisMonth.hashCode) +
+      (lastReportedAt == null ? 0 : lastReportedAt!.hashCode);
 
   @override
   String toString() =>
-      'EInvoiceStatus[seller=$seller, environment=$environment, certificateExpiresAt=$certificateExpiresAt, problem=$problem, pendingCount=$pendingCount, reportedCount=$reportedCount, rejectedCount=$rejectedCount, overdueCount=$overdueCount]';
+      'EInvoiceStatus[seller=$seller, environment=$environment, certificateExpiresAt=$certificateExpiresAt, problem=$problem, pendingCount=$pendingCount, reportedCount=$reportedCount, rejectedCount=$rejectedCount, overdueCount=$overdueCount, reportedThisMonth=$reportedThisMonth, lastReportedAt=$lastReportedAt]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -95,6 +105,13 @@ class EInvoiceStatus {
     json[r'reported_count'] = this.reportedCount;
     json[r'rejected_count'] = this.rejectedCount;
     json[r'overdue_count'] = this.overdueCount;
+    json[r'reported_this_month'] = this.reportedThisMonth;
+    if (this.lastReportedAt != null) {
+      json[r'last_reported_at'] =
+          this.lastReportedAt!.toUtc().toIso8601String();
+    } else {
+      json[r'last_reported_at'] = null;
+    }
     return json;
   }
 
@@ -133,6 +150,12 @@ class EInvoiceStatus {
             'Required key "EInvoiceStatus[overdue_count]" is missing from JSON.');
         assert(json[r'overdue_count'] != null,
             'Required key "EInvoiceStatus[overdue_count]" has a null value in JSON.');
+        assert(json.containsKey(r'reported_this_month'),
+            'Required key "EInvoiceStatus[reported_this_month]" is missing from JSON.');
+        assert(json[r'reported_this_month'] != null,
+            'Required key "EInvoiceStatus[reported_this_month]" has a null value in JSON.');
+        assert(json.containsKey(r'last_reported_at'),
+            'Required key "EInvoiceStatus[last_reported_at]" is missing from JSON.');
         return true;
       }());
 
@@ -145,6 +168,8 @@ class EInvoiceStatus {
         reportedCount: mapValueOfType<int>(json, r'reported_count')!,
         rejectedCount: mapValueOfType<int>(json, r'rejected_count')!,
         overdueCount: mapValueOfType<int>(json, r'overdue_count')!,
+        reportedThisMonth: mapValueOfType<int>(json, r'reported_this_month')!,
+        lastReportedAt: mapDateTime(json, r'last_reported_at', r''),
       );
     }
     return null;
@@ -209,5 +234,7 @@ class EInvoiceStatus {
     'reported_count',
     'rejected_count',
     'overdue_count',
+    'reported_this_month',
+    'last_reported_at',
   };
 }

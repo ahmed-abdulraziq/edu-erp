@@ -84,6 +84,7 @@ internal static class SendNotificationEndpoint
 
         var known = await KnownAsync(tx, product, [.. recipients.Select(r => Key(key, r.ProfileId))], ct);
         var muted = await MutedAsync(tx, request.Category!, [.. recipients.Select(r => r.PersonId)], ct);
+        var reachable = channels.Contains(MessageChannels.Push) ? await WithDeviceAsync(tx, [.. recipients.Select(r => r.PersonId)], ct) : [];
         var templates = await TemplateChannelsAsync(tx, request.TemplateCode!, ct);
         if (templates.Count == 0)
         {
@@ -106,6 +107,7 @@ internal static class SendNotificationEndpoint
                 {
                     MessageChannels.Sms => recipient.Phone,
                     MessageChannels.Email => recipient.Email,
+                    MessageChannels.Push => reachable.Contains(recipient.PersonId) ? recipient.PersonId.ToString() : null, // بلا جهاز لا رسالة ولا سجل
                     _ => recipient.ProfileId.ToString(),
                 };
                 if (to is null || muted.Contains((recipient.PersonId, channel)))
@@ -153,6 +155,20 @@ internal static class SendNotificationEndpoint
         }
 
         return muted;
+    }
+
+    private static async Task<HashSet<Guid>> WithDeviceAsync(TenantTransaction tx, Guid[] persons, CancellationToken ct)
+    {
+        await using var cmd = tx.CreateCommand("SELECT DISTINCT person_id FROM notify.device WHERE person_id = ANY($1)");
+        cmd.Parameters.AddWithValue(persons);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        var found = new HashSet<Guid>();
+        while (await reader.ReadAsync(ct))
+        {
+            found.Add(reader.GetGuid(0));
+        }
+
+        return found;
     }
 
     private static async Task<HashSet<string>> TemplateChannelsAsync(TenantTransaction tx, string code, CancellationToken ct)

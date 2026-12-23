@@ -12,10 +12,11 @@ using Microsoft.AspNetCore.Routing;
 
 namespace EduErp.Sis.EInvoice;
 
-/// <summary>حال فاتورة في المدرسة. Problem كما في <see cref="EInvoicingState"/>. OverdueCount: مضى عليه 24 ساعة ولم يُبلَّغ.</summary>
+/// <summary>حال فاتورة في المدرسة. Problem كما في <see cref="EInvoicingState"/>. OverdueCount: مضى عليه 24 ساعة ولم يُبلَّغ. ReportedThisMonth بشهر المدرسة.</summary>
 internal sealed record EInvoiceStatus(
     SellerDetails? Seller, string? Environment, DateTimeOffset? CertificateExpiresAt, string? Problem,
-    int PendingCount, int ReportedCount, int RejectedCount, int OverdueCount);
+    int PendingCount, int ReportedCount, int RejectedCount, int OverdueCount,
+    int ReportedThisMonth, DateTimeOffset? LastReportedAt);
 
 internal sealed record EInvoiceRegistration(string? Otp);
 
@@ -152,13 +153,17 @@ internal static partial class EInvoiceEndpoints
     {
         var state = await eInvoicing.GetStateAsync(tx, ct);
         await using var cmd = tx.CreateCommand("""
+            WITH z AS (SELECT coalesce((SELECT timezone FROM ref.organization), 'Asia/Riyadh') AS zone)
             SELECT count(*) FILTER (WHERE status = 'pending')::int, count(*) FILTER (WHERE status IN ('reported', 'cleared'))::int,
-                   count(*) FILTER (WHERE status = 'rejected')::int, count(*) FILTER (WHERE status = 'pending' AND created_at < now() - interval '24 hours')::int
+                   count(*) FILTER (WHERE status = 'rejected')::int, count(*) FILTER (WHERE status = 'pending' AND created_at < now() - interval '24 hours')::int,
+                   count(*) FILTER (WHERE status IN ('reported', 'cleared') AND submitted_at >= (SELECT date_trunc('month', now() AT TIME ZONE z.zone) AT TIME ZONE z.zone FROM z))::int,
+                   max(submitted_at) FILTER (WHERE status IN ('reported', 'cleared'))
             FROM einvoice.zatca_document
             """);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
-        return new EInvoiceStatus(state.Seller, state.Environment, state.CertificateExpiresAt, state.Problem, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3));
+        return new EInvoiceStatus(state.Seller, state.Environment, state.CertificateExpiresAt, state.Problem, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3),
+            reader.GetInt32(4), await reader.IsDBNullAsync(5, ct) ? null : reader.GetFieldValue<DateTimeOffset>(5));
     }
 
     private static Dictionary<string, string[]> Validate(SellerDetails s)

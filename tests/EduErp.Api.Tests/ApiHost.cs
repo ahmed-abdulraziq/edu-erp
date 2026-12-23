@@ -44,6 +44,9 @@ public sealed class ApiHost : IAsyncLifetime
     /// <summary>واجهة إدارة الوسيط، لقراءة أعداد الرسائل في الطوابير.</summary>
     public HttpClient BrokerAdmin { get; } = new() { BaseAddress = new Uri($"http://{BrokerHost}:15672/api/") };
 
+    /// <summary>بديل Firebase للإشعارات الفورية.</summary>
+    public PushStub Push { get; } = new();
+
     private TestDatabase? _coreDb;
     private TestDatabase? _sisDb;
 
@@ -76,6 +79,9 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("Messaging:Uri", BrokerUri);
             b.UseSetting("Notifications:CaptureForDevelopment", "true");
             b.UseSetting("Notifications:Smtp:Host", BrokerHost);
+            b.UseSetting("Notifications:Push:ServiceAccountFile", Push.AccountFile);
+            b.UseSetting("Notifications:Push:RetryDelay", "00:00:00.010");
+            b.ConfigureTestServices(s => s.AddHttpClient("fcm").SetHandlerLifetime(Timeout.InfiniteTimeSpan).ConfigurePrimaryHttpMessageHandler(() => Push));
             b.ConfigureTestServices(s =>
             {
                 Fast(s);
@@ -187,6 +193,7 @@ public sealed class ApiHost : IAsyncLifetime
         await BrokerAdmin.DeleteAsync($"vhosts/{VirtualHost}");
         BrokerAdmin.Dispose();
         Mailpit.Dispose();
+        Push.Dispose();
         await _sisDb!.DisposeAsync();
         await _coreDb!.DisposeAsync();
     }

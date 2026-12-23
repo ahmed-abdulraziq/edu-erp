@@ -29,6 +29,7 @@ part 'auth/http_basic_auth.dart';
 part 'auth/http_bearer_auth.dart';
 
 part 'api/auth_api.dart';
+part 'api/notifications_api.dart';
 part 'api/ops_api.dart';
 part 'api/staff_api.dart';
 
@@ -36,8 +37,12 @@ part 'model/accept_invitation_request.dart';
 part 'model/campus_created.dart';
 part 'model/campus_request.dart';
 part 'model/create_school_request.dart';
+part 'model/device_request.dart';
+part 'model/device_token.dart';
 part 'model/forgot_password_request.dart';
 part 'model/http_validation_problem_details.dart';
+part 'model/inbox.dart';
+part 'model/inbox_item.dart';
 part 'model/invite_response.dart';
 part 'model/invite_staff_request.dart';
 part 'model/locale_request.dart';
@@ -51,6 +56,7 @@ part 'model/password_login_response.dart';
 part 'model/plan_item.dart';
 part 'model/problem_details.dart';
 part 'model/profile_item.dart';
+part 'model/read_request.dart';
 part 'model/reset_password_request.dart';
 part 'model/school_created.dart';
 part 'model/school_list_item.dart';
@@ -62,6 +68,7 @@ part 'model/token_error.dart';
 part 'model/token_response.dart';
 part 'model/totp_setup_response.dart';
 part 'model/trial_started.dart';
+part 'model/unread_count.dart';
 
 /// An [ApiClient] instance that uses the default values obtained from
 /// the OpenAPI specification file.

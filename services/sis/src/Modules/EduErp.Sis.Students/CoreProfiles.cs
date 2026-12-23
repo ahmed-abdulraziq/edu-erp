@@ -33,7 +33,7 @@ internal sealed class CoreRejectedException(HttpStatusCode status, string code, 
 /// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage) ورسائل أولياء الأمور (sendNotification).
 /// برمز خدمة (client_credentials) يُجدَّد قبل انتهائه، وبمفتاح تكرار يجعل إعادة المحاولة آمنة.
 /// </summary>
-internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IGuardianNotifier, IDisposable
+internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IProfileNotifier, IDisposable
 {
     public const string ClientName = "core";
 
@@ -101,17 +101,17 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
         response.EnsureSuccessStatusCode();
     }
 
-    private static readonly string[] NoticeChannels = ["in_app", "sms"];
+    private static readonly string[] NoticeChannels = ["in_app", "push", "sms"];
 
-    /// <summary>sendNotification: للتطبيق وبرسالة نصية، والنواة تختار منهما بتفضيل ولي الأمر.</summary>
-    public async Task SendAsync(Guid tenant, GuardianNotice notice, string idempotencyKey, CancellationToken cancellationToken)
+    /// <summary>sendNotification: في التطبيق وبإشعار فوري وبرسالة نصية، والنواة تختار منها بالقوالب والأجهزة المسجلة وتفضيل المستلم.</summary>
+    public async Task SendAsync(Guid tenant, ProfileNotice notice, string idempotencyKey, CancellationToken cancellationToken)
     {
         using var response = await CallAsync(HttpMethod.Post, "notifications", new
         {
             tenant_id = tenant,
             template_code = notice.Template,
             category = notice.Category,
-            recipients = new[] { new { profile_id = notice.GuardianProfileId } },
+            recipients = new[] { new { profile_id = notice.ProfileId } },
             channels = NoticeChannels,
             variables = notice.Variables,
             link = notice.Link,

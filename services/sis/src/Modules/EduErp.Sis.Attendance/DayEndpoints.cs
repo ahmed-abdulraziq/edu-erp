@@ -12,15 +12,17 @@ namespace EduErp.Sis.Attendance;
 
 internal sealed record AttendanceTeacher(Guid ProfileId, LocalizedText Name);
 
-/// <summary>CanRecord: للمستخدم أن يسجّل هذه الشعبة في هذا اليوم. رائد الفصل يسجّلها، ومن بعده الإدارة.</summary>
+/// <summary>CanRecord: للمستخدم أن يسجّل هذه الشعبة في هذا اليوم. رائد الفصل يسجّلها، ومن بعده الإدارة.
+/// MinutesLate: كم مضى على موعد التسجيل ولم تُسجَّل بعد؛ فارغ إن سُجّلت أو لم يحن الموعد. RemindedAt آخر تذكير لمعلمها عن هذا اليوم.</summary>
 internal sealed record SectionDay(
     Guid SectionId, string Code, LocalizedText Grade, Guid? CampusUnitId, string? Gender, AttendanceTeacher? Homeroom, int Students,
-    bool Recorded, DateTimeOffset? RecordedAt, int Present, int Absent, int Late, int Excused, bool CanRecord);
+    bool Recorded, DateTimeOffset? RecordedAt, int Present, int Absent, int Late, int Excused, bool CanRecord,
+    int? MinutesLate, DateTimeOffset? RemindedAt);
 
 /// <summary>الأعداد للشعب المسجلة وحدها. Attended: حاضر أو متأخر.</summary>
 internal sealed record AttendanceTotals(int Sections, int RecordedSections, int Students, int Attended, int Absent, int Late, int Excused);
 
-internal sealed record AttendanceDay(DateOnly Date, DateOnly Today, LocalizedText Hijri, bool InYear, bool IsSchoolDay, AttendanceTotals Totals, IReadOnlyList<SectionDay> Sections);
+internal sealed record AttendanceDay(DateOnly Date, DateOnly Today, LocalizedText Hijri, bool InYear, bool IsSchoolDay, TimeOnly RecordBy, AttendanceTotals Totals, IReadOnlyList<SectionDay> Sections);
 
 /// <summary>يوم الحضور: شعب المعلم، أو شعب المدرسة كلها لمن يملك عرضها، وما سُجّل منها.</summary>
 internal static class DayEndpoints
@@ -33,7 +35,7 @@ internal static class DayEndpoints
             var day = await SchoolDay.ReadAsync(tx, date, ct);
             var sections = await ReadAsync(tx, day, user, null, ct);
             var recorded = sections.Where(s => s.Recorded).ToList();
-            return Results.Ok(new AttendanceDay(day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay,
+            return Results.Ok(new AttendanceDay(day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay, day.RecordBy,
                 new AttendanceTotals(sections.Count, recorded.Count, recorded.Sum(s => s.Present + s.Absent + s.Late + s.Excused), recorded.Sum(s => s.Present + s.Late),
                     recorded.Sum(s => s.Absent), recorded.Sum(s => s.Late), recorded.Sum(s => s.Excused)), sections));
         }).Returns<AttendanceDay>("listAttendanceSections", "Attendance").RequireFeature(AttendanceModule.Feature).RequireAnyPermission(AttendanceModule.Write, AttendanceModule.ReadAll);
@@ -54,7 +56,7 @@ internal static class DayEndpoints
             )
             SELECT m.id, m.code, g.name::text, m.campus_unit_id, m.gender, m.homeroom, pe.display_name::text, r.students,
                    d.saved_at, c.present, c.absent, c.late, c.excused,
-                   $4::uuid IS NULL OR m.homeroom IS NULL OR m.homeroom = $4
+                   $4::uuid IS NULL OR m.homeroom IS NULL OR m.homeroom = $4, z.reminded_at
             FROM mine m JOIN academic.grade g ON g.tenant_id = m.tenant_id AND g.id = m.grade_id
             CROSS JOIN LATERAL (
                 SELECT count(*)::int AS students
@@ -68,6 +70,8 @@ internal static class DayEndpoints
                 SELECT count(*) FILTER (WHERE n.status = 'present')::int AS present, count(*) FILTER (WHERE n.status = 'absent')::int AS absent,
                        count(*) FILTER (WHERE n.status = 'late')::int AS late, count(*) FILTER (WHERE n.status = 'excused')::int AS excused
                 FROM attendance.entry n WHERE n.tenant_id = m.tenant_id AND n.session_id = d.id) c ON true
+            LEFT JOIN LATERAL (
+                SELECT max(b.requested_at) AS reminded_at FROM attendance.reminder b WHERE b.tenant_id = m.tenant_id AND b.section_id = m.id AND b.reminder_date = $2) z ON true
             LEFT JOIN ref.profile pr ON pr.tenant_id = m.tenant_id AND pr.profile_id = m.homeroom LEFT JOIN ref.person pe ON pe.person_id = pr.person_id
             WHERE r.students > 0 OR d.saved_at IS NOT NULL OR $4::uuid IS NOT NULL OR $5::uuid IS NOT NULL
             ORDER BY g.grade_order, m.code
@@ -85,7 +89,8 @@ internal static class DayEndpoints
             sections.Add(new SectionDay(reader.GetGuid(0), reader.GetString(1), LocalizedText.FromJson(reader.GetString(2)), reader.IsDBNull(3) ? null : reader.GetGuid(3),
                 reader.IsDBNull(4) ? null : reader.GetString(4),
                 reader.IsDBNull(5) ? null : new AttendanceTeacher(reader.GetGuid(5), reader.IsDBNull(6) ? new LocalizedText(null, null) : LocalizedText.FromJson(reader.GetString(6))),
-                reader.GetInt32(7), saved is not null, saved, reader.GetInt32(9), reader.GetInt32(10), reader.GetInt32(11), reader.GetInt32(12), writes && reader.GetBoolean(13)));
+                reader.GetInt32(7), saved is not null, saved, reader.GetInt32(9), reader.GetInt32(10), reader.GetInt32(11), reader.GetInt32(12), writes && reader.GetBoolean(13),
+                saved is null && reader.GetInt32(7) > 0 ? day.MinutesLate : null, reader.IsDBNull(14) ? null : reader.GetFieldValue<DateTimeOffset>(14)));
         }
 
         return sections;

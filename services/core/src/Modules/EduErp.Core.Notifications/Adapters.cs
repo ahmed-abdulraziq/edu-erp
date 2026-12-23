@@ -9,7 +9,7 @@ using MimeKit;
 namespace EduErp.Core.Notifications;
 
 /// <summary>رسالة بعد عرض القالب، جاهزة لمحوّل القناة.</summary>
-internal sealed record RenderedMessage(Guid Id, string Channel, string To, string? Subject, string Body, string Locale);
+internal sealed record RenderedMessage(Guid Id, string Channel, string To, string? Subject, string Body, string Locale, string Template);
 
 /// <summary>محوّل قناة: يسلّم الرسالة لمزوّدها ويعيد مرجع المزوّد.</summary>
 internal interface IChannelAdapter
@@ -54,8 +54,7 @@ internal sealed class SmtpEmailAdapter(IOptions<NotificationOptions> options) : 
 }
 
 /// <summary>
-/// محوّل وهمي للرسائل القصيرة والإشعارات الفورية: لا يرسل شيئًا ويعيد مرجعًا وهميًا.
-/// يُستبدل بمزوّد فعلي (رسائل قصيرة سعودي، وFCM/APNs) عند التعاقد.
+/// محوّل وهمي للرسائل القصيرة: لا يرسل شيئًا ويعيد مرجعًا وهميًا. يُستبدل بمزوّد سعودي عند التعاقد.
 /// </summary>
 internal sealed class FakeAdapter(string channel) : IChannelAdapter
 {

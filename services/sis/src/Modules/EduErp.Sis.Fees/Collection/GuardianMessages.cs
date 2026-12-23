@@ -61,7 +61,7 @@ internal static class GuardianMessages
 }
 
 /// <summary>التذكير اليومي وإرسال الرسائل المنتظرة عبر النواة.</summary>
-internal sealed partial class MessageJob(TenantDataSource db, IGuardianNotifier notifier, IOptions<PaymentOptions> options, ILogger<MessageJob> logger)
+internal sealed partial class MessageJob(TenantDataSource db, IProfileNotifier notifier, IOptions<PaymentOptions> options, ILogger<MessageJob> logger)
 {
     private const int MaxAttempts = 20;
 
@@ -176,7 +176,7 @@ internal sealed partial class MessageJob(TenantDataSource db, IGuardianNotifier 
 
     private sealed record Claimed(
         Guid Id, Guid GuardianId, string Template, string Key, int Attempts, LocalizedText School, string? Number, DateOnly? DueOn, decimal? Total, decimal? Outstanding,
-        string? Token, string? Receipt, decimal? Paid);
+        string? Token, string? Receipt, decimal? Paid, Guid? InvoiceId, Guid? PaymentId);
 
     private async Task<List<Claimed>> ClaimAsync(Guid tenant, DateTimeOffset now, CancellationToken ct)
     {
@@ -188,7 +188,7 @@ internal sealed partial class MessageJob(TenantDataSource db, IGuardianNotifier 
                 UPDATE fees.guardian_message m SET attempts = attempts + 1, next_attempt_at = $1 + least(attempts + 1, 12) * interval '5 minutes'
                 FROM next WHERE m.id = next.id RETURNING m.*
             )
-            SELECT c.id, c.guardian_profile_id, c.template_code, c.dedupe_key, c.attempts, o.name::text, i.number, i.due_on, i.total, b.outstanding, l.token, p.receipt_number, p.amount
+            SELECT c.id, c.guardian_profile_id, c.template_code, c.dedupe_key, c.attempts, o.name::text, i.number, i.due_on, i.total, b.outstanding, l.token, p.receipt_number, p.amount, c.invoice_id, c.payment_id
             FROM claimed c JOIN ref.organization o ON o.tenant_id = c.tenant_id
             LEFT JOIN fees.invoice i ON i.tenant_id = c.tenant_id AND i.id = c.invoice_id
             LEFT JOIN LATERAL (SELECT outstanding FROM fees.v_invoice_balance v WHERE v.tenant_id = c.tenant_id AND v.invoice_id = c.invoice_id) b ON true
@@ -204,7 +204,7 @@ internal sealed partial class MessageJob(TenantDataSource db, IGuardianNotifier 
                 T? Value<T>(int i) where T : struct => reader.IsDBNull(i) ? null : reader.GetFieldValue<T>(i);
                 string? Text(int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
                 claimed.Add(new Claimed(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetInt16(4), LocalizedText.FromJson(reader.GetString(5)),
-                    Text(6), Value<DateOnly>(7), Value<decimal>(8), Value<decimal>(9), Text(10), Text(11), Value<decimal>(12)));
+                    Text(6), Value<DateOnly>(7), Value<decimal>(8), Value<decimal>(9), Text(10), Text(11), Value<decimal>(12), Value<Guid>(13), Value<Guid>(14)));
             }
         }
 
@@ -233,9 +233,20 @@ internal sealed partial class MessageJob(TenantDataSource db, IGuardianNotifier 
             variables["due_on"] = due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
+        // ما يفتحه الضغط على الرسالة في التطبيق
+        if (m.InvoiceId is { } invoice)
+        {
+            variables["invoice_id"] = invoice.ToString();
+        }
+
+        if (m.PaymentId is { } payment)
+        {
+            variables["payment_id"] = payment.ToString();
+        }
+
         try
         {
-            await notifier.SendAsync(tenant, new GuardianNotice(m.GuardianId, m.Template, "fees", variables, m.Token is null ? null : options.Value.PayPage(m.Token)), m.Key, ct);
+            await notifier.SendAsync(tenant, new ProfileNotice(m.GuardianId, m.Template, "fees", variables, m.Token is null ? null : options.Value.PayPage(m.Token)), m.Key, ct);
             return (m.Id, "sent", null);
         }
 #pragma warning disable CA1031 // رسالة واحدة لا توقف غيرها، وتُعاد لاحقًا

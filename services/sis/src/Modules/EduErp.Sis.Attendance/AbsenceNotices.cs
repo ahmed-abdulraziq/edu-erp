@@ -14,7 +14,7 @@ namespace EduErp.Sis.Attendance;
 /// إشعارات الحضور لولي الأمر: تُكتب مع الجلسة في معاملتها، وتُرسل فور الحفظ (<see cref="Wake"/>) عبر النواة. ما لم تقبله النواة
 /// يُعاد، ونسختان من الخدمة لا ترسلان الإشعار نفسه.
 /// </summary>
-internal sealed partial class AbsenceNotices(TenantDataSource db, IGuardianNotifier notifier, IConfiguration configuration, ILogger<AbsenceNotices> logger) : BackgroundService
+internal sealed partial class AbsenceNotices(TenantDataSource db, IProfileNotifier notifier, IConfiguration configuration, ILogger<AbsenceNotices> logger) : BackgroundService
 {
     /// <summary>يوم أقدم من هذا يُسجَّل بلا إشعار: إدخال أيام فاتت لا يُغرق ولي الأمر برسائل.</summary>
     public const int Days = 7;
@@ -192,10 +192,11 @@ internal sealed partial class AbsenceNotices(TenantDataSource db, IGuardianNotif
                 _ => "حاضرة",
             },
             ["status_en"] = n.Status,
+            ["student_id"] = n.StudentId.ToString(),
         };
         try
         {
-            await notifier.SendAsync(tenant, new GuardianNotice(n.GuardianId, n.Template, "attendance", variables, null),
+            await notifier.SendAsync(tenant, new ProfileNotice(n.GuardianId, n.Template, "attendance", variables, null),
                 string.Create(CultureInfo.InvariantCulture, $"attendance:{n.SessionId:N}:{n.StudentId:N}:{n.Version}"), ct);
             return (n.Id, "sent", null);
         }

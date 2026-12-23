@@ -50,6 +50,7 @@ public static class FeesModule
         LeavingFees.Map(endpoints);
         SummaryEndpoint.Map(endpoints);
         Reconciliation.Map(endpoints);
+        Reports.ReportEndpoints.Map(endpoints);
         return endpoints;
     }
 

@@ -21,6 +21,8 @@ internal sealed class Spreadsheets : ISpreadsheets
     public byte[] Write(bool rightToLeft, string sheetName, IReadOnlyList<(string Title, bool Required)> columns, IReadOnlyList<IReadOnlyList<string?>> rows, IReadOnlyList<string> help) =>
         WorkbookWriter.Simple(rightToLeft, sheetName, columns, rows, help);
 
+    public byte[] WriteReport(ReportLanguage language, IReadOnlyList<ReportSheet> sheets) => ReportWriter.Write(language.Arabic, sheets);
+
     public string Key(string? text) => ImportText.Key(text);
 
     public DateOnly? ParseDate(string text) => ImportRowParser.ParseDate(text)?.Date;

@@ -6,6 +6,7 @@ using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Security;
 using EduErp.Sis.Contracts;
+using EduErp.Sis.Fees.Collection;
 using EduErp.Sis.Fees.Documents;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -27,7 +28,12 @@ internal sealed record MyInvoiceDetail(InvoiceDetail Invoice, LocalizedText DueO
 /// <summary>رابط قصير العمر يفتحه متصفح الجوال أو قارئ PDF، وهما لا يحملان رمز الدخول. المسار على عنوان هذه الخدمة.</summary>
 internal sealed record DocumentLink(string Path, DateTimeOffset ExpiresAt);
 
-/// <summary>فواتير ولي الأمر: ما صدر باسمه هو وحده.</summary>
+/// <summary>دفعة في التطبيق. Credit ما بقي منها رصيدًا له بعد ما سُدد به من فواتير وما رُد.</summary>
+internal sealed record MyPayment(Guid Id, string ReceiptNumber, DateTimeOffset ReceivedAt, decimal Amount, string Currency, string Method, IReadOnlyList<PaymentAllocation> Invoices, decimal Credit);
+
+internal sealed record MyPayments(IReadOnlyList<MyPayment> Items);
+
+/// <summary>فواتير ولي الأمر وإيصالاته: ما صدر باسمه هو وحده.</summary>
 internal static class MyInvoiceEndpoints
 {
     private const string Permission = "sis.fees.pay_own";
@@ -38,6 +44,9 @@ internal static class MyInvoiceEndpoints
         endpoints.MapGet("/my/invoices", ListAsync).Returns<MyInvoices>("listMyInvoices", "Guardian").RequireFeature("sis.fees").RequirePermission(Permission);
         endpoints.MapGet("/my/invoices/{invoiceId:guid}", GetAsync).Returns<MyInvoiceDetail>("getMyInvoice", "Guardian").RequireFeature("sis.fees").RequirePermission(Permission);
         endpoints.MapPost("/my/invoices/{invoiceId:guid}/link", LinkAsync).Returns<DocumentLink>("createMyInvoiceLink", "Guardian")
+            .RequireFeature("sis.fees").RequirePermission(Permission);
+        endpoints.MapGet("/my/payments", PaymentsAsync).Returns<MyPayments>("listMyPayments", "Guardian").RequireFeature("sis.fees").RequirePermission(Permission);
+        endpoints.MapPost("/my/payments/{paymentId:guid}/link", ReceiptLinkAsync).Returns<DocumentLink>("createMyReceiptLink", "Guardian")
             .RequireFeature("sis.fees").RequirePermission(Permission);
         // بلا دخول: الرابط نفسه هو الإذن، مشفّر وموثّق ومنتهٍ بعد دقائق
         endpoints.MapGet("/documents/{token}", OpenAsync).WithName("openDocument").WithTags("Guardian").AllowAnonymous()
@@ -105,13 +114,29 @@ internal static class MyInvoiceEndpoints
         await using var cmd = tx.CreateCommand("SELECT 1 FROM fees.invoice WHERE id = $1 AND guardian_profile_id = $2 AND status = 'issued'");
         cmd.Parameters.AddWithValue(invoiceId);
         cmd.Parameters.AddWithValue(user.ProfileId!.Value);
-        if (await cmd.ExecuteScalarAsync(ct) is null)
-        {
-            return ApiProblems.NotFound();
-        }
+        return await cmd.ExecuteScalarAsync(ct) is null ? ApiProblems.NotFound() : Link(cipher, tx.Tenant.Value, user.ProfileId!.Value, invoiceId, receipt: false);
+    }
 
+    private static async Task<IResult> PaymentsAsync(TenantDataSource db, HttpContext http, CancellationToken ct)
+    {
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        var payments = await CollectEndpoints.ReadPaymentsAsync(tx, new(GuardianId: user.ProfileId!.Value, Limit: 100), ct);
+        return Results.Ok(new MyPayments([.. payments.Select(p => new MyPayment(p.Id, p.ReceiptNumber, p.ReceivedAt, p.Amount, p.Currency, p.Method, p.Allocations, p.Unallocated))]));
+    }
+
+    private static async Task<IResult> ReceiptLinkAsync(Guid paymentId, TenantDataSource db, FieldCipher cipher, HttpContext http, CancellationToken ct)
+    {
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        return await CollectEndpoints.ReadPaymentsAsync(tx, new(PaymentId: paymentId, GuardianId: user.ProfileId!.Value), ct) is []
+            ? ApiProblems.NotFound() : Link(cipher, tx.Tenant.Value, user.ProfileId!.Value, paymentId, receipt: true);
+    }
+
+    private static IResult Link(FieldCipher cipher, Guid tenant, Guid guardian, Guid id, bool receipt)
+    {
         var expires = InvoiceIssuer.Now() + LinkLifetime;
-        return Results.Ok(new DocumentLink($"documents/{DocumentToken.Create(cipher, tx.Tenant.Value, user.ProfileId!.Value, invoiceId, expires)}", expires));
+        return Results.Ok(new DocumentLink($"documents/{DocumentToken.Create(cipher, new(tenant, guardian, id, receipt, expires))}", expires));
     }
 
     private static async Task<IResult> OpenAsync(string token, TenantDataSource db, FieldCipher cipher, IEInvoicing eInvoicing, FeeDocument document, HttpContext http, CancellationToken ct)
@@ -122,15 +147,22 @@ internal static class MyInvoiceEndpoints
         }
 
         await using var tx = await db.BeginAsync(new TenantId(link.Tenant), ct);
-        if (await InvoiceReader.ReadAsync(tx, eInvoicing, link.Invoice, ct, link.Guardian) is not var (invoice, snapshot, qr))
+        if (link.Receipt)
         {
-            return ApiProblems.NotFound();
+            return await CollectEndpoints.ReceiptAsync(tx, eInvoicing, link.Id, link.Guardian, ct) is { } receipt
+                ? Pdf(http, receipt.Payment.ReceiptNumber, document.RenderReceipt(receipt)) : ApiProblems.NotFound();
         }
 
+        return await InvoiceReader.ReadAsync(tx, eInvoicing, link.Id, ct, link.Guardian) is var (invoice, snapshot, qr)
+            ? Pdf(http, invoice.Number, document.Render(DocumentModel.From(invoice, snapshot, qr))) : ApiProblems.NotFound();
+    }
+
+    private static IResult Pdf(HttpContext http, string number, byte[] pdf)
+    {
         http.Response.Headers.CacheControl = "private, no-store";
         http.Response.Headers["Referrer-Policy"] = "no-referrer";
-        http.Response.Headers.ContentDisposition = $"inline; filename=\"{invoice.Number}.pdf\"";
-        return Results.Bytes(document.Render(DocumentModel.From(invoice, snapshot, qr)), "application/pdf");
+        http.Response.Headers.ContentDisposition = $"inline; filename=\"{number}.pdf\"";
+        return Results.Bytes(pdf, "application/pdf");
     }
 }
 
@@ -139,11 +171,12 @@ internal static class DocumentToken
 {
     private static readonly byte[] Context = FieldCipher.Context(Guid.Empty, Guid.Empty, "fees.document_link");
 
-    public sealed record Link(Guid Tenant, Guid Guardian, Guid Invoice, DateTimeOffset ExpiresAt);
+    /// <summary>Id لفاتورة، أو لدفعة إن كان المستند إيصالًا.</summary>
+    public sealed record Link(Guid Tenant, Guid Guardian, Guid Id, bool Receipt, DateTimeOffset ExpiresAt);
 
-    public static string Create(FieldCipher cipher, Guid tenant, Guid guardian, Guid invoice, DateTimeOffset expiresAt)
+    public static string Create(FieldCipher cipher, Link link)
     {
-        var body = cipher.Encrypt(string.Create(CultureInfo.InvariantCulture, $"{tenant:N}{guardian:N}{invoice:N}{expiresAt.ToUnixTimeSeconds()}"), Context)!;
+        var body = cipher.Encrypt(string.Create(CultureInfo.InvariantCulture, $"{(link.Receipt ? 'r' : 'i')}{link.Tenant:N}{link.Guardian:N}{link.Id:N}{link.ExpiresAt.ToUnixTimeSeconds()}"), Context)!;
         return cipher.CurrentVersion.ToString(CultureInfo.InvariantCulture) + "." + WebEncoders.Base64UrlEncode(body);
     }
 
@@ -158,8 +191,8 @@ internal static class DocumentToken
             }
 
             var text = cipher.Decrypt(WebEncoders.Base64UrlDecode(parts[1]), version, Context)!;
-            return new Link(Guid.ParseExact(text[..32], "N"), Guid.ParseExact(text[32..64], "N"), Guid.ParseExact(text[64..96], "N"),
-                DateTimeOffset.FromUnixTimeSeconds(long.Parse(text[96..], CultureInfo.InvariantCulture)));
+            return new Link(Guid.ParseExact(text[1..33], "N"), Guid.ParseExact(text[33..65], "N"), Guid.ParseExact(text[65..97], "N"), text[0] == 'r',
+                DateTimeOffset.FromUnixTimeSeconds(long.Parse(text[97..], CultureInfo.InvariantCulture)));
         }
         catch (Exception e) when (e is CryptographicException or FormatException or ArgumentException)
         {

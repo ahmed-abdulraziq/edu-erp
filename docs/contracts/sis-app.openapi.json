@@ -619,6 +619,228 @@
         ]
       }
     },
+    "/students/summary": {
+      "get": {
+        "tags": [
+          "Students"
+        ],
+        "operationId": "getStudentSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/students": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "getHeadcountReport",
+        "parameters": [
+          {
+            "name": "year_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeadcountReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/students/excel": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "exportHeadcountReport",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/IFormFile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/students/{studentId}/health": {
       "get": {
         "tags": [
@@ -2049,6 +2271,448 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/attendance/reminders": {
+      "post": {
+        "tags": [
+          "Attendance"
+        ],
+        "operationId": "remindTeachers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemindTeachersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherReminderResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/attendance/settings": {
+      "get": {
+        "tags": [
+          "Attendance"
+        ],
+        "operationId": "getAttendanceSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Attendance"
+        ],
+        "operationId": "updateAttendanceSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAttendanceSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/attendance": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "getAttendanceReport",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grade_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/attendance/excel": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "exportAttendanceReport",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grade_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/IFormFile"
                 }
               }
             }
@@ -4528,6 +5192,187 @@
         ]
       }
     },
+    "/my/payments": {
+      "get": {
+        "tags": [
+          "Guardian"
+        ],
+        "operationId": "listMyPayments",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPayments"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/my/payments/{paymentId}/link": {
+      "post": {
+        "tags": [
+          "Guardian"
+        ],
+        "operationId": "createMyReceiptLink",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/documents/{token}": {
       "get": {
         "tags": [
@@ -6396,6 +7241,616 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/collection": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "getCollectionReport",
+        "parameters": [
+          {
+            "name": "installment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grade_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "nationality",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/collection/excel": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "exportCollectionReport",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grade_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "nationality",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/IFormFile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/arrears": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "getArrearsReport",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrearsReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/arrears/excel": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "exportArrearsReport",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/IFormFile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/statement/{guardianId}": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "getGuardianStatement",
+        "parameters": [
+          {
+            "name": "guardianId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardianStatement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/statement/{guardianId}/excel": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "exportGuardianStatement",
+        "parameters": [
+          {
+            "name": "guardianId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/IFormFile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/cash": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "getCashReport",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/cash/excel": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "operationId": "exportCashReport",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/IFormFile"
                 }
               }
             }
@@ -9240,6 +10695,54 @@
   },
   "components": {
     "schemas": {
+      "AbsentStudent": {
+        "required": [
+          "student_id",
+          "name",
+          "student_number",
+          "grade",
+          "section",
+          "recorded",
+          "absent",
+          "late",
+          "excused"
+        ],
+        "type": "object",
+        "properties": {
+          "student_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "student_number": {
+            "type": "string"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "section": {
+            "type": "string"
+          },
+          "recorded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "absent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "late": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "excused": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "AcademicStructure": {
         "required": [
           "year",
@@ -9420,6 +10923,115 @@
           }
         }
       },
+      "ArrearsAging": {
+        "required": [
+          "days30",
+          "days60",
+          "days90",
+          "older"
+        ],
+        "type": "object",
+        "properties": {
+          "days30": {
+            "type": "number",
+            "format": "double"
+          },
+          "days60": {
+            "type": "number",
+            "format": "double"
+          },
+          "days90": {
+            "type": "number",
+            "format": "double"
+          },
+          "older": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ArrearsReport": {
+        "required": [
+          "as_of",
+          "currency",
+          "guardians",
+          "overdue",
+          "aging",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "guardians": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overdue": {
+            "type": "number",
+            "format": "double"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/ArrearsAging"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArrearsRow"
+            }
+          }
+        }
+      },
+      "ArrearsRow": {
+        "required": [
+          "guardian_id",
+          "guardian",
+          "students",
+          "invoices",
+          "oldest_due_on",
+          "days_late",
+          "overdue",
+          "aging"
+        ],
+        "type": "object",
+        "properties": {
+          "guardian_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "guardian": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldest_due_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "days_late": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overdue": {
+            "type": "number",
+            "format": "double"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/ArrearsAging"
+          }
+        }
+      },
       "AssignmentInput": {
         "required": [
           "subject_id",
@@ -9531,6 +11143,7 @@
           "hijri",
           "in_year",
           "is_school_day",
+          "record_by",
           "totals",
           "sections"
         ],
@@ -9552,6 +11165,10 @@
           },
           "is_school_day": {
             "type": "boolean"
+          },
+          "record_by": {
+            "type": "string",
+            "format": "time"
           },
           "totals": {
             "$ref": "#/components/schemas/AttendanceTotals"
@@ -9610,6 +11227,125 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          }
+        }
+      },
+      "AttendanceReport": {
+        "required": [
+          "from",
+          "to",
+          "term",
+          "rows",
+          "totals",
+          "absent_students",
+          "most_absent"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "term": {
+            "type": "string",
+            "nullable": true
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceReportRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AttendanceReportRow"
+          },
+          "absent_students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "most_absent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AbsentStudent"
+            }
+          }
+        }
+      },
+      "AttendanceReportRow": {
+        "required": [
+          "grade_id",
+          "grade",
+          "students",
+          "sheets",
+          "entries",
+          "present",
+          "absent",
+          "late",
+          "excused"
+        ],
+        "type": "object",
+        "properties": {
+          "grade_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "grade": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sheets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "present": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "absent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "late": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "excused": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AttendanceSettings": {
+        "required": [
+          "record_by"
+        ],
+        "type": "object",
+        "properties": {
+          "record_by": {
+            "type": "string",
+            "format": "time"
           }
         }
       },
@@ -9816,6 +11552,205 @@
           }
         }
       },
+      "CashReceipt": {
+        "required": [
+          "id",
+          "receipt_number",
+          "received_at",
+          "guardian",
+          "method",
+          "online",
+          "till",
+          "cashier",
+          "reference",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt_number": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "guardian": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "method": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "till": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "cashier": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CashReport": {
+        "required": [
+          "date",
+          "hijri",
+          "currency",
+          "methods",
+          "receipts",
+          "total",
+          "online_total",
+          "tills",
+          "payments"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "hijri": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MethodTotal"
+            }
+          },
+          "receipts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "online_total": {
+            "type": "number",
+            "format": "double"
+          },
+          "tills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashTill"
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashReceipt"
+            }
+          }
+        }
+      },
+      "CashTill": {
+        "required": [
+          "number",
+          "cashier",
+          "opened_at",
+          "closed_at",
+          "opening_float",
+          "day_receipts",
+          "day_amount",
+          "day_cash",
+          "expected_cash",
+          "counted_cash",
+          "difference",
+          "close_note"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cashier": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "opening_float": {
+            "type": "number",
+            "format": "double"
+          },
+          "day_receipts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "day_amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "day_cash": {
+            "type": "number",
+            "format": "double"
+          },
+          "expected_cash": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "counted_cash": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "difference": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "close_note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "CheckoutLink": {
         "required": [
           "url"
@@ -9906,6 +11841,105 @@
           }
         }
       },
+      "CollectionReport": {
+        "required": [
+          "as_of",
+          "currency",
+          "year",
+          "installment",
+          "installments",
+          "rows",
+          "totals",
+          "opening_arrears",
+          "opening_guardians"
+        ],
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "year": {
+            "type": "string",
+            "nullable": true
+          },
+          "installment": {
+            "type": "string"
+          },
+          "installments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstallmentOption"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CollectionTotals"
+          },
+          "opening_arrears": {
+            "type": "number",
+            "format": "double"
+          },
+          "opening_guardians": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CollectionRow": {
+        "required": [
+          "grade_id",
+          "grade",
+          "students",
+          "billed",
+          "collected",
+          "remaining",
+          "not_due",
+          "overdue"
+        ],
+        "type": "object",
+        "properties": {
+          "grade_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "billed": {
+            "type": "number",
+            "format": "double"
+          },
+          "collected": {
+            "type": "number",
+            "format": "double"
+          },
+          "remaining": {
+            "type": "number",
+            "format": "double"
+          },
+          "not_due": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdue": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "CollectionSummary": {
         "required": [
           "currency",
@@ -9956,6 +11990,53 @@
             "format": "int32"
           },
           "reminders_today": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CollectionTotals": {
+        "required": [
+          "students",
+          "invoices",
+          "billed",
+          "collected",
+          "remaining",
+          "not_due",
+          "overdue",
+          "overdue_guardians"
+        ],
+        "type": "object",
+        "properties": {
+          "students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "billed": {
+            "type": "number",
+            "format": "double"
+          },
+          "collected": {
+            "type": "number",
+            "format": "double"
+          },
+          "remaining": {
+            "type": "number",
+            "format": "double"
+          },
+          "not_due": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdue": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdue_guardians": {
             "type": "integer",
             "format": "int32"
           }
@@ -10353,7 +12434,9 @@
           "pending_count",
           "reported_count",
           "rejected_count",
-          "overdue_count"
+          "overdue_count",
+          "reported_this_month",
+          "last_reported_at"
         ],
         "type": "object",
         "properties": {
@@ -10398,6 +12481,15 @@
           "overdue_count": {
             "type": "integer",
             "format": "int32"
+          },
+          "reported_this_month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last_reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -11171,6 +13263,176 @@
           }
         }
       },
+      "GuardianStatement": {
+        "required": [
+          "guardian_id",
+          "guardian",
+          "students",
+          "currency",
+          "from",
+          "to",
+          "opening_balance",
+          "charged",
+          "paid",
+          "closing_balance",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "guardian_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "guardian": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "students": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedText"
+            }
+          },
+          "currency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "opening_balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "charged": {
+            "type": "number",
+            "format": "double"
+          },
+          "paid": {
+            "type": "number",
+            "format": "double"
+          },
+          "closing_balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementEntry"
+            }
+          }
+        }
+      },
+      "HeadcountReport": {
+        "required": [
+          "as_of",
+          "year",
+          "rows",
+          "totals"
+        ],
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "year": {
+            "type": "string",
+            "nullable": true
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeadcountRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/HeadcountRow"
+          }
+        }
+      },
+      "HeadcountRow": {
+        "required": [
+          "grade_id",
+          "grade",
+          "sections",
+          "capacity",
+          "enrolled",
+          "male",
+          "female",
+          "saudi",
+          "other",
+          "unplaced",
+          "withdrawn",
+          "transferred"
+        ],
+        "type": "object",
+        "properties": {
+          "grade_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "grade": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "sections": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "enrolled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "male": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "female": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "saudi": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "other": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unplaced": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withdrawn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "transferred": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "HealthRecord": {
         "required": [
           "student_id",
@@ -11395,6 +13657,23 @@
           "collected": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "InstallmentOption": {
+        "required": [
+          "seq",
+          "due_on"
+        ],
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -12542,6 +14821,66 @@
           }
         }
       },
+      "MyPayment": {
+        "required": [
+          "id",
+          "receipt_number",
+          "received_at",
+          "amount",
+          "currency",
+          "method",
+          "invoices",
+          "credit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt_number": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocation"
+            }
+          },
+          "credit": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "MyPayments": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPayment"
+            }
+          }
+        }
+      },
       "MyTill": {
         "required": [
           "open"
@@ -13346,6 +15685,22 @@
           }
         }
       },
+      "RemindTeachersRequest": {
+        "required": [
+          "section_ids"
+        ],
+        "type": "object",
+        "properties": {
+          "section_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "nullable": true
+          }
+        }
+      },
       "RolloverActionInput": {
         "required": [
           "student_id",
@@ -13711,7 +16066,9 @@
           "absent",
           "late",
           "excused",
-          "can_record"
+          "can_record",
+          "minutes_late",
+          "reminded_at"
         ],
         "type": "object",
         "properties": {
@@ -13777,6 +16134,16 @@
           },
           "can_record": {
             "type": "boolean"
+          },
+          "minutes_late": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "reminded_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -14148,6 +16515,59 @@
                 "$ref": "#/components/schemas/LocalizedText"
               }
             ]
+          }
+        }
+      },
+      "StatementEntry": {
+        "required": [
+          "date",
+          "kind",
+          "number",
+          "installment_seq",
+          "is_opening_balance",
+          "is_final",
+          "method",
+          "charge",
+          "paid",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "installment_seq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "is_opening_balance": {
+            "type": "boolean"
+          },
+          "is_final": {
+            "type": "boolean"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true
+          },
+          "charge": {
+            "type": "number",
+            "format": "double"
+          },
+          "paid": {
+            "type": "number",
+            "format": "double"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -14940,6 +17360,38 @@
           }
         }
       },
+      "StudentSummary": {
+        "required": [
+          "enrolled",
+          "joined_this_week",
+          "left_this_week",
+          "unplaced",
+          "no_financial_guardian"
+        ],
+        "type": "object",
+        "properties": {
+          "enrolled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "joined_this_week": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "left_this_week": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unplaced": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "no_financial_guardian": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SubjectItem": {
         "required": [
           "id",
@@ -14983,6 +17435,33 @@
                 "$ref": "#/components/schemas/LocalizedText"
               }
             ]
+          }
+        }
+      },
+      "TeacherReminderResult": {
+        "required": [
+          "reminded",
+          "recently_reminded",
+          "without_teacher",
+          "not_sent"
+        ],
+        "type": "object",
+        "properties": {
+          "reminded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recently_reminded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "without_teacher": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "not_sent": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -15174,6 +17653,19 @@
           }
         }
       },
+      "UpdateAttendanceSettingsRequest": {
+        "required": [
+          "record_by"
+        ],
+        "type": "object",
+        "properties": {
+          "record_by": {
+            "type": "string",
+            "format": "time",
+            "nullable": true
+          }
+        }
+      },
       "UpdateStudentRequest": {
         "required": [
           "version",
@@ -15326,6 +17818,9 @@
     },
     {
       "name": "Guardian"
+    },
+    {
+      "name": "Reports"
     },
     {
       "name": "Attendance"

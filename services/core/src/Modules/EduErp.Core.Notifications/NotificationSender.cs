@@ -41,7 +41,7 @@ internal sealed partial class NotificationSender(
         var template = await TemplateAsync(message, cancellationToken)
             ?? throw new InvalidOperationException($"No template {message.Template}/{message.Channel}.");
         var rendered = new RenderedMessage(message.Request?.MessageId ?? Guid.CreateVersion7(), message.Channel, message.To,
-            template.Subject is null ? null : Render(template.Subject, message.Parameters), Render(template.Body, message.Parameters), template.Locale);
+            template.Subject is null ? null : Render(template.Subject, message.Parameters), Render(template.Body, message.Parameters), template.Locale, message.Template);
 
         string status, outcome;
         string? providerRef = null, error = null;
@@ -89,7 +89,7 @@ internal sealed partial class NotificationSender(
             : null;
     }
 
-    private static string Render(string text, IReadOnlyDictionary<string, string> parameters) =>
+    internal static string Render(string text, IReadOnlyDictionary<string, string> parameters) =>
         Placeholder().Replace(text, m => parameters.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
 
     private async Task LogAsync(

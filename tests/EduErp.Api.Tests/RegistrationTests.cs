@@ -92,7 +92,7 @@ public sealed class RegistrationTests(ApiHost host)
         throw new InvalidOperationException("Unreachable.");
     }
 
-    internal static async Task<JsonElement> EventuallyAsync(Func<Task<JsonElement>> read, Func<JsonElement, bool> done)
+    internal static async Task<T> EventuallyAsync<T>(Func<Task<T>> read, Func<T, bool> done)
     {
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (true)

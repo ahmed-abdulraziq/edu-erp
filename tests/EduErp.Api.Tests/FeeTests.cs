@@ -479,7 +479,7 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
         Assert.StartsWith("%PDF", Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..8]), StringComparison.Ordinal);
         var tampered = link[..^3] + (link[^3] == 'A' ? 'B' : 'A') + link[^2..];
         Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(Api.Sis, "/" + tampered)).StatusCode);
-        var expired = DocumentToken.Create(Service<Platform.Security.FieldCipher>(), s.School.TenantId, Guid.NewGuid(), id, DateTimeOffset.UtcNow.AddSeconds(-1));
+        var expired = DocumentToken.Create(Service<Platform.Security.FieldCipher>(), new(s.School.TenantId, Guid.NewGuid(), id, false, DateTimeOffset.UtcNow.AddSeconds(-1)));
         Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(Api.Sis, $"/documents/{expired}")).StatusCode);
     }
 

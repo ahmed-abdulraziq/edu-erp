@@ -20,7 +20,7 @@ public static class StudentsModule
         services.Configure<CoreClientOptions>(configuration.GetSection("Core"));
         services.AddHttpClient(CoreProfiles.ClientName);
         services.AddSingleton<CoreProfiles>();
-        services.AddSingleton<IGuardianNotifier>(sp => sp.GetRequiredService<CoreProfiles>());
+        services.AddSingleton<IProfileNotifier>(sp => sp.GetRequiredService<CoreProfiles>());
         services.AddSingleton<ImportChecker>();
         services.AddSingleton<ISpreadsheets, Spreadsheets>();
         services.AddSingleton<IEnrollmentPlans, EnrollmentPlans>();
@@ -34,6 +34,7 @@ public static class StudentsModule
     public static IEndpointRouteBuilder MapStudentsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         StudentEndpoints.Map(endpoints);
+        StudentReportEndpoints.Map(endpoints);
         HealthEndpoints.Map(endpoints);
         GuardianEndpoints.Map(endpoints);
         PlacementEndpoints.Map(endpoints);

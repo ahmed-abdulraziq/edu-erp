@@ -282,4 +282,99 @@ public sealed class AttendanceTests(ApiHost host)
         Assert.Equal(40, recorded["data"]!["entries"]!.AsArray().Count);
         await UntilAsync(async () => (await NoticesAsync(s)).Count(n => n == "attendance.absent:sms") == 4, "Four absence messages.");
     }
+
+    private static bool Weekend => Today.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday;
+
+    [Fact]
+    public async Task The_office_reminds_the_teacher_of_a_late_section_once_and_it_lands_in_the_portal_inbox()
+    {
+        var s = await SetupAsync();
+        await StudentAsync(s, s.Girls, "ريم القحطاني");
+        await StudentAsync(s, s.Boys, "فهد القحطاني", "male"); // شعبة بلا معلم
+
+        Assert.Equal("07:30:00", (await GetAsync("/attendance/settings", s.Admin)).GetProperty("record_by").GetString());
+        await ReadAsync(Flows.PutAsync(_api.Sis, "/attendance/settings", new { record_by = "23:00:00" }, s.Admin), HttpStatusCode.BadRequest);
+        await ReadAsync(Flows.PutAsync(_api.Sis, "/attendance/settings", new { record_by = "05:00:00" }, s.Admin));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.PostAsync(_api.Sis, "/attendance/reminders", new { }, s.Teacher)).StatusCode);
+
+        var before = DateTime.UtcNow.AddHours(3).TimeOfDay - TimeSpan.FromHours(5);
+        var girls = (await GetAsync("/attendance/sections", s.Admin)).GetProperty("sections").EnumerateArray().Single(x => x.GetProperty("section_id").GetGuid() == s.Girls);
+        if (Weekend || before < TimeSpan.FromMinutes(1))
+        {
+            Assert.Equal(JsonValueKind.Null, girls.GetProperty("minutes_late").ValueKind);
+        }
+        else
+        {
+            Assert.InRange(girls.GetProperty("minutes_late").GetInt32(), (int)before.TotalMinutes, (int)before.TotalMinutes + 1);
+        }
+
+        if (Weekend)
+        {
+            Assert.Equal("not_school_day", await RefusedAsync(Flows.PostAsync(_api.Sis, "/attendance/reminders", new { }, s.Admin)));
+            return;
+        }
+
+        static (int, int, int, int) Result(JsonElement r) =>
+            (r.GetProperty("reminded").GetInt32(), r.GetProperty("recently_reminded").GetInt32(), r.GetProperty("without_teacher").GetInt32(), r.GetProperty("not_sent").GetInt32());
+        // موظفان يضغطان معًا: رسالة واحدة
+        var both = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => ReadAsync(Flows.PostAsync(_api.Sis, "/attendance/reminders", new { }, s.Admin))));
+        Assert.Equal([(0, 1, 1, 0), (1, 0, 1, 0)], both.Select(Result).Order());
+        Assert.NotEqual(JsonValueKind.Null, (await GetAsync("/attendance/sections", s.Admin)).GetProperty("sections").EnumerateArray()
+            .Single(x => x.GetProperty("section_id").GetGuid() == s.Girls).GetProperty("reminded_at").ValueKind);
+
+        var inbox = await ReadAsync(Flows.GetAsync(_api.Core, "/me/notifications", s.Teacher));
+        var note = Assert.Single(inbox.GetProperty("items").EnumerateArray());
+        Assert.Equal((1, "attendance.reminder", s.Girls), (inbox.GetProperty("unread").GetInt32(), note.GetProperty("template").GetString(), note.GetProperty("refs").GetProperty("section_id").GetGuid()));
+
+        // سُجّلت: لا تذكير
+        var sheet = await SheetAsync(s.Teacher, s.Girls);
+        await ReadAsync(PutAsync(s.Teacher, s.Girls, null, sheet.GetProperty("students").EnumerateArray().Select(x => (x.GetProperty("student_id").GetGuid(), "present", (int?)null))));
+        Assert.Equal((0, 0, 0, 0), Result(await ReadAsync(Flows.PostAsync(_api.Sis, "/attendance/reminders", new { section_ids = new[] { s.Girls } }, s.Admin))));
+    }
+
+    [Fact]
+    public async Task The_report_counts_every_recorded_day_once_and_lists_the_most_absent()
+    {
+        var s = await SetupAsync();
+        var (reem, sara) = (await StudentAsync(s, s.Girls, "ريم القحطاني"), await StudentAsync(s, s.Girls, "سارة القحطاني"));
+        var fahd = await StudentAsync(s, s.Boys, "فهد القحطاني", "male");
+        string[] statuses = ["present", "absent", "late", "excused"];
+        var told = new List<(Guid Student, string Status)>();
+        for (var back = 9; back >= 5; back--)
+        {
+            var day = Today.AddDays(-back);
+            (Guid, string, int?) Mark(Guid student, string status)
+            {
+                told.Add((student, status));
+                return (student, status, status == "late" ? 5 : null);
+            }
+
+            await ReadAsync(PutAsync(s.Admin, s.Girls, null, [Mark(reem.Id, back > 5 ? "absent" : "late"), Mark(sara.Id, statuses[back % 4])], day));
+            await ReadAsync(PutAsync(s.Admin, s.Boys, null, [Mark(fahd.Id, "present")], day));
+        }
+
+        var report = await GetAsync("/reports/attendance", s.Admin);
+        var totals = report.GetProperty("totals");
+        int Told(string status) => told.Count(t => t.Status == status);
+        Assert.Equal((3, 10, told.Count, Told("present"), Told("absent"), Told("late"), Told("excused")),
+            (totals.GetProperty("students").GetInt32(), totals.GetProperty("sheets").GetInt32(), totals.GetProperty("entries").GetInt32(), totals.GetProperty("present").GetInt32(),
+                totals.GetProperty("absent").GetInt32(), totals.GetProperty("late").GetInt32(), totals.GetProperty("excused").GetInt32()));
+        Assert.Equal(told.Count, Assert.Single(report.GetProperty("rows").EnumerateArray()).GetProperty("entries").GetInt32());
+        var top = Assert.Single(report.GetProperty("most_absent").EnumerateArray());
+        Assert.Equal((reem.Id, 4, 1, 5, "4A"), (top.GetProperty("student_id").GetGuid(), top.GetProperty("absent").GetInt32(), top.GetProperty("late").GetInt32(), top.GetProperty("recorded").GetInt32(), top.GetProperty("section").GetString()));
+
+        // طالبة سُجّلت في شعبتين في يوم واحد: الأحدث (حاضرة) وحده يُحسب، لا غيابها قبله
+        await host.SisDb.ExecuteAsync($"""
+            INSERT INTO student.placement (tenant_id, enrollment_id, academic_year_id, campus_unit_id, grade_id, section_id, valid_from, valid_to, reason)
+                SELECT p.tenant_id, p.enrollment_id, p.academic_year_id, p.campus_unit_id, p.grade_id, '{s.Boys}', p.valid_from - 2, p.valid_from - 1, p.reason FROM student.placement p JOIN student.enrollment e ON e.id = p.enrollment_id WHERE e.student_id = '{sara.Id}';
+            INSERT INTO attendance.entry (tenant_id, session_id, student_id, status)
+                SELECT tenant_id, id, '{sara.Id}', 'present' FROM attendance.session WHERE section_id = '{s.Boys}' AND session_date = '{Day(Today.AddDays(-9))}'
+            """);
+        Assert.Equal(told.Count, (await GetAsync("/reports/attendance", s.Admin)).GetProperty("totals").GetProperty("entries").GetInt32());
+
+        var excel = await Flows.GetAsync(_api.Sis, $"/reports/attendance/excel?from={Day(Today.AddDays(-9))}&to={Day(Today)}", s.Admin);
+        using var book = new ClosedXML.Excel.XLWorkbook(await excel.Content.ReadAsStreamAsync());
+        Assert.Equal((2, Told("absent") - 1), (book.Worksheets.Count, book.Worksheet(1).LastRowUsed()!.Cell(6).GetValue<int>()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.GetAsync(_api.Sis, "/reports/attendance", s.Teacher)).StatusCode);
+    }
 }

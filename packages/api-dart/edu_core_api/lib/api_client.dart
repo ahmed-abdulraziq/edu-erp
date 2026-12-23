@@ -212,10 +212,18 @@ class ApiClient {
           return CampusRequest.fromJson(value);
         case 'CreateSchoolRequest':
           return CreateSchoolRequest.fromJson(value);
+        case 'DeviceRequest':
+          return DeviceRequest.fromJson(value);
+        case 'DeviceToken':
+          return DeviceToken.fromJson(value);
         case 'ForgotPasswordRequest':
           return ForgotPasswordRequest.fromJson(value);
         case 'HttpValidationProblemDetails':
           return HttpValidationProblemDetails.fromJson(value);
+        case 'Inbox':
+          return Inbox.fromJson(value);
+        case 'InboxItem':
+          return InboxItem.fromJson(value);
         case 'InviteResponse':
           return InviteResponse.fromJson(value);
         case 'InviteStaffRequest':
@@ -242,6 +250,8 @@ class ApiClient {
           return ProblemDetails.fromJson(value);
         case 'ProfileItem':
           return ProfileItem.fromJson(value);
+        case 'ReadRequest':
+          return ReadRequest.fromJson(value);
         case 'ResetPasswordRequest':
           return ResetPasswordRequest.fromJson(value);
         case 'SchoolCreated':
@@ -264,6 +274,8 @@ class ApiClient {
           return TotpSetupResponse.fromJson(value);
         case 'TrialStarted':
           return TrialStarted.fromJson(value);
+        case 'UnreadCount':
+          return UnreadCount.fromJson(value);
         default:
           dynamic match;
           if (value is List &&

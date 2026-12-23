@@ -27,6 +27,8 @@ class SectionDay {
     required this.late_,
     required this.excused,
     required this.canRecord,
+    required this.minutesLate,
+    required this.remindedAt,
   });
 
   String sectionId;
@@ -57,6 +59,10 @@ class SectionDay {
 
   bool canRecord;
 
+  int? minutesLate;
+
+  DateTime? remindedAt;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -74,7 +80,9 @@ class SectionDay {
           other.absent == absent &&
           other.late_ == late_ &&
           other.excused == excused &&
-          other.canRecord == canRecord;
+          other.canRecord == canRecord &&
+          other.minutesLate == minutesLate &&
+          other.remindedAt == remindedAt;
 
   @override
   int get hashCode =>
@@ -92,11 +100,13 @@ class SectionDay {
       (absent.hashCode) +
       (late_.hashCode) +
       (excused.hashCode) +
-      (canRecord.hashCode);
+      (canRecord.hashCode) +
+      (minutesLate == null ? 0 : minutesLate!.hashCode) +
+      (remindedAt == null ? 0 : remindedAt!.hashCode);
 
   @override
   String toString() =>
-      'SectionDay[sectionId=$sectionId, code=$code, grade=$grade, campusUnitId=$campusUnitId, gender=$gender, homeroom=$homeroom, students=$students, recorded=$recorded, recordedAt=$recordedAt, present=$present, absent=$absent, late_=$late_, excused=$excused, canRecord=$canRecord]';
+      'SectionDay[sectionId=$sectionId, code=$code, grade=$grade, campusUnitId=$campusUnitId, gender=$gender, homeroom=$homeroom, students=$students, recorded=$recorded, recordedAt=$recordedAt, present=$present, absent=$absent, late_=$late_, excused=$excused, canRecord=$canRecord, minutesLate=$minutesLate, remindedAt=$remindedAt]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -130,6 +140,16 @@ class SectionDay {
     json[r'late'] = this.late_;
     json[r'excused'] = this.excused;
     json[r'can_record'] = this.canRecord;
+    if (this.minutesLate != null) {
+      json[r'minutes_late'] = this.minutesLate;
+    } else {
+      json[r'minutes_late'] = null;
+    }
+    if (this.remindedAt != null) {
+      json[r'reminded_at'] = this.remindedAt!.toUtc().toIso8601String();
+    } else {
+      json[r'reminded_at'] = null;
+    }
     return json;
   }
 
@@ -192,6 +212,10 @@ class SectionDay {
             'Required key "SectionDay[can_record]" is missing from JSON.');
         assert(json[r'can_record'] != null,
             'Required key "SectionDay[can_record]" has a null value in JSON.');
+        assert(json.containsKey(r'minutes_late'),
+            'Required key "SectionDay[minutes_late]" is missing from JSON.');
+        assert(json.containsKey(r'reminded_at'),
+            'Required key "SectionDay[reminded_at]" is missing from JSON.');
         return true;
       }());
 
@@ -210,6 +234,8 @@ class SectionDay {
         late_: mapValueOfType<int>(json, r'late')!,
         excused: mapValueOfType<int>(json, r'excused')!,
         canRecord: mapValueOfType<bool>(json, r'can_record')!,
+        minutesLate: mapValueOfType<int>(json, r'minutes_late'),
+        remindedAt: mapDateTime(json, r'reminded_at', r''),
       );
     }
     return null;
@@ -280,5 +306,7 @@ class SectionDay {
     'late',
     'excused',
     'can_record',
+    'minutes_late',
+    'reminded_at',
   };
 }

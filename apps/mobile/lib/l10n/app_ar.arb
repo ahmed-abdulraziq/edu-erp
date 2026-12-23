@@ -92,6 +92,51 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianNavNotices": "الإشعارات",
+  "guardianNoticesLatest": "آخر الإشعارات",
+  "guardianNoticesAll": "عرض الكل",
+  "guardianNoticesEmpty": "لا إشعارات بعد. يصلك هنا ما يخص أبناءك من حضور ورسوم.",
+  "guardianNoticesToday": "اليوم {time}",
+  "@guardianNoticesToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianNoticesMore": "عرض الأقدم",
+  "guardianNoticesView": "عرض",
+  "guardianNoticesAttendance": "الحضور",
+  "guardianNoticesFees": "الرسوم",
+  "guardianNoticesSchool": "المدرسة",
+  "guardianNoticesUnread": "غير مقروء",
+  "guardianNoticesBlocked": "إشعارات الجهاز مغلقة لهذا التطبيق. افتح إعدادات الهاتف وفعّلها ليصلك التنبيه وقت حدوثه.",
+  "guardianReceiptsTitle": "الإيصالات",
+  "guardianReceiptsEmpty": "لا دفعات بعد. يظهر هنا إيصال كل دفعة.",
+  "guardianReceiptsFor": "عن {invoices}",
+  "@guardianReceiptsFor": {
+    "placeholders": {
+      "invoices": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianReceiptsCredit": "رصيد لك من هذه الدفعة: {amount} ر.س",
+  "@guardianReceiptsCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianReceiptsOpen": "فتح الإيصال {number}",
+  "@guardianReceiptsOpen": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "guardianNavAttendance": "الحضور",
   "guardianFeesFinal": "فاتورة ختامية",
   "guardianHomeToday": "أبنائي اليوم",
@@ -280,7 +325,7 @@
   },
   "guardianFeesPayDirect": "الدفع يذهب مباشرة إلى حساب المدرسة",
   "guardianFeesChecking": "نتأكد من الدفع. يظهر هنا خلال لحظات.",
-  "guardianFeesDone": "تم الدفع. يصلك الإيصال برسالة.",
+  "guardianFeesDone": "تم الدفع. تجد الإيصال في الإيصالات.",
   "guardianFeesPayFailed": "تعذّر فتح صفحة الدفع. حاول مرة أخرى.",
   "guardianMethodCash": "نقدي",
   "guardianMethodMada": "مدى",

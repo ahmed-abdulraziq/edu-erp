@@ -45,6 +45,11 @@ kotlin {
     }
 }
 
+// إعداد Firebase للإشعارات الفورية. من دون الملف يُبنى التطبيق ويعمل، بلا إشعارات فورية.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 flutter {
     source = "../.."
 }

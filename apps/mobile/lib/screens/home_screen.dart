@@ -9,9 +9,12 @@ import '../widgets/common.dart';
 import '../widgets/money.dart';
 import 'attendance_screen.dart';
 import 'invoices_screen.dart';
+import 'notifications_screen.dart';
+import 'settings_screen.dart';
+import 'shell.dart';
 
 class _HomeData {
-  const _HomeData(this.me, this.children, this.invoices, this.today);
+  const _HomeData(this.me, this.children, this.invoices, this.today, this.latest);
   final core.MeResponse me;
   final List<sis.StudentItem> children;
 
@@ -20,6 +23,7 @@ class _HomeData {
 
   /// null: المدرسة بلا وحدة الحضور.
   final sis.ChildrenToday? today;
+  final List<core.InboxItem> latest;
 }
 
 /// الرئيسية: التحية باسم ولي الأمر، ومدرسته، والمستحق على الأسرة، وأبناؤه من إدارة الطلاب.
@@ -28,21 +32,24 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppScope.of(context).session;
+    final scope = AppScope.of(context);
     return LoadView<_HomeData>(
       refreshOnResume: true,
-      load: () => session.authed((c, s) async {
+      refreshOn: scope.notices.arrived,
+      load: () => scope.session.authed((c, s) async {
         final results = await Future.wait<Object?>([
           core.AuthApi(c).getMe(),
           sis.GuardianApi(s).listMyChildren(),
           loadMyInvoices(s),
           loadToday(s),
+          core.NotificationsApi(c).listMyNotifications(limit: 3),
         ]);
         return _HomeData(
           results[0]! as core.MeResponse,
           (results[1] as List<sis.StudentItem>?) ?? const [],
           results[2] as sis.MyInvoices?,
           results[3] as sis.ChildrenToday?,
+          (results[4] as core.Inbox?)?.items ?? const [],
         );
       }),
       builder: (context, data) => _Home(data: data),
@@ -90,7 +97,7 @@ class _Home extends StatelessWidget {
             if (school.isNotEmpty)
               Container(
                 key: const Key('school-chip'),
-                constraints: const BoxConstraints(minHeight: EduSize.control, maxWidth: 180),
+                constraints: const BoxConstraints(minHeight: EduSize.control, maxWidth: 150),
                 padding: const EdgeInsets.symmetric(horizontal: EduSpace.md),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
@@ -104,6 +111,13 @@ class _Home extends StatelessWidget {
                   style: const TextStyle(fontSize: EduFont.sm),
                 ),
               ),
+            IconButton(
+              key: const Key('open-settings'),
+              tooltip: l.guardianNavSettings,
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+            ),
           ],
         ),
         const SizedBox(height: EduSpace.xl),
@@ -125,6 +139,24 @@ class _Home extends StatelessWidget {
             if (i > 0) const SizedBox(height: EduSpace.sm),
             _ChildCard(index: i, student: child, today: showsToday ? marks[child.id] : null),
           ],
+        if (data.latest.isNotEmpty) ...[
+          const SizedBox(height: EduSpace.xl),
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    l.guardianNoticesLatest,
+                    style: const TextStyle(fontSize: EduFont.lg, fontWeight: EduFont.bold),
+                  ),
+                ),
+              ),
+              TextButton(onPressed: () => Shell.open(context, Shell.notifications), child: Text(l.guardianNoticesAll)),
+            ],
+          ),
+          for (final item in data.latest) ...[NoticeCard(item), const SizedBox(height: EduSpace.sm)],
+        ],
       ],
     );
   }

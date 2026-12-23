@@ -116,11 +116,14 @@ class EduCard extends StatelessWidget {
 
 /// يحمّل ويعرض: مؤشر، ثم المحتوى مع السحب للتحديث، أو الخطأ وزر إعادة المحاولة.
 class LoadView<T extends Object> extends StatefulWidget {
-  const LoadView({super.key, required this.load, required this.builder, this.refreshOnResume = false});
+  const LoadView({super.key, required this.load, required this.builder, this.refreshOnResume = false, this.refreshOn});
   final Future<T> Function() load;
 
   /// يُحدَّث حين يعود ولي الأمر إلى التطبيق، كمن وصله إشعار ففتحه. وإن تعذّر بقي ما كان معروضًا.
   final bool refreshOnResume;
+
+  /// ما يدل على جديد، كإشعار وصل والشاشة معروضة.
+  final Listenable? refreshOn;
   final Widget Function(BuildContext context, T data) builder;
 
   @override
@@ -135,11 +138,13 @@ class _LoadViewState<T extends Object> extends State<LoadView<T>> {
   void initState() {
     super.initState();
     if (widget.refreshOnResume) _lifecycle = AppLifecycleListener(onResume: _refreshQuietly);
+    widget.refreshOn?.addListener(_refreshQuietly);
   }
 
   @override
   void dispose() {
     _lifecycle?.dispose();
+    widget.refreshOn?.removeListener(_refreshQuietly);
     super.dispose();
   }
 

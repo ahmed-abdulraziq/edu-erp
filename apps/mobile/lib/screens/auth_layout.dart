@@ -37,7 +37,7 @@ class AuthLayout extends StatelessWidget {
                           icon: const Icon(Icons.dns_outlined, color: EduColors.textMuted),
                           onPressed: () => Navigator.of(
                             context,
-                          ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen(standalone: true))),
+                          ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
                         ),
                       const LanguageButton(),
                     ],

@@ -12,7 +12,7 @@ internal sealed record DeviceRequest(string? Token, string? Platform, string? Ap
 
 internal sealed record DeviceToken(string? Token);
 
-/// <summary>أجهزة الشخص التي تصلها الإشعارات الفورية. الرمز في جسم الطلب لا في العنوان، فلا يظهر في سجلات الوصول.</summary>
+/// <summary>أجهزة الشخص التي تصلها الإشعارات الفورية. Token: عنوان الجهاز عند الخدمة (معرّف تثبيت التطبيق في Firebase). وهو في جسم الطلب لا في العنوان، فلا يظهر في سجلات الوصول.</summary>
 internal static class DeviceEndpoints
 {
     private const int MaxToken = 4096;

@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:edu_guardian/app.dart';
+import 'package:edu_guardian/state/notices.dart';
+import 'package:edu_guardian/state/push.dart';
 import 'package:edu_guardian/state/session.dart';
 import 'package:edu_guardian/state/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +51,42 @@ class FakeServer {
         'permissions': <String>[],
         'features': <String>[],
       });
+    }
+    if (path == '/api/core/me/devices' || path == '/api/core/me/devices/forget') return http.Response('', 204);
+    if (path == '/api/core/me/notifications/read') {
+      for (final n in inbox) {
+        n['read'] = true;
+      }
+      return http.Response('', 204);
+    }
+    if (path == '/api/core/me/notifications/unread') return _json({'unread': _unread});
+    if (path == '/api/core/me/notifications') {
+      final limit = int.parse(request.url.queryParameters['limit']!);
+      final before = request.url.queryParameters['before'];
+      final from = before == null ? 0 : inbox.indexWhere((n) => n['id'] == before) + 1;
+      final items = inbox.skip(from).take(limit).toList();
+      return _json({'unread': _unread, 'items': items, 'next': from + limit < inbox.length ? items.last['id'] : null});
+    }
+    if (path == '/api/sis/my/payments') {
+      return _json({
+        'items': [
+          {
+            'id': 'p1',
+            'receipt_number': 'RC-2099-000009',
+            'received_at': '2099-09-03T06:00:00Z',
+            'amount': 14000,
+            'currency': 'SAR',
+            'method': 'mada',
+            'invoices': [
+              {'invoice_id': 'i1', 'invoice_number': 'FEE-2099-000001', 'amount': 13376.5},
+            ],
+            'credit': 623.5,
+          },
+        ],
+      });
+    }
+    if (path == '/api/sis/my/payments/p1/link') {
+      return _json({'path': 'documents/receipt', 'expires_at': '2099-09-01T00:05:00Z'});
     }
     if (path == '/api/core/auth/me/locale') return http.Response('', 204);
     if (path == '/api/sis/my/children') {
@@ -173,6 +213,21 @@ class FakeServer {
   bool fees = true;
   bool paid = false;
 
+  /// الأحدث أولًا.
+  final inbox = <Map<String, Object?>>[];
+  int get _unread => inbox.where((n) => n['read'] == false).length;
+  void notify(String id, String template, String title, String body, [Map<String, String> refs = const {}]) =>
+      inbox.insert(0, {
+        'id': id,
+        'category': template.split('.').first,
+        'template': template,
+        'title': _text(title),
+        'body': _text(body),
+        'refs': refs,
+        'sent_at': DateTime.now().toUtc().toIso8601String(),
+        'read': false,
+      });
+
   static Map<String, Object?> _text(String ar) => {'ar': ar, 'en': null};
   static const _hijri = {'ar': '19 محرم 1523هـ', 'en': '19 Muharram 1523 AH'};
   static Map<String, Object?> get _item => {
@@ -209,7 +264,12 @@ class FakeServer {
   Iterable<String> get paths => requests.map((r) => '${r.method} ${r.url.path}');
 }
 
-Future<(FakeServer, Session)> start(WidgetTester tester, {String? refreshToken, String locale = 'ar'}) async {
+Future<(FakeServer, Session)> start(
+  WidgetTester tester, {
+  String? refreshToken,
+  String locale = 'ar',
+  Push push = const NoPush(),
+}) async {
   SharedPreferences.setMockInitialValues({'edu.locale': locale, 'edu.server': 'http://demo.test'});
   final server = FakeServer();
   final settings = await Settings.load();
@@ -218,7 +278,9 @@ Future<(FakeServer, Session)> start(WidgetTester tester, {String? refreshToken, 
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(GuardianApp(settings: settings, session: session));
+  final notices = Notices(session, push);
+  addTearDown(notices.dispose);
+  await tester.pumpWidget(GuardianApp(settings: settings, session: session, notices: notices));
   await tester.pumpAndSettle();
   return (server, session);
 }
@@ -272,14 +334,14 @@ void main() {
     final (server, _) = await start(tester, refreshToken: 'refresh');
     expect(find.text('أبنائي اليوم'), findsOneWidget);
 
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.byKey(const Key('open-settings')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(directionOf(tester), TextDirection.ltr);
     expect(find.text('Settings'), findsWidgets);
 
-    await tester.tap(find.text('Home'));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('My children today'), findsOneWidget);
     expect(find.text('Abdullah Alqahtani'), findsOneWidget);
@@ -320,7 +382,7 @@ void main() {
     expect(server.refreshes, 1);
     expect(find.text('عبدالله القحطاني'), findsOneWidget);
 
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.byKey(const Key('open-settings')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();
@@ -377,7 +439,7 @@ void main() {
     server.paid = true;
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
-    expect(find.text('تم الدفع. يصلك الإيصال برسالة.'), findsOneWidget);
+    expect(find.text('تم الدفع. تجد الإيصال في الإيصالات.'), findsOneWidget);
     expect(find.textContaining('مدفوع في'), findsOneWidget);
     expect(find.byKey(const Key('pay')), findsNothing);
   });
@@ -414,6 +476,101 @@ void main() {
     );
   });
 
+  testWidgets('a push reaches the device of whoever signed in, and stops at sign out', (tester) async {
+    final push = FakePush();
+    final (server, session) = await start(tester, push: push);
+    expect(server.paths, isNot(contains('PUT /api/core/me/devices'))); // لا يُسجَّل جهاز قبل الدخول
+    await signIn(tester);
+    final device = server.requests.singleWhere((r) => r.url.path == '/api/core/me/devices');
+    expect(jsonDecode(device.body), {'token': 'fid-1', 'platform': 'android', 'app_version': appVersion});
+    expect(find.byType(Badge), findsWidgets);
+    expect(find.text('آخر الإشعارات'), findsNothing);
+
+    // وصل والتطبيق مفتوح: يُعرض، ويزيد العدد، وتتحدث الرئيسية
+    server.today = 'absent';
+    server.notify('n1', 'attendance.absent', 'غياب سارة', 'سُجّلت سارة غائبة اليوم.', {'student_id': 's1'});
+    push.arrive('المدرسة', 'سُجّل غياب اليوم');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('سُجّل غياب اليوم'), findsOneWidget);
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('1')), findsOneWidget);
+    expect(find.text('آخر الإشعارات'), findsOneWidget);
+    expect(find.text('غياب سارة'), findsOneWidget);
+    expect(find.textContaining('غائبة \u2066'), findsOneWidget);
+
+    await tester.tap(find.text('عرض'));
+    await tester.pumpAndSettle();
+    expect(server.paths, contains('POST /api/core/me/notifications/read'));
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('1')), findsNothing);
+    await tester.tap(find.text('غياب سارة').last);
+    await tester.pumpAndSettle();
+    expect(find.text('سارة · هذا الفصل'), findsOneWidget);
+
+    await tester.tap(find.text('الرئيسية'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sign-out')));
+    await tester.pumpAndSettle();
+    final forget = server.requests.singleWhere((r) => r.url.path == '/api/core/me/devices/forget');
+    expect(jsonDecode(forget.body), {'token': 'fid-1'});
+    expect(push.address, isNull);
+    expect(session.signedIn, isFalse);
+    expect(find.text('الدخول برقم الجوال'), findsOneWidget);
+  });
+
+  testWidgets('tapping a push opens the notifications, and each leads to what it is about', (tester) async {
+    final push = FakePush(allowed: false)..tap(); // كان التطبيق مغلقًا
+    final (server, _) = await start(tester, push: push);
+    for (var i = 1; i <= 22; i++) {
+      server.notify('n$i', 'fees.reminder', 'تذكير $i', 'يستحق القسط قريبًا.', {'invoice_id': 'i1'});
+    }
+    server.notify('n23', 'fees.receipt', 'إيصال', 'وصلت دفعتك.', {'payment_id': 'p1'});
+    await signIn(tester);
+    expect(find.textContaining('إشعارات الجهاز مغلقة'), findsOneWidget);
+    expect(find.text('تذكير 22'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('older-notices')),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const Key('older-notices')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('تذكير 1'), 300, scrollable: find.byType(Scrollable).last);
+    expect(find.byKey(const Key('older-notices')), findsNothing);
+    await tester.tap(find.text('تذكير 1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('فاتورة القسط'), findsOneWidget);
+    push.tap(); // ضغط إشعارًا وهو في صفحة أخرى
+    await tester.pumpAndSettle();
+    expect(find.textContaining('فاتورة القسط'), findsNothing);
+
+    await tester.scrollUntilVisible(find.text('إيصال'), -300, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('إيصال'));
+    await tester.pumpAndSettle();
+    expect(find.text('الإيصالات'), findsOneWidget);
+  });
+
+  testWidgets('the guardian finds the receipt of every payment', (tester) async {
+    final launcher = FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    await start(tester, refreshToken: 'refresh', locale: 'en');
+    await tester.tap(find.text('Invoices'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-receipts')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 September 2099 · mada'), findsOneWidget);
+    expect(find.textContaining('FEE-2099-000001'), findsOneWidget);
+    expect(find.textContaining('Kept as your credit'), findsOneWidget);
+    await tester.tap(find.textContaining('RC-2099-000009'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened, ['http://demo.test/api/sis/documents/receipt']);
+  });
+
+  test('the version sent with the device is the one in pubspec.yaml', () {
+    expect(File('pubspec.yaml').readAsStringSync(), contains('version: $appVersion+'));
+  });
+
   testWidgets('a school without attendance shows the children only', (tester) async {
     final (server, _) = await start(tester);
     server.attendance = false;
@@ -432,6 +589,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('No invoices yet'), findsOneWidget);
   });
+}
+
+/// خدمة الإشعارات الفورية كما يراها التطبيق.
+class FakePush implements Push {
+  FakePush({this.allowed = true});
+  bool allowed;
+  final _addresses = StreamController<String>.broadcast();
+  final _received = StreamController<PushText>.broadcast();
+  final _opened = StreamController<void>();
+
+  @override
+  String? address;
+  @override
+  bool get available => true;
+  @override
+  Stream<String> get addresses => _addresses.stream;
+  @override
+  Stream<PushText> get received => _received.stream;
+  @override
+  Stream<void> get opened => _opened.stream;
+  @override
+  Future<bool> allow() async => allowed;
+  @override
+  Future<void> register() async => _addresses.add(address = 'fid-1');
+  @override
+  Future<void> forget() async => address = null;
+
+  void arrive(String title, String body) => _received.add((title: title, body: body));
+  void tap() => _opened.add(null);
 }
 
 class FakeLauncher extends UrlLauncherPlatform with MockPlatformInterfaceMixin {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_school">إشعارات المدرسة</string>
+    <string name="channel_school_description">الحضور والرسوم والإيصالات</string>
+</resources>

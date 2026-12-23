@@ -90,6 +90,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final session = AppScope.of(context).session;
     return LoadView<List<(sis.StudentItem, sis.StudentAttendance)>>(
       refreshOnResume: true,
+      refreshOn: AppScope.of(context).notices.arrived,
       load: () => session.authed((_, s) async {
         final api = sis.GuardianApi(s);
         if (await loadToday(s) == null) return const [];

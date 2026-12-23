@@ -7,11 +7,9 @@ import '../state/settings.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 
-/// اللغة، وعنوان الخادم على الجهاز (للتجربة)، والخروج.
+/// اللغة، وعنوان الخادم على الجهاز (للتجربة)، والخروج لمن دخل.
 class SettingsScreen extends StatefulWidget {
-  /// standalone: مفتوحة من شاشة الدخول، بلا خروج.
-  const SettingsScreen({super.key, this.standalone = false});
-  final bool standalone;
+  const SettingsScreen({super.key});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -56,16 +54,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final body = ListView(
       padding: const EdgeInsets.fromLTRB(EduSpace.lg, EduSpace.xxl, EduSpace.lg, EduSpace.lg),
       children: [
-        if (!widget.standalone) ...[
-          Semantics(
-            header: true,
-            child: Text(
-              l.guardianNavSettings,
-              style: const TextStyle(fontSize: EduFont.h2, fontWeight: EduFont.bold),
-            ),
-          ),
-          const SizedBox(height: EduSpace.xl),
-        ],
         LabeledField(
           label: l.guardianSettingsLanguage,
           child: SegmentedButton<String>(
@@ -110,21 +98,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: const TextStyle(fontSize: EduFont.xs, color: EduColors.textMuted),
           ),
         ],
-        if (!widget.standalone && scope.session.signedIn) ...[
+        if (scope.session.signedIn) ...[
           const SizedBox(height: EduSpace.page),
           OutlinedButton.icon(
             key: const Key('sign-out'),
-            onPressed: () => scope.session.signOut(),
+            onPressed: scope.signOut,
             icon: const Icon(Icons.logout, size: 18),
             label: Text(l.actionSignOut),
           ),
         ],
       ],
     );
-    if (!widget.standalone) return body;
     return Scaffold(
-      appBar: AppBar(title: Text(l.guardianNavSettings), actions: const [LanguageButton()]),
-      body: body,
+      appBar: AppBar(title: Text(l.guardianNavSettings), backgroundColor: EduColors.surface),
+      body: SafeArea(child: body),
     );
   }
 }

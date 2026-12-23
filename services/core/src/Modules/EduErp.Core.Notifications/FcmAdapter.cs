@@ -12,7 +12,8 @@ namespace EduErp.Core.Notifications;
 
 /// <summary>
 /// الإشعارات الفورية عبر Firebase Cloud Messaging ‏(HTTP v1). وجهة الرسالة شخص، فتصل إلى أجهزته كلها.
-/// الرمز الذي تقول الخدمة إنه انتهى (UNREGISTERED) يُحذف. وتُعد الرسالة مرسلة إن قبلها جهاز واحد.
+/// وعنوان الجهاز معرّف تثبيت التطبيق (Firebase Installation ID): حل محل رمز التسجيل الذي أوقفته الخدمة.
+/// والعنوان الذي تقول الخدمة إن تطبيقه أُزيل (UNREGISTERED) يُحذف. وتُعد الرسالة مرسلة إن قبلها جهاز واحد.
 /// </summary>
 internal sealed class FcmAdapter(TenantDataSource db, IHttpClientFactory http, IOptions<NotificationOptions> options, TimeProvider clock) : IChannelAdapter, IDisposable
 {
@@ -72,7 +73,7 @@ internal sealed class FcmAdapter(TenantDataSource db, IHttpClientFactory http, I
             {
                 message = new
                 {
-                    token,
+                    fid = token,
                     notification = new { title = message.Subject ?? "", body = message.Body },
                     // ما يفتحه الضغط: القالب وحده، والتطبيق يقرأ صندوقه
                     data = new Dictionary<string, string> { ["template"] = message.Template, ["message_id"] = message.Id.ToString() },

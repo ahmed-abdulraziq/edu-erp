@@ -9,8 +9,10 @@ import '../state/errors.dart';
 import '../state/scope.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/documents.dart';
 import '../widgets/money.dart';
 import '../widgets/qr_view.dart';
+import 'receipts_screen.dart';
 
 /// فواتير ولي الأمر، أو null لمدرسة بلا وحدة الرسوم (403).
 Future<sis.MyInvoices?> loadMyInvoices(sis.ApiClient api) async {
@@ -54,16 +56,29 @@ class InvoicesScreen extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final session = AppScope.of(context).session;
     return LoadView<List<sis.MyInvoice>>(
+      refreshOnResume: true,
+      refreshOn: AppScope.of(context).notices.arrived,
       load: () => session.authed((_, s) async => (await loadMyInvoices(s))?.items ?? const []),
       builder: (context, items) => ListView(
         padding: const EdgeInsets.fromLTRB(EduSpace.lg, EduSpace.xxl, EduSpace.lg, EduSpace.lg),
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              l.guardianNavInvoices,
-              style: const TextStyle(fontSize: EduFont.h2, fontWeight: EduFont.bold),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    l.guardianNavInvoices,
+                    style: const TextStyle(fontSize: EduFont.h2, fontWeight: EduFont.bold),
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const Key('open-receipts'),
+                onPressed: () => openReceipts(context),
+                child: Text(l.guardianReceiptsTitle),
+              ),
+            ],
           ),
           const SizedBox(height: EduSpace.lg),
           if (items.isEmpty) Text(l.guardianFeesEmpty, style: const TextStyle(color: EduColors.textMuted)),
@@ -235,33 +250,10 @@ class _InvoiceState extends State<_Invoice> {
 
   bool _paidNow = false;
 
-  /// الرابط مؤقت (5 دقائق) ويفتحه المتصفح أو قارئ PDF في الجهاز بلا رمز الدخول.
   Future<void> _openPdf() async {
-    final l = AppLocalizations.of(context);
-    final scope = AppScope.of(context);
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    String? error;
-    try {
-      final link = await scope.session.authed((_, s) => sis.GuardianApi(s).createMyInvoiceLink(_data.invoice.id));
-      final opened = await launchUrl(
-        Uri.parse('${scope.settings.server}/api/sis/${link!.path}'),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened) error = l.guardianFeesPdfFailed;
-    } on AppError catch (e) {
-      error = errorText(l, e);
-    } catch (_) {
-      error = l.guardianFeesPdfFailed;
-    }
-    if (mounted) {
-      setState(() {
-        _busy = false;
-        _error = error;
-      });
-    }
+    setState(() => _busy = true);
+    await openDocument(context, (s) => sis.GuardianApi(s).createMyInvoiceLink(_data.invoice.id));
+    if (mounted) setState(() => _busy = false);
   }
 
   @override

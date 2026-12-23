@@ -33,7 +33,7 @@ public sealed class PushStub : HttpMessageHandler
         token_uri = "https://oauth2.googleapis.com/token",
     }));
 
-    public List<JsonElement> To(string token) => [.. Sent.Where(m => m.GetProperty("token").GetString() == token)];
+    public List<JsonElement> To(string token) => [.. Sent.Where(m => m.GetProperty("fid").GetString() == token)];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -53,7 +53,7 @@ public sealed class PushStub : HttpMessageHandler
         }
 
         var message = (await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("message");
-        var token = message.GetProperty("token").GetString()!;
+        var token = message.GetProperty("fid").GetString()!;
         if (Removed.ContainsKey(token))
         {
             return Json(HttpStatusCode.NotFound, new { error = new { status = "NOT_FOUND", details = new[] { new { errorCode = "UNREGISTERED" } } } });

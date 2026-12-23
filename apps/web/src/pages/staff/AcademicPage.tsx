@@ -8,70 +8,12 @@ import { ErrorAlert, LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
+import { CreateYear } from './CreateYear';
 import { can, useMe } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
 type Structure = SisModel<'AcademicStructure'>;
 type GradeNode = SisModel<'GradeNode'>;
-
-/** العام الدراسي الأول: رمزه وتاريخاه وفصلاه. */
-function CreateYear({ onDone }: { onDone: () => void }) {
-  const { t } = useTranslation();
-  const year = new Date().getFullYear();
-  const [v, setV] = useState({
-    code: `${year}-${year + 1}`, startsOn: `${year}-08-23`, endsOn: `${year + 1}-06-10`,
-    t1End: `${year + 1}-01-07`, t2Start: `${year + 1}-01-17`,
-  });
-  const [error, setError] = useState<unknown>();
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const created = await unwrap(
-        staffApi.sis.POST('/academic/years', {
-          body: {
-            code: v.code.trim(), starts_on: v.startsOn, ends_on: v.endsOn,
-            terms: [
-              { code: 'T1', starts_on: v.startsOn, ends_on: v.t1End },
-              { code: 'T2', starts_on: v.t2Start, ends_on: v.endsOn },
-            ],
-          },
-        }),
-      );
-      await unwrap(staffApi.sis.POST('/academic/years/{yearId}/status', { params: { path: { yearId: created.id } }, body: { status: 'open' } }));
-      onDone();
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const field = (key: keyof typeof v, label: string, type = 'date') => (
-    <TextInput label={label} type={type} dir="ltr" value={v[key]} onChange={(e) => setV({ ...v, [key]: e.currentTarget.value })} />
-  );
-  return (
-    <Card>
-      <CardTitle>{t('academic.createYear')}</CardTitle>
-      <Stack p="lg">
-        <Text c="dimmed">{t('academic.noYear')}</Text>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          {field('code', t('academic.yearCode'), 'text')}
-          {field('startsOn', t('academic.startsOn'))}
-          {field('endsOn', t('academic.endsOn'))}
-          {field('t1End', `${t('academic.term', { n: '1' })} · ${t('academic.endsOn')}`)}
-          {field('t2Start', `${t('academic.term', { n: '2' })} · ${t('academic.startsOn')}`)}
-        </SimpleGrid>
-        <ErrorAlert error={error} />
-        <Group>
-          <Button onClick={save} loading={busy}>
-            {t('academic.createYear')}
-          </Button>
-        </Group>
-      </Stack>
-    </Card>
-  );
-}
 
 function AddSection({ grade, yearId, onDone }: { grade: GradeNode; yearId: string; onDone: () => void }) {
   const { t } = useTranslation();
@@ -297,7 +239,13 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
               <Button variant="default" onClick={() => run(() => unwrap(staffApi.sis.POST('/academic/structure/template', { body: { stages: null } })))}>
                 {t('academic.template')}
               </Button>
-              {nextStatus && (
+              {/* عام فيه طلاب يُغلق بالانتقال للعام الجديد، لا وحده */}
+              {year.status === 'open' && s.enrolled > 0 && (
+                <Button component={Link} to="/academic/rollover" variant="default">
+                  {t('academic.rollover')}
+                </Button>
+              )}
+              {nextStatus && !(year.status === 'open' && s.enrolled > 0) && (
                 <Button variant={nextStatus === 'closed' ? 'subtle' : 'filled'} color={nextStatus === 'closed' ? 'gray' : undefined}
                   onClick={() => run(() => unwrap(staffApi.sis.POST('/academic/years/{yearId}/status', { params: { path: { yearId: year.id } }, body: { status: nextStatus } })))}>
                   {t(nextStatus === 'open' ? 'academic.open' : 'academic.close')}
@@ -407,7 +355,7 @@ export function AcademicPage() {
         ) : (
           <>
             <PageHeader title={t('academic.title')} />
-            {editable ? <CreateYear onDone={structure.reload} /> : <Text c="dimmed">{t('academic.noYear')}</Text>}
+            {editable ? <CreateYear hint={t('academic.noYear')} onDone={structure.reload} /> : <Text c="dimmed">{t('academic.noYear')}</Text>}
           </>
         )
       }

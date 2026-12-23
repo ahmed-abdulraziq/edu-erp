@@ -9,6 +9,7 @@ import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
+import { LeaveStudent } from './LeaveStudent';
 import { can, useMe } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr, StatusBadge } from './ui';
 
@@ -192,7 +193,17 @@ export function StudentProfilePage() {
                   {e && ` · ${localized(e.grade.name, locale)}${e.section_code ? ` · ${e.section_code}` : ''}`}
                 </Text>
               </div>
-              {writer && <EditStudent profile={p} onDone={setCurrent} />}
+              {writer && (
+                <Group gap="sm">
+                  <EditStudent profile={p} onDone={setCurrent} />
+                  {p.status === 'enrolled' && (
+                    <>
+                      <LeaveStudent kind="transfer" profile={p} onDone={setCurrent} />
+                      <LeaveStudent kind="withdraw" profile={p} onDone={setCurrent} />
+                    </>
+                  )}
+                </Group>
+              )}
             </Group>
             <ErrorAlert error={error} />
 
@@ -225,11 +236,12 @@ export function StudentProfilePage() {
                   </Card>
                   {e && (
                     <Card>
-                      <CardTitle actions={writer && <MoveSection profile={p} onDone={setCurrent} />}>{t('student.profile.year', { year: isolate(e.year_code) })}</CardTitle>
+                      <CardTitle actions={writer && !e.ended_on && <MoveSection profile={p} onDone={setCurrent} />}>{t('student.profile.year', { year: isolate(e.year_code) })}</CardTitle>
                       <SimpleGrid cols={{ base: 1, sm: 3 }} p="lg" spacing="lg">
                         <Field label={t('staff.students.grade')}>{localized(e.grade.name, locale)}</Field>
                         <Field label={t('staff.students.section')}>{e.section_code ?? t('staff.students.unplaced')}</Field>
                         <Field label={t('academic.startsOn')}>{formatDate(e.enrolled_on, locale)}</Field>
+                        {e.ended_on && <Field label={t('student.leave.endedOn')}>{formatDate(e.ended_on, locale)}</Field>}
                       </SimpleGrid>
                     </Card>
                   )}
@@ -314,10 +326,12 @@ export function StudentProfilePage() {
                 <Card p="lg">
                   <Timeline bulletSize={14} lineWidth={2}>
                     {p.history.map((h, i) => (
-                      <Timeline.Item key={i} title={t(`history.${h.reason_code}`, { defaultValue: h.reason_code })}>
+                      <Timeline.Item key={i} title={t(h.from_status ? `history.to.${h.to_status}` : `history.${h.reason_code}`)}>
                         <Text fz="sm" c="dimmed">
                           {formatDate(h.effective_date, locale)}
+                          {h.from_status && h.reason_code && ` · ${t(`leaveReason.${h.reason_code}`, { defaultValue: h.reason_code })}`}
                         </Text>
+                        {h.note && <Text fz="sm">{h.note}</Text>}
                       </Timeline.Item>
                     ))}
                   </Timeline>

@@ -12,7 +12,7 @@ import { tokens } from '../../theme/tokens';
 import { normalizePhone } from '../ops/provision';
 import { Card, CardTitle, PageHeader } from './ui';
 
-export const relationships = ['father', 'mother', 'brother', 'sister', 'grandparent', 'uncle', 'aunt', 'other'] as const;
+export const relationships = ['father', 'mother', 'guardian', 'other'] as const;
 const idTypes = ['national_id', 'iqama', 'passport', 'gcc_id'] as const;
 const nationalities = ['SA', 'EG', 'YE', 'SY', 'JO', 'SD', 'PK', 'IN', 'BD', 'PH', 'KW', 'AE', 'BH', 'QA', 'OM'];
 

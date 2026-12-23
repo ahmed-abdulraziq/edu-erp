@@ -41,7 +41,7 @@ export function CardTitle({ children, actions }: { children: ReactNode; actions?
   );
 }
 
-const statusColor: Record<string, string> = { enrolled: 'teal', active: 'teal', invited: 'yellow', withdrawn: 'gray', transferred_out: 'gray', suspended: 'red' };
+const statusColor: Record<string, string> = { enrolled: 'teal', active: 'teal', invited: 'yellow', graduated: 'blue', withdrawn: 'gray', transferred_out: 'gray', suspended: 'red' };
 
 /** حالة بلون ثابت ونصها من الترجمة (status.* أو profileStatus.*). */
 export function StatusBadge({ status, prefix = 'status' }: { status: string; prefix?: string }) {

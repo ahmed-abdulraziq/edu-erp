@@ -59,9 +59,14 @@ export function StudentsPage() {
         subtitle={students.data && t('staff.students.total', { count: String(students.data.counts.enrolled) })}
         actions={
           can(me, 'sis.students', 'sis.student.write') && (
-            <Button component={Link} to="/students/new">
-              {t('staff.students.add')}
-            </Button>
+            <>
+              <Button component={Link} to="/students/import" variant="default">
+                {t('staff.students.import')}
+              </Button>
+              <Button component={Link} to="/students/new">
+                {t('staff.students.add')}
+              </Button>
+            </>
           )
         }
       />

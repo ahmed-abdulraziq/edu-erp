@@ -7,8 +7,10 @@ import { OpsShell } from './pages/ops/OpsShell';
 import { SchoolsPage } from './pages/ops/SchoolsPage';
 import { AcademicPage } from './pages/staff/AcademicPage';
 import { AddStudentPage } from './pages/staff/AddStudentPage';
+import { ImportReviewPage, ImportStartPage } from './pages/staff/ImportPage';
 import { FeesPage } from './pages/staff/FeesPage';
 import { HomePage } from './pages/staff/HomePage';
+import { RolloverPage } from './pages/staff/RolloverPage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
 import { StudentProfilePage } from './pages/staff/StudentProfilePage';
@@ -48,6 +50,9 @@ export function App() {
         <Route index element={<HomePage />} />
         <Route path="academic" element={<AcademicPage />} />
         <Route path="students" element={<StudentsPage />} />
+        <Route path="academic/rollover" element={<RolloverPage />} />
+        <Route path="students/import" element={<ImportStartPage />} />
+        <Route path="students/import/:importId" element={<ImportReviewPage />} />
         <Route path="students/new" element={<AddStudentPage />} />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
         <Route path="staff" element={<StaffPage />} />

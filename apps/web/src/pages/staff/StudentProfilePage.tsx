@@ -214,7 +214,7 @@ export function StudentProfilePage() {
             </Group>
             <ErrorAlert error={error} />
 
-            <Tabs defaultValue="overview" keepMounted={false}>
+            <Tabs defaultValue={new URLSearchParams(location.search).get('tab') ?? 'overview'} keepMounted={false}>
               <Tabs.List mb="md">
                 <Tabs.Tab value="overview">{t('student.profile.overview')}</Tabs.Tab>
                 <Tabs.Tab value="guardians">

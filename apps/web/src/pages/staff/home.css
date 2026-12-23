@@ -1,0 +1,8 @@
+/* أربع بطاقات أو خمس في صف واحد على الشاشة العريضة، بلا بطاقة وحيدة في صف. */
+.home-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; }
+/* الدفعات بجانب الحضور والفوترة، كما في لوحة الشاشات. من لا دفعات له يرى البطاقتين متجاورتين. */
+.home-columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.home-main { flex: 2 1 560px; min-width: 0; }
+.home-main:empty { display: none; }
+.home-side { flex: 1 1 300px; min-width: 0; display: flex; flex-wrap: wrap; gap: 16px; }
+.home-side > * { flex: 1 1 300px; }

@@ -19,6 +19,7 @@ import { InvoicesPage } from './pages/staff/InvoicesPage';
 import { OpeningBalancesPage } from './pages/staff/OpeningBalancesPage';
 import { RolloverPage } from './pages/staff/RolloverPage';
 import { LeavePage } from './pages/staff/LeavePage';
+import { ReportsPage } from './pages/staff/reports/ReportsPage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
 import { StudentProfilePage } from './pages/staff/StudentProfilePage';
@@ -69,6 +70,7 @@ export function App() {
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="attendance/:sectionId" element={<AttendanceSheetPage />} />
         <Route path="collect" element={<CollectPage />} />
+        <Route path="reports/:report?" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="fees" element={<FeeSetupPage />} />
         <Route path="invoices" element={<InvoicesPage />} />

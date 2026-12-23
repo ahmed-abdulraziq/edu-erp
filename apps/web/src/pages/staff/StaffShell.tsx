@@ -9,6 +9,8 @@ import { LoadState, Logo, useLoad } from '../../components/common';
 import { LanguageSwitch, useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
+import { NotificationsBell } from './NotificationsBell';
+import { reportsOf } from './reports/access';
 
 type Me = CoreModel<'MeResponse'>;
 const MeContext = createContext<Me | undefined>(undefined);
@@ -42,27 +44,34 @@ export function StaffShell() {
           { to: '/collect', label: t('nav.collect'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/invoices', label: t('nav.invoices'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/fees', label: t('nav.fees'), show: can(data, 'sis.fees', 'sis.fees.read') },
+          { to: '/reports', label: t('nav.reports'), show: reportsOf(data).length > 0 },
           { to: '/staff', label: t('nav.staff'), show: data.permissions.includes('core.users.read') },
         ];
         return (
           <MeContext.Provider value={data}>
             <AppShell navbar={{ width: tokens.size.sidebar, breakpoint: 'sm', collapsed: { mobile: !opened } }} header={{ height: 56, collapsed: desktop }} padding={0}>
               <AppShell.Header hiddenFrom="sm" px="md">
-                <Group h="100%" justify="space-between">
+                <Group h="100%" justify="space-between" wrap="nowrap">
                   <Burger opened={opened} onClick={toggle} size="sm" aria-label={t('nav.main')} />
-                  <Text fw={700}>{school}</Text>
-                  <LanguageSwitch variant="subtle" />
+                  <Text fw={700} truncate flex={1} miw={0}>
+                    {school}
+                  </Text>
+                  <Group gap={4} wrap="nowrap">
+                    {!desktop && <NotificationsBell />}
+                    <LanguageSwitch variant="subtle" />
+                  </Group>
                 </Group>
               </AppShell.Header>
               <AppShell.Navbar p="md" style={{ borderColor: tokens.color.border }}>
                 <Stack gap="lg" h="100%">
                   <Group gap={10} wrap="nowrap">
                     <Logo size={36} />
-                    <div style={{ minWidth: 0 }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
                       <Text fw={700} fz={tokens.font.size.body} truncate data-testid="school-name">
                         {school}
                       </Text>
                     </div>
+                    {desktop && <NotificationsBell />}
                   </Group>
                   <nav aria-label={t('nav.main')}>
                     <Stack gap={2}>

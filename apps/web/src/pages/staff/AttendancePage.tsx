@@ -1,14 +1,17 @@
-import { Alert, Badge, Button, Group, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Group, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { staffApi, unwrap, type SisModel } from '../../api/client';
-import { LoadState, useLoad } from '../../components/common';
+import { errorText, LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { schoolToday, statuses, statusColor, useStatusText } from './attendance';
 import { datesOf } from './dates';
+import { RemindButton } from './LateSections';
 import { timeOf } from './money';
+import { can, useMe } from './StaffShell';
 import { Card, isolate, PageHeader } from './ui';
 
 type Day = SisModel<'AttendanceDay'>;
@@ -30,6 +33,7 @@ export function AttendancePage() {
   const [params, setParams] = useSearchParams();
   const date = params.get('date') ?? schoolToday();
   const missing = params.get('show') === 'missing';
+  const me = useMe();
   const loaded = useLoad(() => loadDay(date), [date]);
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
@@ -44,7 +48,12 @@ export function AttendancePage() {
       <PageHeader
         title={t('attend.title')}
         subtitle={t('attend.dates', { gregorian, hijri })}
-        actions={<TextInput type="date" dir="ltr" aria-label={t('attend.date')} value={date} max={schoolToday()} onChange={(e) => e.currentTarget.value && set('date', e.currentTarget.value)} />}
+        actions={
+          <>
+            {can(me, 'sis.attendance', 'sis.academic.manage') && loaded.data && <RecordBy value={loaded.data.record_by} onSaved={loaded.reload} />}
+            <TextInput type="date" dir="ltr" aria-label={t('attend.date')} value={date} max={schoolToday()} onChange={(e) => e.currentTarget.value && set('date', e.currentTarget.value)} />
+          </>
+        }
       />
       <LoadState loaded={loaded}>
         {(day) => {
@@ -55,7 +64,7 @@ export function AttendancePage() {
               <DayNote day={day} />
               <Totals day={day} />
               <Card>
-                <Group p="md">
+                <Group p="md" justify="space-between" align="flex-start">
                   <SegmentedControl
                     value={missing ? 'missing' : 'all'}
                     onChange={(v) => set('show', v === 'missing' ? 'missing' : null)}
@@ -64,6 +73,7 @@ export function AttendancePage() {
                       { value: 'missing', label: t('attend.filter.missing', { count: String(unrecorded.length) }) },
                     ]}
                   />
+                  {missing && unrecorded.length > 0 && day.is_school_day && date === day.today && <RemindButton onReminded={loaded.reload} />}
                 </Group>
                 {shown.length === 0 ? (
                   <Text c="dimmed" ta="center" p="lg">
@@ -78,6 +88,27 @@ export function AttendancePage() {
         }}
       </LoadState>
     </>
+  );
+}
+
+/** موعد التسجيل: يُحفظ حين يترك الحقل، فلا زر لإعداد واحد. */
+function RecordBy({ value, onSaved }: { value: string; onSaved: () => void }) {
+  const { t } = useTranslation();
+  const [error, setError] = useState<unknown>();
+  const save = async (time: string) => {
+    if (!time || time === value.slice(0, 5)) return;
+    setError(undefined);
+    try {
+      await unwrap(staffApi.sis.PUT('/attendance/settings', { body: { record_by: `${time}:00` } }));
+      onSaved();
+    } catch (e) {
+      setError(e);
+    }
+  };
+  return (
+    <Tooltip label={t('attend.recordByNote')} multiline w={260}>
+      <TextInput type="time" dir="ltr" key={value} label={t('attend.recordBy')} defaultValue={value.slice(0, 5)} min="05:00" max="18:00" error={error ? errorText(error) : undefined} onBlur={(e) => save(e.currentTarget.value)} />
+    </Tooltip>
   );
 }
 

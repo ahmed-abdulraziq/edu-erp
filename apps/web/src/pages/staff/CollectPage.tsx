@@ -1,8 +1,8 @@
-import { Button, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Textarea, Title, UnstyledButton } from '@mantine/core';
+import { Anchor, Button, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { staffApi, unwrap, type SisModel } from '../../api/client';
 import { ErrorAlert, LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
@@ -13,6 +13,7 @@ import { datesOf } from './dates';
 import { daysFromNow, money, parseMoney, round2, timeOf } from './money';
 import { Reconciliation } from './Reconciliation';
 import { printReceipt, useMethodText } from './methods';
+import { PayerSearch } from './PayerSearch';
 import { can, useMe } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
@@ -76,7 +77,7 @@ function Collect({ till, onTill }: { till: Till | null; onTill: () => void }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
       <Stack gap="md" style={{ flex: '2 1 560px', minWidth: 0 }}>
-        <Search onPick={pick} />
+        <PayerSearch onPick={pick} />
         {guardian ? (
           <AccountPanel key={guardian} guardianId={guardian} canPay={!!till} onPaid={(p) => (setReceipt(p), onTill())} onCancel={() => pick(null)} />
         ) : (
@@ -95,45 +96,6 @@ function Collect({ till, onTill }: { till: Till | null; onTill: () => void }) {
           </Text>
         </Card>
       </Stack>
-    </div>
-  );
-}
-
-function Search({ onPick }: { onPick: (id: string) => void }) {
-  const { t } = useTranslation();
-  const { locale } = useLocale();
-  const [text, setText] = useState('');
-  const [q] = useDebouncedValue(text.trim(), 250);
-  const found = useLoad(() => (q.length >= 2 ? unwrap(staffApi.sis.GET('/fees/accounts', { params: { query: { q } } })) : Promise.resolve(null)), [q]);
-  return (
-    <div>
-      <TextInput type="search" label={t('collect.search')} description={t('collect.searchHint')} value={text} onChange={(e) => setText(e.currentTarget.value)} />
-      <ErrorAlert error={found.error} />
-      {text.trim().length >= 2 && found.data && (
-        <Card mt="xs" role="listbox" aria-label={t('collect.search')}>
-          {found.data.length === 0 && (
-            <Text p="md" c="dimmed">
-              {t('collect.noMatch')}
-            </Text>
-          )}
-          {found.data.map((a) => (
-            <UnstyledButton key={a.guardian_id} role="option" aria-selected={false} w="100%" px="lg" py="sm" mih={tokens.size.control} style={{ borderBottom: `1px solid ${tokens.color.divider}` }}
-              onClick={() => (setText(''), onPick(a.guardian_id))}>
-              <Group justify="space-between" wrap="nowrap">
-                <div style={{ minWidth: 0 }}>
-                  <Text fw={600}>{localized(a.guardian, locale)}</Text>
-                  <Text fz="sm" c="dimmed">
-                    {a.students.map((s) => localized(s, locale)).join(' · ')}
-                  </Text>
-                </div>
-                <Text fw={600} style={{ whiteSpace: 'nowrap' }}>
-                  {t('money.sar', { amount: money(a.outstanding) })}
-                </Text>
-              </Group>
-            </UnstyledButton>
-          ))}
-        </Card>
-      )}
     </div>
   );
 }
@@ -172,6 +134,9 @@ function AccountView({ account, canPay, onPaid, onRefunded, onCancel }: { accoun
             <Text fz="sm" c="dimmed">
               {t('collect.payerOf', { names: account.students.map((s) => localized(s.name, locale)).join(' · ') })}
             </Text>
+            <Anchor component={Link} to={`/reports/statement?guardian=${account.guardian_id}`} fz="sm">
+              {t('reports.statement.link')}
+            </Anchor>
           </div>
           <div>
             <Text fz="xs" c="dimmed">

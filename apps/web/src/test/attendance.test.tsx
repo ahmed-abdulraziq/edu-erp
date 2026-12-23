@@ -22,10 +22,10 @@ const admin = { 'GET /api/core/auth/me': me(['sis.attendance.read', 'sis.attenda
 
 const section = (over: object = {}) => ({
   section_id: 'sec', code: '5B', grade: t('الخامس', 'Grade 5'), campus_unit_id: null, gender: 'girls', homeroom: { profile_id: 'pr', name: t('أمل الغامدي') },
-  students: 3, recorded: false, recorded_at: null, present: 0, absent: 0, late: 0, excused: 0, can_record: true, ...over,
+  students: 3, recorded: false, recorded_at: null, present: 0, absent: 0, late: 0, excused: 0, can_record: true, minutes_late: null, reminded_at: null, ...over,
 });
 const day = (sections: object[], totals: object = {}) => ({
-  date: today, today, hijri: t('١'), in_year: true, is_school_day: true, sections,
+  date: today, today, hijri: t('١'), in_year: true, is_school_day: true, record_by: '07:30:00', sections,
   totals: { sections: sections.length, recorded_sections: 0, students: 0, attended: 0, absent: 0, late: 0, excused: 0, ...totals },
 });
 const student = (id: string, name: string, status: string | null = null, minutes: number | null = null) => ({ student_id: id, name: t(name), student_number: id, status, minutes_late: minutes });
@@ -124,5 +124,49 @@ describe('attendance', () => {
     await user.click(screen.getByText('لم تسجّل (1)'));
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
     expect(screen.getByText('لم يُسجَّل')).toBeInTheDocument();
+  });
+
+  it('shows the office which sections are late and reminds their teachers', async () => {
+    let reminded = false;
+    const calls = mockApi({
+      'GET /api/core/auth/me': me(['sis.attendance.read', 'sis.student.read']),
+      'GET /api/sis/students/summary': () => json({ enrolled: 3120, joined_this_week: 18, left_this_week: 3, unplaced: 0, no_financial_guardian: 0 }),
+      'GET /api/sis/attendance/sections': () => json(day([
+        section({ section_id: 'a', code: '3C', minutes_late: 42, reminded_at: reminded ? `${today}T05:30:00Z` : null }),
+        section({ section_id: 'b', code: '7A', minutes_late: 135, homeroom: null }),
+        section({ section_id: 'c', recorded: true, recorded_at: `${today}T04:10:00Z` }),
+      ])),
+      'POST /api/sis/attendance/reminders': () => ((reminded = true), json({ reminded: 1, recently_reminded: 0, without_teacher: 1, not_sent: 0 })),
+    });
+    at('/', '', <HomePage />);
+    const card = within(await screen.findByRole('region', { name: 'شعب لم تسجّل الحضور' }));
+    expect(card.getByText('متأخرة 42 د')).toBeInTheDocument();
+    expect(card.getByText('متأخرة 2.3 س')).toBeInTheDocument();
+    expect(card.queryByText(/5B/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('stat-students')).toHaveTextContent('3,120');
+    expect(screen.getByTestId('stat-students')).toHaveTextContent('انضموا هذا الأسبوع: 18 · انسحبوا أو نُقلوا: 3');
+    await userEvent.click(card.getByRole('button', { name: 'تذكير المعلمين' }));
+    expect(await card.findByRole('status')).toHaveTextContent('ذُكّر معلمو الشعب: 1بلا معلم مسند، فلم يُذكَّر أحد: 1');
+    expect(await card.findByText(/^ذُكّر \u2066?\d\d:30/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.key.startsWith('POST /api/sis')).map((c) => c.body)).toEqual(['{"section_ids":null}']);
+  });
+
+  it('counts unread notifications, reads them on opening, and leads to the section', async () => {
+    const calls = mockApi({
+      ...teacher,
+      'GET /api/sis/attendance/sections': () => json(day([section()])),
+      'GET /api/core/me/notifications/unread': () => json({ unread: 2 }),
+      'GET /api/core/me/notifications': () => json({ unread: 2, next: null, items: [
+        { id: '9', category: 'attendance', template: 'attendance.reminder', title: t('تذكير بتسجيل الحضور'), body: t('لم يُسجَّل حضور الخامس 5B بعد.'), refs: { section_id: 'sec' }, sent_at: `${today}T05:00:00Z`, read: false },
+      ] }),
+      'POST /api/core/me/notifications/read': () => json({ unread: 0 }),
+    });
+    at('/', '', <HomePage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'الإشعارات غير المقروءة: 2', hidden: true }));
+    const item = await screen.findByRole('button', { name: /تذكير بتسجيل الحضور/, hidden: true });
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/core/me/notifications/read')).toBe(true));
+    expect(screen.getByRole('button', { name: 'الإشعارات', hidden: true })).toBeInTheDocument();
+    await userEvent.click(item);
+    await waitFor(() => expect(screen.queryByText('تذكير بتسجيل الحضور')).not.toBeInTheDocument());
   });
 });

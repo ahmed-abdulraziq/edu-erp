@@ -1,0 +1,14 @@
+.reports { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; }
+.reports-menu { display: flex; flex-direction: column; gap: 2px; }
+.reports-item { display: block; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; min-height: 44px; }
+.reports-item span { display: block; font-size: 12px; font-weight: 400; color: #5b6472; }
+.reports-item:hover { background: #f0f2f5; }
+.reports-item[aria-current] { background: #e3f1ef; color: #0a524c; }
+.reports-view { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.reports-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+@media (max-width: 62em) {
+  .reports { grid-template-columns: minmax(0, 1fr); }
+  .reports-menu { flex-direction: row; overflow-x: auto; }
+  .reports-item { white-space: nowrap; }
+  .reports-item span { display: none; }
+}

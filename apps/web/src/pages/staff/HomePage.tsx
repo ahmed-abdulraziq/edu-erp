@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Group, Paper, Progress, SimpleGrid, Skeleton, Table, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Paper, Progress, Skeleton, Table, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -10,6 +10,9 @@ import { tokens } from '../../theme/tokens';
 import { isTeacher } from './attendance';
 import { loadDay, rateOf, TeacherSections } from './AttendancePage';
 import { datesOf } from './dates';
+import { EInvoiceCard } from './EInvoiceCard';
+import './home.css';
+import { LateSectionsCard } from './LateSections';
 import { useMethodText } from './methods';
 import { daysFromNow, money, timeOf } from './money';
 import { can, useMe } from './StaffShell';
@@ -21,11 +24,11 @@ function Stat({ label, value, note, testId }: { label: string; value: ReactNode;
       <Text fz="sm" c="dimmed">
         {label}
       </Text>
-      <Text fz={tokens.font.size.stat} fw={700} mt={6}>
+      <Text component="div" fz={tokens.font.size.stat} fw={700} mt={6}>
         {value}
       </Text>
       {note && (
-        <Text fz="sm" c="dimmed" mt={4}>
+        <Text component="div" fz="sm" c="dimmed" mt={4}>
           {note}
         </Text>
       )}
@@ -47,12 +50,14 @@ export function HomePage() {
   const { locale } = useLocale();
   const me = useMe();
   const seesFees = can(me, 'sis.fees', 'sis.fees.read');
-  const students = useLoad(() => (can(me, 'sis.students', 'sis.student.read') ? optional(unwrap(staffApi.sis.GET('/students', { params: { query: { page_size: 1 } } }))) : Promise.resolve(null)), [me]);
+  const students = useLoad(() => (can(me, 'sis.students', 'sis.student.read') ? optional(unwrap(staffApi.sis.GET('/students/summary'))) : Promise.resolve(null)), [me]);
   const fees = useLoad(() => (seesFees ? optional(unwrap(staffApi.sis.GET('/fees/settings'))) : Promise.resolve(null)), [me]);
   const configured = !!fees.data?.configured;
   const totals = useLoad(() => (configured ? optional(unwrap(staffApi.sis.GET('/fees/summary'))) : Promise.resolve(null)), [configured]);
   const payments = useLoad(() => (configured ? optional(unwrap(staffApi.sis.GET('/fees/payments', { params: { query: { page_size: 5 } } }))) : Promise.resolve(null)), [configured]);
   const checks = useLoad(() => (configured ? optional(unwrap(staffApi.sis.GET('/fees/reconciliation'))) : Promise.resolve(null)), [configured]);
+
+  const einvoice = useLoad(() => (configured ? optional(unwrap(staffApi.sis.GET('/einvoice/status'))) : Promise.resolve(null)), [configured]);
 
   const seesAttendance = can(me, 'sis.attendance', 'sis.attendance.read');
   const attendance = useLoad(() => (seesAttendance ? optional(loadDay()) : Promise.resolve(null)), [me]);
@@ -90,6 +95,11 @@ export function HomePage() {
               {t('student.new.title')}
             </Button>
           )}
+          {can(me, 'sis.students', 'sis.student.write') && (
+            <Button component={Link} to="/students/import" variant="default">
+              {t('import.title')}
+            </Button>
+          )}
         </Group>
       </Group>
 
@@ -111,13 +121,16 @@ export function HomePage() {
         </Alert>
       )}
 
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+      <div className="home-stats">
         {students.data !== null && (
           <Stat
             testId="stat-students"
             label={t('staff.home.students')}
-            value={students.loading ? <Skeleton h={34} w={60} /> : (students.data ? money(students.data.counts.enrolled) : '—')}
-            note={students.data?.counts.enrolled === 0 ? t('staff.home.studentsNone') : undefined}
+            value={students.loading ? <Skeleton h={34} w={60} /> : (students.data ? money(students.data.enrolled) : '—')}
+            note={
+              students.data &&
+              (students.data.enrolled === 0 ? t('staff.home.studentsNone') : t('home.studentsNote', { joined: String(students.data.joined_this_week), left: String(students.data.left_this_week) }))
+            }
           />
         )}
         {today && today.in_year && today.totals.sections > 0 && (
@@ -158,26 +171,34 @@ export function HomePage() {
           />
         )}
         {summary && <Stat testId="stat-overdue" label={t('home.overdue')} value={money(summary.overdue)} note={t('home.overdueNote', { count: String(summary.overdue_guardians) })} />}
-        {summary && <Stat testId="stat-arrears" label={t('home.arrears')} value={money(summary.arrears)} note={t('home.arrearsNote', { count: String(summary.arrears_guardians) })} />}
+        {summary && summary.arrears > 0 && <Stat testId="stat-arrears" label={t('home.arrears')} value={money(summary.arrears)} note={t('home.arrearsNote', { count: String(summary.arrears_guardians) })} />}
         {!summary && !totals.loading && !isTeacher(me) && (
           <Stat testId="stat-features" label={t('staff.home.subscription')} value={me.features.length} note={t('staff.home.subscriptionCount', { count: String(me.features.length) })} />
         )}
-      </SimpleGrid>
+      </div>
 
-      {payments.data && payments.data.items.length > 0 && (
-        <Card>
-          <CardTitle
-            actions={
-              <Anchor component={Link} to="/collect?tab=payments" fz="sm">
-                {t('payments.see')}
-              </Anchor>
-            }
-          >
-            {t('payments.latest')}
-          </CardTitle>
-          <LatestPayments payments={payments.data.items} />
-        </Card>
-      )}
+      <div className="home-columns">
+        <div className="home-main">
+          {payments.data && payments.data.items.length > 0 && (
+            <Card>
+              <CardTitle
+                actions={
+                  <Anchor component={Link} to="/collect?tab=payments" fz="sm">
+                    {t('payments.see')}
+                  </Anchor>
+                }
+              >
+                {t('payments.latest')}
+              </CardTitle>
+              <LatestPayments payments={payments.data.items} />
+            </Card>
+          )}
+        </div>
+        <div className="home-side">
+          {today && today.in_year && today.sections.length > 0 && <LateSectionsCard day={today} onReminded={attendance.reload} />}
+          {einvoice.data?.seller && <EInvoiceCard status={einvoice.data} />}
+        </div>
+      </div>
     </>
   );
 }

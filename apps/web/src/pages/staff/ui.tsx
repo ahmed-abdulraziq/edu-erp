@@ -17,7 +17,11 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
           </Text>
         )}
       </div>
-      {actions && <Group gap="sm">{actions}</Group>}
+      {actions && (
+        <Group gap="sm" align="flex-end">
+          {actions}
+        </Group>
+      )}
     </Group>
   );
 }

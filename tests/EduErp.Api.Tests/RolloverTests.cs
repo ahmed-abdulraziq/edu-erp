@@ -40,6 +40,13 @@ public sealed class RolloverTests(ApiHost host)
     /// <summary>أحداث الطالب من الوسيط، كل منها على عقده.</summary>
     private async Task<Func<int, Task<List<JsonNode>>>> CaptureAsync(Guid tenant)
     {
+        // ما صدر قبل الالتقاط يصل الوسيط أولًا، وإلا وصل حدث سابق بعد الربط واختلط بالمنتظر
+        for (var deadline = DateTime.UtcNow.AddSeconds(20); await host.SisDb.ScalarAsync($"SELECT count(*) FROM platform.outbox WHERE tenant_id = '{tenant}' AND published_at IS NULL") > 0;)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "outbox did not drain");
+            await Task.Delay(50);
+        }
+
         var connection = await new ConnectionFactory { Uri = new Uri(host.BrokerUri) }.CreateConnectionAsync();
         var channel = await connection.CreateChannelAsync();
         await channel.ExchangeDeclarePassiveAsync("sis.events");

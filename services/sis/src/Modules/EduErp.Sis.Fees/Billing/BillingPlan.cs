@@ -48,7 +48,7 @@ internal static class BillingPlanner
     /// <summary>القسط الذي يستحق في <paramref name="dueOn"/> لكل طالب مسجّل، بخطته هو أو الخطة الافتراضية.</summary>
     public static async Task<BillingBatch> PlanAsync(TenantTransaction tx, Guid yearId, DateOnly dueOn, CancellationToken ct, Guid? onlyStudent = null)
     {
-        var rows = await ReadRowsAsync(tx, yearId, dueOn, onlyStudent, ct);
+        var rows = await SchoolWide.ReadAsync(tx, () => ReadRowsAsync(tx, yearId, dueOn, onlyStudent, ct), ct);
         var rules = await FeeRules.ReadAsync(tx, yearId, approvedOnly: true, ct);
         var granted = await FeeRules.ReadGrantedAsync(tx, yearId, onlyStudent, ct);
 

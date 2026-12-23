@@ -47,6 +47,7 @@ internal static class InvoiceEndpoints
     {
         var size = Math.Clamp(pageSize ?? 50, 1, 200);
         await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        await SchoolWide.HintAsync(tx, ct);
         var today = await InvoiceIssuer.SchoolTodayAsync(tx, InvoiceIssuer.Now(), ct);
         await using var cmd = tx.CreateCommand("""
             WITH credits AS (SELECT invoice_id, sum(total) AS credited FROM fees.credit_note GROUP BY invoice_id),
@@ -175,6 +176,7 @@ internal static class InvoiceEndpoints
     private static async Task<IResult> ListCreditsAsync([FromQuery(Name = "year_id")] Guid? yearId, TenantDataSource db, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct)
     {
         await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        await SchoolWide.HintAsync(tx, ct);
         return Results.Ok(await InvoiceReader.CreditNotesAsync(tx, eInvoicing, null, yearId, ct));
     }
 

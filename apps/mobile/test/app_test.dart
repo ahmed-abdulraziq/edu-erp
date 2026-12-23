@@ -284,8 +284,9 @@ void main() {
     expect(find.textContaining('إشعار دائن'), findsOneWidget);
     expect(find.text('ضريبة القيمة المضافة'), findsOneWidget);
     expect(find.textContaining('19 محرم 1523هـ'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('رمز الفاتورة الإلكترونية'), findsOneWidget);
-
     await tester.tap(find.byKey(const Key('open-pdf')));
     await tester.pumpAndSettle();
     expect(launcher.opened, ['http://demo.test/api/sis/documents/tok']);

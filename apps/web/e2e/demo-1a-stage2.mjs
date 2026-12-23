@@ -9,181 +9,13 @@
 //
 //   cd apps/web && node e2e/demo-1a-stage2.mjs        (STUDENTS لعدد آخر)
 import { execFileSync } from 'node:child_process';
-import { createHmac, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, HEADERS, OPERATOR, pick, post, schoolFile, shot, SIS, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { readSheet, writeSheet } from './xlsx.mjs';
 
-const COUNT = Number(process.env.STUDENTS ?? 3000);
-const WEB = process.env.WEB_URL ?? 'http://localhost:8080';
-const CORE = process.env.CORE_URL ?? 'http://localhost:8081';
-const SIS = process.env.SIS_URL ?? 'http://localhost:8082';
-const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025';
-const OPERATOR = { login: 'ops@edu-erp.local', password: 'dev-only-operator' }; // appsettings.Development.json
-const STATE = join(homedir(), '.edu-erp-demo.json');
-const SHOTS = join(import.meta.dirname, '..', '..', '..', 'artifacts', '1a-stage2');
-
-const failed = [];
-const check = (label, ok, detail = '') => {
-  console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
-  if (!ok) failed.push(label);
-};
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function wait(probe, seconds, every = 1) {
-  const until = Date.now() + seconds * 1000;
-  for (;;) {
-    const value = await probe().catch(() => undefined);
-    if (value) return value;
-    if (Date.now() > until) return undefined;
-    await sleep(every * 1000);
-  }
-}
-
-function totp(secret, at = Date.now()) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  let bits = '';
-  for (const c of secret.replace(/=+$/, '')) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30000)));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  const offset = mac[mac.length - 1] & 0xf;
-  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
-}
-const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
-const saveState = () => writeFileSync(STATE, JSON.stringify(state));
-
-// الرمز نفسه لا يُقبل مرتين، ولو بين تشغيلين متتاليين: الخطوة المستعملة تُحفظ مع السر
-async function freshTotp(secret) {
-  const key = `step:${secret}`;
-  if (state[key] === Math.floor(Date.now() / 30000)) await sleep(30000 - (Date.now() % 30000) + 500);
-  state[key] = Math.floor(Date.now() / 30000);
-  saveState();
-  return totp(secret);
-}
-
-
-async function shot(page, name, fullPage = true) {
-  mkdirSync(SHOTS, { recursive: true });
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage });
-}
-
-async function json(url, init) {
-  const response = await fetch(url, init);
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${url}: ${response.status} ${text}`);
-  return text ? JSON.parse(text) : undefined;
-}
-const post = (url, body, token) =>
-  json(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
-
-/** الدخول بكلمة المرور ثم تطبيق المصادقة عبر الواجهة البرمجية (للتشغيل وحده). */
-async function apiSignIn(login, password, clientId) {
-  const step1 = await post(`${CORE}/auth/password`, { login, password });
-  let mfa = step1.mfa_token;
-  if (step1.mfa === 'enroll') {
-    const setup = await post(`${CORE}/auth/mfa/totp/setup`, { mfa_token: mfa });
-    state[login] = setup.secret;
-    saveState();
-    mfa = setup.mfa_token;
-  }
-  const tokens = await json(`${CORE}/connect/token`, {
-    method: 'POST',
-    body: new URLSearchParams({ grant_type: 'urn:edu-erp:grant-type:mfa', client_id: clientId, mfa_token: mfa, code: await freshTotp(state[login]) }),
-  });
-  return tokens.access_token;
-}
-
-async function invitationLink(email) {
-  const mail = await wait(async () => (await json(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).messages?.[0], 30);
-  const body = await json(`${MAILPIT}/api/v1/message/${mail.ID}`);
-  const link = new URL(body.Text.match(/https?:\/\/\S+accept-invitation\?token=[\w.~%-]+/)[0]);
-  return `${WEB}${link.pathname}${link.search}`; // الرابط على البوابة التي يعمل عليها العرض
-}
-
-/** قبول الدعوة في المتصفح ثم الدخول بكلمة المرور وتطبيق المصادقة. */
-async function acceptAndSignIn(page, email, password, prefix) {
-  await page.goto(await invitationLink(email));
-  await page.getByLabel(/^كلمة المرور الجديدة/).fill(password);
-  await page.getByLabel(/^تأكيد كلمة المرور/).fill(password);
-  await page.getByRole('button', { name: 'تعيين كلمة المرور' }).click();
-  await page.getByText('حسابك جاهز').waitFor();
-  await page.goto(`${WEB}/login`);
-  await page.getByLabel(/البريد أو رقم الجوال/).fill(email);
-  await page.getByLabel(/^كلمة المرور/).fill(password);
-  await page.getByRole('button', { name: 'دخول' }).click();
-  const enroll = page.getByTestId('totp-secret');
-  await enroll.waitFor();
-  state[email] = (await enroll.textContent()).trim();
-  saveState();
-  await page.getByLabel(/^(الرقم|Digit) 1$/).click();
-  await page.keyboard.type(await freshTotp(state[email]));
-  await page.getByTestId('school-name').waitFor();
-  if (prefix) await shot(page, prefix);
-}
-
-/** رقم هوية بقواعد الخادم: يبدأ بـ 1 للسعودي و2 للمقيم، ورقم تحقق Luhn. */
-function nationalId(first = '1') {
-  const base = `${first}${String(Math.floor(10_000_000 + Math.random() * 89_999_999))}`;
-  for (let d = 0; d <= 9; d++) {
-    const id = base + d;
-    const sum = [...id].reverse().reduce((acc, ch, i) => {
-      let n = Number(ch);
-      if (i % 2 === 1) n = n * 2 > 9 ? n * 2 - 9 : n * 2;
-      return acc + n;
-    }, 0);
-    if (sum % 10 === 0) return id;
-  }
-  throw new Error('unreachable');
-}
-
-/** اسم الحقل كما يُقرأ، مع نجمة الحقل المطلوب أو بدونها. */
-const field = (label) => new RegExp(`^${label}\\s*\\*?$`);
-
-/** قائمة منسدلة: الحقل داخل نطاقه (صفحة أو نافذة)، والخيارات تُرسم على مستوى الصفحة. */
-async function pick(scope, label, option) {
-  const page = typeof scope.page === 'function' ? scope.page() : scope;
-  await scope.getByLabel(field(label)).first().click();
-  await page.getByRole('option', { name: option, exact: true }).first().click();
-}
-
-const girls = ['ريم', 'لمى', 'سارة', 'نورة', 'جود', 'لين', 'هيا', 'رهف', 'دانة', 'شهد', 'غلا', 'مريم'];
-const boys = ['سعد', 'فهد', 'عبدالله', 'محمد', 'خالد', 'تركي', 'يوسف', 'عمر', 'سلمان', 'نواف', 'ريان', 'فيصل'];
-const fathers = ['عبدالله', 'محمد', 'سعد', 'إبراهيم', 'ناصر', 'سلطان', 'عبدالعزيز', 'حمد', 'ماجد', 'بندر'];
-const families = ['القحطاني', 'العتيبي', 'الشمري', 'الدوسري', 'الزهراني', 'الغامدي', 'الحربي', 'المطيري', 'السبيعي', 'العنزي', 'الشهري', 'البقمي'];
-const english = { girls: ['Reem', 'Lama', 'Sarah', 'Noura', 'Joud', 'Leen', 'Haya', 'Rahaf', 'Dana', 'Shahad', 'Ghala', 'Maryam'], boys: ['Saad', 'Fahad', 'Abdullah', 'Mohammed', 'Khalid', 'Turki', 'Yousef', 'Omar', 'Salman', 'Nawaf', 'Rayan', 'Faisal'], families: ['Alqahtani', 'Alotaibi', 'Alshammari', 'Aldosari', 'Alzahrani', 'Alghamdi', 'Alharbi', 'Almutairi', 'Alsubaie', 'Alanazi', 'Alshehri', 'Albuqami'] };
-const at = (list, i) => list[i % list.length];
-const pad = (n) => String(n).padStart(2, '0');
-
-const HEADERS = ['م', 'اسم الطالب', 'الاسم بالإنجليزية', 'السجل المدني', 'الجنسية', 'تاريخ الميلاد', 'الجنس', 'الصف الدراسي', 'الفصل', 'ولي الأمر', 'صلة القرابة', 'رقم الجوال', 'الحي', 'رقم الحافلة'];
-const COLUMN = { name: 1, id: 3, birth: 5, gender: 6, grade: 7, phone: 11 };
-
-/** ملف المدرسة: 8 شعب لكل صف (أربع بنات وأربع بنين)، وكل ثالث طالب أخ لمن قبله، وخُمسهم مقيمون. */
-function schoolFile(grades) {
-  const families_ = [];
-  const rows = [];
-  for (let i = 0; i < COUNT; i++) {
-    const grade = grades[i % grades.length];
-    const nth = Math.floor(i / grades.length);
-    const male = nth % 2 === 1;
-    const sibling = i % 3 === 2;
-    if (!sibling) families_.push({ father: `${at(fathers, i * 7)} ${at(fathers, i * 3 + 1)}`, family: at(families, i * 5 + Math.floor(i / 12)), phone: `05${String(10_000_000 + Math.floor(Math.random() * 89_999_999))}`, saudi: i % 5 !== 0 });
-    const f = sibling ? families_[families_.length - 2] ?? families_[0] : families_.at(-1);
-    const year = 2019 - grade.order;
-    // عشرة في المئة بتاريخ هجري كما في سجلات قديمة
-    const birth = i % 10 === 4 ? new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(Date.UTC(year, i % 12, 1 + (i % 27), 9))) : null;
-    const part = (type) => birth.find((p) => p.type === type).value;
-    rows.push([
-      String(i + 1), `${at(male ? boys : girls, i * 11 + nth)} ${f.father} ${f.family}`, i % 25 === 3 ? '' : `${at(male ? english.boys : english.girls, i * 11 + nth)} ${english.families[families.indexOf(f.family)]}`, nationalId(f.saudi ? '1' : '2'), f.saudi ? (male ? 'سعودي' : 'سعودية') : male ? 'مصري' : 'مصرية',
-      birth ? `${part('year')}/${part('month')}/${part('day')}` : `${pad(1 + (i % 27))}/${pad(1 + (i % 12))}/${year}`, male ? 'ذكر' : 'أنثى',
-      grade.name.ar, `${grade.code}-${(nth % 8) + 1}`, `${f.father} ${f.family}`, 'أب', f.phone, 'حي الملقا', String((i % 40) + 1),
-    ]);
-  }
-  return rows;
-}
+const SHOTS = useShots('1a-stage2');
 
 /** أخطاء معروفة في أماكن معروفة، ومعها قيمتها الصحيحة. */
 function breakRows(rows) {
@@ -200,8 +32,6 @@ function breakRows(rows) {
   { const r = saudi(1500); const other = saudi(r + 40); broken.set(other, { column: COLUMN.id, right: rows[other][COLUMN.id] }); rows[other][COLUMN.id] = rows[r][COLUMN.id]; }
   return broken; // والمكرر خطآن: صفه والصف الأصلي
 }
-
-const tokenOf = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('edu.session.staff')).accessToken);
 
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });

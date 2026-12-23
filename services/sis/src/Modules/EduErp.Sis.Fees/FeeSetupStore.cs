@@ -153,14 +153,19 @@ internal static class FeeSetupStore
         return types;
     }
 
-    public static async Task<List<InstallmentPlan>> ReadPlansAsync(TenantTransaction tx, Guid yearId, CancellationToken ct)
+    public static Task<List<InstallmentPlan>> ReadPlansAsync(TenantTransaction tx, Guid yearId, CancellationToken ct) =>
+        SchoolWide.ReadAsync(tx, () => QueryPlansAsync(tx, yearId, ct), ct);
+
+    private static async Task<List<InstallmentPlan>> QueryPlansAsync(TenantTransaction tx, Guid yearId, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("""
-            SELECT p.id, p.code, p.name::text, p.is_default, i.seq, i.due_on, i.percent,
-                   i.seq <= coalesce((SELECT max(b.installment_seq) FROM fees.billed_installment b
-                                      JOIN student.enrollment e ON e.tenant_id = b.tenant_id AND e.id = b.enrollment_id
-                                      WHERE e.installment_plan_id = p.id AND b.released_by IS NULL), 0)
+            WITH issued AS MATERIALIZED (
+                SELECT e.installment_plan_id AS plan_id, max(b.installment_seq) AS seq
+                FROM fees.billed_installment b JOIN student.enrollment e ON e.tenant_id = b.tenant_id AND e.id = b.enrollment_id
+                WHERE e.academic_year_id = $1 AND b.released_by IS NULL GROUP BY e.installment_plan_id)
+            SELECT p.id, p.code, p.name::text, p.is_default, i.seq, i.due_on, i.percent, i.seq <= coalesce(s.seq, 0)
             FROM fees.installment_plan p JOIN fees.installment i ON i.tenant_id = p.tenant_id AND i.plan_id = p.id
+            LEFT JOIN issued s ON s.plan_id = p.id
             WHERE p.academic_year_id = $1 ORDER BY p.is_default DESC, p.code DESC, i.seq
             """);
         cmd.Parameters.AddWithValue(yearId);

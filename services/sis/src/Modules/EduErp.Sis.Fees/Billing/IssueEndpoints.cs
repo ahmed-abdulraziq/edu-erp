@@ -70,6 +70,7 @@ internal static class IssueEndpoints
         }
 
         var approved = (await FeeRules.ReadAsync(tx, yearId, approvedOnly: true, ct)).HasStructure;
+        await SchoolWide.HintAsync(tx, ct);
         var batches = await ReadBatchesAsync(tx, yearId, options.InvoiceLeadDays, ct);
         var today = await InvoiceIssuer.SchoolTodayAsync(tx, InvoiceIssuer.Now(), ct);
         return Results.Ok(new IssueOverview(yearId, yearCode, yearStatus, options.AutoIssue, options.InvoiceLeadDays, approved,

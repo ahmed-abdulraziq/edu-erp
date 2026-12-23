@@ -53,7 +53,7 @@ internal static class OpeningBalanceEndpoints
         await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
         var arabic = locale != "en";
         // القالب فيه الطلاب المسجلون: لا يبقى على المدرسة إلا كتابة الرصيد
-        var rows = (await StudentsAsync(tx, ct)).Where(s => s is { Enrollment: not null, Imported: false })
+        var rows = (await SchoolWide.ReadAsync(tx, () => StudentsAsync(tx, ct), ct)).Where(s => s is { Enrollment: not null, Imported: false })
             .Select(s => (IReadOnlyList<string?>)[s.Number, arabic ? s.Name.Ar ?? s.Name.En : s.Name.En ?? s.Name.Ar, null]).ToList();
         var file = spreadsheets.Write(arabic, arabic ? "الأرصدة" : "Balances",
             arabic ? [("رقم الطالب", true), ("الاسم", false), ("الرصيد", true)] : [("Student number", true), ("Name", false), ("Balance", true)],
@@ -119,7 +119,7 @@ internal static class OpeningBalanceEndpoints
             yearId = open;
         }
 
-        var (ready, issues, skipped) = Check(data, number, idNumber, amount, await StudentsAsync(tx, ct), spreadsheets);
+        var (ready, issues, skipped) = Check(data, number, idNumber, amount, await SchoolWide.ReadAsync(tx, () => StudentsAsync(tx, ct), ct), spreadsheets);
         var guardians = ready.GroupBy(r => r.Student.Guardian!.Value).ToList();
         var result = new OpeningBalanceFile(Path.GetFileName(file.FileName), data.Rows.Count, skipped, guardians.Count, ready.Sum(r => r.Amount), [.. issues.Take(200)],
             [.. ready.Take(ShownRows).Select(r => new OpeningBalanceRow(r.Row, r.Student.Id, r.Student.Number, r.Student.Name, r.Student.GuardianName!, r.Amount))], null);

@@ -219,31 +219,23 @@ class _InvoiceState extends State<_Invoice> {
           ),
         ),
         const SizedBox(height: EduSpace.lg),
+        OutlinedButton(key: const Key('open-pdf'), onPressed: _busy ? null : _openPdf, child: Text(l.guardianFeesPdf)),
+        if (_error != null) ...[const SizedBox(height: EduSpace.md), ErrorBanner(_error!)],
+        const SizedBox(height: EduSpace.lg),
         EduCard(
-          child: Row(
+          padding: const EdgeInsets.all(EduSpace.lg),
+          child: Column(
             children: [
-              if (widget.data.qr != null) ...[
-                QrView(widget.data.qr!, size: 132, label: l.guardianFeesQr),
-                const SizedBox(width: EduSpace.md),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.data.qr == null ? l.guardianFeesOpeningNote : l.guardianFeesQrNote, style: small),
-                    const SizedBox(height: EduSpace.sm),
-                    OutlinedButton(
-                      key: const Key('open-pdf'),
-                      onPressed: _busy ? null : _openPdf,
-                      child: Text(l.guardianFeesPdf),
-                    ),
-                  ],
-                ),
+              // كبير عمدًا: بيانات الفاتورة وتوقيعها نحو 100 خلية في الصف، والأصغر لا يقرؤه هاتف آخر
+              if (widget.data.qr != null) QrView(widget.data.qr!, size: 232, label: l.guardianFeesQr),
+              Text(
+                widget.data.qr == null ? l.guardianFeesOpeningNote : l.guardianFeesQrNote,
+                style: small,
+                textAlign: TextAlign.center,
               ),
             ],
           ),
         ),
-        if (_error != null) ...[const SizedBox(height: EduSpace.md), ErrorBanner(_error!)],
       ],
     );
   }

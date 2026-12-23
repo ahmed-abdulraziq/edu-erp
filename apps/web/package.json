@@ -9,7 +9,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "preview": "vite preview",
-    "demo": "node e2e/demo-stage4.mjs"
+    "demo": "node e2e/demo-stage4.mjs",
+    "demo:1a-stage1": "node e2e/demo-1a-stage1.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "5.3.1",

@@ -17,8 +17,8 @@ jar="tools/codegen/.cache/openapi-generator-cli-${generator_version}.jar"
 if [[ ! -f "$jar" ]]; then
   mkdir -p "$(dirname "$jar")"
   url="https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/${generator_version}/openapi-generator-cli-${generator_version}.jar"
-  curl -fsSL "$url" -o "$jar.tmp"
-  expected="$(curl -fsSL "$url.sha1" | cut -c1-40)"
+  curl -fsSL --retry 6 --retry-max-time 180 "$url" -o "$jar.tmp"
+  expected="$(curl -fsSL --retry 6 --retry-max-time 180 "$url.sha1" | cut -c1-40)"
   echo "$expected  $jar.tmp" | sha1sum -c --quiet
   mv "$jar.tmp" "$jar"
 fi

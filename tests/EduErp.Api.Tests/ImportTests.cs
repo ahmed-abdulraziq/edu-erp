@@ -209,8 +209,17 @@ public sealed class ImportTests(ApiHost host)
             var sheet = workbook.Worksheet(1);
             var values = new Dictionary<string, string>
             {
-                ["name_ar"] = "ريم القحطاني", ["name_en"] = "Reem", ["id_number"] = RegistrationTests.ValidId(), ["nationality"] = country, ["birth_date"] = "2016-03-14",
-                ["gender"] = gender, ["grade"] = grade, ["section"] = "5A", ["guardian_name"] = "هند", ["guardian_relationship"] = relation, ["guardian_phone"] = Local(Flows.UniquePhone()),
+                ["name_ar"] = "ريم القحطاني",
+                ["name_en"] = "Reem",
+                ["id_number"] = RegistrationTests.ValidId(),
+                ["nationality"] = country,
+                ["birth_date"] = "2016-03-14",
+                ["gender"] = gender,
+                ["grade"] = grade,
+                ["section"] = "5A",
+                ["guardian_name"] = "هند",
+                ["guardian_relationship"] = relation,
+                ["guardian_phone"] = Local(Flows.UniquePhone()),
             };
             for (var i = 0; i < ImportFields.All.Count; i++)
             {

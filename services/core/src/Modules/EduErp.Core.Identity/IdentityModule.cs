@@ -52,7 +52,7 @@ public static class IdentityModule
             {
                 o.SetTokenEndpointUris("connect/token").SetRevocationEndpointUris("connect/revoke");
                 o.AllowRefreshTokenFlow().AllowClientCredentialsFlow().AllowCustomFlow(Grants.Mfa).AllowCustomFlow(Grants.Otp);
-                o.RegisterScopes(Scopes.OfflineAccess, ServiceScopes.ProfilesWrite);
+                o.RegisterScopes(Scopes.OfflineAccess, ServiceScopes.ProfilesWrite, ServiceScopes.UsageWrite);
                 o.SetIssuer(settings.Issuer);
                 o.SetAccessTokenLifetime(TimeSpan.FromMinutes(10)).SetRefreshTokenLifetime(TimeSpan.FromMinutes(30));
                 o.DisableAccessTokenEncryption();
@@ -106,6 +106,7 @@ public static class IdentityModule
         StaffEndpoints.Map(endpoints);
         ResolveProfileEndpoint.Map(endpoints);
         CreateProfileEndpoint.Map(endpoints);
+        ImportProfilesEndpoint.Map(endpoints);
         return endpoints;
     }
 

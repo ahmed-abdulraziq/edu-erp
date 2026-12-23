@@ -22,6 +22,8 @@ internal sealed record CreateYearRequest(string? Code, DateOnly? StartsOn, DateO
 
 internal sealed record YearStatusRequest(string? Status);
 
+internal sealed record CopiedSections(int Copied);
+
 internal sealed record PersonRef(Guid ProfileId, LocalizedText Name);
 
 internal sealed record SectionNode(Guid Id, string Code, int? Capacity, string? Gender, Guid? CampusUnitId, int Enrolled, PersonRef? Homeroom);
@@ -93,6 +95,8 @@ internal static class AcademicEndpoints
         g.MapPost("/years", CreateYearAsync).Returns<YearItem>("createAcademicYear", "Academic", StatusCodes.Status201Created)
             .RequireFeature(Feature).RequirePermission(Manage);
         g.MapPost("/years/{yearId:guid}/status", SetYearStatusAsync).Returns<YearItem>("setAcademicYearStatus", "Academic")
+            .RequireFeature(Feature).RequirePermission(Manage);
+        g.MapPost("/years/{yearId:guid}/copy-sections", CopySectionsAsync).Returns<CopiedSections>("copySections", "Academic")
             .RequireFeature(Feature).RequirePermission(Manage);
         g.MapGet("/structure", StructureAsync).Returns<AcademicStructure>("getAcademicStructure", "Academic").RequireFeature(Feature).RequirePermission(Read);
         g.MapPost("/structure/template", TemplateAsync).Returns<AcademicStructure>("applyStructureTemplate", "Academic")
@@ -214,6 +218,17 @@ internal static class AcademicEndpoints
             return ApiProblems.Conflict("invalid_year_transition", $"A {current} year cannot become {request.Status}.", "status");
         }
 
+        // عام فيه طلاب يُغلق بإعادة التسجيل، فهي التي تنقلهم للعام التالي. إغلاقه وحده يترك المدرسة بلا طلاب في عام مفتوح
+        if (request.Status == "closed")
+        {
+            await using var cmd = tx.CreateCommand("SELECT 1 FROM student.enrollment WHERE academic_year_id = $1 AND ended_on IS NULL LIMIT 1");
+            cmd.Parameters.AddWithValue(yearId);
+            if (await cmd.ExecuteScalarAsync(ct) is not null)
+            {
+                return ApiProblems.Conflict("year_has_students", "Students are enrolled in this year; move them with re-enrollment, which closes it.", "status");
+            }
+        }
+
         try
         {
             await using var cmd = tx.CreateCommand("UPDATE academic.academic_year SET status = $2 WHERE id = $1");
@@ -229,6 +244,37 @@ internal static class AcademicEndpoints
         var year = (await ReadYearsAsync(tx, yearId, ct)).Single();
         await tx.CommitAsync(ct);
         return Results.Ok(year);
+    }
+
+    /// <summary>شعب العام السابق نفسها للعام الجديد: رموزها وسعاتها وجنسها وفروعها، بلا معلميها. ما وُجد منها يبقى كما هو.</summary>
+    private static async Task<IResult> CopySectionsAsync(Guid yearId, TenantDataSource db, HttpContext http, CancellationToken ct)
+    {
+        await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        await using (var cmd = tx.CreateCommand("SELECT status FROM academic.academic_year WHERE id = $1"))
+        {
+            cmd.Parameters.AddWithValue(yearId);
+            switch (await cmd.ExecuteScalarAsync(ct) as string)
+            {
+                case null: return ApiProblems.NotFound();
+                case "closed": return ApiProblems.Conflict("year_closed", "This year is closed.");
+            }
+        }
+
+        int copied;
+        await using (var cmd = tx.CreateCommand("""
+            INSERT INTO academic.section (tenant_id, academic_year_id, grade_id, code, capacity, gender, campus_unit_id)
+            SELECT tenant_id, $1, grade_id, code, capacity, gender, campus_unit_id FROM academic.section
+            WHERE academic_year_id = (SELECT p.id FROM academic.academic_year p JOIN academic.academic_year y ON y.id = $1
+                                      WHERE p.starts_on < y.starts_on ORDER BY p.starts_on DESC LIMIT 1)
+            ON CONFLICT (tenant_id, academic_year_id, code) DO NOTHING
+            """))
+        {
+            cmd.Parameters.AddWithValue(yearId);
+            copied = await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return Results.Ok(new CopiedSections(copied));
     }
 
     private static async Task<List<YearItem>> ReadYearsAsync(TenantTransaction tx, Guid? only, CancellationToken ct)

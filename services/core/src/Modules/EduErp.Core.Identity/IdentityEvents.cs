@@ -13,14 +13,17 @@ internal static class IdentityEvents
     /// </summary>
     public static Task ProfileActivatedAsync(
         TenantTransaction tx, Guid profileId, Guid personId, string kind, JsonElement displayName, CancellationToken ct) =>
-        Outbox.AddAsync(tx, new OutboxEvent("profile", "ProfileActivated", 1, "Profile", profileId.ToString(), 1, new
+        Outbox.AddAsync(tx, ProfileActivated(profileId, personId, kind, displayName), ct);
+
+    public static OutboxEvent ProfileActivated(Guid profileId, Guid personId, string kind, JsonElement displayName) =>
+        new("profile", "ProfileActivated", 1, "Profile", profileId.ToString(), 1, new
         {
             profile_id = profileId,
             person_id = personId,
             kind,
             valid_from = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             display_name = displayName,
-        }), ct);
+        });
 
     /// <summary>الاسم المعروض الحالي للشخص (قد يختلف عن الاسم الذي أرسله المستدعي إن طابق شخصًا موجودًا).</summary>
     public static async Task<JsonElement> DisplayNameAsync(DataTransaction tx, Guid personId, CancellationToken ct)

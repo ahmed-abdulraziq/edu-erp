@@ -183,6 +183,7 @@ erDiagram
 | `StudentRegistered` | Student | `student` + `enrollment` + أول `placement` + `grade` |
 | `StudentPlacementChanged` | Student | صف جديد في `placement` |
 | `StudentWithdrawn` | Student | إغلاق `enrollment` بسبب `withdrawn` + `status_history` |
+| `StudentGraduated` | Student | إغلاق `enrollment` بسبب `graduated` + `status_history` |
 | `StudentTransferred` | Student | إغلاق بسبب `transferred_out` + الوجهة في `status_history` |
 | `GuardianLinked` / `GuardianLinkUpdated` / `GuardianUnlinked` | Student | `guardian_link` |
 | `AttendanceRecorded` | AttendanceSession | `attendance.session` + كل `entry` |

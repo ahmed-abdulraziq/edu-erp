@@ -20,6 +20,7 @@ class EnrollmentInfo {
     required this.sectionId,
     required this.sectionCode,
     required this.campusUnitId,
+    required this.endedOn,
   });
 
   String id;
@@ -36,6 +37,8 @@ class EnrollmentInfo {
 
   String? campusUnitId;
 
+  DateTime? endedOn;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -46,7 +49,8 @@ class EnrollmentInfo {
           other.grade == grade &&
           other.sectionId == sectionId &&
           other.sectionCode == sectionCode &&
-          other.campusUnitId == campusUnitId;
+          other.campusUnitId == campusUnitId &&
+          other.endedOn == endedOn;
 
   @override
   int get hashCode =>
@@ -57,11 +61,12 @@ class EnrollmentInfo {
       (grade.hashCode) +
       (sectionId == null ? 0 : sectionId!.hashCode) +
       (sectionCode == null ? 0 : sectionCode!.hashCode) +
-      (campusUnitId == null ? 0 : campusUnitId!.hashCode);
+      (campusUnitId == null ? 0 : campusUnitId!.hashCode) +
+      (endedOn == null ? 0 : endedOn!.hashCode);
 
   @override
   String toString() =>
-      'EnrollmentInfo[id=$id, yearCode=$yearCode, enrolledOn=$enrolledOn, grade=$grade, sectionId=$sectionId, sectionCode=$sectionCode, campusUnitId=$campusUnitId]';
+      'EnrollmentInfo[id=$id, yearCode=$yearCode, enrolledOn=$enrolledOn, grade=$grade, sectionId=$sectionId, sectionCode=$sectionCode, campusUnitId=$campusUnitId, endedOn=$endedOn]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -83,6 +88,11 @@ class EnrollmentInfo {
       json[r'campus_unit_id'] = this.campusUnitId;
     } else {
       json[r'campus_unit_id'] = null;
+    }
+    if (this.endedOn != null) {
+      json[r'ended_on'] = _dateFormatter.format(this.endedOn!);
+    } else {
+      json[r'ended_on'] = null;
     }
     return json;
   }
@@ -120,6 +130,8 @@ class EnrollmentInfo {
             'Required key "EnrollmentInfo[section_code]" is missing from JSON.');
         assert(json.containsKey(r'campus_unit_id'),
             'Required key "EnrollmentInfo[campus_unit_id]" is missing from JSON.');
+        assert(json.containsKey(r'ended_on'),
+            'Required key "EnrollmentInfo[ended_on]" is missing from JSON.');
         return true;
       }());
 
@@ -131,6 +143,7 @@ class EnrollmentInfo {
         sectionId: mapValueOfType<String>(json, r'section_id'),
         sectionCode: mapValueOfType<String>(json, r'section_code'),
         campusUnitId: mapValueOfType<String>(json, r'campus_unit_id'),
+        endedOn: mapDateTime(json, r'ended_on', r''),
       );
     }
     return null;
@@ -194,5 +207,6 @@ class EnrollmentInfo {
     'section_id',
     'section_code',
     'campus_unit_id',
+    'ended_on',
   };
 }

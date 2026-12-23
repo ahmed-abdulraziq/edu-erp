@@ -183,9 +183,9 @@ public sealed class Flows(ApiHost host)
         }
     }
 
-    public async Task<Session> ServiceAsync() => await TokenOkAsync(
+    public async Task<Session> ServiceAsync(string scope = "core.profiles.write") => await TokenOkAsync(
         ("grant_type", "client_credentials"), ("client_id", "sis-service"),
-        ("client_secret", ApiHost.SisServiceSecret), ("scope", "core.profiles.write"));
+        ("client_secret", ApiHost.SisServiceSecret), ("scope", scope));
 
     // ------------------------------------------------------------- الإعداد
 

@@ -24,6 +24,9 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="10.0.4" />
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <!-- تبعية غير مباشرة (ClosedXML) مثبتة عند Apache-2.0: رخصة 2.0 فما بعد (Six Labors Split) قد تطلب ترخيصًا مدفوعًا -->
+    <PackageVersion Include="SixLabors.Fonts" Version="1.0.0" />
     <PackageVersion Include="MailKit" Version="5.2.0" />
     <PackageVersion Include="JsonSchema.Net" Version="9.7.3" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />

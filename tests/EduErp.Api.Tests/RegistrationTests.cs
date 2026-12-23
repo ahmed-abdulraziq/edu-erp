@@ -77,7 +77,7 @@ public sealed class RegistrationTests(ApiHost host)
     };
 
     /// <summary>رقم هوية وطنية صالح (يبدأ بـ 1، ورقم تحقق Luhn صحيح) أو إقامة (يبدأ بـ 2).</summary>
-    private static string ValidId(char first = '1')
+    internal static string ValidId(char first = '1')
     {
         var digits = first + Random.Shared.NextInt64(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
         for (var check = 0; check <= 9; check++)
@@ -92,7 +92,7 @@ public sealed class RegistrationTests(ApiHost host)
         throw new InvalidOperationException("Unreachable.");
     }
 
-    private static async Task<JsonElement> EventuallyAsync(Func<Task<JsonElement>> read, Func<JsonElement, bool> done)
+    internal static async Task<JsonElement> EventuallyAsync(Func<Task<JsonElement>> read, Func<JsonElement, bool> done)
     {
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (true)
@@ -107,7 +107,7 @@ public sealed class RegistrationTests(ApiHost host)
         }
     }
 
-    private static string Code(JsonElement problem) => problem.GetProperty("code").GetString()!;
+    internal static string Code(JsonElement problem) => problem.GetProperty("code").GetString()!;
 
     // ------------------------------------------------------------- الهيكل
 

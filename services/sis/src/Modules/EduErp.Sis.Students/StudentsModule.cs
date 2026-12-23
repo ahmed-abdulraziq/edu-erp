@@ -1,4 +1,6 @@
 using EduErp.Platform.Security;
+using EduErp.Sis.Students.Import;
+using EduErp.Sis.Students.Rollover;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,9 @@ public static class StudentsModule
         services.Configure<CoreClientOptions>(configuration.GetSection("Core"));
         services.AddHttpClient(CoreProfiles.ClientName);
         services.AddSingleton<CoreProfiles>();
+        services.AddSingleton<ImportChecker>();
+        services.AddSingleton<StudentJobs>();
+        services.AddHostedService(sp => sp.GetRequiredService<StudentJobs>());
         services.AddSingleton<HealthKeyRotation>();
         services.AddHostedService(sp => sp.GetRequiredService<HealthKeyRotation>());
         return services;
@@ -28,6 +33,9 @@ public static class StudentsModule
         HealthEndpoints.Map(endpoints);
         GuardianEndpoints.Map(endpoints);
         PlacementEndpoints.Map(endpoints);
+        ImportEndpoints.Map(endpoints);
+        LeavingEndpoints.Map(endpoints);
+        RolloverEndpoints.Map(endpoints);
         return endpoints;
     }
 }

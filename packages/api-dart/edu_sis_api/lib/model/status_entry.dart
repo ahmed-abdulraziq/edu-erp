@@ -17,6 +17,7 @@ class StatusEntry {
     required this.toStatus,
     required this.effectiveDate,
     required this.reasonCode,
+    required this.note,
     required this.recordedAt,
   });
 
@@ -28,6 +29,8 @@ class StatusEntry {
 
   String? reasonCode;
 
+  String? note;
+
   DateTime recordedAt;
 
   @override
@@ -38,6 +41,7 @@ class StatusEntry {
           other.toStatus == toStatus &&
           other.effectiveDate == effectiveDate &&
           other.reasonCode == reasonCode &&
+          other.note == note &&
           other.recordedAt == recordedAt;
 
   @override
@@ -47,11 +51,12 @@ class StatusEntry {
       (toStatus.hashCode) +
       (effectiveDate.hashCode) +
       (reasonCode == null ? 0 : reasonCode!.hashCode) +
+      (note == null ? 0 : note!.hashCode) +
       (recordedAt.hashCode);
 
   @override
   String toString() =>
-      'StatusEntry[fromStatus=$fromStatus, toStatus=$toStatus, effectiveDate=$effectiveDate, reasonCode=$reasonCode, recordedAt=$recordedAt]';
+      'StatusEntry[fromStatus=$fromStatus, toStatus=$toStatus, effectiveDate=$effectiveDate, reasonCode=$reasonCode, note=$note, recordedAt=$recordedAt]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -66,6 +71,11 @@ class StatusEntry {
       json[r'reason_code'] = this.reasonCode;
     } else {
       json[r'reason_code'] = null;
+    }
+    if (this.note != null) {
+      json[r'note'] = this.note;
+    } else {
+      json[r'note'] = null;
     }
     json[r'recorded_at'] = this.recordedAt.toUtc().toIso8601String();
     return json;
@@ -94,6 +104,8 @@ class StatusEntry {
             'Required key "StatusEntry[effective_date]" has a null value in JSON.');
         assert(json.containsKey(r'reason_code'),
             'Required key "StatusEntry[reason_code]" is missing from JSON.');
+        assert(json.containsKey(r'note'),
+            'Required key "StatusEntry[note]" is missing from JSON.');
         assert(json.containsKey(r'recorded_at'),
             'Required key "StatusEntry[recorded_at]" is missing from JSON.');
         assert(json[r'recorded_at'] != null,
@@ -106,6 +118,7 @@ class StatusEntry {
         toStatus: mapValueOfType<String>(json, r'to_status')!,
         effectiveDate: mapDateTime(json, r'effective_date', r'')!,
         reasonCode: mapValueOfType<String>(json, r'reason_code'),
+        note: mapValueOfType<String>(json, r'note'),
         recordedAt: mapDateTime(json, r'recorded_at', r'')!,
       );
     }
@@ -167,6 +180,7 @@ class StatusEntry {
     'to_status',
     'effective_date',
     'reason_code',
+    'note',
     'recorded_at',
   };
 }

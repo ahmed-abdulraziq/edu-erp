@@ -282,6 +282,21 @@ channels:
           autoDelete: false
           vhost: /
         bindingVersion: 0.3.0
+  studentGraduated:
+    address: student.StudentGraduated.v1
+    messages:
+      StudentGraduated:
+        $ref: '#/components/messages/StudentGraduated'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
   guardianLinked:
     address: student.GuardianLinked.v1
     messages:
@@ -544,6 +559,13 @@ operations:
       $ref: '#/channels/studentWithdrawn'
     messages:
     - $ref: '#/channels/studentWithdrawn/messages/StudentWithdrawn'
+  publishStudentGraduated:
+    action: send
+    summary: sis ينشر StudentGraduated
+    channel:
+      $ref: '#/channels/studentGraduated'
+    messages:
+    - $ref: '#/channels/studentGraduated/messages/StudentGraduated'
   publishGuardianLinked:
     action: send
     summary: sis ينشر GuardianLinked
@@ -2156,6 +2178,60 @@ components:
             effective_date: '2028-01-15'
             reason_code: relocation
             fee_policy: cancel_unissued
+    StudentGraduated:
+      name: StudentGraduated
+      title: StudentGraduated
+      summary: تخرج طالب عند الانتقال لعام جديد، من آخر صف في المدرسة. يوقف المستهلك ما كان له.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: StudentGraduated
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: Student
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - student_id
+              - effective_date
+              properties:
+                student_id:
+                  $ref: '#/components/schemas/Uuid'
+                effective_date:
+                  type: string
+                  format: date
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f6a
+          event_type: StudentGraduated
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: Student
+            id: 00000000-0000-7000-8000-00000000a001
+            version: 3
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            student_id: 00000000-0000-7000-8000-00000000a001
+            effective_date: '2028-01-15'
     GuardianLinked:
       name: GuardianLinked
       title: GuardianLinked

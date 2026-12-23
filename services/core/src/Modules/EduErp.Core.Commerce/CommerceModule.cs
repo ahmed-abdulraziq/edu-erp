@@ -16,6 +16,7 @@ public static class CommerceModule
     {
         TrialEndpoints.Map(endpoints);
         PlanEndpoints.Map(endpoints);
+        UsageEndpoints.Map(endpoints);
         return endpoints;
     }
 }

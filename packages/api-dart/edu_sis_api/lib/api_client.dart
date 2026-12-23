@@ -206,6 +206,8 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'AcademicStructure':
           return AcademicStructure.fromJson(value);
+        case 'ApproveRolloverRequest':
+          return ApproveRolloverRequest.fromJson(value);
         case 'AssignmentInput':
           return AssignmentInput.fromJson(value);
         case 'AssignmentItem':
@@ -214,6 +216,8 @@ class ApiClient {
           return AssignmentsRequest.fromJson(value);
         case 'AutoPlacementRequest':
           return AutoPlacementRequest.fromJson(value);
+        case 'CopiedSections':
+          return CopiedSections.fromJson(value);
         case 'CreateStudentRequest':
           return CreateStudentRequest.fromJson(value);
         case 'CreateYearRequest':
@@ -248,6 +252,14 @@ class ApiClient {
           return HealthRecordUpdate.fromJson(value);
         case 'HttpValidationProblemDetails':
           return HttpValidationProblemDetails.fromJson(value);
+        case 'ImportColumn':
+          return ImportColumn.fromJson(value);
+        case 'ImportIssueItem':
+          return ImportIssueItem.fromJson(value);
+        case 'ImportMappingEntry':
+          return ImportMappingEntry.fromJson(value);
+        case 'ImportMappingRequest':
+          return ImportMappingRequest.fromJson(value);
         case 'LocalizedText':
           return LocalizedText.fromJson(value);
         case 'PersonBrief':
@@ -264,6 +276,26 @@ class ApiClient {
           return PlacementsRequest.fromJson(value);
         case 'ProblemDetails':
           return ProblemDetails.fromJson(value);
+        case 'RolloverActionInput':
+          return RolloverActionInput.fromJson(value);
+        case 'RolloverActionsRequest':
+          return RolloverActionsRequest.fromJson(value);
+        case 'RolloverCounts':
+          return RolloverCounts.fromJson(value);
+        case 'RolloverGrade':
+          return RolloverGrade.fromJson(value);
+        case 'RolloverPreview':
+          return RolloverPreview.fromJson(value);
+        case 'RolloverResult':
+          return RolloverResult.fromJson(value);
+        case 'RolloverSection':
+          return RolloverSection.fromJson(value);
+        case 'RolloverStudentItem':
+          return RolloverStudentItem.fromJson(value);
+        case 'RolloverTarget':
+          return RolloverTarget.fromJson(value);
+        case 'RolloverYear':
+          return RolloverYear.fromJson(value);
         case 'SectionDetail':
           return SectionDetail.fromJson(value);
         case 'SectionNode':
@@ -284,6 +316,10 @@ class ApiClient {
           return StatusEntry.fromJson(value);
         case 'StudentCounts':
           return StudentCounts.fromJson(value);
+        case 'StudentImport':
+          return StudentImport.fromJson(value);
+        case 'StudentImportItem':
+          return StudentImportItem.fromJson(value);
         case 'StudentInvoice':
           return StudentInvoice.fromJson(value);
         case 'StudentItem':
@@ -304,8 +340,12 @@ class ApiClient {
           return TermInput.fromJson(value);
         case 'TermItem':
           return TermItem.fromJson(value);
+        case 'TransferRequest':
+          return TransferRequest.fromJson(value);
         case 'UpdateStudentRequest':
           return UpdateStudentRequest.fromJson(value);
+        case 'WithdrawRequest':
+          return WithdrawRequest.fromJson(value);
         case 'YearItem':
           return YearItem.fromJson(value);
         case 'YearStatusRequest':

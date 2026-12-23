@@ -26,7 +26,8 @@ internal sealed record StudentPage(IReadOnlyList<StudentListItem> Items, int Tot
 
 internal sealed record StudentItem(Guid Id, string StudentNumber, LocalizedText LegalName, string Status, LocalizedText? GradeName, string? SectionCode);
 
-internal sealed record EnrollmentInfo(Guid Id, string YearCode, DateOnly EnrolledOn, GradeBrief Grade, Guid? SectionId, string? SectionCode, Guid? CampusUnitId);
+internal sealed record EnrollmentInfo(Guid Id, string YearCode, DateOnly EnrolledOn, GradeBrief Grade, Guid? SectionId, string? SectionCode, Guid? CampusUnitId,
+    DateOnly? EndedOn);
 
 internal sealed record GuardianLinkItem(
     Guid LinkId, Guid ProfileId, Guid PersonId, LocalizedText Name, string Relationship,
@@ -34,7 +35,7 @@ internal sealed record GuardianLinkItem(
 
 internal sealed record SiblingItem(Guid StudentId, LocalizedText LegalName, GradeBrief? Grade, int? Rank);
 
-internal sealed record StatusEntry(string? FromStatus, string ToStatus, DateOnly EffectiveDate, string? ReasonCode, DateTimeOffset RecordedAt);
+internal sealed record StatusEntry(string? FromStatus, string ToStatus, DateOnly EffectiveDate, string? ReasonCode, string? Note, DateTimeOffset RecordedAt);
 
 internal sealed record StudentProfile(
     Guid Id, string StudentNumber, LocalizedText LegalName, DateOnly BirthDate, string Gender, string Nationality, string IdType,
@@ -243,9 +244,9 @@ internal static class StudentEndpoints
         EnrollmentInfo? enrollment = null;
         await using (var cmd = tx.CreateCommand("""
             WITH mine AS MATERIALIZED (
-                SELECT id, tenant_id, academic_year_id, enrolled_on FROM student.enrollment WHERE student_id = $1
+                SELECT id, tenant_id, academic_year_id, enrolled_on, ended_on FROM student.enrollment WHERE student_id = $1
             )
-            SELECT e.id, y.code, e.enrolled_on, g.id, g.code, g.grade_order, g.name::text, p.section_id, s.code, p.campus_unit_id
+            SELECT e.id, y.code, e.enrolled_on, g.id, g.code, g.grade_order, g.name::text, p.section_id, s.code, p.campus_unit_id, e.ended_on
             FROM mine e
             JOIN academic.academic_year y ON y.tenant_id = e.tenant_id AND y.id = e.academic_year_id
             JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id
@@ -261,7 +262,7 @@ internal static class StudentEndpoints
                 enrollment = new EnrollmentInfo(reader.GetGuid(0), reader.GetString(1), reader.GetFieldValue<DateOnly>(2),
                     new GradeBrief(reader.GetGuid(3), reader.GetString(4), reader.GetInt16(5), LocalizedText.FromJson(reader.GetString(6))),
                     reader.IsDBNull(7) ? null : reader.GetGuid(7), reader.IsDBNull(8) ? null : reader.GetString(8),
-                    reader.IsDBNull(9) ? null : reader.GetGuid(9));
+                    reader.IsDBNull(9) ? null : reader.GetGuid(9), reader.IsDBNull(10) ? null : reader.GetFieldValue<DateOnly>(10));
             }
         }
 
@@ -308,7 +309,7 @@ internal static class StudentEndpoints
 
         var history = new List<StatusEntry>();
         await using (var cmd = tx.CreateCommand("""
-            SELECT from_status, to_status, effective_date, reason_code, recorded_at FROM student.status_history
+            SELECT from_status, to_status, effective_date, reason_code, note, recorded_at FROM student.status_history
             WHERE student_id = $1 ORDER BY recorded_at DESC, id DESC
             """))
         {
@@ -317,7 +318,8 @@ internal static class StudentEndpoints
             while (await reader.ReadAsync(ct))
             {
                 history.Add(new StatusEntry(reader.IsDBNull(0) ? null : reader.GetString(0), reader.GetString(1),
-                    reader.GetFieldValue<DateOnly>(2), reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetFieldValue<DateTimeOffset>(4)));
+                    reader.GetFieldValue<DateOnly>(2), reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.GetFieldValue<DateTimeOffset>(5)));
             }
         }
 
@@ -512,8 +514,11 @@ internal static class StudentEndpoints
         cmd.Parameters.AddWithValue(tx.Tenant.Value);
         cmd.Parameters.AddWithValue(prefix);
         var value = (int)(await cmd.ExecuteScalarAsync(ct))!;
-        return $"{prefix}-{value.ToString("D4", System.Globalization.CultureInfo.InvariantCulture)}";
+        return FormatNumber(prefix, value);
     }
+
+    internal static string FormatNumber(string prefix, int value) =>
+        $"{prefix}-{value.ToString("D4", System.Globalization.CultureInfo.InvariantCulture)}";
 
     // ---------------------------------------------------------------- التعديل
 

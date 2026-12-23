@@ -45,6 +45,59 @@ public static class Outbox
         return eventId;
     }
 
+    /// <summary>
+    /// أحداث كثيرة في جملة واحدة (استيراد مدرسة، أو نقلها لعام جديد)، بالقواعد نفسها. تُنشر بترتيب القائمة:
+    /// معرّف UUIDv7 متزايد، والناقل يرتّب به ما كُتب في اللحظة نفسها.
+    /// </summary>
+    public static async Task AddManyAsync(DataTransaction tx, IReadOnlyList<OutboxEvent> events, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentNullException.ThrowIfNull(events);
+        const int Chunk = 2000;
+        var ids = SequentialIds(events.Count);
+        for (var from = 0; from < events.Count; from += Chunk)
+        {
+            var part = events.Skip(from).Take(Chunk).ToList();
+            await using var cmd = tx.CreateCommand("""
+                INSERT INTO platform.outbox (id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version,
+                                             tenant_id, correlation_id, traceparent, payload, routing_key)
+                SELECT id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version, $1, $2, $3, payload, routing_key
+                FROM unnest($4::uuid[], $5::text[], $6::int[], $7::text[], $8::text[], $9::int[], $10::jsonb[], $11::text[])
+                     AS e (id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version, payload, routing_key)
+                """);
+            cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = tx is TenantTransaction t ? t.Tenant.Value : DBNull.Value });
+            cmd.Parameters.AddWithValue(CurrentCorrelation());
+            cmd.Parameters.AddWithValue(CurrentTraceparent());
+            cmd.Parameters.AddWithValue(ids[from..(from + part.Count)]);
+            cmd.Parameters.AddWithValue(part.Select(e => e.EventType).ToArray());
+            cmd.Parameters.AddWithValue(part.Select(e => e.SchemaVersion).ToArray());
+            cmd.Parameters.AddWithValue(part.Select(e => e.AggregateType).ToArray());
+            cmd.Parameters.AddWithValue(part.Select(e => e.AggregateId).ToArray());
+            cmd.Parameters.AddWithValue(part.Select(e => e.AggregateVersion).ToArray());
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Jsonb, part.Select(e => JsonSerializer.Serialize(e.Data, EventEnvelope.Json)).ToArray());
+            cmd.Parameters.AddWithValue(part.Select(e => e.RoutingKey).ToArray());
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>معرّفات UUIDv7 متزايدة حتى داخل الجزء الواحد من الألف: عدّاد في البتات الاثني عشر بعد الإصدار (RFC 9562، 6.2).</summary>
+    private static Guid[] SequentialIds(int count)
+    {
+        var start = DateTimeOffset.UtcNow;
+        var ids = new Guid[count];
+        Span<byte> bytes = stackalloc byte[16];
+        for (var i = 0; i < count; i++)
+        {
+            Guid.CreateVersion7(start.AddMilliseconds(i / 4096)).TryWriteBytes(bytes, bigEndian: true, out _);
+            var counter = i % 4096;
+            bytes[6] = (byte)(0x70 | (counter >> 8));
+            bytes[7] = (byte)counter;
+            ids[i] = new Guid(bytes, bigEndian: true);
+        }
+
+        return ids;
+    }
+
     /// <summary>معرّف العملية: من الحدث الذي أنتجها إن وُجد، وإلا معرّف جديد يتشاركه كل ما يُكتب في الطلب نفسه.</summary>
     private static Guid CurrentCorrelation()
     {

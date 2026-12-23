@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using EduErp.Platform;
 using Microsoft.Extensions.Options;
@@ -26,7 +28,8 @@ internal sealed class CoreRejectedException(HttpStatusCode status, string code, 
 }
 
 /// <summary>
-/// عميل النواة لإدارة الطلاب: ينشئ ملف الطالب، ويجد ولي الأمر أو ينشئه (عقد النواة: createProfile وresolveProfile).
+/// عميل النواة لإدارة الطلاب: ينشئ ملف الطالب، ويجد ولي الأمر أو ينشئه (عقد النواة: createProfile
+/// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage).
 /// برمز خدمة (client_credentials) يُجدَّد قبل انتهائه، وبمفتاح تكرار يجعل إعادة المحاولة آمنة.
 /// </summary>
 internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IDisposable
@@ -53,12 +56,59 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
             new { kind = "guardian", display_name = name.ToJsonElement(), identifiers, invite = true }, idempotencyKey, ct);
     }
 
-    private async Task<CoreProfile> SendAsync(string path, object body, string idempotencyKey, CancellationToken ct)
+    /// <summary>عنصر في دفعة الاستيراد: طالب بلا وسيلة، أو ولي أمر بجواله (وبريده إن وُجد).</summary>
+    internal sealed record ImportItem(string Ref, string Kind, LocalizedText Name, string? Phone = null, string? Email = null);
+
+    internal sealed record ImportResult(string Ref, string Outcome, Guid? PersonId, Guid? ProfileId);
+
+    private sealed record ImportResponse(IReadOnlyList<ImportResult> Items);
+
+    /// <summary>
+    /// importProfiles: دفعات من 1,000، كل دفعة كلها أو لا شيء. مفتاح كل دفعة من محتواها، فإعادة الاستيراد نفسه بعد
+    /// انقطاع تعيد الملفات نفسها ولا تنشئ غيرها.
+    /// </summary>
+    public async Task<List<ImportResult>> ImportAsync(Guid tenant, IReadOnlyList<ImportItem> items, bool dryRun, string operation, CancellationToken ct)
     {
-        using var response = await PostAsync(path, body, idempotencyKey, ct);
+        var results = new List<ImportResult>(items.Count);
+        foreach (var part in items.Chunk(1000))
+        {
+            var body = new
+            {
+                dry_run = dryRun,
+                items = part.Select(i => new
+                {
+                    @ref = i.Ref,
+                    kind = i.Kind,
+                    display_name = i.Name.ToJsonElement(),
+                    identifiers = i.Phone is null ? null : new[] { new { kind = "phone", value = i.Phone } }
+                        .Concat(i.Email is null ? [] : [new { kind = "email", value = i.Email }]),
+                }),
+            };
+            var key = dryRun ? null : $"{operation}:{Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body, Json)))[..32]}";
+            results.AddRange((await SendAsync<ImportResponse>($"tenants/{tenant}/profiles/import", body, key, ct)).Items);
+        }
+
+        return results;
+    }
+
+    /// <summary>reportUsage: عدد الطلاب المسجلين في يوم. الإعادة لليوم نفسه تستبدل.</summary>
+    public async Task ReportEnrolledAsync(Guid tenant, DateOnly day, int value, CancellationToken ct)
+    {
+        using var response = await CallAsync(HttpMethod.Put,
+            $"tenants/{tenant}/usage/enrolled_students/{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+            new { value = value.ToString(CultureInfo.InvariantCulture) }, null, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private Task<CoreProfile> SendAsync(string path, object body, string idempotencyKey, CancellationToken ct) =>
+        SendAsync<CoreProfile>(path, body, idempotencyKey, ct);
+
+    private async Task<T> SendAsync<T>(string path, object body, string? idempotencyKey, CancellationToken ct)
+    {
+        using var response = await CallAsync(HttpMethod.Post, path, body, idempotencyKey, ct);
         if (response.IsSuccessStatusCode)
         {
-            return (await response.Content.ReadFromJsonAsync<CoreProfile>(Json, ct))!;
+            return (await response.Content.ReadFromJsonAsync<T>(Json, ct))!;
         }
 
         if ((int)response.StatusCode is 400 or 409 or 422)
@@ -78,14 +128,18 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
     /// رمز الخدمة محفوظ حتى قرب انتهائه؛ إن رفضته النواة (تدوير مفتاح التوقيع مثلًا) يُطلب رمز جديد مرة واحدة،
     /// ومفتاح التكرار نفسه يجعل الإعادة آمنة.
     /// </summary>
-    private async Task<HttpResponseMessage> PostAsync(string path, object body, string idempotencyKey, CancellationToken ct)
+    private async Task<HttpResponseMessage> CallAsync(HttpMethod method, string path, object body, string? idempotencyKey, CancellationToken ct)
     {
         for (var attempt = 0; ; attempt++)
         {
             var token = await TokenAsync(ct);
-            using var request = new HttpRequestMessage(HttpMethod.Post, Base(path)) { Content = JsonContent.Create(body, options: Json) };
+            using var request = new HttpRequestMessage(method, Base(path)) { Content = JsonContent.Create(body, options: Json) };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Headers.Add("Idempotency-Key", idempotencyKey);
+            if (idempotencyKey is not null)
+            {
+                request.Headers.Add("Idempotency-Key", idempotencyKey);
+            }
+
             var response = await clients.CreateClient(ClientName).SendAsync(request, ct);
             if (response.StatusCode != HttpStatusCode.Unauthorized || attempt > 0)
             {
@@ -128,7 +182,7 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
                 ["grant_type"] = "client_credentials",
                 ["client_id"] = "sis-service",
                 ["client_secret"] = options.Value.ServiceSecret ?? throw new InvalidOperationException("Core:ServiceSecret is not configured."),
-                ["scope"] = "core.profiles.write",
+                ["scope"] = "core.profiles.write core.usage.write",
             });
             using var response = await clients.CreateClient(ClientName).PostAsync(Base("connect/token"), form, ct);
             response.EnsureSuccessStatusCode();

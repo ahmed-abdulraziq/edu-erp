@@ -72,4 +72,5 @@ internal static class Grants
 internal static class ServiceScopes
 {
     public const string ProfilesWrite = "core.profiles.write";
+    public const string UsageWrite = "core.usage.write";
 }

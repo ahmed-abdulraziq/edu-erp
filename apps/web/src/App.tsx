@@ -8,8 +8,11 @@ import { SchoolsPage } from './pages/ops/SchoolsPage';
 import { AcademicPage } from './pages/staff/AcademicPage';
 import { AddStudentPage } from './pages/staff/AddStudentPage';
 import { ImportReviewPage, ImportStartPage } from './pages/staff/ImportPage';
-import { FeesPage } from './pages/staff/FeesPage';
+import { FeeSetupPage } from './pages/staff/FeeSetupPage';
 import { HomePage } from './pages/staff/HomePage';
+import { InvoicePage } from './pages/staff/InvoicePage';
+import { InvoicesPage } from './pages/staff/InvoicesPage';
+import { OpeningBalancesPage } from './pages/staff/OpeningBalancesPage';
 import { RolloverPage } from './pages/staff/RolloverPage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
@@ -52,11 +55,14 @@ export function App() {
         <Route path="students" element={<StudentsPage />} />
         <Route path="academic/rollover" element={<RolloverPage />} />
         <Route path="students/import" element={<ImportStartPage />} />
+        <Route path="students/import/balances" element={<OpeningBalancesPage />} />
         <Route path="students/import/:importId" element={<ImportReviewPage />} />
         <Route path="students/new" element={<AddStudentPage />} />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
         <Route path="staff" element={<StaffPage />} />
-        <Route path="fees" element={<FeesPage />} />
+        <Route path="fees" element={<FeeSetupPage />} />
+        <Route path="invoices" element={<InvoicesPage />} />
+        <Route path="invoices/:invoiceId" element={<InvoicePage />} />
       </Route>
       <Route path="*" element={<LoginPage app="staff" />} />
     </Routes>

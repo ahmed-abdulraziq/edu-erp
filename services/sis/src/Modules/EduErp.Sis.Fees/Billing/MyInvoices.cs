@@ -15,14 +15,14 @@ using Microsoft.AspNetCore.WebUtilities;
 namespace EduErp.Sis.Fees.Billing;
 
 internal sealed record MyInvoice(
-    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, DateTimeOffset IssuedAt, DateOnly DueOn, string DueOnHijri,
+    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, DateTimeOffset IssuedAt, DateOnly DueOn, LocalizedText DueOnHijri,
     decimal Total, decimal Outstanding, IReadOnlyList<LocalizedText> Students);
 
 /// <summary>المستحق على الأسرة، وأقرب موعد استحقاق لم يُسدد.</summary>
-internal sealed record MyInvoices(string? Currency, decimal Outstanding, DateOnly? NextDueOn, string? NextDueOnHijri, IReadOnlyList<MyInvoice> Items);
+internal sealed record MyInvoices(string? Currency, decimal Outstanding, DateOnly? NextDueOn, LocalizedText? NextDueOnHijri, IReadOnlyList<MyInvoice> Items);
 
 /// <summary>Qr: محتوى رمز فاتورة كما في المستند، ليعرضه التطبيق.</summary>
-internal sealed record MyInvoiceDetail(InvoiceDetail Invoice, string DueOnHijri, LocalizedText? School, string? Qr);
+internal sealed record MyInvoiceDetail(InvoiceDetail Invoice, LocalizedText DueOnHijri, LocalizedText? School, string? Qr);
 
 /// <summary>رابط قصير العمر يفتحه متصفح الجوال أو قارئ PDF، وهما لا يحملان رمز الدخول. المسار على عنوان هذه الخدمة.</summary>
 internal sealed record DocumentLink(string Path, DateTimeOffset ExpiresAt);
@@ -64,12 +64,12 @@ internal static class MyInvoiceEndpoints
             var due = reader.GetFieldValue<DateOnly>(5);
             currency = reader.GetString(8);
             items.Add(new MyInvoice(reader.GetGuid(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetFieldValue<DateTimeOffset>(4), due,
-                DualDate.HijriText(due), reader.GetDecimal(6), reader.GetDecimal(7), [.. students.RootElement.EnumerateArray().Select(s => LocalizedText.FromJson(s.GetRawText()))]));
+                DualDate.HijriLocalized(due), reader.GetDecimal(6), reader.GetDecimal(7), [.. students.RootElement.EnumerateArray().Select(s => LocalizedText.FromJson(s.GetRawText()))]));
         }
 
         var open = items.Where(i => i.Outstanding > 0).ToList();
         DateOnly? next = open.Count == 0 ? null : open.Min(i => i.DueOn);
-        return Results.Ok(new MyInvoices(currency, open.Sum(i => i.Outstanding), next, next is { } day ? DualDate.HijriText(day) : null, items));
+        return Results.Ok(new MyInvoices(currency, open.Sum(i => i.Outstanding), next, next is { } day ? DualDate.HijriLocalized(day) : null, items));
     }
 
     private static async Task<IResult> GetAsync(Guid invoiceId, TenantDataSource db, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct)
@@ -85,7 +85,7 @@ internal static class MyInvoiceEndpoints
         InvoiceReporting? Clean(InvoiceReporting? r) => r is null ? null : r with { Error = null };
         return Results.Ok(new MyInvoiceDetail(
             invoice with { Reporting = Clean(invoice.Reporting), CreditNotes = [.. invoice.CreditNotes.Select(n => n with { Reporting = Clean(n.Reporting) })] },
-            DualDate.HijriText(invoice.DueOn), snapshot.Seller is { } seller ? new LocalizedText(seller.RegistrationName, null) : null, qr));
+            DualDate.HijriLocalized(invoice.DueOn), snapshot.Seller is { } seller ? new LocalizedText(seller.RegistrationName, null) : null, qr));
     }
 
     private static async Task<IResult> LinkAsync(Guid invoiceId, TenantDataSource db, FieldCipher cipher, HttpContext http, CancellationToken ct)

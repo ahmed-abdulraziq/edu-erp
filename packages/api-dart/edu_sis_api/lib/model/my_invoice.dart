@@ -37,7 +37,7 @@ class MyInvoice {
 
   DateTime dueOn;
 
-  String dueOnHijri;
+  LocalizedText dueOnHijri;
 
   double total;
 
@@ -154,7 +154,7 @@ class MyInvoice {
         isOpeningBalance: mapValueOfType<bool>(json, r'is_opening_balance')!,
         issuedAt: mapDateTime(json, r'issued_at', r'')!,
         dueOn: mapDateTime(json, r'due_on', r'')!,
-        dueOnHijri: mapValueOfType<String>(json, r'due_on_hijri')!,
+        dueOnHijri: LocalizedText.fromJson(json[r'due_on_hijri'])!,
         total: mapValueOfType<double>(json, r'total')!,
         outstanding: mapValueOfType<double>(json, r'outstanding')!,
         students: LocalizedText.listFromJson(json[r'students']),

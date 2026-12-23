@@ -561,7 +561,7 @@ public sealed class FeeTests(ApiHost host)
         var mine = await GetAsync("/my/invoices", guardian);
         var item = Assert.Single(mine.GetProperty("items").EnumerateArray());
         Assert.Equal(4800 + 575, Num(mine, "outstanding"));
-        Assert.Contains("هـ", item.GetProperty("due_on_hijri").GetString(), StringComparison.Ordinal);
+        Assert.Contains("هـ", item.GetProperty("due_on_hijri").GetProperty("ar").GetString(), StringComparison.Ordinal);
         var id = item.GetProperty("id").GetGuid();
         var detail = await GetAsync($"/my/invoices/{id}", guardian);
         Assert.Equal(9, Tlv.Decode(detail.GetProperty("qr").GetString()!).Count);

@@ -3,75 +3,42 @@ import 'package:edu_sis_api/api.dart' as sis;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import '../state/errors.dart';
 import '../state/scope.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/money.dart';
+import 'invoices_screen.dart';
 
 class _HomeData {
-  const _HomeData(this.me, this.children);
+  const _HomeData(this.me, this.children, this.invoices);
   final core.MeResponse me;
   final List<sis.StudentItem> children;
+
+  /// null: المدرسة بلا وحدة الرسوم، فلا بطاقة للمستحق.
+  final sis.MyInvoices? invoices;
 }
 
-/// الرئيسية: التحية باسم ولي الأمر، ومدرسته، وأبناؤه من إدارة الطلاب.
-class HomeScreen extends StatefulWidget {
+/// الرئيسية: التحية باسم ولي الأمر، ومدرسته، والمستحق على الأسرة، وأبناؤه من إدارة الطلاب.
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  Future<_HomeData>? _data;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _data ??= _load();
-  }
-
-  Future<_HomeData> _load() {
-    final session = AppScope.of(context).session;
-    return session.authed((c, s) async {
-      final results = await Future.wait<Object?>([core.AuthApi(c).getMe(), sis.GuardianApi(s).listMyChildren()]);
-      return _HomeData(results[0]! as core.MeResponse, (results[1] as List<sis.StudentItem>?) ?? const []);
-    });
-  }
-
-  Future<void> _reload() async {
-    final next = _load();
-    setState(() => _data = next);
-    await next.then((_) {}, onError: (_) {}); // الخطأ يعرضه FutureBuilder
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return FutureBuilder<_HomeData>(
-      future: _data,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(EduSpace.xxl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ErrorBanner(errorText(l, snapshot.error!)),
-                  const SizedBox(height: EduSpace.lg),
-                  OutlinedButton(onPressed: _reload, child: Text(l.actionRetry)),
-                ],
-              ),
-            ),
-          );
-        }
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        return RefreshIndicator(
-          onRefresh: _reload,
-          child: _Home(data: snapshot.data!),
+    final session = AppScope.of(context).session;
+    return LoadView<_HomeData>(
+      load: () => session.authed((c, s) async {
+        final results = await Future.wait<Object?>([
+          core.AuthApi(c).getMe(),
+          sis.GuardianApi(s).listMyChildren(),
+          loadMyInvoices(s),
+        ]);
+        return _HomeData(
+          results[0]! as core.MeResponse,
+          (results[1] as List<sis.StudentItem>?) ?? const [],
+          results[2] as sis.MyInvoices?,
         );
-      },
+      }),
+      builder: (context, data) => _Home(data: data),
     );
   }
 }
@@ -130,6 +97,7 @@ class _Home extends StatelessWidget {
           ],
         ),
         const SizedBox(height: EduSpace.xl),
+        if (data.invoices != null) ...[_DueCard(data.invoices!), const SizedBox(height: EduSpace.xl)],
         Semantics(
           header: true,
           child: Text(
@@ -139,7 +107,7 @@ class _Home extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (data.children.isEmpty)
-          _Card(
+          EduCard(
             child: Text(l.guardianHomeNoChildren, style: const TextStyle(color: EduColors.textMuted)),
           )
         else
@@ -152,20 +120,49 @@ class _Home extends StatelessWidget {
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-  final Widget child;
+/// المستحق على الأسرة كلها، وأقرب استحقاق، وزر يفتح فاتورته.
+class _DueCard extends StatelessWidget {
+  const _DueCard(this.invoices);
+  final sis.MyInvoices invoices;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: EduSpace.md),
-    decoration: BoxDecoration(
-      color: EduColors.surface,
-      border: Border.all(color: EduColors.border),
-      borderRadius: BorderRadius.circular(EduRadius.lg),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+    final open = invoices.items.where((i) => i.outstanding > 0).toList()..sort((a, b) => a.dueOn.compareTo(b.dueOn));
+    if (open.isEmpty) return EduCard(child: Text(l.guardianFeesNothingDue));
+    final next = open.first;
+    const soft = TextStyle(fontSize: EduFont.sm, color: Colors.white);
+    return Container(
+      key: const Key('due-card'),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: EduColors.primary, borderRadius: BorderRadius.circular(EduRadius.xl)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.guardianFeesDue, style: soft),
+          Text(
+            l.guardianFeesSar(money(invoices.outstanding)),
+            style: const TextStyle(fontSize: EduFont.hero, fontWeight: EduFont.bold, color: Colors.white),
+          ),
+          Text(
+            '${invoiceTitle(l, next.installmentSeq, next.isOpeningBalance)} · ${dueText(l, next.dueOn, locale)}',
+            style: soft,
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: EduColors.primaryStrong,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () => openInvoice(context, next.id),
+            child: Text(l.guardianFeesView),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ChildCard extends StatelessWidget {
@@ -189,7 +186,7 @@ class _ChildCard extends StatelessWidget {
     final grade = student.gradeName == null
         ? null
         : localizedSisText(student.gradeName!, Localizations.localeOf(context));
-    return _Card(
+    return EduCard(
       child: Row(
         children: [
           ExcludeSemantics(

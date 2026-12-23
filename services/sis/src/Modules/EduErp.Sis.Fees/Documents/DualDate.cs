@@ -1,4 +1,5 @@
 using System.Globalization;
+using EduErp.Platform;
 
 namespace EduErp.Sis.Fees.Documents;
 
@@ -9,6 +10,9 @@ internal static class DualDate
 
     private static readonly string[] MonthsAr =
         ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
+
+    private static readonly string[] MonthsEn =
+        ["Muharram", "Safar", "Rabi I", "Rabi II", "Jumada I", "Jumada II", "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhul Qidah", "Dhul Hijjah"];
 
     private static readonly string[] GregorianAr =
         ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
@@ -21,9 +25,9 @@ internal static class DualDate
         return string.Create(CultureInfo.InvariantCulture, $"{Hijri.GetDayOfMonth(at)} {MonthsAr[Hijri.GetMonth(at) - 1]} {Hijri.GetYear(at)}هـ");
     }
 
-    public static string HijriIso(DateOnly date)
+    public static LocalizedText HijriLocalized(DateOnly date)
     {
         var at = date.ToDateTime(TimeOnly.MinValue);
-        return string.Create(CultureInfo.InvariantCulture, $"{Hijri.GetYear(at):0000}-{Hijri.GetMonth(at):00}-{Hijri.GetDayOfMonth(at):00} AH");
+        return new LocalizedText(HijriText(date), string.Create(CultureInfo.InvariantCulture, $"{Hijri.GetDayOfMonth(at)} {MonthsEn[Hijri.GetMonth(at) - 1]} {Hijri.GetYear(at)} AH"));
     }
 }

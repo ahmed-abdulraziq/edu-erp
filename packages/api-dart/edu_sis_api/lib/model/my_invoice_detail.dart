@@ -21,7 +21,7 @@ class MyInvoiceDetail {
 
   InvoiceDetail invoice;
 
-  String dueOnHijri;
+  LocalizedText dueOnHijri;
 
   LocalizedText? school;
 
@@ -93,7 +93,7 @@ class MyInvoiceDetail {
 
       return MyInvoiceDetail(
         invoice: InvoiceDetail.fromJson(json[r'invoice'])!,
-        dueOnHijri: mapValueOfType<String>(json, r'due_on_hijri')!,
+        dueOnHijri: LocalizedText.fromJson(json[r'due_on_hijri'])!,
         school: LocalizedText.fromJson(json[r'school']),
         qr: mapValueOfType<String>(json, r'qr'),
       );

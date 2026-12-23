@@ -123,6 +123,93 @@
   },
   "guardianNavHome": "الرئيسية",
   "guardianNavSettings": "الإعدادات",
+  "guardianNavInvoices": "الفواتير",
+  "guardianFeesDue": "المستحق على الأسرة",
+  "guardianFeesNothingDue": "لا مبالغ مستحقة الآن.",
+  "guardianFeesDueOn": "يستحق {date}",
+  "@guardianFeesDueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesDueOnBoth": "يستحق {date} · {hijri}",
+  "@guardianFeesDueOnBoth": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "hijri": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesOverdue": "تأخر سداده منذ {date}",
+  "@guardianFeesOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesView": "عرض الفاتورة",
+  "guardianFeesSar": "{amount} ر.س",
+  "@guardianFeesSar": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesInstallment": "فاتورة القسط {n}",
+  "@guardianFeesInstallment": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesOpening": "رصيد سابق",
+  "guardianFeesOpeningNote": "ما بقي عليك من النظام السابق للمدرسة. ليس فاتورة ضريبية.",
+  "guardianFeesNumberIssued": "{number} · صدرت {date}",
+  "@guardianFeesNumberIssued": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesEmpty": "لا فواتير بعد. تصلك هنا قبل موعد كل قسط.",
+  "guardianFeesRemaining": "المتبقي {amount}",
+  "@guardianFeesRemaining": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesSettled": "لا متبقي",
+  "guardianFeesVat": "ضريبة القيمة المضافة",
+  "guardianFeesVatCitizen": "ضريبة القيمة المضافة 0% · تعليم المواطنين",
+  "guardianFeesTotal": "إجمالي الفاتورة",
+  "guardianFeesCredited": "إشعار دائن {number}",
+  "@guardianFeesCredited": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesPaid": "المدفوع",
+  "guardianFeesLeft": "المتبقي",
+  "guardianFeesQr": "رمز الفاتورة الإلكترونية",
+  "guardianFeesQrNote": "فاتورة إلكترونية. امسح الرمز بتطبيق الهيئة للتحقق منها.",
+  "guardianFeesPdf": "فتح PDF",
+  "guardianFeesPdfFailed": "تعذّر فتح الملف. حاول مرة أخرى.",
   "guardianSettingsLanguage": "اللغة",
   "guardianSettingsServer": "عنوان الخادم (للتجربة)",
   "guardianSettingsServerHint": "مثل http://192.168.1.10:8080",

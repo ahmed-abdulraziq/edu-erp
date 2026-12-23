@@ -1573,7 +1573,7 @@ export interface components {
             issued_at: string;
             /** Format: date */
             due_on: string;
-            due_on_hijri: string;
+            due_on_hijri: components["schemas"]["LocalizedText"];
             /** Format: double */
             total: number;
             /** Format: double */
@@ -1582,7 +1582,7 @@ export interface components {
         };
         MyInvoiceDetail: {
             invoice: components["schemas"]["InvoiceDetail"];
-            due_on_hijri: string;
+            due_on_hijri: components["schemas"]["LocalizedText"];
             school: (null) | components["schemas"]["LocalizedText"];
             qr: string | null;
         };
@@ -1592,7 +1592,7 @@ export interface components {
             outstanding: number;
             /** Format: date */
             next_due_on: string | null;
-            next_due_on_hijri: string | null;
+            next_due_on_hijri: (null) | components["schemas"]["LocalizedText"];
             items: components["schemas"]["MyInvoice"][];
         };
         OpeningBalanceFile: {

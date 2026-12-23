@@ -26,7 +26,7 @@ class MyInvoices {
 
   DateTime? nextDueOn;
 
-  String? nextDueOnHijri;
+  LocalizedText? nextDueOnHijri;
 
   List<MyInvoice> items;
 
@@ -107,7 +107,7 @@ class MyInvoices {
         currency: mapValueOfType<String>(json, r'currency'),
         outstanding: mapValueOfType<double>(json, r'outstanding')!,
         nextDueOn: mapDateTime(json, r'next_due_on', r''),
-        nextDueOnHijri: mapValueOfType<String>(json, r'next_due_on_hijri'),
+        nextDueOnHijri: LocalizedText.fromJson(json[r'next_due_on_hijri']),
         items: MyInvoice.listFromJson(json[r'items']),
       );
     }

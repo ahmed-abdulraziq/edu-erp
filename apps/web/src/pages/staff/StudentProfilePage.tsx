@@ -11,6 +11,7 @@ import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
 import { LeaveStudent } from './LeaveStudent';
 import { can, useMe } from './StaffShell';
+import { StudentFeesTab } from './StudentFeesTab';
 import { Card, CardTitle, formatDate, isolate, Ltr, StatusBadge } from './ui';
 
 type Profile = SisModel<'StudentProfile'>;
@@ -216,6 +217,7 @@ export function StudentProfilePage() {
                 <Tabs.Tab value="siblings">
                   {t('student.profile.siblings')} ({Math.max(p.siblings.length - 1, 0)})
                 </Tabs.Tab>
+                {can(me, 'sis.fees', 'sis.fees.read') && <Tabs.Tab value="fees">{t('student.profile.fees')}</Tabs.Tab>}
                 <Tabs.Tab value="history">{t('student.profile.history')}</Tabs.Tab>
               </Tabs.List>
 
@@ -320,6 +322,10 @@ export function StudentProfilePage() {
                     </Table>
                   )}
                 </Card>
+              </Tabs.Panel>
+
+              <Tabs.Panel value="fees">
+                <StudentFeesTab studentId={p.id} />
               </Tabs.Panel>
 
               <Tabs.Panel value="history">

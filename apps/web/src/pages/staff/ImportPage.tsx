@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, Paper, Select, SimpleGrid, Stack, Stepper, Table, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, Paper, Select, SimpleGrid, Stack, Stepper, Table, Tabs, Text } from '@mantine/core';
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -8,17 +8,17 @@ import { saveFile } from '../../components/download';
 import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
+import { timeOf } from './money';
+import { can, useMe } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, PageHeader } from './ui';
 
 type StudentImport = SisModel<'StudentImport'>;
 
-const maxBytes = 5 * 1024 * 1024;
-const xlsx = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const maxBytes = 5 * 1024 * 1024;
+export const xlsx = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** اسم الملف باتجاه أول حرف فيه: الاسم العربي يبقى امتداده في آخره. */
 const fileName = (name: string) => `\u2068${name}\u2069`;
-
-const timeOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /** يرفع الملف ويفتح مراجعته. الحد يُفحص هنا أولًا: ملف كبير يُرفض قبل إرساله. */
 function useUpload() {
@@ -57,14 +57,26 @@ function Steps({ active }: { active: number }) {
   );
 }
 
-function Header({ subtitle, actions }: { subtitle: ReactNode; actions?: ReactNode }) {
+/** رأس صفحتي الاستيراد وتبويباه: الطلاب، والأرصدة الافتتاحية. كل تبويب لمن يملك صلاحيته. */
+export function ImportHeader({ subtitle, actions, active = 'students' }: { subtitle: ReactNode; actions?: ReactNode; active?: 'students' | 'balances' }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const me = useMe();
+  const both = can(me, 'sis.students', 'sis.student.write') && can(me, 'sis.fees', 'sis.fees.issue');
   return (
     <div>
       <Anchor component={Link} to="/students" fz="sm">
         {t('staff.students.title')}
       </Anchor>
       <PageHeader title={t('import.title')} subtitle={subtitle} actions={actions} />
+      {both && (
+        <Tabs value={active} onChange={(v) => navigate(v === 'balances' ? '/students/import/balances' : '/students/import')} mt="md">
+          <Tabs.List>
+            <Tabs.Tab value="students">{t('import.tab.students')}</Tabs.Tab>
+            <Tabs.Tab value="balances">{t('import.tab.balances')}</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+      )}
     </div>
   );
 }
@@ -95,7 +107,7 @@ export function ImportStartPage() {
 
   return (
     <>
-      <Header
+      <ImportHeader
         subtitle={t('import.subtitle')}
         actions={
           <Button variant="default" onClick={template}>
@@ -445,7 +457,7 @@ export function ImportReviewPage() {
         const data = current?.id === importId ? current : fetched;
         return (
           <>
-            <Header subtitle={t('import.file', { file: fileName(data.file_name), rows: String(data.total), time: isolate(timeOf(data.created_at)) })} />
+            <ImportHeader subtitle={t('import.file', { file: fileName(data.file_name), rows: String(data.total), time: isolate(timeOf(data.created_at)) })} />
             <Steps active={data.status === 'completed' ? 4 : data.missing_fields.length > 0 ? 1 : data.errors > 0 ? 2 : 3} />
             <Review data={data} onChange={setCurrent} />
           </>

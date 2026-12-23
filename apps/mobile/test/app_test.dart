@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 /// خادم وهمي بقدر ما يحتاجه التطبيق، يسجل كل طلب.
 class FakeServer {
@@ -56,8 +59,99 @@ class FakeServer {
         },
       ]);
     }
+    if (path == '/api/sis/my/invoices') {
+      if (!fees) return _json({'code': 'feature_not_enabled'}, 403);
+      return _json({
+        'currency': 'SAR',
+        'outstanding': 17545.5,
+        'next_due_on': '2099-09-15',
+        'next_due_on_hijri': _hijri,
+        'items': [_item],
+      });
+    }
+    if (path == '/api/sis/my/invoices/i1') {
+      return _json({
+        'school': {'ar': 'مدرسة المثال', 'en': null},
+        'due_on_hijri': _hijri,
+        'qr': base64Encode(List.filled(380, 7)),
+        'invoice': {
+          ..._item..remove('due_on_hijri'),
+          'year_code': '2099-2100',
+          'currency': 'SAR',
+          'guardian_id': 'g1',
+          'guardian': _text('عبدالله'),
+          'students': [
+            {'student_id': 's1', 'name': _text('سارة'), 'number': 'S-1', 'grade': _text('الخامس')},
+            {'student_id': 's2', 'name': _text('ريم'), 'number': 'S-2', 'grade': _text('الثاني')},
+          ],
+          'lines': [
+            _line('s1', 'الدراسية', 6800, 0, 0),
+            _line('s1', 'الكتب', 1110, 0, 166.5),
+            _line('s2', 'الدراسية', 6000, 600, 0),
+          ],
+          'subtotal': 13910,
+          'discount': 600,
+          'tax': 166.5,
+          'total': 13476.5,
+          'credited': 100,
+          'paid': 0,
+          'outstanding': 13376.5,
+          'reporting': null,
+          'credit_notes': [
+            {
+              'id': 'c1',
+              'number': 'CN-2099-000001',
+              'invoice_id': 'i1',
+              'invoice_number': 'FEE-2099-000001',
+              'guardian': _text('عبدالله'),
+              'issued_at': '2099-09-02T00:00:00Z',
+              'reason_code': 'correction',
+              'note': null,
+              'subtotal': 100,
+              'tax': 0,
+              'total': 100,
+              'reporting': null,
+            },
+          ],
+        },
+      });
+    }
+    if (path == '/api/sis/my/invoices/i1/link') {
+      return _json({'path': 'documents/tok', 'expires_at': '2099-09-01T00:05:00Z'});
+    }
     return http.Response('', 404);
   });
+
+  bool fees = true;
+
+  static Map<String, Object?> _text(String ar) => {'ar': ar, 'en': null};
+  static const _hijri = {'ar': '19 محرم 1523هـ', 'en': '19 Muharram 1523 AH'};
+  static Map<String, Object?> get _item => {
+    'id': 'i1',
+    'number': 'FEE-2099-000001',
+    'installment_seq': 1,
+    'is_opening_balance': false,
+    'issued_at': '2099-09-01T03:00:00Z',
+    'due_on': '2099-09-15',
+    'due_on_hijri': _hijri,
+    'total': 17645.5,
+    'outstanding': 17545.5,
+    'students': [_text('سارة'), _text('ريم')],
+  };
+  static Map<String, Object?> _line(String student, String item, double amount, double discount, double tax) => {
+    'id': '$student$item',
+    'student_id': student,
+    'item': _text(item),
+    'amount': amount,
+    'discount': discount,
+    'discounts': discount > 0 ? [_text('الإخوة: الثاني')] : <Object>[],
+    'tax_code': 'x',
+    'tax_rate': tax > 0 ? 15 : 0,
+    'tax_amount': tax,
+    'total': amount - discount + tax,
+    'credited_amount': 0,
+    'credited_tax': 0,
+  };
 
   static http.Response _json(Object body, [int status = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
@@ -173,4 +267,64 @@ void main() {
     expect(session.signedIn, isFalse);
     expect(find.text('الدخول برقم الجوال'), findsOneWidget);
   });
+
+  testWidgets('the guardian sees what is due, opens the invoice and its PDF', (tester) async {
+    final launcher = FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    final (server, _) = await start(tester, refreshToken: 'refresh');
+    expect(find.text('المستحق على الأسرة'), findsOneWidget);
+    expect(find.textContaining('17,545.50'), findsOneWidget);
+    expect(find.textContaining('15 سبتمبر 2099'), findsOneWidget);
+
+    await tester.tap(find.text('عرض الفاتورة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('فاتورة القسط'), findsOneWidget);
+    expect(find.text('سارة · الخامس'), findsOneWidget);
+    expect(find.textContaining('الإخوة: الثاني: \u2066−600'), findsOneWidget);
+    expect(find.textContaining('إشعار دائن'), findsOneWidget);
+    expect(find.text('ضريبة القيمة المضافة'), findsOneWidget);
+    expect(find.textContaining('19 محرم 1523هـ'), findsOneWidget);
+    expect(find.bySemanticsLabel('رمز الفاتورة الإلكترونية'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('open-pdf')));
+    await tester.pumpAndSettle();
+    expect(launcher.opened, ['http://demo.test/api/sis/documents/tok']);
+    expect(server.paths, contains('POST /api/sis/my/invoices/i1/link'));
+
+    launcher.works = false;
+    await tester.tap(find.byKey(const Key('open-pdf')));
+    await tester.pumpAndSettle();
+    expect(find.text('تعذّر فتح الملف. حاول مرة أخرى.'), findsOneWidget);
+  });
+
+  testWidgets('a school without fees still opens, without a due card', (tester) async {
+    final (server, _) = await start(tester, locale: 'en');
+    server.fees = false;
+    await tester.enterText(find.byKey(const Key('phone-field')), '0551234412');
+    await tester.tap(find.byKey(const Key('send-code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('otp-field')), '471950');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('confirm-code')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sarah'), findsOneWidget);
+    expect(find.byKey(const Key('due-card')), findsNothing);
+    await tester.tap(find.text('Invoices'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No invoices yet'), findsOneWidget);
+  });
+}
+
+class FakeLauncher extends UrlLauncherPlatform with MockPlatformInterfaceMixin {
+  final opened = <String>[];
+  bool works = true;
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    if (works) opened.add(url);
+    return works;
+  }
 }

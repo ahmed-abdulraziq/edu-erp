@@ -8974,7 +8974,7 @@
             "format": "date"
           },
           "due_on_hijri": {
-            "type": "string"
+            "$ref": "#/components/schemas/LocalizedText"
           },
           "total": {
             "type": "number",
@@ -9005,7 +9005,7 @@
             "$ref": "#/components/schemas/InvoiceDetail"
           },
           "due_on_hijri": {
-            "type": "string"
+            "$ref": "#/components/schemas/LocalizedText"
           },
           "school": {
             "oneOf": [
@@ -9050,8 +9050,17 @@
             "nullable": true
           },
           "next_due_on_hijri": {
-            "type": "string",
-            "nullable": true
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
           },
           "items": {
             "type": "array",

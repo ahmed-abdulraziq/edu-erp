@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../state/errors.dart';
 import '../state/scope.dart';
 import '../theme/tokens.dart';
 
@@ -87,3 +88,81 @@ class LabeledField extends StatelessWidget {
 
 /// النص المكتوب باتجاه ثابت من اليسار (رقم الجوال) داخل جملة عربية.
 String ltr(String text) => '\u2066$text\u2069';
+
+/// بطاقة بيضاء بحد خفيف، وتُضغط إن كان لها فعل.
+class EduCard extends StatelessWidget {
+  const EduCard({super.key, required this.child, this.onTap, this.padding});
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsets? padding;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: EduColors.surface,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: EduColors.border),
+      borderRadius: BorderRadius.circular(EduRadius.lg),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: EduSpace.md),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// يحمّل ويعرض: مؤشر، ثم المحتوى مع السحب للتحديث، أو الخطأ وزر إعادة المحاولة.
+class LoadView<T extends Object> extends StatefulWidget {
+  const LoadView({super.key, required this.load, required this.builder});
+  final Future<T> Function() load;
+  final Widget Function(BuildContext context, T data) builder;
+
+  @override
+  State<LoadView<T>> createState() => _LoadViewState<T>();
+}
+
+class _LoadViewState<T extends Object> extends State<LoadView<T>> {
+  Future<T>? _data;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _data ??= widget.load();
+  }
+
+  Future<void> _reload() async {
+    final next = widget.load();
+    setState(() => _data = next);
+    await next.then((_) {}, onError: (_) {}); // الخطأ يعرضه FutureBuilder
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return FutureBuilder<T>(
+      future: _data,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(EduSpace.xxl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ErrorBanner(errorText(l, snapshot.error!)),
+                  const SizedBox(height: EduSpace.lg),
+                  OutlinedButton(onPressed: _reload, child: Text(l.actionRetry)),
+                ],
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        return RefreshIndicator(onRefresh: _reload, child: widget.builder(context, snapshot.data!));
+      },
+    );
+  }
+}

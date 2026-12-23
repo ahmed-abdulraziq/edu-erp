@@ -215,7 +215,7 @@ internal static class InvoiceEndpoints
 
         var qr = (await eInvoicing.GetStatusesAsync(tx, [creditNoteId], ct)).GetValueOrDefault(creditNoteId)?.QrPayload;
         var full = DocumentModel.From(invoice, snapshot, qr);
-        var reason = CreditNotes.Reasons.GetValueOrDefault(note.ReasonCode, "انسحاب الطالب");
+        var reason = CreditNotes.ReasonText(note.ReasonCode);
         return full with
         {
             Kind = DocumentModel.CreditNote,

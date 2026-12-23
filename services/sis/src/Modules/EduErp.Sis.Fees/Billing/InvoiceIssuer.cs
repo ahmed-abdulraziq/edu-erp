@@ -3,6 +3,7 @@ using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
 using EduErp.Sis.Contracts;
+using EduErp.Sis.Fees.Collection;
 using NpgsqlTypes;
 
 namespace EduErp.Sis.Fees.Billing;
@@ -187,6 +188,14 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
         await Outbox.AddManyAsync(tx, [.. invoices.Select((i, n) => FeeEvents.InvoiceIssued(i.Id, numbers[n], now, i.DueOn, i.GuardianId, yearCode, i.InstallmentSeq, currency,
             [.. i.Lines.Select(l => new FeeEvents.Line(l.StudentId, itemCodes[l.Line.ItemId], l.Line.Amount, l.Line.Discount, l.Line.TaxCode, l.Line.TaxRate, l.Line.TaxAmount))],
             statuses.GetValueOrDefault(i.Id)))], ct);
+
+        // الرصيد الدائن يُخصم من الفاتورة التالية، وولي الأمر يُبلَّغ بها برابطها
+        await Payments.ApplyCreditAsync(tx, [.. invoices.Select(i => i.GuardianId).Distinct()], ct);
+        if (kind == "installment")
+        {
+            await GuardianMessages.AddAsync(tx, [.. invoices.Select(i => GuardianMessages.InvoiceIssued(i.GuardianId, i.Id))], ct);
+        }
+
         return (runId, numbers[0], numbers[^1]);
     }
 
@@ -205,10 +214,15 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
 
     public async Task<SellerDetails?> SellerAsync(TenantTransaction tx, CancellationToken ct) => (await eInvoicing.GetStateAsync(tx, ct)).Seller;
 
-    /// <summary>قفل المدرسة لكل ما يرقّم أو يضيف لسلسلة فاتورة، حتى نهاية المعاملة.</summary>
-    public static async Task LockAsync(TenantTransaction tx, CancellationToken ct)
+    /// <summary>قفل المدرسة لكل ما يرقّم أو يضيف لسلسلة فاتورة أو يحرّك أرصدة عدة أسر، حتى نهاية المعاملة.</summary>
+    public static Task LockAsync(TenantTransaction tx, CancellationToken ct) => LockAsync(tx, "pg_advisory_xact_lock", ct);
+
+    /// <summary>القفل نفسه مشتركًا: الدفعات تتزامن فيما بينها، وتنتظر إصدارًا أو إشعارًا دائنًا جاريًا.</summary>
+    public static Task LockSharedAsync(TenantTransaction tx, CancellationToken ct) => LockAsync(tx, "pg_advisory_xact_lock_shared", ct);
+
+    private static async Task LockAsync(TenantTransaction tx, string function, CancellationToken ct)
     {
-        await using var cmd = tx.CreateCommand("SELECT pg_advisory_xact_lock(hashtextextended('fees.issue:' || $1::text, 0))");
+        await using var cmd = tx.CreateCommand($"SELECT {function}(hashtextextended('fees.issue:' || $1::text, 0))");
         cmd.Parameters.AddWithValue(tx.Tenant.Value);
         await cmd.ExecuteNonQueryAsync(ct);
     }

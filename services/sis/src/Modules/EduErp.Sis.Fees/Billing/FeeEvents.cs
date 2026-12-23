@@ -4,7 +4,7 @@ using EduErp.Sis.Contracts;
 
 namespace EduErp.Sis.Fees.Billing;
 
-/// <summary>حدثا الرسوم في هذه المرحلة، كما في عقدهما. المبالغ نصوص عشرية، فلا يضيع كسر في قارئ يستعمل العائم.</summary>
+/// <summary>أحداث الرسوم، كما في عقدهما. المبالغ نصوص عشرية، فلا يضيع كسر في قارئ يستعمل العائم.</summary>
 internal static class FeeEvents
 {
     public sealed record Line(Guid StudentId, string ItemCode, decimal Amount, decimal Discount, string TaxCode, decimal TaxRate, decimal TaxAmount);
@@ -53,6 +53,23 @@ internal static class FeeEvents
             tax_total = Money(tax),
             total = Money(subtotal + tax),
             reason_code = reason,
+        });
+
+    /// <summary>التوزيع وقت التسجيل. ما يتغير بعده (رصيد طُبّق أو إشعار دائن) لا يغيّر الدفعة.</summary>
+    public static OutboxEvent PaymentReceived(
+        Guid paymentId, string receiptNumber, Guid guardianId, DateTimeOffset receivedAt, string currency, decimal amount, string method,
+        IReadOnlyList<(Guid InvoiceId, decimal Amount)> allocations, decimal unallocated) =>
+        new("fee-payment", "FeePaymentReceived", 1, "FeePayment", paymentId.ToString(), 1, new
+        {
+            payment_id = paymentId,
+            receipt_number = receiptNumber,
+            guardian_profile_id = guardianId,
+            received_at = receivedAt,
+            currency,
+            amount = Money(amount),
+            method,
+            allocations = allocations.Select(a => new { invoice_id = a.InvoiceId, amount = Money(a.Amount) }).ToArray(),
+            unallocated_amount = Money(unallocated),
         });
 
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);

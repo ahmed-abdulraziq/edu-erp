@@ -3,6 +3,7 @@ using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
 using EduErp.Sis.Contracts;
+using EduErp.Sis.Fees.Collection;
 using NpgsqlTypes;
 
 namespace EduErp.Sis.Fees.Billing;
@@ -23,13 +24,15 @@ internal sealed class CreditNoteRefusedException(string code, string message) : 
 /// <summary>الإشعار الدائن: التصحيح الوحيد لفاتورة صادرة. يُحسب ويُرقَّم ويُوقَّع ويُنشر في معاملة واحدة.</summary>
 internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
 {
-    /// <summary>أسباب ما يصدر من شاشة الفاتورة. withdrawal_prorate يصدر من الانسحاب (المرحلة 4).</summary>
+    /// <summary>أسباب ما يصدر من شاشة الفاتورة. withdrawal_prorate يصدر من الانسحاب وحده.</summary>
     public static readonly IReadOnlyDictionary<string, string> Reasons = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["correction"] = "تصحيح فاتورة",
         ["discount_granted"] = "خصم مُنح بعد الإصدار",
         ["other"] = "سبب آخر",
     };
+
+    public static string ReasonText(string code) => Reasons.GetValueOrDefault(code, "انسحاب الطالب");
 
     private sealed record Line(Guid Id, Guid StudentId, Guid ItemId, decimal Net, string TaxCode, decimal TaxRate, decimal Tax, decimal Credited, decimal CreditedTax);
 
@@ -48,12 +51,13 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
 
         string number, currency;
         bool opening;
+        Guid guardian;
         int year, earlier;
         DateTimeOffset issuedAt;
         InvoiceSnapshot snapshot;
         await using (var cmd = tx.CreateCommand("""
             SELECT i.number, i.currency, i.is_opening_balance, left(y.code, 4)::int, i.issued_at, i.snapshot::text,
-                   (SELECT count(*) FROM fees.credit_note c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id)::int
+                   (SELECT count(*) FROM fees.credit_note c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id)::int, i.guardian_profile_id
             FROM fees.invoice i JOIN academic.academic_year y ON y.tenant_id = i.tenant_id AND y.id = i.academic_year_id
             WHERE i.id = $1 AND i.status = 'issued'
             """))
@@ -65,8 +69,8 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
                 throw new CreditNoteRefusedException("not_found", "Unknown invoice.");
             }
 
-            (number, currency, opening, year, issuedAt, earlier) =
-                (reader.GetString(0), reader.GetString(1), reader.GetBoolean(2), reader.GetInt32(3), reader.GetFieldValue<DateTimeOffset>(4), reader.GetInt32(6));
+            (number, currency, opening, year, issuedAt, earlier, guardian) =
+                (reader.GetString(0), reader.GetString(1), reader.GetBoolean(2), reader.GetInt32(3), reader.GetFieldValue<DateTimeOffset>(4), reader.GetInt32(6), reader.GetGuid(7));
             snapshot = InvoiceSnapshot.FromJson(reader.GetString(5));
         }
 
@@ -107,13 +111,16 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
 
         if (!opening)
         {
-            var reason = Reasons[request.ReasonCode!];
+            var reason = ReasonText(request.ReasonCode!);
             await eInvoicing.RegisterAsync(tx, [new TaxDocument(id, noteNumber, now, currency, snapshot.Guardian.Ar ?? snapshot.Guardian.En,
                 [.. credited.Select(c => new TaxDocumentLine(snapshot.LineName(c.Line.ItemId, c.Line.StudentId), c.Amount, 0, c.Line.TaxCode, c.Line.TaxRate, c.Tax,
                     snapshot.CitizenId(c.Line.StudentId, c.Line.TaxCode)))],
                 new CorrectedInvoice(number, issuedAt), request.Note is { Length: > 0 } note ? $"{reason}: {note}" : reason)], ct);
         }
 
+        // فاتورة مدفوعة: ما زاد عن صافيها يعود رصيدًا لولي الأمر، ثم يُخصم من فواتيره المفتوحة إن وُجدت
+        await Payments.ReleaseExcessAsync(tx, invoiceId, ct);
+        await Payments.ApplyCreditAsync(tx, [guardian], ct);
         await Outbox.AddAsync(tx, FeeEvents.CreditNoteIssued(id, noteNumber, invoiceId, earlier + 1, now, currency, subtotal, tax, request.ReasonCode!), ct);
         await AuditTrail.RecordAsync(tx, user, "billing", "fees.credit_note.issue", "credit_note", id.ToString(), cancellationToken: ct);
         return id;

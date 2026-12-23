@@ -2,6 +2,7 @@ using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -11,11 +12,12 @@ namespace EduErp.Sis.Students;
 
 internal sealed record WithdrawRequest(DateOnly? EffectiveDate, string? ReasonCode, string? FeePolicy, string? Note);
 
-internal sealed record TransferRequest(DateOnly? EffectiveDate, string? DestinationName);
+/// <summary>FeePolicy فارغة: سياسة المدرسة.</summary>
+internal sealed record TransferRequest(DateOnly? EffectiveDate, string? DestinationName, string? FeePolicy = null);
 
 /// <summary>
 /// خروج الطالب: انسحاب بسببه وسياسة رسومه، أو نقل لمدرسة خارج المنصة. يُغلق تسجيله وتسكينه، ويخلو مكانه في الشعبة،
-/// ويُسجَّل في سجل حالاته، ويُعلن الحدث. الأثر المالي (إلغاء أقساط أو إشعار دائن) في المرحلة 4 من الشريحة، من السياسة المحفوظة هنا.
+/// ويُسجَّل في سجل حالاته، ويُعلن الحدث. وأثره المالي بسياسته في المعاملة نفسها (<see cref="ILeavingFees"/>): إما خرج وصدر إشعاره، أو لم يحدث شيء.
 /// </summary>
 internal static class LeavingEndpoints
 {
@@ -29,7 +31,7 @@ internal static class LeavingEndpoints
             .RequireFeature("sis.students").RequirePermission("sis.student.write");
     }
 
-    private static async Task<IResult> WithdrawAsync(Guid studentId, WithdrawRequest request, TenantDataSource db, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> WithdrawAsync(Guid studentId, WithdrawRequest request, TenantDataSource db, ILeavingFees fees, HttpContext http, CancellationToken ct)
     {
         var errors = new Dictionary<string, string[]>();
         if (request.ReasonCode is null || !Reasons.Contains(request.ReasonCode))
@@ -43,16 +45,24 @@ internal static class LeavingEndpoints
         }
 
         return await LeaveAsync(studentId, request.EffectiveDate, request.Note, errors, "withdrawn", request.ReasonCode, request.FeePolicy,
-            version => StudentEvents.Withdrawn(studentId, version, request.EffectiveDate!.Value, request.ReasonCode!, request.FeePolicy!), db, http, ct);
+            version => StudentEvents.Withdrawn(studentId, version, request.EffectiveDate!.Value, request.ReasonCode!, request.FeePolicy!), db, fees, http, ct);
     }
 
-    private static Task<IResult> TransferAsync(Guid studentId, TransferRequest request, TenantDataSource db, HttpContext http, CancellationToken ct) =>
-        LeaveAsync(studentId, request.EffectiveDate, request.DestinationName, [], "transferred_out", null, null,
-            version => StudentEvents.TransferredOut(studentId, version, request.EffectiveDate!.Value), db, http, ct);
+    private static Task<IResult> TransferAsync(Guid studentId, TransferRequest request, TenantDataSource db, ILeavingFees fees, HttpContext http, CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.FeePolicy is not (null or "cancel_unissued" or "prorate_credit"))
+        {
+            errors["fee_policy"] = ["cancel_unissued or prorate_credit."];
+        }
+
+        return LeaveAsync(studentId, request.EffectiveDate, request.DestinationName, errors, "transferred_out", null, request.FeePolicy,
+            version => StudentEvents.TransferredOut(studentId, version, request.EffectiveDate!.Value), db, fees, http, ct);
+    }
 
     private static async Task<IResult> LeaveAsync(
         Guid studentId, DateOnly? effective, string? note, Dictionary<string, string[]> errors, string status, string? reasonCode, string? feePolicy,
-        Func<int, OutboxEvent> leaving, TenantDataSource db, HttpContext http, CancellationToken ct)
+        Func<int, OutboxEvent> leaving, TenantDataSource db, ILeavingFees fees, HttpContext http, CancellationToken ct)
     {
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (note is { Length: > 200 })
@@ -100,6 +110,16 @@ internal static class LeavingEndpoints
             {
                 return ApiProblems.Conflict("invalid_effective_date", "The date is between the enrollment date and today.", "effective_date");
             }
+        }
+
+        // قبل إنهاء التسجيل: الحساب يقرأ خطته وخصوماته وهو قائم
+        try
+        {
+            feePolicy = await fees.ApplyAsync(tx, studentId, effective!.Value, feePolicy, user, ct);
+        }
+        catch (LeavingFeesException e)
+        {
+            return ApiProblems.Conflict(e.Code, e.Message);
         }
 
         await using (var cmd = tx.CreateCommand("""

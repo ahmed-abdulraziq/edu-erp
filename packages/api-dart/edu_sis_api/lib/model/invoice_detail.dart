@@ -34,6 +34,7 @@ class InvoiceDetail {
     required this.outstanding,
     required this.reporting,
     this.creditNotes = const [],
+    this.payments = const [],
   });
 
   String id;
@@ -78,6 +79,8 @@ class InvoiceDetail {
 
   List<CreditNoteItem> creditNotes;
 
+  List<InvoicePayment> payments;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -102,7 +105,8 @@ class InvoiceDetail {
           other.paid == paid &&
           other.outstanding == outstanding &&
           other.reporting == reporting &&
-          _deepEquality.equals(other.creditNotes, creditNotes);
+          _deepEquality.equals(other.creditNotes, creditNotes) &&
+          _deepEquality.equals(other.payments, payments);
 
   @override
   int get hashCode =>
@@ -127,11 +131,12 @@ class InvoiceDetail {
       (paid.hashCode) +
       (outstanding.hashCode) +
       (reporting == null ? 0 : reporting!.hashCode) +
-      (creditNotes.hashCode);
+      (creditNotes.hashCode) +
+      (payments.hashCode);
 
   @override
   String toString() =>
-      'InvoiceDetail[id=$id, number=$number, yearCode=$yearCode, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, issuedAt=$issuedAt, dueOn=$dueOn, currency=$currency, guardianId=$guardianId, guardian=$guardian, students=$students, lines=$lines, subtotal=$subtotal, discount=$discount, tax=$tax, total=$total, credited=$credited, paid=$paid, outstanding=$outstanding, reporting=$reporting, creditNotes=$creditNotes]';
+      'InvoiceDetail[id=$id, number=$number, yearCode=$yearCode, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, issuedAt=$issuedAt, dueOn=$dueOn, currency=$currency, guardianId=$guardianId, guardian=$guardian, students=$students, lines=$lines, subtotal=$subtotal, discount=$discount, tax=$tax, total=$total, credited=$credited, paid=$paid, outstanding=$outstanding, reporting=$reporting, creditNotes=$creditNotes, payments=$payments]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -160,6 +165,7 @@ class InvoiceDetail {
       json[r'reporting'] = null;
     }
     json[r'credit_notes'] = this.creditNotes;
+    json[r'payments'] = this.payments;
     return json;
   }
 
@@ -256,6 +262,10 @@ class InvoiceDetail {
             'Required key "InvoiceDetail[credit_notes]" is missing from JSON.');
         assert(json[r'credit_notes'] != null,
             'Required key "InvoiceDetail[credit_notes]" has a null value in JSON.');
+        assert(json.containsKey(r'payments'),
+            'Required key "InvoiceDetail[payments]" is missing from JSON.');
+        assert(json[r'payments'] != null,
+            'Required key "InvoiceDetail[payments]" has a null value in JSON.');
         return true;
       }());
 
@@ -281,6 +291,7 @@ class InvoiceDetail {
         outstanding: mapValueOfType<double>(json, r'outstanding')!,
         reporting: InvoiceReporting.fromJson(json[r'reporting']),
         creditNotes: CreditNoteItem.listFromJson(json[r'credit_notes']),
+        payments: InvoicePayment.listFromJson(json[r'payments']),
       );
     }
     return null;
@@ -358,5 +369,6 @@ class InvoiceDetail {
     'outstanding',
     'reporting',
     'credit_notes',
+    'payments',
   };
 }

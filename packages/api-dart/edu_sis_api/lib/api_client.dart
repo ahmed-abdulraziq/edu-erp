@@ -206,6 +206,12 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'AcademicStructure':
           return AcademicStructure.fromJson(value);
+        case 'AccountInvoice':
+          return AccountInvoice.fromJson(value);
+        case 'AccountListItem':
+          return AccountListItem.fromJson(value);
+        case 'AccountStudent':
+          return AccountStudent.fromJson(value);
         case 'ApproveRolloverRequest':
           return ApproveRolloverRequest.fromJson(value);
         case 'AssignmentInput':
@@ -218,6 +224,14 @@ class ApiClient {
           return AutoPlacementRequest.fromJson(value);
         case 'BlockedStudent':
           return BlockedStudent.fromJson(value);
+        case 'CanceledInstallment':
+          return CanceledInstallment.fromJson(value);
+        case 'CheckoutLink':
+          return CheckoutLink.fromJson(value);
+        case 'CloseTillRequest':
+          return CloseTillRequest.fromJson(value);
+        case 'ConnectGatewayRequest':
+          return ConnectGatewayRequest.fromJson(value);
         case 'CopiedSections':
           return CopiedSections.fromJson(value);
         case 'CreateStudentRequest':
@@ -232,6 +246,8 @@ class ApiClient {
           return CreditNoteItem.fromJson(value);
         case 'CreditNoteRequest':
           return CreditNoteRequest.fromJson(value);
+        case 'Difference':
+          return Difference.fromJson(value);
         case 'DiscountType':
           return DiscountType.fromJson(value);
         case 'DocumentLink':
@@ -252,6 +268,8 @@ class ApiClient {
           return FeeSetup.fromJson(value);
         case 'FeeSetupUpdate':
           return FeeSetupUpdate.fromJson(value);
+        case 'GatewayStatus':
+          return GatewayStatus.fromJson(value);
         case 'GradeBrief':
           return GradeBrief.fromJson(value);
         case 'GradeFees':
@@ -266,6 +284,8 @@ class ApiClient {
           return GrantDiscountRequest.fromJson(value);
         case 'GrantableDiscount':
           return GrantableDiscount.fromJson(value);
+        case 'GuardianAccount':
+          return GuardianAccount.fromJson(value);
         case 'GuardianChild':
           return GuardianChild.fromJson(value);
         case 'GuardianFlags':
@@ -300,6 +320,8 @@ class ApiClient {
           return InvoiceListItem.fromJson(value);
         case 'InvoicePage':
           return InvoicePage.fromJson(value);
+        case 'InvoicePayment':
+          return InvoicePayment.fromJson(value);
         case 'InvoiceReporting':
           return InvoiceReporting.fromJson(value);
         case 'InvoiceStudent':
@@ -318,20 +340,44 @@ class ApiClient {
           return IssueRun.fromJson(value);
         case 'ItemAmount':
           return ItemAmount.fromJson(value);
+        case 'LeavingAccount':
+          return LeavingAccount.fromJson(value);
+        case 'LeavingCredit':
+          return LeavingCredit.fromJson(value);
+        case 'LeavingItem':
+          return LeavingItem.fromJson(value);
+        case 'LeavingPreview':
+          return LeavingPreview.fromJson(value);
         case 'LocalizedText':
           return LocalizedText.fromJson(value);
+        case 'MethodTotal':
+          return MethodTotal.fromJson(value);
         case 'MyInvoice':
           return MyInvoice.fromJson(value);
         case 'MyInvoiceDetail':
           return MyInvoiceDetail.fromJson(value);
         case 'MyInvoices':
           return MyInvoices.fromJson(value);
+        case 'MyTill':
+          return MyTill.fromJson(value);
+        case 'NextInstallment':
+          return NextInstallment.fromJson(value);
+        case 'OpenTillRequest':
+          return OpenTillRequest.fromJson(value);
         case 'OpeningBalanceFile':
           return OpeningBalanceFile.fromJson(value);
         case 'OpeningBalanceIssue':
           return OpeningBalanceIssue.fromJson(value);
         case 'OpeningBalanceRow':
           return OpeningBalanceRow.fromJson(value);
+        case 'PayPage':
+          return PayPage.fromJson(value);
+        case 'PaymentAllocation':
+          return PaymentAllocation.fromJson(value);
+        case 'PaymentItem':
+          return PaymentItem.fromJson(value);
+        case 'PaymentPage':
+          return PaymentPage.fromJson(value);
         case 'PersonBrief':
           return PersonBrief.fromJson(value);
         case 'PersonRef':
@@ -354,6 +400,14 @@ class ApiClient {
           return PreviewStudent.fromJson(value);
         case 'ProblemDetails':
           return ProblemDetails.fromJson(value);
+        case 'ReconciliationRun':
+          return ReconciliationRun.fromJson(value);
+        case 'ReconciliationStatus':
+          return ReconciliationStatus.fromJson(value);
+        case 'RecordPaymentRequest':
+          return RecordPaymentRequest.fromJson(value);
+        case 'RefundRequest':
+          return RefundRequest.fromJson(value);
         case 'RolloverActionInput':
           return RolloverActionInput.fromJson(value);
         case 'RolloverActionsRequest':
@@ -430,6 +484,8 @@ class ApiClient {
           return TermInput.fromJson(value);
         case 'TermItem':
           return TermItem.fromJson(value);
+        case 'Till':
+          return Till.fromJson(value);
         case 'TransferRequest':
           return TransferRequest.fromJson(value);
         case 'UpdateStudentRequest':

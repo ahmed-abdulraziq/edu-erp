@@ -41,7 +41,7 @@ internal static class StudentFeesEndpoints
 {
     private const string Feature = "sis.fees";
 
-    private sealed record Enrollment(
+    internal sealed record Enrollment(
         Guid Id, Guid YearId, string YearCode, Guid GradeId, LocalizedText Grade, string Nationality, Guid? PlanId, LocalizedText? Payer, int Rank, bool Billed);
 
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -178,7 +178,7 @@ internal static class StudentFeesEndpoints
         }
     }
 
-    private static async Task<Enrollment?> ReadEnrollmentAsync(TenantTransaction tx, Guid studentId, CancellationToken ct)
+    internal static async Task<Enrollment?> ReadEnrollmentAsync(TenantTransaction tx, Guid studentId, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("""
             -- ترتيب student.v_sibling_rank نفسه، لكن على أسرة الطالب وحدها لا على المدرسة كلها. وMATERIALIZED كي تُحسب كل خطوة

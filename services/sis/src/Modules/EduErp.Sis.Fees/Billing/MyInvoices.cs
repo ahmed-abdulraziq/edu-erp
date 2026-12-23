@@ -18,11 +18,11 @@ internal sealed record MyInvoice(
     Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, DateTimeOffset IssuedAt, DateOnly DueOn, LocalizedText DueOnHijri,
     decimal Total, decimal Outstanding, IReadOnlyList<LocalizedText> Students);
 
-/// <summary>المستحق على الأسرة، وأقرب موعد استحقاق لم يُسدد.</summary>
-internal sealed record MyInvoices(string? Currency, decimal Outstanding, DateOnly? NextDueOn, LocalizedText? NextDueOnHijri, IReadOnlyList<MyInvoice> Items);
+/// <summary>المستحق على الأسرة، ورصيدها الدائن، وأقرب موعد استحقاق لم يُسدد.</summary>
+internal sealed record MyInvoices(string? Currency, decimal Outstanding, decimal Credit, DateOnly? NextDueOn, LocalizedText? NextDueOnHijri, IReadOnlyList<MyInvoice> Items);
 
-/// <summary>Qr: محتوى رمز فاتورة كما في المستند، ليعرضه التطبيق.</summary>
-internal sealed record MyInvoiceDetail(InvoiceDetail Invoice, LocalizedText DueOnHijri, LocalizedText? School, string? Qr);
+/// <summary>Qr: محتوى رمز فاتورة كما في المستند، ليعرضه التطبيق. CanPayOnline: للمدرسة بوابة دفع متصلة.</summary>
+internal sealed record MyInvoiceDetail(InvoiceDetail Invoice, LocalizedText DueOnHijri, LocalizedText? School, string? Qr, bool CanPayOnline);
 
 /// <summary>رابط قصير العمر يفتحه متصفح الجوال أو قارئ PDF، وهما لا يحملان رمز الدخول. المسار على عنوان هذه الخدمة.</summary>
 internal sealed record DocumentLink(string Path, DateTimeOffset ExpiresAt);
@@ -55,6 +55,13 @@ internal static class MyInvoiceEndpoints
             WHERE i.guardian_profile_id = $1 AND i.status = 'issued' ORDER BY i.issued_at DESC, i.number DESC LIMIT 100
             """);
         cmd.Parameters.AddWithValue(user.ProfileId!.Value);
+        decimal credit;
+        await using (var balance = tx.CreateCommand("SELECT credit FROM fees.guardian_balance WHERE guardian_profile_id = $1"))
+        {
+            balance.Parameters.AddWithValue(user.ProfileId!.Value);
+            credit = await balance.ExecuteScalarAsync(ct) as decimal? ?? 0;
+        }
+
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         var items = new List<MyInvoice>();
         string? currency = null;
@@ -69,7 +76,7 @@ internal static class MyInvoiceEndpoints
 
         var open = items.Where(i => i.Outstanding > 0).ToList();
         DateOnly? next = open.Count == 0 ? null : open.Min(i => i.DueOn);
-        return Results.Ok(new MyInvoices(currency, open.Sum(i => i.Outstanding), next, next is { } day ? DualDate.HijriLocalized(day) : null, items));
+        return Results.Ok(new MyInvoices(currency, open.Sum(i => i.Outstanding), credit, next, next is { } day ? DualDate.HijriLocalized(day) : null, items));
     }
 
     private static async Task<IResult> GetAsync(Guid invoiceId, TenantDataSource db, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct)
@@ -81,11 +88,14 @@ internal static class MyInvoiceEndpoints
             return ApiProblems.NotFound();
         }
 
+        await using var gateway = tx.CreateCommand("SELECT EXISTS (SELECT 1 FROM fees.gateway_account)");
+        var online = (bool)(await gateway.ExecuteScalarAsync(ct))!;
+
         // سبب الرفض عند الهيئة شأن المدرسة، لا ولي الأمر
         InvoiceReporting? Clean(InvoiceReporting? r) => r is null ? null : r with { Error = null };
         return Results.Ok(new MyInvoiceDetail(
             invoice with { Reporting = Clean(invoice.Reporting), CreditNotes = [.. invoice.CreditNotes.Select(n => n with { Reporting = Clean(n.Reporting) })] },
-            DualDate.HijriLocalized(invoice.DueOn), snapshot.Seller is { } seller ? new LocalizedText(seller.RegistrationName, null) : null, qr));
+            DualDate.HijriLocalized(invoice.DueOn), snapshot.Seller is { } seller ? new LocalizedText(seller.RegistrationName, null) : null, qr, online));
     }
 
     private static async Task<IResult> LinkAsync(Guid invoiceId, TenantDataSource db, FieldCipher cipher, HttpContext http, CancellationToken ct)

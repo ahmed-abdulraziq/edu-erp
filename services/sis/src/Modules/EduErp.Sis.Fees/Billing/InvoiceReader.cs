@@ -22,7 +22,10 @@ internal sealed record InvoiceDetail(
     Guid Id, string Number, string YearCode, int InstallmentSeq, bool IsOpeningBalance, DateTimeOffset IssuedAt, DateOnly DueOn, string Currency,
     Guid GuardianId, LocalizedText Guardian, IReadOnlyList<InvoiceStudent> Students, IReadOnlyList<InvoiceLine> Lines,
     decimal Subtotal, decimal Discount, decimal Tax, decimal Total, decimal Credited, decimal Paid, decimal Outstanding,
-    InvoiceReporting? Reporting, IReadOnlyList<CreditNoteItem> CreditNotes);
+    InvoiceReporting? Reporting, IReadOnlyList<CreditNoteItem> CreditNotes, IReadOnlyList<InvoicePayment> Payments);
+
+/// <summary>ما وصل إلى هذه الفاتورة من دفعة، وقد يكون جزءًا منها.</summary>
+internal sealed record InvoicePayment(string ReceiptNumber, DateTimeOffset ReceivedAt, decimal Amount, string Method);
 
 /// <summary>قراءة الفاتورة الصادرة بأسمائها وقت صدورها، للشاشة وللمستند المطبوع ولولي الأمر.</summary>
 internal static class InvoiceReader
@@ -52,7 +55,7 @@ internal static class InvoiceReader
             invoice = new InvoiceDetail(invoiceId, reader.GetString(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetFieldValue<DateTimeOffset>(4),
                 reader.GetFieldValue<DateOnly>(5), reader.GetString(6), reader.GetGuid(7), snapshot.Guardian,
                 [.. snapshot.Students.Select(s => new InvoiceStudent(s.Id, s.Name, s.Number, s.Grade))], [],
-                reader.GetDecimal(9), reader.GetDecimal(10), reader.GetDecimal(11), reader.GetDecimal(12), reader.GetDecimal(13), reader.GetDecimal(14), reader.GetDecimal(15), null, []);
+                reader.GetDecimal(9), reader.GetDecimal(10), reader.GetDecimal(11), reader.GetDecimal(12), reader.GetDecimal(13), reader.GetDecimal(14), reader.GetDecimal(15), null, [], []);
         }
 
         var lines = new List<InvoiceLine>();
@@ -80,7 +83,24 @@ internal static class InvoiceReader
         var order = snapshot.Students.Select((s, i) => (s.Id, i)).ToDictionary(s => s.Id, s => s.i);
         var notes = await CreditNotesAsync(tx, eInvoicing, invoiceId, null, ct);
         var status = (await eInvoicing.GetStatusesAsync(tx, [invoiceId], ct)).GetValueOrDefault(invoiceId);
-        return (invoice with { Lines = [.. lines.OrderBy(l => order[l.StudentId])], CreditNotes = notes, Reporting = Reporting(status) }, snapshot, status?.QrPayload);
+        return (invoice with { Lines = [.. lines.OrderBy(l => order[l.StudentId])], CreditNotes = notes, Payments = await PaymentsAsync(tx, invoiceId, ct), Reporting = Reporting(status) }, snapshot, status?.QrPayload);
+    }
+
+    public static async Task<List<InvoicePayment>> PaymentsAsync(TenantTransaction tx, Guid invoiceId, CancellationToken ct)
+    {
+        await using var cmd = tx.CreateCommand("""
+            SELECT p.receipt_number, p.received_at, sum(a.amount), p.method FROM fees.allocation a JOIN fees.payment p ON p.tenant_id = a.tenant_id AND p.id = a.payment_id
+            WHERE a.invoice_id = $1 GROUP BY p.id HAVING sum(a.amount) > 0 ORDER BY p.received_at, p.receipt_number
+            """);
+        cmd.Parameters.AddWithValue(invoiceId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        var payments = new List<InvoicePayment>();
+        while (await reader.ReadAsync(ct))
+        {
+            payments.Add(new InvoicePayment(reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetDecimal(2), reader.GetString(3)));
+        }
+
+        return payments;
     }
 
     /// <summary>أحدث الإشعارات في العام، أو إشعارات فاتورة بعينها.</summary>

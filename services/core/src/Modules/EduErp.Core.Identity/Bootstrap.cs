@@ -32,6 +32,7 @@ internal static class Bootstrap
                     Permissions.GrantTypes.ClientCredentials,
                     Permissions.Prefixes.Scope + ServiceScopes.ProfilesWrite,
                     Permissions.Prefixes.Scope + ServiceScopes.UsageWrite,
+                    Permissions.Prefixes.Scope + ServiceScopes.NotificationsSend,
                 },
             }, ct);
         }

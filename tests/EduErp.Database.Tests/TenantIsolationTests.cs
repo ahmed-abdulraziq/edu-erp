@@ -42,6 +42,20 @@ public sealed class TenantIsolationTests
         }
     }
 
+    /// <summary>عرض بصلاحية مالكه يتجاوز أمان الصفوف، فيرى من نسي شرط المستأجر صفوف غيره.</summary>
+    [Theory]
+    [InlineData("core")]
+    [InlineData("sis")]
+    public async Task Every_view_is_read_with_the_row_security_of_its_reader(string product)
+    {
+        await using var db = await TestDatabase.CreateAsync(product);
+        Assert.Empty(await db.QueryAsync("""
+            SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind = 'v' AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'public')
+              AND NOT coalesce(c.reloptions @> '{security_invoker=true}', false)
+            """, r => r.GetString(0)));
+    }
+
     [Fact]
     public async Task The_app_role_cannot_bypass_row_security()
     {

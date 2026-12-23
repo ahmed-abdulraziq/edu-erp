@@ -190,10 +190,10 @@ SELECT pg_temp.expect_fail('draft with a number',
    ('a0000000-0000-0000-0000-000000000001','FEE-2027-000099','e1000000-0000-0000-0000-000000000009','b0000000-0000-0000-0000-000000000001',1,'2027-08-15','SAR')$q$);
 
 -- الخزينة والدفعات
-INSERT INTO fees.cash_session (id, tenant_id, cashier_profile_id) VALUES
- ('a5000000-0000-0000-0000-000000000001', :t1, 'e0000000-0000-0000-0000-0000000000c1');
+INSERT INTO fees.cash_session (id, tenant_id, cashier_profile_id, till_number) VALUES
+ ('a5000000-0000-0000-0000-000000000001', :t1, 'e0000000-0000-0000-0000-0000000000c1', 1);
 SELECT pg_temp.expect_fail('second open cash session',
- $q$INSERT INTO fees.cash_session (tenant_id, cashier_profile_id) VALUES ('a0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-0000000000c1')$q$);
+ $q$INSERT INTO fees.cash_session (tenant_id, cashier_profile_id, till_number) VALUES ('a0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-0000000000c1', 1)$q$);
 SELECT pg_temp.expect_fail('cash payment without session',
  $q$INSERT INTO fees.payment (tenant_id, guardian_profile_id, amount, currency, method, status) VALUES
    ('a0000000-0000-0000-0000-000000000001','e1000000-0000-0000-0000-000000000002',100,'SAR','cash','pending')$q$);
@@ -231,6 +231,28 @@ BEGIN;
 INSERT INTO fees.allocation (tenant_id, payment_id, invoice_id, amount, reason) VALUES
  (:t1, 'a6000000-0000-0000-0000-000000000002', 'a4000000-0000-0000-0000-000000000001', 4260, 'cashier_choice');
 COMMIT;
+
+-- من الرصيد الدائن 1740: رد 1000 يُقبل، ورد 741 بعده مرفوض
+INSERT INTO fees.credit_refund (tenant_id, request_id, guardian_profile_id, payment_id, amount, refunded_on, note, recorded_by) VALUES
+ (:t1, gen_random_uuid(), 'e1000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000002', 1000, '2027-08-05', 'سند صرف 12', 'e0000000-0000-0000-0000-0000000000c1');
+SELECT pg_temp.expect_fail('refund beyond the credit',
+ $q$INSERT INTO fees.credit_refund (tenant_id, request_id, guardian_profile_id, payment_id, amount, refunded_on, note, recorded_by) VALUES
+   ('a0000000-0000-0000-0000-000000000001', gen_random_uuid(), 'e1000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000002', 741, '2027-08-05', 'سند صرف 13', 'e0000000-0000-0000-0000-0000000000c1')$q$);
+
+-- الإقفال: عهدة 0 + نقد 6000. نقص 50 بلا تفسير مرفوض، وبعد الإقفال لا دفعة ولا تعديل
+SELECT pg_temp.expect_fail('close with an unexplained difference',
+ $q$UPDATE fees.cash_session SET closed_at = now(), counted_amount = 5950, expected_amount = 6000 WHERE id = 'a5000000-0000-0000-0000-000000000001'$q$);
+UPDATE fees.cash_session SET closed_at = now(), counted_amount = 6000, expected_amount = 6000 WHERE id = 'a5000000-0000-0000-0000-000000000001';
+SELECT pg_temp.expect_fail('payment into a closed till',
+ $q$INSERT INTO fees.payment (tenant_id, receipt_number, guardian_profile_id, amount, currency, method, status, received_at, cash_session_id) VALUES
+   ('a0000000-0000-0000-0000-000000000001', 'RC-2027-000099', 'e1000000-0000-0000-0000-000000000002', 10, 'SAR', 'cash', 'succeeded', now(), 'a5000000-0000-0000-0000-000000000001')$q$);
+SELECT pg_temp.expect_fail('reopen a closed till',
+ $q$UPDATE fees.cash_session SET closed_at = NULL, counted_amount = NULL, expected_amount = NULL WHERE id = 'a5000000-0000-0000-0000-000000000001'$q$);
+
+-- الرصيد المحفوظ = المحسوب من المستندات
+SELECT 'stored balances match documents' AS check, count(*) = 0 AS ok
+FROM fees.v_guardian_source s FULL JOIN fees.guardian_balance b USING (tenant_id, guardian_profile_id)
+WHERE (s.billed, s.credited, s.received, s.refunded, s.allocated) IS DISTINCT FROM (b.billed, b.credited, b.received, b.refunded, b.allocated);
 
 -- إشعار دائن على فاتورة ولي الأمر 1 (7000، غير مدفوعة)
 BEGIN;
@@ -308,7 +330,10 @@ DELETE FROM fees.credit_note_line WHERE tenant_id = :t1;
 DELETE FROM fees.credit_note WHERE tenant_id = :t1;
 DELETE FROM fees.invoice_line WHERE tenant_id = :t1;
 DELETE FROM fees.invoice WHERE tenant_id = :t1;
+DELETE FROM fees.credit_refund WHERE tenant_id = :t1;
 DELETE FROM fees.payment WHERE tenant_id = :t1;
+DELETE FROM fees.guardian_balance WHERE tenant_id = :t1;
+DELETE FROM fees.cash_session WHERE tenant_id = :t1;
 SET CONSTRAINTS ALL IMMEDIATE;
 SELECT (SELECT count(*) FROM fees.invoice WHERE tenant_id = :t1) AS invoices_left,
        (SELECT count(*) FROM fees.payment WHERE tenant_id = :t1) AS payments_left,

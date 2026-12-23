@@ -19,7 +19,14 @@ public static class NotificationsModule
             .AddSingleton<IChannelAdapter, SmtpEmailAdapter>()
             .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Sms))
             .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Push))
+            .AddSingleton<IChannelAdapter, InAppAdapter>()
             .AddSingleton<IMessageSender, NotificationSender>();
+    }
+
+    public static IEndpointRouteBuilder MapNotificationsEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        SendNotificationEndpoint.Map(endpoints);
+        return endpoints;
     }
 
     /// <summary>

@@ -22,8 +22,8 @@ public static class TelemetryExtensions
 {
     public const string TenantTag = "edu.tenant_id";
 
-    /// <summary>كل مقاييس المنصة تحت هذه البادئة (المراسلة والإشعارات).</summary>
-    public static readonly string[] Meters = [MessagingTelemetry.Name, "EduErp.Notifications"];
+    /// <summary>كل مقاييس المنصة تحت هذه البادئة (المراسلة والإشعارات والرسوم).</summary>
+    public static readonly string[] Meters = [MessagingTelemetry.Name, "EduErp.Notifications", "EduErp.Fees"];
 
     public static WebApplicationBuilder AddEduErpTelemetry(this WebApplicationBuilder builder, string serviceName)
     {

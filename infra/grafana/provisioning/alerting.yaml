@@ -37,3 +37,39 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+  # المطابقة اليومية للرسوم: هدف الجودة صفر فروق، وأي فرق تنبيه بأعلى أولوية (docs/quality-targets-ar.md)
+  - orgId: 1
+    name: fees
+    folder: edu-erp
+    interval: 1m
+    rules:
+      - uid: edu-fees-reconciliation
+        title: Fee reconciliation found a difference
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "The daily fee reconciliation found a difference."
+          description: >-
+            ابحث في السجلات عن «Reconciliation of tenant» بمستوى Critical لمعرفة المدرسة ورقم المطابقة، ثم اقرأ
+            fees.reconciliation_difference. لا تصحح الرصيد يدويًا قبل معرفة السبب.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum(increase(edu_fees_reconciliation_differences_total[1h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }

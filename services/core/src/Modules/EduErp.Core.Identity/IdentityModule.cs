@@ -1,4 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
+using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Admin;
 using EduErp.Core.Identity.Login;
 using EduErp.Core.Identity.Storage;
@@ -34,6 +35,7 @@ public static class IdentityModule
             .AddSingleton<MfaTickets>()
             .AddScoped<StaffOtp>()
             .AddSingleton<Invitations>()
+            .AddSingleton<IRecipientDirectory, RecipientDirectory>()
             .AddScoped<PrincipalFactory>();
 
         services.AddDataProtection().SetApplicationName("edu-erp-core");
@@ -52,7 +54,7 @@ public static class IdentityModule
             {
                 o.SetTokenEndpointUris("connect/token").SetRevocationEndpointUris("connect/revoke");
                 o.AllowRefreshTokenFlow().AllowClientCredentialsFlow().AllowCustomFlow(Grants.Mfa).AllowCustomFlow(Grants.Otp);
-                o.RegisterScopes(Scopes.OfflineAccess, ServiceScopes.ProfilesWrite, ServiceScopes.UsageWrite);
+                o.RegisterScopes(Scopes.OfflineAccess, ServiceScopes.ProfilesWrite, ServiceScopes.UsageWrite, ServiceScopes.NotificationsSend);
                 o.SetIssuer(settings.Issuer);
                 o.SetAccessTokenLifetime(TimeSpan.FromMinutes(10)).SetRefreshTokenLifetime(TimeSpan.FromMinutes(30));
                 o.DisableAccessTokenEncryption();

@@ -19,118 +19,8 @@ namespace EduErp.Api.Tests;
 /// الشريحة 1أ، المرحلة 3: إعداد الرسوم، وإصدار القسط بلا تكرار، وسلسلة فاتورة، والإشعار الدائن، والأرصدة الافتتاحية،
 /// وما يراه ولي الأمر. كل اختبار ينشئ مدرسته.
 /// </summary>
-public sealed class FeeTests(ApiHost host)
+public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
 {
-    private readonly Flows _api = new(host);
-
-    private const string First = "2026-09-15";
-    private const string Second = "2027-01-17";
-
-    private sealed record Setup(School School, Session Admin, Guid Year, Dictionary<string, Guid> Grades);
-
-    private static readonly object Seller = new
-    {
-        registration_name = "مدارس النموذج الأهلية",
-        vat_number = "399999999900003",
-        commercial_registration = "1010010000",
-        street = "طريق الملك فهد",
-        building_number = "1234",
-        district = "العليا",
-        city = "الرياض",
-        postal_zone = "12211",
-    };
-
-    private async Task<JsonElement> GetAsync(string url, Session session) => await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, url, session), HttpStatusCode.OK);
-
-    private static async Task<string> RefusedAsync(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.Conflict) =>
-        RegistrationTests.Code(await Flows.ReadAsync(response, status));
-
-    /// <summary>مدرسة بعام مفتوح ورسوم: دراسية 12,000 للخامس و15,000 للأول المتوسط و17,000 للثالث الثانوي، وكتب 500.</summary>
-    private async Task<Setup> SetupAsync(bool approve = true, bool seller = true)
-    {
-        var school = await _api.CreateSchoolAsync();
-        var (_, admin) = await _api.SchoolAdminAsync(school);
-        var (year, grades) = await Academy.OpenYearAsync(_api, admin, "2026-2027");
-        var s = new Setup(school, admin, year, grades);
-        await RegistrationTests.EventuallyAsync(() => GetAsync("/fees/settings", admin), x => x.GetProperty("configured").GetBoolean());
-        await Flows.ReadAsync(await SaveSetupAsync(s, approve), HttpStatusCode.OK);
-        if (seller)
-        {
-            var status = await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, "/einvoice/seller", Seller, admin), HttpStatusCode.OK);
-            Assert.Equal(JsonValueKind.Null, status.GetProperty("problem").ValueKind);
-        }
-
-        return s;
-    }
-
-    private async Task<HttpResponseMessage> SaveSetupAsync(Setup s, bool approve, Action<JsonObject>? change = null)
-    {
-        var setup = JsonNode.Parse((await GetAsync($"/fees/years/{s.Year}/setup", s.Admin)).GetRawText())!.AsObject();
-        setup["approve"] = approve;
-        if ((string)setup["status"]! == "template")
-        {
-            JsonArray Amounts(decimal tuition) => [new JsonObject { ["item_code"] = "tuition", ["amount"] = tuition }, new JsonObject { ["item_code"] = "books", ["amount"] = 500 }];
-            setup["grades"] = new JsonArray(
-                new JsonObject { ["grade_id"] = s.Grades["G5"].ToString(), ["amounts"] = Amounts(12000) },
-                new JsonObject { ["grade_id"] = s.Grades["G7"].ToString(), ["amounts"] = Amounts(15000) },
-                new JsonObject { ["grade_id"] = s.Grades["G12"].ToString(), ["amounts"] = Amounts(17000) });
-        }
-
-        change?.Invoke(setup);
-        return await Flows.PutAsync(_api.Sis, $"/fees/years/{s.Year}/setup", setup, s.Admin);
-    }
-
-    private static object Father(string phone, string name = "عبدالله القحطاني") => new
-    {
-        name = new { ar = name },
-        phone,
-        relationship = "father",
-        is_financially_responsible = true,
-        is_authorized_pickup = true,
-        is_primary_contact = true,
-    };
-
-    private async Task<Guid> StudentAsync(Setup s, string name, string grade, object? guardian, string? id = null)
-    {
-        id ??= RegistrationTests.ValidId();
-        var saudi = id.StartsWith('1');
-        var created = await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, "/students", new
-        {
-            legal_name = new { ar = name, en = "Student" },
-            birth_date = "2014-03-14",
-            gender = "female",
-            nationality = saudi ? "SA" : "EG",
-            id_type = saudi ? "national_id" : "iqama",
-            id_number = id,
-            grade_id = s.Grades[grade],
-            guardians = guardian is null ? new[] { new { name = new { ar = "بلا مسؤولية" }, phone = Flows.UniquePhone(), relationship = "mother", is_financially_responsible = false, is_authorized_pickup = true, is_primary_contact = true } } : (object)new[] { guardian },
-        }, s.Admin), HttpStatusCode.Created);
-        return created.GetProperty("id").GetGuid();
-    }
-
-    private Task<JsonElement> PreviewAsync(Setup s, string due) => GetAsync($"/fees/years/{s.Year}/issuing/preview?due_on={due}", s.Admin);
-
-    private async Task<JsonElement> IssueAsync(Setup s, string due)
-    {
-        var preview = await PreviewAsync(s, due);
-        return await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, $"/fees/years/{s.Year}/issuing",
-            new { due_on = due, invoices = preview.GetProperty("invoices").GetInt32(), total = preview.GetProperty("total").GetDecimal() }, s.Admin), HttpStatusCode.OK);
-    }
-
-    private async Task<JsonElement> OnlyInvoiceAsync(Setup s, string? q = null)
-    {
-        var page = await GetAsync($"/fees/invoices?year_id={s.Year}" + (q is null ? "" : $"&q={Uri.EscapeDataString(q)}"), s.Admin);
-        var item = Assert.Single(page.GetProperty("items").EnumerateArray());
-        return await GetAsync($"/fees/invoices/{item.GetProperty("id").GetGuid()}", s.Admin);
-    }
-
-    private Task<HttpResponseMessage> CreditAsync(Setup s, Guid invoice, object lines, string reason = "correction", bool release = false, Guid? request = null, string? note = null) =>
-        Flows.PostAsync(_api.Sis, $"/fees/invoices/{invoice}/credit-notes", new { request_id = request ?? Guid.NewGuid(), reason_code = reason, note, lines, release }, s.Admin);
-
-    private T Service<T>() where T : notnull => host.Sis.Services.GetRequiredService<T>();
-
-    private static decimal Num(JsonElement e, string name) => e.GetProperty(name).GetDecimal();
-
     // ------------------------------------------------------------- الإعداد
 
     [Fact]
@@ -194,11 +84,11 @@ public sealed class FeeTests(ApiHost host)
 
         // ما تغيّر بعد المعاينة لا يصدر
         var issue = $"/fees/years/{s.Year}/issuing";
-        Assert.Equal("preview_outdated", await RefusedAsync(await Flows.PostAsync(_api.Sis, issue, new { due_on = First, invoices = 1, total = Family }, s.Admin)));
+        Assert.Equal("preview_outdated", await RefusedAsync(await Flows.PostAsync(Api.Sis, issue, new { due_on = First, invoices = 1, total = Family }, s.Admin)));
 
         // طلبان معًا: واحد يصدر، والثاني يجد القسط مفوترًا
         var body = new { due_on = First, invoices = 2, total = Family + Resident };
-        var results = await Task.WhenAll(Flows.PostAsync(_api.Sis, issue, body, s.Admin), Flows.PostAsync(_api.Sis, issue, body, s.Admin));
+        var results = await Task.WhenAll(Flows.PostAsync(Api.Sis, issue, body, s.Admin), Flows.PostAsync(Api.Sis, issue, body, s.Admin));
         var issued = new List<int>();
         foreach (var r in results)
         {
@@ -228,7 +118,7 @@ public sealed class FeeTests(ApiHost host)
         var s = await SetupAsync();
         await StudentAsync(s, "سارة", "G5", Father(Flows.UniquePhone()));
         var job = Service<IssueJob>();
-        async Task<long> CountAsync() => await host.SisDb.ScalarAsync($"SELECT count(*) FROM fees.invoice WHERE tenant_id = '{s.School.TenantId}'");
+        async Task<long> CountAsync() => await Host.SisDb.ScalarAsync($"SELECT count(*) FROM fees.invoice WHERE tenant_id = '{s.School.TenantId}'");
 
         await job.RunOnceAsync(new DateTimeOffset(2027, 1, 2, 9, 0, 0, TimeSpan.FromHours(3)), CancellationToken.None); // قبل المدة بيوم
         await job.RunOnceAsync(new DateTimeOffset(2027, 1, 3, 5, 59, 0, TimeSpan.FromHours(3)), CancellationToken.None); // قبل السادسة
@@ -242,7 +132,7 @@ public sealed class FeeTests(ApiHost host)
         Assert.Equal(1, await CountAsync());
         await job.RunOnceAsync(new DateTimeOffset(2027, 1, 4, 6, 1, 0, TimeSpan.FromHours(3)), CancellationToken.None);
         Assert.Equal(2, await CountAsync());
-        Assert.Equal(2, await host.SisDb.ScalarAsync($"SELECT count(*) FROM fees.issue_run WHERE tenant_id = '{s.School.TenantId}' AND trigger = 'scheduled'"));
+        Assert.Equal(2, await Host.SisDb.ScalarAsync($"SELECT count(*) FROM fees.issue_run WHERE tenant_id = '{s.School.TenantId}' AND trigger = 'scheduled'"));
     }
 
     [Fact]
@@ -253,17 +143,17 @@ public sealed class FeeTests(ApiHost host)
         var url = $"/fees/years/{s.Year}/issuing";
         var preview = await PreviewAsync(s, First);
         Assert.Equal((false, "seller_missing"), (preview.GetProperty("fees_approved").GetBoolean(), preview.GetProperty("e_invoice_problem").GetString()));
-        Assert.Equal("einvoice_seller_missing", await RefusedAsync(await Flows.PostAsync(_api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, s.Admin)));
-        await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, "/einvoice/seller", new { registration_name = "م", vat_number = "123" }, s.Admin), HttpStatusCode.BadRequest);
-        await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, "/einvoice/seller", Seller, s.Admin), HttpStatusCode.OK);
-        Assert.Equal("fees_not_approved", await RefusedAsync(await Flows.PostAsync(_api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, s.Admin)));
+        Assert.Equal("einvoice_seller_missing", await RefusedAsync(await Flows.PostAsync(Api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, s.Admin)));
+        await Flows.ReadAsync(await Flows.PutAsync(Api.Sis, "/einvoice/seller", new { registration_name = "م", vat_number = "123" }, s.Admin), HttpStatusCode.BadRequest);
+        await Flows.ReadAsync(await Flows.PutAsync(Api.Sis, "/einvoice/seller", Seller, s.Admin), HttpStatusCode.OK);
+        Assert.Equal("fees_not_approved", await RefusedAsync(await Flows.PostAsync(Api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, s.Admin)));
 
         // المسجّل لا يرى الرسوم، والمحصّل يراها ولا يصدرها
-        var registrar = await _api.StaffAsync(s.Admin, "registrar");
-        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.PostAsync(_api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, registrar)).StatusCode);
-        var cashier = await _api.StaffAsync(s.Admin, "cashier");
-        Assert.Equal(HttpStatusCode.OK, (await Flows.GetAsync(_api.Sis, "/fees/invoices", cashier)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.PostAsync(_api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, cashier)).StatusCode);
+        var registrar = await Api.StaffAsync(s.Admin, "registrar");
+        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.PostAsync(Api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, registrar)).StatusCode);
+        var cashier = await Api.StaffAsync(s.Admin, "cashier");
+        Assert.Equal(HttpStatusCode.OK, (await Flows.GetAsync(Api.Sis, "/fees/invoices", cashier)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.PostAsync(Api.Sis, url, new { due_on = First, invoices = 1, total = 1 }, cashier)).StatusCode);
     }
 
     // ------------------------------------------------------------- فاتورة
@@ -288,7 +178,7 @@ public sealed class FeeTests(ApiHost host)
         var books = (await GetAsync($"/fees/invoices/{invoice}", s.Admin)).GetProperty("lines").EnumerateArray().First(l => Num(l, "tax_rate") == 15);
         await Flows.ReadAsync(await CreditAsync(s, invoice, new[] { new { invoice_line_id = books.GetProperty("id").GetGuid(), amount = 100 } }), HttpStatusCode.Created);
 
-        var documents = await host.SisDb.QueryAsync($"SELECT z.icv, z.invoice_hash, z.previous_hash, z.document_type, f.xml_gzip FROM einvoice.zatca_document z JOIN einvoice.document_file f USING (tenant_id, icv) WHERE tenant_id = '{s.School.TenantId}' ORDER BY icv",
+        var documents = await Host.SisDb.QueryAsync($"SELECT z.icv, z.invoice_hash, z.previous_hash, z.document_type, f.xml_gzip FROM einvoice.zatca_document z JOIN einvoice.document_file f USING (tenant_id, icv) WHERE tenant_id = '{s.School.TenantId}' ORDER BY icv",
             r => (Icv: r.GetInt64(0), Hash: r.GetString(1), Previous: r.GetString(2), Type: r.GetString(3), Xml: EInvoicing.Decompress(r.GetFieldValue<byte[]>(4))));
         Assert.Equal([1, 2, 3, 4], documents.Select(d => d.Icv));
         Assert.Equal(["invoice", "invoice", "invoice", "credit_note"], documents.Select(d => d.Type));
@@ -307,7 +197,7 @@ public sealed class FeeTests(ApiHost host)
             await File.WriteAllTextAsync(Path.Combine(output, $"{d.Icv:00}-{d.Type}.xml"), d.Xml);
         }
 
-        var certificate = await host.SisDb.QueryAsync($"SELECT certificate FROM einvoice.signing_unit WHERE tenant_id = '{s.School.TenantId}'", r => r.GetFieldValue<byte[]>(0));
+        var certificate = await Host.SisDb.QueryAsync($"SELECT certificate FROM einvoice.signing_unit WHERE tenant_id = '{s.School.TenantId}'", r => r.GetFieldValue<byte[]>(0));
         await File.WriteAllTextAsync(Path.Combine(output, "test-certificate.pem"),
             new string(System.Security.Cryptography.PemEncoding.Write("CERTIFICATE", certificate[0])));
 
@@ -317,8 +207,8 @@ public sealed class FeeTests(ApiHost host)
         Assert.Equal("reported", (await GetAsync($"/fees/invoices/{invoice}", s.Admin)).GetProperty("reporting").GetProperty("status").GetString());
 
         // المفتاح والسر لا يُحفظان مقروءين، والملف الأصلي يُنزَّل كما وُقّع
-        Assert.Equal(0, await host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.signing_unit WHERE tenant_id = '{s.School.TenantId}' AND encode(private_key_enc, 'escape') LIKE '%MIG%'"));
-        var xml = await Flows.GetAsync(_api.Sis, $"/einvoice/documents/{invoice}/xml", s.Admin);
+        Assert.Equal(0, await Host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.signing_unit WHERE tenant_id = '{s.School.TenantId}' AND encode(private_key_enc, 'escape') LIKE '%MIG%'"));
+        var xml = await Flows.GetAsync(Api.Sis, $"/einvoice/documents/{invoice}/xml", s.Admin);
         Assert.Contains(await xml.Content.ReadAsStringAsync(), documents.Select(d => d.Xml));
     }
 
@@ -340,17 +230,17 @@ public sealed class FeeTests(ApiHost host)
         // الأول تعثر فتوقفت الدفعة، ولا شيء ضاع
         await queue.RunTenantAsync(new TenantId(s.School.TenantId), CancellationToken.None);
         Assert.Equal(2, await PendingAsync());
-        Assert.Equal("HTTP 503", (await host.SisDb.QueryAsync($"SELECT last_error FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}' AND icv = 1 AND next_attempt_at > now() + interval '30 seconds'", r => r.GetString(0))).Single());
+        Assert.Equal("HTTP 503", (await Host.SisDb.QueryAsync($"SELECT last_error FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}' AND icv = 1 AND next_attempt_at > now() + interval '30 seconds'", r => r.GetString(0))).Single());
 
         // حان موعد الإعادة: الأول يُرفض، والثاني يُبلَّغ
-        await host.SisDb.ExecuteAsync($"UPDATE einvoice.zatca_document SET next_attempt_at = now() WHERE tenant_id = '{s.School.TenantId}'");
+        await Host.SisDb.ExecuteAsync($"UPDATE einvoice.zatca_document SET next_attempt_at = now() WHERE tenant_id = '{s.School.TenantId}'");
         await queue.RunTenantAsync(new TenantId(s.School.TenantId), CancellationToken.None);
         Assert.Equal(0, await PendingAsync());
         var rejected = Assert.Single((await GetAsync("/fees/invoices?filter=rejected", s.Admin)).GetProperty("items").EnumerateArray());
         var detail = await GetAsync($"/fees/invoices/{rejected.GetProperty("id").GetGuid()}", s.Admin);
         Assert.StartsWith("BR-KSA-49", detail.GetProperty("reporting").GetProperty("error").GetString(), StringComparison.Ordinal);
 
-        Task<long> PendingAsync() => host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}' AND status = 'pending'");
+        Task<long> PendingAsync() => Host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}' AND status = 'pending'");
     }
 
     private sealed class ScriptedGateways(Queue<SubmissionResult> answers) : IZatcaGateways, IZatcaGateway
@@ -398,7 +288,7 @@ public sealed class FeeTests(ApiHost host)
         Assert.Equal("release_needs_full_credit", await RefusedAsync(await CreditAsync(s, id, new[] { new { invoice_line_id = lines[0], amount = 100 } }, release: true)));
         Assert.Equal(0, (await PreviewAsync(s, First)).GetProperty("invoices").GetInt32());
         await Flows.ReadAsync(await CreditAsync(s, id, new[] { new { invoice_line_id = lines[0], amount = 4800 } }, "discount_granted", release: true), HttpStatusCode.Created);
-        await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, $"/students/{student}/fees/discounts", new { type_code = "staff" }, s.Admin), HttpStatusCode.OK);
+        await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/students/{student}/fees/discounts", new { type_code = "staff" }, s.Admin), HttpStatusCode.OK);
         Assert.Equal(1, (await IssueAsync(s, First)).GetProperty("invoices").GetInt32());
         var page = await GetAsync($"/fees/invoices?year_id={s.Year}", s.Admin);
         Assert.Equal(2, page.GetProperty("total").GetInt32());
@@ -409,7 +299,7 @@ public sealed class FeeTests(ApiHost host)
     [Fact]
     public async Task Invoice_and_credit_note_events_match_their_contract()
     {
-        await using var connection = await new ConnectionFactory { Uri = new Uri(host.BrokerUri) }.CreateConnectionAsync();
+        await using var connection = await new ConnectionFactory { Uri = new Uri(Host.BrokerUri) }.CreateConnectionAsync();
         await using var channel = await connection.CreateChannelAsync();
         var capture = (await channel.QueueDeclareAsync($"contract.{Guid.NewGuid():N}", durable: false, exclusive: true, autoDelete: true)).QueueName;
         await channel.QueueBindAsync(capture, "sis.events", "fee-invoice.#");
@@ -458,26 +348,26 @@ public sealed class FeeTests(ApiHost host)
 
         // المنحة قيمتها في قرارها، وغيرها قيمته من الإعداد
         var grant = $"/students/{student}/fees/discounts";
-        Assert.Equal(HttpStatusCode.BadRequest, (await Flows.PostAsync(_api.Sis, grant, new { type_code = "scholarship" }, s.Admin)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Flows.PostAsync(_api.Sis, grant, new { type_code = "merit", value = 50 }, s.Admin)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Flows.PostAsync(_api.Sis, grant, new { type_code = "sibling_2" }, s.Admin)).StatusCode);
-        var granted = await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, grant, new { type_code = "scholarship", value = 25 }, s.Admin), HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Flows.PostAsync(Api.Sis, grant, new { type_code = "scholarship" }, s.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Flows.PostAsync(Api.Sis, grant, new { type_code = "merit", value = 50 }, s.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Flows.PostAsync(Api.Sis, grant, new { type_code = "sibling_2" }, s.Admin)).StatusCode);
+        var granted = await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, grant, new { type_code = "scholarship", value = 25 }, s.Admin), HttpStatusCode.OK);
         Assert.Equal(9000 + 575, Num(granted, "year_total"));
-        Assert.Equal("discount_already_granted", await RefusedAsync(await Flows.PostAsync(_api.Sis, grant, new { type_code = "scholarship", value = 30 }, s.Admin)));
+        Assert.Equal("discount_already_granted", await RefusedAsync(await Flows.PostAsync(Api.Sis, grant, new { type_code = "scholarship", value = 30 }, s.Admin)));
         using (var request = new HttpRequestMessage(HttpMethod.Delete, $"{grant}/{granted.GetProperty("discounts")[0].GetProperty("id").GetGuid()}"))
         {
             request.Headers.Authorization = new("Bearer", s.Admin.AccessToken);
-            Assert.Equal(12000 + 575, Num(await Flows.ReadAsync(await _api.Sis.SendAsync(request), HttpStatusCode.OK), "year_total"));
+            Assert.Equal(12000 + 575, Num(await Flows.ReadAsync(await Api.Sis.SendAsync(request), HttpStatusCode.OK), "year_total"));
         }
 
         var monthly = fees.GetProperty("plans").EnumerateArray().First(p => p.GetProperty("name").GetProperty("en").GetString() == "Monthly").GetProperty("id").GetGuid();
-        var changed = await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, $"/students/{student}/fees/plan", new { plan_id = monthly }, s.Admin), HttpStatusCode.OK);
+        var changed = await Flows.ReadAsync(await Flows.PutAsync(Api.Sis, $"/students/{student}/fees/plan", new { plan_id = monthly }, s.Admin), HttpStatusCode.OK);
         Assert.Equal(10, changed.GetProperty("installments").GetArrayLength());
         Assert.Equal(12000 + 575, Num(changed, "year_total"));
 
         await IssueAsync(s, First);
         Assert.Equal(1200 + 575, Num(await OnlyInvoiceAsync(s), "total"));
-        Assert.Equal("installment_already_issued", await RefusedAsync(await Flows.PutAsync(_api.Sis, $"/students/{student}/fees/plan", new { plan_id = (Guid?)null }, s.Admin)));
+        Assert.Equal("installment_already_issued", await RefusedAsync(await Flows.PutAsync(Api.Sis, $"/students/{student}/fees/plan", new { plan_id = (Guid?)null }, s.Admin)));
         var after = await GetAsync($"/students/{student}/fees", s.Admin);
         Assert.True(after.GetProperty("plan_locked").GetBoolean());
         Assert.StartsWith("FEE-", after.GetProperty("installments")[0].GetProperty("invoice_number").GetString(), StringComparison.Ordinal);
@@ -513,7 +403,7 @@ public sealed class FeeTests(ApiHost host)
 
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        return await _api.Sis.SendAsync(request);
+        return await Api.Sis.SendAsync(request);
     }
 
     [Fact]
@@ -527,7 +417,7 @@ public sealed class FeeTests(ApiHost host)
         }
 
         var other = await StudentAsync(s, "أحمد", "G7", Father(Flows.UniquePhone()));
-        var numbers = await host.SisDb.QueryAsync($"SELECT student_number FROM student.student WHERE tenant_id = '{s.School.TenantId}' ORDER BY student_number", r => r.GetString(0));
+        var numbers = await Host.SisDb.QueryAsync($"SELECT student_number FROM student.student WHERE tenant_id = '{s.School.TenantId}' ORDER BY student_number", r => r.GetString(0));
 
         var check = await Flows.ReadAsync(await UploadAsync("/fees/opening-balances/check", s.Admin,
             [[numbers[0], "", 1500.5], [numbers[1], "", "٢٬٠٠٠"], ["999999", "", 10.0], [numbers[2], "", "ألف"], [numbers[0], "", 5.0]]), HttpStatusCode.OK);
@@ -543,15 +433,15 @@ public sealed class FeeTests(ApiHost host)
         var invoice = await OnlyInvoiceAsync(s);
         Assert.Equal((true, 0m, 3500.5m, "2027-01-31"), (invoice.GetProperty("is_opening_balance").GetBoolean(), Num(invoice, "tax"), Num(invoice, "outstanding"), invoice.GetProperty("due_on").GetString()));
         Assert.Equal(JsonValueKind.Null, invoice.GetProperty("reporting").ValueKind);
-        Assert.Equal(0, await host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}'"));
+        Assert.Equal(0, await Host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}'"));
 
         // لا يمنع القسط، ويُصحَّح بإشعار دائن بلا مستند ضريبي
         await Flows.ReadAsync(await CreditAsync(s, invoice.GetProperty("id").GetGuid(), new[] { new { invoice_line_id = invoice.GetProperty("lines")[0].GetProperty("id").GetGuid(), amount = 100 } }), HttpStatusCode.Created);
         Assert.Equal(2, (await IssueAsync(s, First)).GetProperty("invoices").GetInt32());
-        Assert.Equal(2, await host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}'"));
+        Assert.Equal(2, await Host.SisDb.ScalarAsync($"SELECT count(*) FROM einvoice.zatca_document WHERE tenant_id = '{s.School.TenantId}'"));
         Assert.NotEqual(Guid.Empty, other);
 
-        var template = await Flows.GetAsync(_api.Sis, "/fees/opening-balances/template?locale=ar", s.Admin);
+        var template = await Flows.GetAsync(Api.Sis, "/fees/opening-balances/template?locale=ar", s.Admin);
         using var book = new XLWorkbook(await template.Content.ReadAsStreamAsync());
         Assert.Contains(book.Worksheets.First().CellsUsed(), c => c.GetString() == numbers[2]);
     }
@@ -566,7 +456,7 @@ public sealed class FeeTests(ApiHost host)
         await StudentAsync(s, "سارة", "G5", Father(phone));
         await StudentAsync(s, "أحمد", "G7", Father(Flows.UniquePhone(), "أسرة أخرى"));
         await IssueAsync(s, First);
-        var (_, _, guardian) = await _api.GuardianAsync(s.School, phone);
+        var (_, _, guardian) = await Api.GuardianAsync(s.School, phone);
 
         var mine = await GetAsync("/my/invoices", guardian);
         var item = Assert.Single(mine.GetProperty("items").EnumerateArray());
@@ -577,19 +467,19 @@ public sealed class FeeTests(ApiHost host)
         Assert.Equal(9, Tlv.Decode(detail.GetProperty("qr").GetString()!).Count);
 
         var foreign = (await GetAsync("/fees/invoices?q=" + Uri.EscapeDataString("أسرة أخرى"), s.Admin)).GetProperty("items")[0].GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(_api.Sis, $"/my/invoices/{foreign}", guardian)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Flows.PostAsync(_api.Sis, $"/my/invoices/{foreign}/link", new { }, guardian)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.GetAsync(_api.Sis, $"/fees/invoices/{id}", guardian)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(Api.Sis, $"/my/invoices/{foreign}", guardian)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Flows.PostAsync(Api.Sis, $"/my/invoices/{foreign}/link", new { }, guardian)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.GetAsync(Api.Sis, $"/fees/invoices/{id}", guardian)).StatusCode);
 
         // الرابط يفتح بلا دخول، والمعدّل أو المنتهي لا يفتح
-        var link = (await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, $"/my/invoices/{id}/link", new { }, guardian), HttpStatusCode.OK)).GetProperty("path").GetString()!;
-        var pdf = await Flows.GetAsync(_api.Sis, "/" + link);
+        var link = (await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/my/invoices/{id}/link", new { }, guardian), HttpStatusCode.OK)).GetProperty("path").GetString()!;
+        var pdf = await Flows.GetAsync(Api.Sis, "/" + link);
         Assert.Equal(("application/pdf", HttpStatusCode.OK), (pdf.Content.Headers.ContentType!.MediaType, pdf.StatusCode));
         Assert.StartsWith("%PDF", Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..8]), StringComparison.Ordinal);
         var tampered = link[..^3] + (link[^3] == 'A' ? 'B' : 'A') + link[^2..];
-        Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(_api.Sis, "/" + tampered)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(Api.Sis, "/" + tampered)).StatusCode);
         var expired = DocumentToken.Create(Service<Platform.Security.FieldCipher>(), s.School.TenantId, Guid.NewGuid(), id, DateTimeOffset.UtcNow.AddSeconds(-1));
-        Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(_api.Sis, $"/documents/{expired}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Flows.GetAsync(Api.Sis, $"/documents/{expired}")).StatusCode);
     }
 
     // ------------------------------------------------------------- المستند

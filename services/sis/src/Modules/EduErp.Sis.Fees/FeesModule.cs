@@ -1,7 +1,11 @@
 using EduErp.Platform.Messaging;
+using EduErp.Sis.Contracts;
 using EduErp.Sis.Fees.Billing;
+using EduErp.Sis.Fees.Collection;
+using EduErp.Sis.Fees.Collection.Gateway;
 using EduErp.Sis.Fees.Documents;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Sis.Fees;
@@ -11,13 +15,22 @@ public static class FeesModule
 {
     public const string Schema = "fees";
 
-    public static IServiceCollection AddFeesModule(this IServiceCollection services)
+    public static IServiceCollection AddFeesModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<InvoiceIssuer>();
         services.AddSingleton<CreditNotes>();
         services.AddSingleton<FeeDocument>();
         services.AddSingleton<IssueJob>();
         services.AddHostedService(sp => sp.GetRequiredService<IssueJob>());
+        services.AddOptions<PaymentOptions>().Bind(configuration.GetSection(PaymentOptions.Section));
+        services.AddHttpClient(MoyasarGateway.ClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<IPaymentGateway, MoyasarGateway>();
+        services.AddSingleton<TestGateway>(); // تُربط مساراته في التطوير والاختبار وحدهما
+        services.AddSingleton<Checkouts>();
+        services.AddSingleton<MessageJob>();
+        services.AddSingleton<Reconciliation>();
+        services.AddSingleton<ILeavingFees, LeavingFees>();
+        services.AddHostedService<CollectionJob>();
         return services.AddEventSubscriber<SchoolProvisioning>();
     }
 
@@ -31,6 +44,18 @@ public static class FeesModule
         InvoiceEndpoints.Map(endpoints);
         OpeningBalanceEndpoints.Map(endpoints);
         MyInvoiceEndpoints.Map(endpoints);
+        Tills.Map(endpoints);
+        CollectEndpoints.Map(endpoints);
+        PayEndpoints.Map(endpoints);
+        LeavingFees.Map(endpoints);
+        Reconciliation.Map(endpoints);
+        return endpoints;
+    }
+
+    /// <summary>بوابة الدفع التجريبية: للتطوير والاختبار، ولا تُربط في غيرهما.</summary>
+    public static IEndpointRouteBuilder MapTestPaymentGateway(this IEndpointRouteBuilder endpoints)
+    {
+        TestGateway.Map(endpoints);
         return endpoints;
     }
 }

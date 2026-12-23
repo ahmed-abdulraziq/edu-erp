@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using EduErp.Core.Contracts;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -67,4 +68,12 @@ internal sealed class FakeAdapter(string channel) : IChannelAdapter
         Counts.AddOrUpdate(channel, 1, (_, n) => n + 1);
         return Task.FromResult($"fake-{channel}-{message.Id:N}");
     }
+}
+
+/// <summary>رسالة داخل التطبيق: سجل الإرسال نفسه هو صندوقها، فلا مزوّد يُستدعى.</summary>
+internal sealed class InAppAdapter : IChannelAdapter
+{
+    public string Channel => MessageChannels.InApp;
+
+    public Task<string> SendAsync(RenderedMessage message, CancellationToken cancellationToken) => Task.FromResult("inbox");
 }

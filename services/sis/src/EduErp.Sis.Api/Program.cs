@@ -41,7 +41,7 @@ builder.Services
     .AddAcademicModule()
     .AddStudentsModule(builder.Configuration)
     .AddAttendanceModule()
-    .AddFeesModule()
+    .AddFeesModule(builder.Configuration)
     .AddEInvoiceModule(builder.Configuration);
 
 var app = builder.Build();
@@ -70,6 +70,7 @@ app.MapEInvoiceEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapEduErpOpenApi();
+    app.MapTestPaymentGateway();
 }
 
 await app.RunAsync();

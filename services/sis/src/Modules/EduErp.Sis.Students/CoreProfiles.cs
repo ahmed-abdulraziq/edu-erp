@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using EduErp.Platform;
+using EduErp.Sis.Contracts;
 using Microsoft.Extensions.Options;
 
 namespace EduErp.Sis.Students;
@@ -29,10 +30,10 @@ internal sealed class CoreRejectedException(HttpStatusCode status, string code, 
 
 /// <summary>
 /// عميل النواة لإدارة الطلاب: ينشئ ملف الطالب، ويجد ولي الأمر أو ينشئه (عقد النواة: createProfile
-/// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage).
+/// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage) ورسائل أولياء الأمور (sendNotification).
 /// برمز خدمة (client_credentials) يُجدَّد قبل انتهائه، وبمفتاح تكرار يجعل إعادة المحاولة آمنة.
 /// </summary>
-internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IDisposable
+internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IGuardianNotifier, IDisposable
 {
     public const string ClientName = "core";
 
@@ -97,6 +98,24 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
         using var response = await CallAsync(HttpMethod.Put,
             $"tenants/{tenant}/usage/enrolled_students/{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
             new { value = value.ToString(CultureInfo.InvariantCulture) }, null, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static readonly string[] NoticeChannels = ["in_app", "sms"];
+
+    /// <summary>sendNotification: للتطبيق وبرسالة نصية، والنواة تختار منهما بتفضيل ولي الأمر.</summary>
+    public async Task SendAsync(Guid tenant, GuardianNotice notice, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        using var response = await CallAsync(HttpMethod.Post, "notifications", new
+        {
+            tenant_id = tenant,
+            template_code = notice.Template,
+            category = notice.Category,
+            recipients = new[] { new { profile_id = notice.GuardianProfileId } },
+            channels = NoticeChannels,
+            variables = notice.Variables,
+            link = notice.Link,
+        }, idempotencyKey, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 
@@ -182,7 +201,7 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
                 ["grant_type"] = "client_credentials",
                 ["client_id"] = "sis-service",
                 ["client_secret"] = options.Value.ServiceSecret ?? throw new InvalidOperationException("Core:ServiceSecret is not configured."),
-                ["scope"] = "core.profiles.write core.usage.write",
+                ["scope"] = "core.profiles.write core.usage.write core.notifications.send",
             });
             using var response = await clients.CreateClient(ClientName).PostAsync(Base("connect/token"), form, ct);
             response.EnsureSuccessStatusCode();

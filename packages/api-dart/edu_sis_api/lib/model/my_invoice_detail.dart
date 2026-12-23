@@ -17,6 +17,7 @@ class MyInvoiceDetail {
     required this.dueOnHijri,
     required this.school,
     required this.qr,
+    required this.canPayOnline,
   });
 
   InvoiceDetail invoice;
@@ -27,6 +28,8 @@ class MyInvoiceDetail {
 
   String? qr;
 
+  bool canPayOnline;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -34,7 +37,8 @@ class MyInvoiceDetail {
           other.invoice == invoice &&
           other.dueOnHijri == dueOnHijri &&
           other.school == school &&
-          other.qr == qr;
+          other.qr == qr &&
+          other.canPayOnline == canPayOnline;
 
   @override
   int get hashCode =>
@@ -42,11 +46,12 @@ class MyInvoiceDetail {
       (invoice.hashCode) +
       (dueOnHijri.hashCode) +
       (school == null ? 0 : school!.hashCode) +
-      (qr == null ? 0 : qr!.hashCode);
+      (qr == null ? 0 : qr!.hashCode) +
+      (canPayOnline.hashCode);
 
   @override
   String toString() =>
-      'MyInvoiceDetail[invoice=$invoice, dueOnHijri=$dueOnHijri, school=$school, qr=$qr]';
+      'MyInvoiceDetail[invoice=$invoice, dueOnHijri=$dueOnHijri, school=$school, qr=$qr, canPayOnline=$canPayOnline]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -62,6 +67,7 @@ class MyInvoiceDetail {
     } else {
       json[r'qr'] = null;
     }
+    json[r'can_pay_online'] = this.canPayOnline;
     return json;
   }
 
@@ -88,6 +94,10 @@ class MyInvoiceDetail {
             'Required key "MyInvoiceDetail[school]" is missing from JSON.');
         assert(json.containsKey(r'qr'),
             'Required key "MyInvoiceDetail[qr]" is missing from JSON.');
+        assert(json.containsKey(r'can_pay_online'),
+            'Required key "MyInvoiceDetail[can_pay_online]" is missing from JSON.');
+        assert(json[r'can_pay_online'] != null,
+            'Required key "MyInvoiceDetail[can_pay_online]" has a null value in JSON.');
         return true;
       }());
 
@@ -96,6 +106,7 @@ class MyInvoiceDetail {
         dueOnHijri: LocalizedText.fromJson(json[r'due_on_hijri'])!,
         school: LocalizedText.fromJson(json[r'school']),
         qr: mapValueOfType<String>(json, r'qr'),
+        canPayOnline: mapValueOfType<bool>(json, r'can_pay_online')!,
       );
     }
     return null;
@@ -156,5 +167,6 @@ class MyInvoiceDetail {
     'due_on_hijri',
     'school',
     'qr',
+    'can_pay_online',
   };
 }

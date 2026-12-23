@@ -61,6 +61,7 @@ app.MapGet("/health/ready", async (TenantDataSource db, CancellationToken ct) =>
 app.MapIdentityEndpoints();
 app.MapTenancyEndpoints();
 app.MapCommerceEndpoints();
+app.MapNotificationsEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapNotificationsDevEndpoints();

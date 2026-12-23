@@ -73,4 +73,5 @@ internal static class ServiceScopes
 {
     public const string ProfilesWrite = "core.profiles.write";
     public const string UsageWrite = "core.usage.write";
+    public const string NotificationsSend = "core.notifications.send";
 }

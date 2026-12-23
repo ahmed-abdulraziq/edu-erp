@@ -15,6 +15,7 @@ class MyInvoices {
   MyInvoices({
     required this.currency,
     required this.outstanding,
+    required this.credit,
     required this.nextDueOn,
     required this.nextDueOnHijri,
     this.items = const [],
@@ -23,6 +24,8 @@ class MyInvoices {
   String? currency;
 
   double outstanding;
+
+  double credit;
 
   DateTime? nextDueOn;
 
@@ -36,6 +39,7 @@ class MyInvoices {
       other is MyInvoices &&
           other.currency == currency &&
           other.outstanding == outstanding &&
+          other.credit == credit &&
           other.nextDueOn == nextDueOn &&
           other.nextDueOnHijri == nextDueOnHijri &&
           _deepEquality.equals(other.items, items);
@@ -45,13 +49,14 @@ class MyInvoices {
       // ignore: unnecessary_parenthesis
       (currency == null ? 0 : currency!.hashCode) +
       (outstanding.hashCode) +
+      (credit.hashCode) +
       (nextDueOn == null ? 0 : nextDueOn!.hashCode) +
       (nextDueOnHijri == null ? 0 : nextDueOnHijri!.hashCode) +
       (items.hashCode);
 
   @override
   String toString() =>
-      'MyInvoices[currency=$currency, outstanding=$outstanding, nextDueOn=$nextDueOn, nextDueOnHijri=$nextDueOnHijri, items=$items]';
+      'MyInvoices[currency=$currency, outstanding=$outstanding, credit=$credit, nextDueOn=$nextDueOn, nextDueOnHijri=$nextDueOnHijri, items=$items]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -61,6 +66,7 @@ class MyInvoices {
       json[r'currency'] = null;
     }
     json[r'outstanding'] = this.outstanding;
+    json[r'credit'] = this.credit;
     if (this.nextDueOn != null) {
       json[r'next_due_on'] = _dateFormatter.format(this.nextDueOn!);
     } else {
@@ -92,6 +98,10 @@ class MyInvoices {
             'Required key "MyInvoices[outstanding]" is missing from JSON.');
         assert(json[r'outstanding'] != null,
             'Required key "MyInvoices[outstanding]" has a null value in JSON.');
+        assert(json.containsKey(r'credit'),
+            'Required key "MyInvoices[credit]" is missing from JSON.');
+        assert(json[r'credit'] != null,
+            'Required key "MyInvoices[credit]" has a null value in JSON.');
         assert(json.containsKey(r'next_due_on'),
             'Required key "MyInvoices[next_due_on]" is missing from JSON.');
         assert(json.containsKey(r'next_due_on_hijri'),
@@ -106,6 +116,7 @@ class MyInvoices {
       return MyInvoices(
         currency: mapValueOfType<String>(json, r'currency'),
         outstanding: mapValueOfType<double>(json, r'outstanding')!,
+        credit: mapValueOfType<double>(json, r'credit')!,
         nextDueOn: mapDateTime(json, r'next_due_on', r''),
         nextDueOnHijri: LocalizedText.fromJson(json[r'next_due_on_hijri']),
         items: MyInvoice.listFromJson(json[r'items']),
@@ -167,6 +178,7 @@ class MyInvoices {
   static const requiredKeys = <String>{
     'currency',
     'outstanding',
+    'credit',
     'next_due_on',
     'next_due_on_hijri',
     'items',

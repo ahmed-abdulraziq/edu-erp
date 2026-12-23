@@ -31,6 +31,10 @@ payment over-allocated
 modify succeeded payment
 delete allocation (append-only)
 invoice over-allocated
+refund beyond the credit
+close with an unexplained difference
+payment into a closed till
+reopen a closed till
 credit note without lines
 credit note tax above the line tax
 credit notes exceed invoice

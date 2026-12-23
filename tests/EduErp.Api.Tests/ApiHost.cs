@@ -111,6 +111,11 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("EInvoice:Environment", "stub");
             b.UseSetting("EInvoice:PollInterval", "01:00:00"); // الاختبارات تشغّل الإصدار والرفع بنفسها
             b.UseSetting("Fees:JobsInterval", "01:00:00");
+            // بوابة الدفع التجريبية داخل الخدمة نفسها، وإشعارها يعود إليها
+            b.UseSetting("Payments:MoyasarUrl", "http://sis.test/dev/moyasar/");
+            b.UseSetting("Payments:PublicApiUrl", "http://sis.test/");
+            b.UseSetting("Payments:PayPageUrl", "http://portal.test/pay/");
+            b.ConfigureTestServices(s => s.AddHttpClient("moyasar").ConfigurePrimaryHttpMessageHandler(() => Sis.Server.CreateHandler()));
             b.UseSetting("Core:BaseUrl", Issuer);
             b.UseSetting("Core:ServiceSecret", SisServiceSecret);
             b.ConfigureTestServices(s => s.AddHttpClient("core").ConfigurePrimaryHttpMessageHandler(() => new CoreHandler(this) { InnerHandler = Core.Server.CreateHandler() }));

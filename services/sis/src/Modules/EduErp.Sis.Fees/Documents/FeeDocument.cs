@@ -30,7 +30,7 @@ internal sealed record DocumentModel(
 /// مستند A4 بلغتين: كل عنوان بالعربية ثم الإنجليزية، والتاريخان الميلادي والهجري، ورمز QR كما وقّعته وحدة فاتورة.
 /// يُرسم من لقطة الفاتورة، فالمستند نفسه يخرج في كل مرة.
 /// </summary>
-internal sealed class FeeDocument : IDisposable
+internal sealed partial class FeeDocument : IDisposable
 {
     private const float Width = 595;
     private const float Height = 842;

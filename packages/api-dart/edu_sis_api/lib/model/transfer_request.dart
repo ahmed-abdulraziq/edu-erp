@@ -15,28 +15,33 @@ class TransferRequest {
   TransferRequest({
     required this.effectiveDate,
     required this.destinationName,
+    this.feePolicy,
   });
 
   DateTime? effectiveDate;
 
   String? destinationName;
 
+  String? feePolicy;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is TransferRequest &&
           other.effectiveDate == effectiveDate &&
-          other.destinationName == destinationName;
+          other.destinationName == destinationName &&
+          other.feePolicy == feePolicy;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (effectiveDate == null ? 0 : effectiveDate!.hashCode) +
-      (destinationName == null ? 0 : destinationName!.hashCode);
+      (destinationName == null ? 0 : destinationName!.hashCode) +
+      (feePolicy == null ? 0 : feePolicy!.hashCode);
 
   @override
   String toString() =>
-      'TransferRequest[effectiveDate=$effectiveDate, destinationName=$destinationName]';
+      'TransferRequest[effectiveDate=$effectiveDate, destinationName=$destinationName, feePolicy=$feePolicy]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -49,6 +54,11 @@ class TransferRequest {
       json[r'destination_name'] = this.destinationName;
     } else {
       json[r'destination_name'] = null;
+    }
+    if (this.feePolicy != null) {
+      json[r'fee_policy'] = this.feePolicy;
+    } else {
+      json[r'fee_policy'] = null;
     }
     return json;
   }
@@ -74,6 +84,7 @@ class TransferRequest {
       return TransferRequest(
         effectiveDate: mapDateTime(json, r'effective_date', r''),
         destinationName: mapValueOfType<String>(json, r'destination_name'),
+        feePolicy: mapValueOfType<String>(json, r'fee_policy'),
       );
     }
     return null;

@@ -40,7 +40,7 @@ internal sealed partial class NotificationSender(
 
         var template = await TemplateAsync(message, cancellationToken)
             ?? throw new InvalidOperationException($"No template {message.Template}/{message.Channel}.");
-        var rendered = new RenderedMessage(Guid.CreateVersion7(), message.Channel, message.To,
+        var rendered = new RenderedMessage(message.Request?.MessageId ?? Guid.CreateVersion7(), message.Channel, message.To,
             template.Subject is null ? null : Render(template.Subject, message.Parameters), Render(template.Body, message.Parameters), template.Locale);
 
         string status, outcome;
@@ -101,9 +101,9 @@ internal sealed partial class NotificationSender(
             : await db.BeginWithoutTenantAsync(ct);
         await using var cmd = tx.CreateCommand("""
             INSERT INTO notify.message (id, tenant_id, recipient_person_id, recipient_hint, template_code, template_version, channel, locale,
-                                        source_product, idempotency_key, payload, status, provider_ref, sent_at, error)
-            VALUES ($1, $2, $3, $4, $5, $6, $7::notify.channel, $8, 'core', $1::text, $9, $10::notify.delivery_status, $11,
-                    CASE WHEN $10 = 'sent' THEN now() END, $12)
+                                        source_product, idempotency_key, payload, status, provider_ref, sent_at, error, recipient_profile_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7::notify.channel, $8, $13::identity.product_code, $14, $9, $10::notify.delivery_status, $11,
+                    CASE WHEN $10 = 'sent' THEN now() END, $12, $15)
             """);
         cmd.Parameters.AddWithValue(rendered.Id);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)message.Tenant ?? DBNull.Value);
@@ -117,6 +117,9 @@ internal sealed partial class NotificationSender(
         cmd.Parameters.AddWithValue(status);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)providerRef ?? DBNull.Value);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)error ?? DBNull.Value);
+        cmd.Parameters.AddWithValue(message.Request?.SourceProduct ?? "core");
+        cmd.Parameters.AddWithValue(message.Request?.IdempotencyKey ?? rendered.Id.ToString());
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)message.Request?.ProfileId ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(ct);
         await tx.CommitAsync(ct);
     }

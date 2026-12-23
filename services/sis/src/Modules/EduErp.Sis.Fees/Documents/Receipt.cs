@@ -1,0 +1,114 @@
+using System.Globalization;
+using EduErp.Platform;
+using EduErp.Sis.Contracts;
+using EduErp.Sis.Fees.Collection;
+using SkiaSharp;
+
+namespace EduErp.Sis.Fees.Documents;
+
+/// <summary>إيصال دفعة: المدرسة من بيانات البائع إن سُجلت، وإلا اسمها من النواة.</summary>
+internal sealed record ReceiptModel(PaymentItem Payment, SellerDetails? Seller, LocalizedText School)
+{
+    public static (string Ar, string En) Method(string method) => method switch
+    {
+        "cash" => ("نقدي", "Cash"),
+        "mada" => ("مدى", "mada"),
+        "bank_transfer" => ("تحويل بنكي", "Bank transfer"),
+        "apple_pay" => ("Apple Pay", "Apple Pay"),
+        "card" => ("بطاقة ائتمانية", "Credit card"),
+        _ => (method, method),
+    };
+}
+
+/// <summary>سند القبض: بلغتين كالفاتورة، وبما وُزِّعت عليه الدفعة. ليس فاتورة ضريبية، فلا QR.</summary>
+internal sealed partial class FeeDocument
+{
+    public byte[] RenderReceipt(ReceiptModel receipt)
+    {
+        lock (_text)
+        {
+            var at = receipt.Payment.ReceivedAt.UtcDateTime;
+            using var stream = new SKDynamicMemoryWStream();
+            using (var pdf = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata { Title = receipt.Payment.ReceiptNumber, Creation = at, Modified = at }))
+            {
+                DrawReceipt(pdf.BeginPage(Width, Height), receipt);
+                pdf.EndPage();
+                pdf.Close();
+            }
+
+            using var data = stream.DetachAsData();
+            return data.ToArray();
+        }
+    }
+
+    /// <summary>صورة PNG، للمراجعة بالعين.</summary>
+    public byte[] RenderReceiptImage(ReceiptModel receipt, float scale = 2)
+    {
+        lock (_text)
+        {
+            using var surface = SKSurface.Create(new SKImageInfo((int)(Width * scale), (int)(Height * scale)));
+            surface.Canvas.Clear(SKColors.White);
+            surface.Canvas.Scale(scale);
+            DrawReceipt(surface.Canvas, receipt);
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            return data.ToArray();
+        }
+    }
+
+    private void DrawReceipt(SKCanvas canvas, ReceiptModel receipt)
+    {
+        var payment = receipt.Payment;
+        Text(canvas, "إيصال استلام", Right, 58, 19, SKTextAlign.Right, Ink, bold: true);
+        Text(canvas, "Payment Receipt", Right, 76, 10.5f, SKTextAlign.Right, Muted);
+        Text(canvas, payment.ReceiptNumber, Margin, 58, 15, SKTextAlign.Left, Ink, bold: true);
+        Line(canvas, 90);
+        Text(canvas, _text.Fit(receipt.Seller?.RegistrationName ?? Both(receipt.School), Right - Margin, 12.5f, bold: true), Right, 112, 12.5f, SKTextAlign.Right, Ink, bold: true);
+        if (receipt.Seller is { } seller)
+        {
+            Pair(canvas, "السجل التجاري", "CR no", seller.CommercialRegistration, Right, 130);
+        }
+
+        Line(canvas, 144);
+        var local = payment.ReceivedAt.ToOffset(TimeSpan.FromHours(3));
+        var day = DateOnly.FromDateTime(local.DateTime);
+        Field(canvas, "استلمنا من", "Received from", payment.Guardian.Ar ?? payment.Guardian.En ?? "", payment.Guardian.Ar is null ? null : payment.Guardian.En, Right, 164, 170);
+        Field(canvas, "التاريخ", "Date", $"{DualDate.GregorianText(day)} الساعة {local.ToString("HH:mm", CultureInfo.InvariantCulture)}", DualDate.HijriText(day), 370, 164, 160);
+        var (ar, en) = ReceiptModel.Method(payment.Method);
+        Field(canvas, "طريقة الدفع", "Method", ar == en ? ar : $"{ar} · {en}", payment.Reference is null ? null : $"المرجع {payment.Reference}", 190, 164, 150);
+
+        using (var shade = new SKPaint { Color = Shade })
+        {
+            canvas.DrawRect(Margin, 214, Right - Margin, 44, shade);
+        }
+
+        Text(canvas, "المبلغ المستلم · Amount received", Right - 12, 241, 10.5f, SKTextAlign.Right, Ink, bold: true);
+        Text(canvas, $"{Money(payment.Amount)} {payment.Currency}", Margin + 12, 242, 16, SKTextAlign.Left, Ink, bold: true);
+
+        var y = 284f;
+        Text(canvas, "التوزيع · Applied to", Right, y, 9, SKTextAlign.Right, Muted);
+        foreach (var allocation in payment.Allocations.Take(12))
+        {
+            y += 22;
+            Text(canvas, $"الفاتورة · Invoice {allocation.InvoiceNumber}", Right, y, 10, SKTextAlign.Right, Ink);
+            Text(canvas, Money(allocation.Amount), Margin + 12, y, 10, SKTextAlign.Left, Ink, bold: true);
+            Line(canvas, y + 7);
+        }
+
+        var credit = payment.Amount - payment.Allocations.Sum(a => a.Amount);
+        if (credit > 0)
+        {
+            y += 22;
+            Text(canvas, "رصيد دائن لولي الأمر · Credit balance", Right, y, 10, SKTextAlign.Right, Ink);
+            Text(canvas, Money(credit), Margin + 12, y, 10, SKTextAlign.Left, Ink, bold: true);
+            Line(canvas, y + 7);
+        }
+
+        y += 32;
+        var by = payment.RecordedBy is { } cashier ? $"استلمه {cashier.Ar ?? cashier.En} · الخزينة {payment.Till?.ToString(CultureInfo.InvariantCulture)}" : "سُجّل آليًا من بوابة الدفع · Paid online";
+        Text(canvas, by, Right, y, 9, SKTextAlign.Right, Muted);
+        Line(canvas, Height - 44);
+        Text(canvas, payment.ReceiptNumber, Margin, Height - 28, 8, SKTextAlign.Left, Muted);
+        Text(canvas, "إيصال صادر آليًا، وليس فاتورة ضريبية.", Right, Height - 28, 8, SKTextAlign.Right, Muted);
+    }
+}

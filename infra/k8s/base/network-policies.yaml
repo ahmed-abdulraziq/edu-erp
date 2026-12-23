@@ -82,7 +82,8 @@ spec:
         - ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16] }
       ports: [{ port: 443, protocol: TCP }, { port: 465, protocol: TCP }, { port: 587, protocol: TCP }]
 ---
-# إدارة الطلاب: من البوابتين فقط. تخرج إلى النواة (المفاتيح، وملفات الطلاب وأولياء الأمور) والوسيط والمجمّع.
+# إدارة الطلاب: من البوابتين فقط. تخرج إلى النواة (المفاتيح، وملفات الطلاب وأولياء الأمور) والوسيط والمجمّع،
+# وإلى منصة فاتورة خارج العنقود (لا إلى الشبكات الخاصة).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -105,6 +106,9 @@ spec:
     - to:
         - podSelector: { matchLabels: { app.kubernetes.io/name: otel-collector } }
       ports: [{ port: 4317, protocol: TCP }]
+    - to:
+        - ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16] }
+      ports: [{ port: 443, protocol: TCP }]
 ---
 # الوسيط: AMQP من الخدمتين، وبين عقده، وواجهة الإدارة لمشغّل الوسيط وحده.
 apiVersion: networking.k8s.io/v1

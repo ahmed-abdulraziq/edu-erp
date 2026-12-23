@@ -23,7 +23,9 @@ internal static class WorkbookReader
     private const int MaxColumns = 60;
     private const long MaxExpandedBytes = 200L * 1024 * 1024;
 
-    public static Sheet Read(MemoryStream file)
+    public static Sheet Read(MemoryStream file) => Read(file, c => ImportFields.Match(c) is not null);
+
+    public static Sheet Read(MemoryStream file, Func<string?, bool> knownHeader)
     {
         EnsureSafe(file);
         file.Position = 0;
@@ -70,7 +72,7 @@ internal static class WorkbookReader
                 throw new WorkbookException("import_file_empty");
             }
 
-            var header = rows.Take(10).MaxBy(r => r.Cells.Count(c => ImportFields.Match(c) is not null))!;
+            var header = rows.Take(10).MaxBy(r => r.Cells.Count(knownHeader))!;
             var data = rows.Where(r => r.Number > header.Number).ToList();
             return data.Count == 0 ? throw new WorkbookException("import_file_empty")
                 : data.Count > MaxRows ? throw new WorkbookException("import_too_many_rows")
@@ -248,6 +250,46 @@ internal static class WorkbookWriter
         }
 
         sheet.SheetView.FreezeRows(1);
+        return Save(workbook);
+    }
+
+    /// <summary>ملف بسيط: رؤوس وصفوف نصية، وورقة إرشادات إن وُجدت.</summary>
+    public static byte[] Simple(bool rightToLeft, string sheetName, IReadOnlyList<(string Title, bool Required)> columns, IReadOnlyList<IReadOnlyList<string?>> rows, IReadOnlyList<string> help)
+    {
+        using var workbook = new XLWorkbook { RightToLeft = rightToLeft };
+        var sheet = workbook.AddWorksheet(sheetName);
+        for (var i = 0; i < columns.Count; i++)
+        {
+            var cell = sheet.Cell(1, i + 1);
+            cell.SetValue(columns[i].Title + (columns[i].Required ? " *" : ""));
+            Header(cell, columns[i].Required);
+            sheet.Column(i + 1).Width = 26;
+            sheet.Column(i + 1).Style.NumberFormat.Format = "@";
+        }
+
+        for (var r = 0; r < rows.Count; r++)
+        {
+            for (var c = 0; c < rows[r].Count; c++)
+            {
+                if (rows[r][c] is { } text)
+                {
+                    sheet.Cell(r + 2, c + 1).SetValue(text); // نص دائمًا: ما يبدأ بـ = لا يصير معادلة
+                }
+            }
+        }
+
+        sheet.SheetView.FreezeRows(1);
+        if (help.Count > 0)
+        {
+            var page = workbook.AddWorksheet(rightToLeft ? "إرشادات" : "Instructions");
+            for (var i = 0; i < help.Count; i++)
+            {
+                page.Cell(i + 1, 1).SetValue(help[i]);
+            }
+
+            page.Column(1).Width = 110;
+        }
+
         return Save(workbook);
     }
 

@@ -16,6 +16,126 @@ class GuardianApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'POST /my/invoices/{invoiceId}/link' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] invoiceId (required):
+  Future<Response> createMyInvoiceLinkWithHttpInfo(
+    String invoiceId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/my/invoices/{invoiceId}/link'.replaceAll('{invoiceId}', invoiceId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] invoiceId (required):
+  Future<DocumentLink?> createMyInvoiceLink(
+    String invoiceId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await createMyInvoiceLinkWithHttpInfo(
+      invoiceId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DocumentLink',
+      ) as DocumentLink;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /my/invoices/{invoiceId}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] invoiceId (required):
+  Future<Response> getMyInvoiceWithHttpInfo(
+    String invoiceId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/my/invoices/{invoiceId}'.replaceAll('{invoiceId}', invoiceId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] invoiceId (required):
+  Future<MyInvoiceDetail?> getMyInvoice(
+    String invoiceId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getMyInvoiceWithHttpInfo(
+      invoiceId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MyInvoiceDetail',
+      ) as MyInvoiceDetail;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /my/children' operation and returns the [Response].
   Future<Response> listMyChildrenWithHttpInfo({
     Future<void>? abortTrigger,
@@ -63,6 +183,115 @@ class GuardianApi {
               responseBody, 'List<StudentItem>') as List)
           .cast<StudentItem>()
           .toList(growable: false);
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /my/invoices' operation and returns the [Response].
+  Future<Response> listMyInvoicesWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/my/invoices';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<MyInvoices?> listMyInvoices({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await listMyInvoicesWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MyInvoices',
+      ) as MyInvoices;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /documents/{token}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] token (required):
+  Future<Response> openDocumentWithHttpInfo(
+    String token, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/documents/{token}'.replaceAll('{token}', token);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] token (required):
+  Future<MultipartFile?> openDocument(
+    String token, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await openDocumentWithHttpInfo(
+      token,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MultipartFile',
+      ) as MultipartFile;
     }
     return null;
   }

@@ -19,7 +19,7 @@ percent discount above 100
 update issued invoice
 delete issued invoice
 add line to issued invoice
-second invoice same guardian & installment
+second billing of a student installment
 invoice header totals differ from lines
 wrong line tax amount (draft)
 draft with a number
@@ -31,6 +31,8 @@ payment over-allocated
 modify succeeded payment
 delete allocation (append-only)
 invoice over-allocated
+credit note without lines
+credit note tax above the line tax
 credit notes exceed invoice
 credit note on paid invoice beyond outstanding
 broken hash chain
@@ -40,5 +42,6 @@ delete ZATCA document outside purge
 purge ZATCA document before archiving
 purge of another tenant does not unlock this one
 delete retained document before its date
+delete e-invoice file before its date
 modify retained document
 family birth_month not first of month

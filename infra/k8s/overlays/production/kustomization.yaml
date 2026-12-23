@@ -43,6 +43,10 @@ patches:
       - { op: replace, path: /data/PROJECT, value: edu-erp-production }
       - { op: replace, path: /data/BUCKET, value: edu-erp-production-edu-erp-monthly-backups }
 configMapGenerator:
+  - name: sis-api
+    behavior: merge
+    literals:   # المدارس تسجّل برمزها من بوابة فاتورة
+      - EInvoice__Environment=production
   - name: core-api
     behavior: merge
     literals:

@@ -5,7 +5,7 @@ public sealed class ScenarioTests
 {
     [Theory]
     [InlineData("core", 32)]
-    [InlineData("sis", 44)]
+    [InlineData("sis", 47)]
     public async Task Every_expected_rejection_happens_and_nothing_wrong_is_accepted(string product, int expectedCount)
     {
         await using var db = await TestDatabase.CreateAsync(product);

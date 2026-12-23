@@ -121,6 +121,12 @@ public static class FieldEncryptionServiceCollectionExtensions
     public static IServiceCollection AddFieldEncryption(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        // أكثر من وحدة تشفّر حقولها بالمفاتيح نفسها
+        if (services.Any(s => s.ServiceType == typeof(FieldCipher)))
+        {
+            return services;
+        }
+
         services.AddOptions<FieldEncryptionOptions>().Bind(configuration.GetSection(FieldEncryptionOptions.Section));
         services.AddSingleton<FieldCipher>();
         return services;

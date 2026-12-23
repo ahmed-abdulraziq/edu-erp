@@ -146,6 +146,8 @@ BEGIN;
 INSERT INTO fees.credit_note (id, tenant_id, number, invoice_id, subtotal, reason_code, issued_by) VALUES
  ('a8000000-0000-0000-0000-0000000000d1', '$SIS_DAMAGED', platform.next_document_number('$SIS_DAMAGED', 'CN', 2027),
   'a4000000-0000-0000-0000-000000000002', 500, 'correction', 'e0000000-0000-0000-0000-0000000000c1');
+INSERT INTO fees.credit_note_line (tenant_id, credit_note_id, invoice_line_id, amount, tax_amount)
+SELECT tenant_id, 'a8000000-0000-0000-0000-0000000000d1', id, 500, 0 FROM fees.invoice_line WHERE invoice_id = 'a4000000-0000-0000-0000-000000000002';
 COMMIT;
 SQL
 set +e

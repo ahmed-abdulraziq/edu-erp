@@ -108,6 +108,9 @@ public sealed class ApiHost : IAsyncLifetime
                 s.AddEventSubscriber<BrokenSubscriber>();
             });
             b.UseSetting("Auth:Issuer", Issuer);
+            b.UseSetting("EInvoice:Environment", "stub");
+            b.UseSetting("EInvoice:PollInterval", "01:00:00"); // الاختبارات تشغّل الإصدار والرفع بنفسها
+            b.UseSetting("Fees:JobsInterval", "01:00:00");
             b.UseSetting("Core:BaseUrl", Issuer);
             b.UseSetting("Core:ServiceSecret", SisServiceSecret);
             b.ConfigureTestServices(s => s.AddHttpClient("core").ConfigurePrimaryHttpMessageHandler(() => new CoreHandler(this) { InnerHandler = Core.Server.CreateHandler() }));

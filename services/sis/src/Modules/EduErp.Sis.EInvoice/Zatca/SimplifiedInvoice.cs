@@ -12,26 +12,34 @@ internal sealed record Seller(string RegistrationName, string VatNumber, string 
 /// سطر فاتورة. فئة الضريبة: S قياسية، أو Z صفرية ومعها سبب الإعفاء (مثل VATEX-SA-EDU: التعليم الأهلي للمواطن).
 /// </summary>
 internal sealed record SimplifiedLine(string Name, decimal Quantity, decimal UnitPrice, decimal Discount, string TaxCategory, decimal TaxPercent,
-    string? ExemptionCode = null, string? ExemptionReason = null)
+    string? ExemptionCode = null, string? ExemptionReason = null, decimal? TaxAmount = null)
 {
     public decimal Net => Math.Round((Quantity * UnitPrice) - Discount, 2, MidpointRounding.AwayFromZero);
 
-    public decimal Tax => Math.Round(Net * TaxPercent / 100m, 2, MidpointRounding.AwayFromZero);
+    /// <summary>ضريبة السطر كما صدرت بها الفاتورة إن مُررت (آخر إشعار دائن يأخذ باقي ضريبة السطر)، وإلا تُحسب.</summary>
+    public decimal Tax => TaxAmount ?? Math.Round(Net * TaxPercent / 100m, 2, MidpointRounding.AwayFromZero);
 }
 
 /// <summary>
 /// المشتري. الهوية الوطنية (BT-46 بالنوع NAT) شرط لكل فاتورة فيها إعفاء التعليم أو الصحة للمواطن
-/// (VATEX-SA-EDU، VATEX-SA-HEA؛ القاعدة BR-KSA-49): هوية المواطن المستفيد، أي الطالب.
+/// (VATEX-SA-EDU، VATEX-SA-HEA؛ القاعدة BR-KSA-49): هوية المواطن المستفيد، أي الطالب. فاتورة الأسرة فيها أكثر من
+/// طالب، فتُكتب هوياتهم كلها، كل منها في PartyIdentification، وأداة الهيئة تقبلها.
 /// </summary>
-internal sealed record Buyer(string? Name, string? NationalId);
+internal sealed record Buyer(string? Name, IReadOnlyList<string> NationalIds);
 
 /// <summary>
-/// فاتورة ضريبية مبسطة (لولي أمر فرد): تُبلَّغ للهيئة خلال 24 ساعة، ولا تنتظر اعتمادها.
+/// إشعار دائن (381): الفاتورة التي يصححها (BR-KSA-56)، وسببه (BR-KSA-17). المدين (383) لا تصدره المدرسة،
+/// ويُستعمل في فحص الهيئة عند التسجيل وحده.
+/// </summary>
+internal sealed record Correction(string InvoiceNumber, DateTime InvoiceIssuedAtRiyadh, string Reason, bool IsDebit = false);
+
+/// <summary>
+/// فاتورة ضريبية مبسطة أو إشعار دائن عليها (لولي أمر فرد): تُبلَّغ للهيئة خلال 24 ساعة، ولا تنتظر اعتمادها.
 /// ICV عدّاد المستندات المتتالي للمستأجر، وPIH تجزئة المستند السابق (السلسلة في einvoice.zatca_document).
 /// </summary>
 internal sealed record SimplifiedInvoice(
     string Number, Guid Uuid, DateTime IssuedAtRiyadh, long Icv, string PreviousHash, Seller Seller, Buyer? Buyer,
-    IReadOnlyList<SimplifiedLine> Lines, string Currency = "SAR")
+    IReadOnlyList<SimplifiedLine> Lines, string Currency = "SAR", Correction? Corrects = null)
 {
     /// <summary>أسباب الإعفاء التي تشترط هوية المواطن المستفيد.</summary>
     public static readonly IReadOnlySet<string> CitizenExemptions = new HashSet<string>(StringComparer.Ordinal) { "VATEX-SA-EDU", "VATEX-SA-HEA" };
@@ -43,8 +51,7 @@ internal sealed record SimplifiedInvoice(
 
     public IEnumerable<(string Category, decimal Percent, string? Code, string? Reason, decimal Taxable, decimal Tax)> TaxSubtotals =>
         Lines.GroupBy(l => (l.TaxCategory, l.TaxPercent, l.ExemptionCode, l.ExemptionReason))
-            .Select(g => (g.Key.TaxCategory, g.Key.TaxPercent, g.Key.ExemptionCode, g.Key.ExemptionReason, g.Sum(l => l.Net),
-                Math.Round(g.Sum(l => l.Net) * g.Key.TaxPercent / 100m, 2, MidpointRounding.AwayFromZero)));
+            .Select(g => (g.Key.TaxCategory, g.Key.TaxPercent, g.Key.ExemptionCode, g.Key.ExemptionReason, g.Sum(l => l.Net), g.Sum(l => l.Tax)));
 
     public decimal TaxTotal => TaxSubtotals.Sum(t => t.Tax);
 
@@ -66,9 +73,9 @@ internal static class UblInvoiceWriter
     public static XDocument Write(SimplifiedInvoice invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        var citizenId = invoice.Buyer?.NationalId;
+        var citizenIds = invoice.Buyer?.NationalIds ?? [];
         if (invoice.Lines.Any(l => l.ExemptionCode is not null && SimplifiedInvoice.CitizenExemptions.Contains(l.ExemptionCode))
-            && (citizenId is null || citizenId.Length != 10 || citizenId[0] != '1' || !citizenId.All(char.IsAsciiDigit)))
+            && (citizenIds.Count == 0 || citizenIds.Any(id => id.Length != 10 || id[0] != '1' || !id.All(char.IsAsciiDigit))))
         {
             throw new InvalidOperationException(
                 "BR-KSA-49: an education or health exemption needs the citizen's national ID (10 digits starting with 1) as the buyer ID.");
@@ -83,9 +90,12 @@ internal static class UblInvoiceWriter
             new XElement(Cbc + "UUID", invoice.Uuid),
             new XElement(Cbc + "IssueDate", invoice.IssuedAtRiyadh.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             new XElement(Cbc + "IssueTime", invoice.IssuedAtRiyadh.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
-            new XElement(Cbc + "InvoiceTypeCode", new XAttribute("name", "0200000"), "388"),  // 02: مبسطة؛ 388: فاتورة ضريبية
+            new XElement(Cbc + "InvoiceTypeCode", new XAttribute("name", "0200000"), invoice.Corrects is null ? "388" : invoice.Corrects.IsDebit ? "383" : "381"),  // 02: مبسطة؛ 388: فاتورة، 381: إشعار دائن
             new XElement(Cbc + "DocumentCurrencyCode", c),
             new XElement(Cbc + "TaxCurrencyCode", c),
+            invoice.Corrects is not { } original ? null : new XElement(Cac + "BillingReference", new XElement(Cac + "InvoiceDocumentReference",
+                new XElement(Cbc + "ID", original.InvoiceNumber),
+                new XElement(Cbc + "IssueDate", original.InvoiceIssuedAtRiyadh.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)))),
             new XElement(Cac + "AdditionalDocumentReference", new XElement(Cbc + "ID", "ICV"), new XElement(Cbc + "UUID", invoice.Icv)),
             new XElement(Cac + "AdditionalDocumentReference", new XElement(Cbc + "ID", "PIH"),
                 new XElement(Cac + "Attachment", new XElement(Cbc + "EmbeddedDocumentBinaryObject", new XAttribute("mimeCode", "text/plain"), invoice.PreviousHash))),
@@ -104,9 +114,10 @@ internal static class UblInvoiceWriter
                 new XElement(Cac + "PartyTaxScheme", new XElement(Cbc + "CompanyID", seller.VatNumber), TaxScheme()),
                 new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", seller.RegistrationName)))),
             new XElement(Cac + "AccountingCustomerParty", new XElement(Cac + "Party",
-                citizenId is null ? null : new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "NAT"), citizenId)),
+                citizenIds.Select(id => new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "NAT"), id))),
                 invoice.Buyer?.Name is null ? null : new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", invoice.Buyer.Name)))),
-            new XElement(Cac + "PaymentMeans", new XElement(Cbc + "PaymentMeansCode", "10")),
+            new XElement(Cac + "PaymentMeans", new XElement(Cbc + "PaymentMeansCode", "10"),
+                invoice.Corrects is null ? null : new XElement(Cbc + "InstructionNote", invoice.Corrects.Reason)),
             new XElement(Cac + "TaxTotal", Amount("TaxAmount", invoice.TaxTotal, c)),
             new XElement(Cac + "TaxTotal", Amount("TaxAmount", invoice.TaxTotal, c),
                 invoice.TaxSubtotals.Select(t => new XElement(Cac + "TaxSubtotal",

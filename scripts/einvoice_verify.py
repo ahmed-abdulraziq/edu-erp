@@ -95,7 +95,7 @@ def check(path: Path) -> list[str]:
     exemptions = {e.text for e in doc.xpath("//cbc:TaxExemptionReasonCode", namespaces=NS)}
     if exemptions & {"VATEX-SA-EDU", "VATEX-SA-HEA"}:
         ids = doc.xpath("//cac:AccountingCustomerParty//cac:PartyIdentification/cbc:ID[@schemeID='NAT']", namespaces=NS)
-        if not ids or not (len(ids[0].text) == 10 and ids[0].text.startswith("1") and ids[0].text.isdigit()):
+        if not ids or not all(len(i.text) == 10 and i.text.startswith("1") and i.text.isdigit() for i in ids):
             problems.append("BR-KSA-49: citizen exemption without the buyer's national ID")
 
     qr = tlv(base64.b64decode(text("//cac:AdditionalDocumentReference[cbc:ID='QR']//cbc:EmbeddedDocumentBinaryObject")))

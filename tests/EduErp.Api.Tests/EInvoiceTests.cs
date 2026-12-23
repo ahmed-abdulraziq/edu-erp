@@ -88,6 +88,46 @@ public sealed class EInvoiceTests
         File.WriteAllText(Path.Combine(output, "test-certificate.pem"), certificate.ExportCertificatePem());
     }
 
+    /// <summary>
+    /// كل أنواع المستندات التي تصدرها الرسوم، في سلسلة واحدة لأداة الهيئة: أسرة بثلاثة أبناء (هويتان وطنيتان ومقيم)،
+    /// وضرائب سطور لا يساوي مجموعها ضريبة المجموع، ومنحة كاملة بإجمالي صفر، وإشعار دائن جزئي، وآخر بباقي السطر.
+    /// </summary>
+    [Fact]
+    public void Every_document_kind_is_written_for_the_official_validator()
+    {
+        using var key = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));
+        using var certificate = TestCertificate(key);
+        var signer = new ZatcaSigner(key, certificate);
+        const string Education = "Private education to citizen";
+        SimplifiedLine Citizen(string name, decimal amount, decimal discount = 0) => new(name, 1, amount, discount, "Z", 0, "VATEX-SA-EDU", Education);
+        SimplifiedLine Taxed(string name, decimal amount, decimal discount = 0, decimal? tax = null) => new(name, 1, amount, discount, "S", 15, TaxAmount: tax);
+        var family = new Buyer("عبدالله القحطاني", [StudentNationalId, "1000000016"]);
+        var at = new DateTime(2026, 9, 1, 9, 0, 0);
+        var correction = new Correction("FEE-2026-000001", at, "تصحيح خصم التفوق");
+        (string Name, SimplifiedInvoice Invoice)[] documents =
+        [
+            ("family", Document(family, [Citizen("الرسوم الدراسية - سارة", 6800), Taxed("الكتب - سارة", 1100), Citizen("الرسوم الدراسية - ريم", 6000, 600), Taxed("الرسوم الدراسية - طالب مقيم", 5200, 780)])),
+            ("line-rounding", Document(null, [Taxed("بند 1", 10.10m), Taxed("بند 2", 10.10m), Taxed("بند 3", 10.10m), Taxed("بند 4", 10.10m)])),
+            ("zero-total", Document(family, [Citizen("الرسوم الدراسية - منحة كاملة", 6800, 6800)])),
+            ("credit-note", Document(family, [Citizen("الرسوم الدراسية - سارة", 650), Taxed("الكتب - سارة", 100)]) with { Number = "CN-2026-000001", Corrects = correction }),
+            ("credit-note-last-halala", Document(null, [Taxed("بند", 3.33m, tax: 0.49m)]) with { Number = "CN-2026-000002", Corrects = correction }),
+        ];
+
+        var output = Path.Combine(RepoRoot(), "artifacts", "einvoice", "kinds");
+        Directory.CreateDirectory(output);
+        var previous = SimplifiedInvoice.FirstPreviousHash;
+        for (var i = 0; i < documents.Length; i++)
+        {
+            var signed = signer.Sign(documents[i].Invoice with { Icv = i + 1, PreviousHash = previous }, at.AddHours(-3));
+            previous = signed.InvoiceHash;
+            File.WriteAllText(Path.Combine(output, $"{i + 1:00}-{documents[i].Name}.xml"), signed.Xml);
+        }
+
+        File.WriteAllText(Path.Combine(output, "test-certificate.pem"), certificate.ExportCertificatePem());
+
+        SimplifiedInvoice Document(Buyer? buyer, SimplifiedLine[] lines) => new("FEE-2026-000001", Guid.CreateVersion7(), at, 1, SimplifiedInvoice.FirstPreviousHash, School, buyer, lines);
+    }
+
     [Fact]
     public void Signed_properties_digest_matches_the_one_in_the_zatca_sample()
     {
@@ -110,7 +150,7 @@ public sealed class EInvoiceTests
         using var certificate = TestCertificate(key);
         var signer = new ZatcaSigner(key, certificate);
 
-        foreach (var buyer in new Buyer?[] { null, new("ولي أمر", null), new("ولي أمر", "2000000006"), new("ولي أمر", "10000000") })
+        foreach (var buyer in new Buyer?[] { null, new("ولي أمر", []), new("ولي أمر", ["2000000006"]), new("ولي أمر", ["10000000"]), new("ولي أمر", [StudentNationalId, "2000000006"]) })
         {
             var invoice = Invoice(1, SimplifiedInvoice.FirstPreviousHash) with { Buyer = buyer };
             var error = Assert.Throws<InvalidOperationException>(() => signer.Sign(invoice, DateTime.UtcNow));
@@ -143,7 +183,7 @@ public sealed class EInvoiceTests
 
     private static SimplifiedInvoice Invoice(long icv, string previousHash) => new(
         $"FEE-2026-{icv:000000}", Guid.CreateVersion7(), new DateTime(2026, 9, 1, 9, icv == 1 ? 0 : 5, 0), icv, previousHash, School,
-        new Buyer("ولي أمر", StudentNationalId),
+        new Buyer("ولي أمر", [StudentNationalId]),
         [
             new SimplifiedLine("كتب الصف الرابع", 1, 500, 10, "S", 15),
             new SimplifiedLine("الرسوم الدراسية: القسط الأول", 1, 7000, 0, "Z", 0, "VATEX-SA-EDU", "Private education to citizen"),
@@ -156,7 +196,7 @@ public sealed class EInvoiceTests
         return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddYears(1));
     }
 
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "edu-erp.slnx")))

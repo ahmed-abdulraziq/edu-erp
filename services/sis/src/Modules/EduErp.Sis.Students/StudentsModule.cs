@@ -1,4 +1,5 @@
 using EduErp.Platform.Security;
+using EduErp.Sis.Contracts;
 using EduErp.Sis.Students.Import;
 using EduErp.Sis.Students.Rollover;
 using Microsoft.AspNetCore.Routing;
@@ -20,6 +21,8 @@ public static class StudentsModule
         services.AddHttpClient(CoreProfiles.ClientName);
         services.AddSingleton<CoreProfiles>();
         services.AddSingleton<ImportChecker>();
+        services.AddSingleton<ISpreadsheets, Spreadsheets>();
+        services.AddSingleton<IEnrollmentPlans, EnrollmentPlans>();
         services.AddSingleton<StudentJobs>();
         services.AddHostedService(sp => sp.GetRequiredService<StudentJobs>());
         services.AddSingleton<HealthKeyRotation>();

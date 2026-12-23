@@ -73,6 +73,7 @@ jobs:
           NO_BUILD: "1"
           CONFIGURATION: Release
           PYTHON: .venv/bin/python
+          REQUIRE_ISSUED: "1" # ما أصدرته اختبارات الرسوم في الخطوة السابقة
         run: |
           python3 -m venv .venv && .venv/bin/pip install -q lxml==6.1.3
           command -v xmllint || sudo apt-get install -y -q libxml2-utils

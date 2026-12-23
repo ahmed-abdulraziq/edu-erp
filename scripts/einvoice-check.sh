@@ -48,14 +48,20 @@ PY
 fi
 
 echo "== 1) Build, sign and verify in .NET"
-rm -f artifacts/einvoice/*.xml
+rm -f artifacts/einvoice/*.xml artifacts/einvoice/kinds/*.xml
 dotnet test --project tests/EduErp.Api.Tests -c "${CONFIGURATION:-Debug}" ${NO_BUILD:+--no-build} -- --filter-class "*EInvoiceTests" | grep -E "total:|failed:|succeeded:"
 
+# ثلاث سلاسل، لكل منها شهادتها: عيّنتان، وكل أنواع المستندات، وما أصدرته الخدمة نفسها في اختبارات الرسوم (إن شُغّلت قبله)
+SETS=(artifacts/einvoice artifacts/einvoice/kinds)
+if compgen -G "artifacts/einvoice/issued/*.xml" >/dev/null; then SETS+=(artifacts/einvoice/issued)
+elif [ -n "${REQUIRE_ISSUED:-}" ]; then echo "artifacts/einvoice/issued is empty: run FeeTests first" >&2; exit 1; fi
+FILES=(); for set in "${SETS[@]}"; do FILES+=("$set"/*.xml); done
+
 echo "== 2) UBL 2.1 schema"
-xmllint --noout --nonet --schema "$CACHE/xsd/external/schemas/ubl21/maindoc/UBL-Invoice-2.1.xsd" artifacts/einvoice/*.xml
+xmllint --noout --nonet --schema "$CACHE/xsd/external/schemas/ubl21/maindoc/UBL-Invoice-2.1.xsd" "${FILES[@]}"
 
 echo "== 3) Independent hash, signature and QR check"
-"${PYTHON:-python3}" -I scripts/einvoice_verify.py artifacts/einvoice/*.xml
+"${PYTHON:-python3}" -I scripts/einvoice_verify.py "${FILES[@]}"
 
 echo "== 4) ZATCA Fatoora SDK (official validator)"
 SDK_VERSION=238-R3.3.8
@@ -79,9 +85,6 @@ fi
 EDU_ZATCA_SDK=$(cd "$EDU_ZATCA_SDK" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp artifacts/einvoice/*.xml "$work/"
-# الأداة تقرأ الشهادة Base64 بلا سطري BEGIN وEND، كما في ملفها Data/Certificates/cert.pem
-grep -v -- "-----" artifacts/einvoice/test-certificate.pem | tr -d '\n' > "$work/test-certificate.pem"
 cp "$EDU_ZATCA_SDK/Configuration/usage.txt" "$work/usage.txt"
 chmod -R a+rwX "$work"
 
@@ -116,19 +119,25 @@ configure() {
 JSON
 }
 configure
-cp "$EDU_ZATCA_SDK/Data/PIH/pih.txt" "$work/pih.txt"
 mkdir -p artifacts/einvoice/zatca-sdk
+rm -f artifacts/einvoice/zatca-sdk/*.log
 failed=0
-for f in artifacts/einvoice/simplified-invoice-*.xml; do
-  name=$(basename "$f")
-  fatoora -validate -invoice "$work_in/$name" > "artifacts/einvoice/zatca-sdk/${name%.xml}.log" 2>&1 || true
-  log="artifacts/einvoice/zatca-sdk/${name%.xml}.log"
-  echo "  $name"
-  grep -E "validation result|CODE :|WARN" "$log" | sed -E 's/^[0-9-]+ [0-9:,]+ \[[A-Z]+\] [A-Za-z]+ - /    /'
-  # الهيئة تقبل الفاتورة مع التحذيرات، لكن فواتيرنا بلا تحذير: أي تحذير جديد تراجع يوقف البناء
-  if ! grep -q "GLOBAL VALIDATION RESULT = PASSED" "$log" || grep -q "\[WARN\].*CODE :" "$log"; then
-    echo "    FAILED (log: $log)"; failed=1
-  fi
-  fatoora -generateHash -invoice "$work_in/$name" 2>&1 | sed -nE 's/.*INVOICE HASH = (.*)$/\1/p' | tr -d '\r\n' > "$work/pih.txt"
+for set in "${SETS[@]}"; do
+  # الأداة تقرأ الشهادة Base64 بلا سطري BEGIN وEND، كما في ملفها Data/Certificates/cert.pem
+  grep -v -- "-----" "$set/test-certificate.pem" | tr -d '\n' > "$work/test-certificate.pem"
+  cp "$EDU_ZATCA_SDK/Data/PIH/pih.txt" "$work/pih.txt"
+  for f in "$set"/*.xml; do
+    name=$(basename "$f")
+    cp "$f" "$work/$name"; chmod a+rw "$work/"*
+    log="artifacts/einvoice/zatca-sdk/$(basename "$set")-${name%.xml}.log"
+    fatoora -validate -invoice "$work_in/$name" > "$log" 2>&1 || true
+    echo "  $(basename "$set")/$name"
+    grep -E "validation result|CODE :|WARN" "$log" | sed -E 's/^[0-9-]+ [0-9:,]+ \[[A-Z]+\] [A-Za-z]+ - /    /'
+    # الهيئة تقبل الفاتورة مع التحذيرات، لكن فواتيرنا بلا تحذير: أي تحذير جديد تراجع يوقف البناء
+    if ! grep -q "GLOBAL VALIDATION RESULT = PASSED" "$log" || grep -q "\[WARN\].*CODE :" "$log"; then
+      echo "    FAILED (log: $log)"; failed=1
+    fi
+    fatoora -generateHash -invoice "$work_in/$name" 2>&1 | sed -nE 's/.*INVOICE HASH = (.*)$/\1/p' | tr -d '\r\n' > "$work/pih.txt"
+  done
 done
 exit $failed

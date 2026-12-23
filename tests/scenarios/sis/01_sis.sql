@@ -167,9 +167,14 @@ SELECT pg_temp.expect_fail('delete issued invoice',
 SELECT pg_temp.expect_fail('add line to issued invoice',
  $q$INSERT INTO fees.invoice_line (tenant_id, invoice_id, student_id, fee_item_id, amount, tax_code, tax_rate, tax_amount) VALUES
    ('a0000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','d0000000-0000-0000-0000-000000000002','a2000000-0000-0000-0000-000000000002',500,'VAT_STANDARD',15,75)$q$);
-SELECT pg_temp.expect_fail('second invoice same guardian & installment',
- $q$INSERT INTO fees.invoice (tenant_id, guardian_profile_id, academic_year_id, installment_seq, due_on, currency) VALUES
-   ('a0000000-0000-0000-0000-000000000001','e1000000-0000-0000-0000-000000000002','b0000000-0000-0000-0000-000000000001',1,'2027-08-15','SAR')$q$);
+-- قسط الطالب يُفوتر مرة واحدة، ولو في فاتورة أخرى
+INSERT INTO fees.billed_installment (tenant_id, enrollment_id, installment_seq, student_id, invoice_id) VALUES
+ (:t1, 'd3000000-0000-0000-0000-000000000002', 1, 'd0000000-0000-0000-0000-000000000002', 'a4000000-0000-0000-0000-000000000001'),
+ (:t1, 'd3000000-0000-0000-0000-000000000003', 1, 'd0000000-0000-0000-0000-000000000003', 'a4000000-0000-0000-0000-000000000001'),
+ (:t1, 'd3000000-0000-0000-0000-000000000001', 1, 'd0000000-0000-0000-0000-000000000001', 'a4000000-0000-0000-0000-000000000002');
+SELECT pg_temp.expect_fail('second billing of a student installment',
+ $q$INSERT INTO fees.billed_installment (tenant_id, enrollment_id, installment_seq, student_id, invoice_id) VALUES
+   ('a0000000-0000-0000-0000-000000000001','d3000000-0000-0000-0000-000000000002',1,'d0000000-0000-0000-0000-000000000002','a4000000-0000-0000-0000-000000000002')$q$);
 SELECT pg_temp.expect_fail('invoice header totals differ from lines',
  $q$WITH h AS (INSERT INTO fees.invoice (id, tenant_id, guardian_profile_id, academic_year_id, installment_seq, due_on, currency, subtotal) VALUES
    ('a4000000-0000-0000-0000-000000000009','a0000000-0000-0000-0000-000000000001','e1000000-0000-0000-0000-000000000002','b0000000-0000-0000-0000-000000000001',2,'2027-12-01','SAR',5000) RETURNING id)
@@ -231,7 +236,17 @@ COMMIT;
 BEGIN;
 INSERT INTO fees.credit_note (id, tenant_id, number, invoice_id, subtotal, reason_code, issued_by) VALUES
  ('a8000000-0000-0000-0000-000000000001', :t1, platform.next_document_number(:t1, 'CN', 2027), 'a4000000-0000-0000-0000-000000000002', 2000, 'withdrawal_prorate', 'e0000000-0000-0000-0000-0000000000c1');
+INSERT INTO fees.credit_note_line (tenant_id, credit_note_id, invoice_line_id, amount, tax_amount)
+SELECT :t1, 'a8000000-0000-0000-0000-000000000001', id, 2000, 0 FROM fees.invoice_line WHERE invoice_id = 'a4000000-0000-0000-0000-000000000002';
 COMMIT;
+SELECT pg_temp.expect_fail('credit note without lines',
+ $q$INSERT INTO fees.credit_note (tenant_id, number, invoice_id, subtotal, reason_code, issued_by) VALUES
+   ('a0000000-0000-0000-0000-000000000001','CN-2027-000097','a4000000-0000-0000-0000-000000000002',100,'correction','e0000000-0000-0000-0000-0000000000c1')$q$);
+SELECT pg_temp.expect_fail('credit note tax above the line tax',
+ $q$WITH h AS (INSERT INTO fees.credit_note (tenant_id, number, invoice_id, subtotal, tax_total, reason_code, issued_by) VALUES
+   ('a0000000-0000-0000-0000-000000000001','CN-2027-000096','a4000000-0000-0000-0000-000000000002',100,15,'correction','e0000000-0000-0000-0000-0000000000c1') RETURNING id)
+   INSERT INTO fees.credit_note_line (tenant_id, credit_note_id, invoice_line_id, amount, tax_amount)
+   SELECT 'a0000000-0000-0000-0000-000000000001', h.id, l.id, 100, 15 FROM h, fees.invoice_line l WHERE l.invoice_id = 'a4000000-0000-0000-0000-000000000002'$q$);
 SELECT pg_temp.expect_fail('credit notes exceed invoice',
  $q$INSERT INTO fees.credit_note (tenant_id, number, invoice_id, subtotal, reason_code, issued_by) VALUES
    ('a0000000-0000-0000-0000-000000000001','CN-2027-000099','a4000000-0000-0000-0000-000000000002',5001,'correction','e0000000-0000-0000-0000-0000000000c1')$q$);
@@ -259,6 +274,9 @@ SELECT pg_temp.expect_fail('second document for same invoice',
 INSERT INTO einvoice.zatca_document (tenant_id, icv, document_type, credit_note_id, uuid, issued_on, xml_ref, invoice_hash, previous_hash, profile, qr_payload) VALUES
  (:t1, 3, 'credit_note', 'a8000000-0000-0000-0000-000000000001', gen_random_uuid(), '2027-07-20', 'ksa://einv/x.xml', 'H3', 'H2', 'simplified', 'qr3');
 
+-- ملف XML يبقى مدة الحفظ، حتى في الحذف النهائي
+INSERT INTO einvoice.document_file (tenant_id, icv, xml_gzip) VALUES (:t1, 1, '\x1f8b'), (:t1, 2, '\x1f8b'), (:t1, 3, '\x1f8b');
+
 -- أرشيف فاتورة يبقى بعد حذف بيانات المدرسة
 CREATE OR REPLACE FUNCTION pg_temp.expect_fail_purging(label text, tenant uuid, stmt text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -277,12 +295,16 @@ SELECT einvoice.archive_tenant(:t1) AS archived;
 SELECT einvoice.archive_tenant(:t1) AS archived_again;
 SELECT pg_temp.expect_fail('delete retained document before its date',
  $q$DELETE FROM einvoice.retained_document WHERE icv = 1$q$);
+SELECT pg_temp.expect_fail_purging('delete e-invoice file before its date', 'a0000000-0000-0000-0000-000000000001',
+ $q$DELETE FROM einvoice.document_file WHERE icv = 1$q$);
 SELECT pg_temp.expect_fail('modify retained document',
  $q$UPDATE einvoice.retained_document SET total = 0 WHERE icv = 1$q$);
 BEGIN;
 SELECT set_config('app.purge_tenant', 'a0000000-0000-0000-0000-000000000001', true) AS purge;
 DELETE FROM einvoice.zatca_document WHERE tenant_id = :t1;
 DELETE FROM fees.allocation WHERE tenant_id = :t1;
+DELETE FROM fees.billed_installment WHERE tenant_id = :t1;
+DELETE FROM fees.credit_note_line WHERE tenant_id = :t1;
 DELETE FROM fees.credit_note WHERE tenant_id = :t1;
 DELETE FROM fees.invoice_line WHERE tenant_id = :t1;
 DELETE FROM fees.invoice WHERE tenant_id = :t1;

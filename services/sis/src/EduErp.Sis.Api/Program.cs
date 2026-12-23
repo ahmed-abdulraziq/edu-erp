@@ -42,7 +42,7 @@ builder.Services
     .AddStudentsModule(builder.Configuration)
     .AddAttendanceModule()
     .AddFeesModule()
-    .AddEInvoiceModule();
+    .AddEInvoiceModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -66,6 +66,7 @@ app.MapGet("/me", (HttpContext http) =>
 app.MapAcademicEndpoints();
 app.MapStudentsEndpoints();
 app.MapFeesEndpoints();
+app.MapEInvoiceEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapEduErpOpenApi();

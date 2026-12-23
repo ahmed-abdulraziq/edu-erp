@@ -178,10 +178,13 @@ jobs:
         run: flutter test
       - name: Build for the browser
         run: flutter build web --release --no-web-resources-cdn
-      - name: Build the demo APK (cleartext HTTP to a local server)
+      - name: Build the demo APK (cleartext HTTP to a local server; push notifications when GOOGLE_SERVICES_JSON is set)
         env:
           ORG_GRADLE_PROJECT_eduCleartext: "true"
-        run: flutter build apk --release
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; fi
+          flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: guardian-apk

@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# إعداد Firebase: من سر المستودع وقت البناء
+app/google-services.json

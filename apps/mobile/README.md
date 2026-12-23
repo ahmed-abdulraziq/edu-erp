@@ -25,3 +25,8 @@ flutter run -d chrome --web-port 5174   # يحتاج المنظومة: docker co
 يبنيها التكامل المستمر (مهمة `mobile`) ويرفعها ملفًا مرفقًا باسم `guardian-apk`. تسمح وحدها بـ HTTP بلا تشفير
 (`ORG_GRADLE_PROJECT_eduCleartext=true`) لتصل خادمًا محليًا؛ عنوان الخادم يُضبط من زر الخادم في شاشة الدخول،
 مثل `http://192.168.1.10:8080` لجهاز في الشبكة نفسها التي تعمل عليها المنظومة. توقيعها توقيع التطوير، فهي للتجربة فقط.
+
+## الإشعارات الفورية
+
+Firebase Cloud Messaging على أندرويد. تعمل حين يوجد `android/app/google-services.json` وقت البناء (في التكامل المستمر من سر المستودع
+`GOOGLE_SERVICES_JSON`)، وبدونه يعمل التطبيق كاملًا بلا إشعارات فورية. الخطوات في `docs/runbooks/firebase-android-ar.md`.

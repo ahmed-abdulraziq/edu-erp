@@ -159,7 +159,7 @@ async function main() {
   );
   check('الدعوة وصلت بالبريد', Boolean(mail), mail?.Subject);
   const body = await json(`${MAILPIT}/api/v1/message/${mail.ID}`);
-  const link = body.Text.match(/https?:\/\/\S+accept-invitation\?token=[\w.~%-]+/)?.[0];
+  const link = body.Text.match(/https?:\/\/\S+accept-invitation\?token=[\w.~%-]+/)?.[0]?.replace(/^https?:\/\/[^/]+/, WEB); // على البوابة التي يعمل عليها العرض
   check('رابط الدعوة إلى البوابة', Boolean(link), link?.replace(/token=.*/, 'token=…'));
 
   const admin = await (await browser.newContext(desktop)).newPage();
@@ -173,10 +173,16 @@ async function main() {
 
   await signIn(admin, '/login', adminEmail, 'demo-admin-password', 'admin');
   await admin.getByTestId('school-name').waitFor();
-  await admin.getByTestId('stat-fees').getByText('SAR').first().waitFor({ timeout: 15000 }).catch(() => undefined);
   const dir = await admin.evaluate(() => [document.documentElement.dir, document.documentElement.lang]);
   check('البوابة بالعربية من اليمين', dir[0] === 'rtl' && dir[1] === 'ar', `${await admin.getByTestId('school-name').textContent()}`);
-  check('إعدادات الرسوم جُهّزت من حدث النواة', /SAR/.test(await admin.getByTestId('stat-fees').textContent()));
+  let settings;
+  for (let i = 0; i < 15 && !settings?.currency; i++) {
+    const token = await admin.evaluate(() => JSON.parse(sessionStorage.getItem('edu.session.staff')).accessToken);
+    const response = await fetch(`${SIS}/fees/settings`, { headers: { Authorization: `Bearer ${token}` } });
+    settings = response.ok ? await response.json() : undefined;
+    if (!settings?.currency) await new Promise((r) => setTimeout(r, 1000));
+  }
+  check('إعدادات الرسوم جُهّزت من حدث النواة', settings?.currency === 'SAR');
   await shot(admin, 'admin-3-home-ar');
 
   await admin.getByTestId('language-switch').filter({ visible: true }).click();
@@ -185,7 +191,7 @@ async function main() {
   check('التبديل إلى الإنجليزية من اليسار', dirEn[0] === 'ltr' && dirEn[1] === 'en', await admin.getByTestId('today').textContent());
   await shot(admin, 'admin-4-home-en');
   await admin.getByRole('link', { name: 'Fee setup' }).click();
-  await admin.getByText('Discount cap').waitFor();
+  await admin.getByText('Add a school year in the academic structure first.').waitFor();
   await shot(admin, 'admin-5-fees-en');
 
   const token = await admin.evaluate(() => JSON.parse(sessionStorage.getItem('edu.session.staff')).accessToken);

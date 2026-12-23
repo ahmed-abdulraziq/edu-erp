@@ -116,7 +116,7 @@ export function HomePage() {
           <Stat
             testId="stat-students"
             label={t('staff.home.students')}
-            value={students.loading ? <Skeleton h={34} w={60} /> : (students.data?.counts.enrolled ?? '—')}
+            value={students.loading ? <Skeleton h={34} w={60} /> : (students.data ? money(students.data.counts.enrolled) : '—')}
             note={students.data?.counts.enrolled === 0 ? t('staff.home.studentsNone') : undefined}
           />
         )}

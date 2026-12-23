@@ -214,3 +214,18 @@ export async function guardianApp(browser, options, phone, onPage) {
   await page.getByRole('tab', { name: /الفواتير/ }).waitFor({ timeout: 20000 });
   return page;
 }
+
+/** ضغطة في تطبيق ولي الأمر. بعد التمرير يخطئ المتصفح في موضع طبقة قارئ الشاشة، فيُضغط العنصر نفسه لا مكانه. */
+export async function press(locator) {
+  await locator.first().waitFor();
+  await locator.first().dispatchEvent('click');
+}
+export const appBack = (app) => press(app.getByRole('button', { name: /رجوع|Back/ }));
+
+/** من رئيسية تطبيق ولي الأمر: الإعدادات، ثم الإنجليزية، ثم عودة. */
+export async function appInEnglish(app) {
+  await press(app.getByRole('button', { name: /الإعدادات/ }));
+  await press(app.getByRole('button', { name: 'English' }).or(app.getByRole('radio', { name: 'English' })).or(app.getByText('English')));
+  await appBack(app);
+  await app.getByRole('tab', { name: /Home/ }).waitFor();
+}

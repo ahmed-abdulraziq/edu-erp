@@ -26,6 +26,15 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: EduColors.background,
     textTheme: base.textTheme.apply(bodyColor: EduColors.text, displayColor: EduColors.text),
     dividerColor: EduColors.divider,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: EduColors.surface,
+      titleTextStyle: TextStyle(
+        fontFamily: EduFont.family,
+        fontSize: EduFont.xl,
+        fontWeight: EduFont.semibold,
+        color: EduColors.text,
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: EduColors.surface,

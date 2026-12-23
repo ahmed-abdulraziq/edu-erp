@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using EduErp.Core.Contracts;
@@ -41,7 +42,7 @@ internal sealed partial class NotificationSender(
         var template = await TemplateAsync(message, cancellationToken)
             ?? throw new InvalidOperationException($"No template {message.Template}/{message.Channel}.");
         var rendered = new RenderedMessage(message.Request?.MessageId ?? Guid.CreateVersion7(), message.Channel, message.To,
-            template.Subject is null ? null : Render(template.Subject, message.Parameters), Render(template.Body, message.Parameters), template.Locale, message.Template);
+            template.Subject is null ? null : Render(template.Subject, message.Parameters, template.Locale), Render(template.Body, message.Parameters, template.Locale), template.Locale, message.Template);
 
         string status, outcome;
         string? providerRef = null, error = null;
@@ -89,8 +90,14 @@ internal sealed partial class NotificationSender(
             : null;
     }
 
-    internal static string Render(string text, IReadOnlyDictionary<string, string> parameters) =>
-        Placeholder().Replace(text, m => parameters.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
+    /// <summary>
+    /// التاريخ يصل بصيغته القياسية ويُكتب بلغة الرسالة: 23/12/2026 أو 23 Dec 2026. فالشرطات بين الأرقام وسط
+    /// العربية تقلب ترتيبها على الشاشة، والشرطة المائلة لا تقلبه.
+    /// </summary>
+    internal static string Render(string text, IReadOnlyDictionary<string, string> parameters, string locale) =>
+        Placeholder().Replace(text, m => !parameters.TryGetValue(m.Groups[1].Value, out var value) ? m.Value
+            : DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date.ToString(locale == "ar" ? "dd/MM/yyyy" : "d MMM yyyy", CultureInfo.InvariantCulture)
+            : value);
 
     private async Task LogAsync(
         OutboundMessage message, RenderedMessage rendered, int templateVersion, string status, string? providerRef, string? error, CancellationToken ct)

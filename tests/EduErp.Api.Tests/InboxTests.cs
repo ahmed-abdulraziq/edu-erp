@@ -130,8 +130,8 @@ public sealed class InboxTests(ApiHost host)
         var absence = page.GetProperty("items")[1];
         Assert.Equal("attendance", absence.GetProperty("category").GetString());
         Assert.Equal(("غياب", "Absence"), (absence.GetProperty("title").GetProperty("ar").GetString(), absence.GetProperty("title").GetProperty("en").GetString()));
-        Assert.Equal("سُجّل غياب ريم يوم 2027-09-12.", absence.GetProperty("body").GetProperty("ar").GetString()); // بلا اسم المدرسة
-        Assert.Equal("Reem was marked absent on 2027-09-12.", absence.GetProperty("body").GetProperty("en").GetString());
+        Assert.Equal("سُجّل غياب ريم يوم 12/09/2027.", absence.GetProperty("body").GetProperty("ar").GetString()); // بلا اسم المدرسة
+        Assert.Equal("Reem was marked absent on 12 Sep 2027.", absence.GetProperty("body").GetProperty("en").GetString());
 
         var rest = await InboxAsync(guardian, $"?limit=2&before={page.GetProperty("next").GetGuid()}");
         var first = Assert.Single(rest.GetProperty("items").EnumerateArray());

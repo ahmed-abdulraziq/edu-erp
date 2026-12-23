@@ -71,7 +71,7 @@ internal static class InboxEndpoints
             LocalizedText Text(string field)
             {
                 string? In(string locale) => texts.RootElement.TryGetProperty(locale, out var t) && t.GetProperty(field).GetString() is { } text
-                    ? NotificationSender.Render(text, payload) : null;
+                    ? NotificationSender.Render(text, payload, locale) : null;
                 return new LocalizedText(In("ar"), In("en"));
             }
 

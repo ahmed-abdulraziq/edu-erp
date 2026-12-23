@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, messagesTo, OPERATOR, pick, post, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, appInEnglish, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, messagesTo, OPERATOR, pick, post, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1a-stage5');
@@ -261,8 +261,8 @@ async function main() {
   await app.getByLabel(/مستأذنة/).or(app.getByText(/مستأذنة/)).first().waitFor({ timeout: 15000 });
   await wait(async () => (await app.getByText(/متأخرة.*20|20.*متأخرة/).or(app.getByLabel(/متأخرة.*20/)).count()) > 0, 10, 0.2);
   await shot(app, '15-guardian-attendance-ar', false);
-  await app.getByRole('tab', { name: /الإعدادات/ }).click();
-  await app.getByText('English').or(app.getByLabel(/English/)).first().click();
+  await app.getByRole('tab', { name: /الرئيسية/ }).click();
+  await appInEnglish(app);
   await app.getByRole('tab', { name: /Attendance/ }).click();
   await shot(app, '16-guardian-attendance-en', false);
 

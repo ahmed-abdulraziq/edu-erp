@@ -20,7 +20,7 @@ class LeavingPreview {
     required this.countedUntil,
     this.canceled = const [],
     this.items = const [],
-    required this.notBilled,
+    required this.finalInvoice,
     this.credits = const [],
     required this.account,
     required this.enrolledSiblings,
@@ -40,7 +40,7 @@ class LeavingPreview {
 
   List<LeavingItem> items;
 
-  double notBilled;
+  LeavingInvoice? finalInvoice;
 
   List<LeavingCredit> credits;
 
@@ -59,7 +59,7 @@ class LeavingPreview {
           other.countedUntil == countedUntil &&
           _deepEquality.equals(other.canceled, canceled) &&
           _deepEquality.equals(other.items, items) &&
-          other.notBilled == notBilled &&
+          other.finalInvoice == finalInvoice &&
           _deepEquality.equals(other.credits, credits) &&
           other.account == account &&
           other.enrolledSiblings == enrolledSiblings;
@@ -74,14 +74,14 @@ class LeavingPreview {
       (countedUntil.hashCode) +
       (canceled.hashCode) +
       (items.hashCode) +
-      (notBilled.hashCode) +
+      (finalInvoice == null ? 0 : finalInvoice!.hashCode) +
       (credits.hashCode) +
       (account == null ? 0 : account!.hashCode) +
       (enrolledSiblings.hashCode);
 
   @override
   String toString() =>
-      'LeavingPreview[policy=$policy, schoolPolicy=$schoolPolicy, months=$months, totalMonths=$totalMonths, countedUntil=$countedUntil, canceled=$canceled, items=$items, notBilled=$notBilled, credits=$credits, account=$account, enrolledSiblings=$enrolledSiblings]';
+      'LeavingPreview[policy=$policy, schoolPolicy=$schoolPolicy, months=$months, totalMonths=$totalMonths, countedUntil=$countedUntil, canceled=$canceled, items=$items, finalInvoice=$finalInvoice, credits=$credits, account=$account, enrolledSiblings=$enrolledSiblings]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -92,7 +92,11 @@ class LeavingPreview {
     json[r'counted_until'] = _dateFormatter.format(this.countedUntil);
     json[r'canceled'] = this.canceled;
     json[r'items'] = this.items;
-    json[r'not_billed'] = this.notBilled;
+    if (this.finalInvoice != null) {
+      json[r'final_invoice'] = this.finalInvoice;
+    } else {
+      json[r'final_invoice'] = null;
+    }
     json[r'credits'] = this.credits;
     if (this.account != null) {
       json[r'account'] = this.account;
@@ -142,10 +146,8 @@ class LeavingPreview {
             'Required key "LeavingPreview[items]" is missing from JSON.');
         assert(json[r'items'] != null,
             'Required key "LeavingPreview[items]" has a null value in JSON.');
-        assert(json.containsKey(r'not_billed'),
-            'Required key "LeavingPreview[not_billed]" is missing from JSON.');
-        assert(json[r'not_billed'] != null,
-            'Required key "LeavingPreview[not_billed]" has a null value in JSON.');
+        assert(json.containsKey(r'final_invoice'),
+            'Required key "LeavingPreview[final_invoice]" is missing from JSON.');
         assert(json.containsKey(r'credits'),
             'Required key "LeavingPreview[credits]" is missing from JSON.');
         assert(json[r'credits'] != null,
@@ -167,7 +169,7 @@ class LeavingPreview {
         countedUntil: mapDateTime(json, r'counted_until', r'')!,
         canceled: CanceledInstallment.listFromJson(json[r'canceled']),
         items: LeavingItem.listFromJson(json[r'items']),
-        notBilled: mapValueOfType<double>(json, r'not_billed')!,
+        finalInvoice: LeavingInvoice.fromJson(json[r'final_invoice']),
         credits: LeavingCredit.listFromJson(json[r'credits']),
         account: LeavingAccount.fromJson(json[r'account']),
         enrolledSiblings: mapValueOfType<int>(json, r'enrolled_siblings')!,
@@ -234,7 +236,7 @@ class LeavingPreview {
     'counted_until',
     'canceled',
     'items',
-    'not_billed',
+    'final_invoice',
     'credits',
     'account',
     'enrolled_siblings',

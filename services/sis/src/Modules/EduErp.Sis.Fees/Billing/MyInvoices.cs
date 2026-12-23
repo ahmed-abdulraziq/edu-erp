@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.WebUtilities;
 namespace EduErp.Sis.Fees.Billing;
 
 internal sealed record MyInvoice(
-    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, DateTimeOffset IssuedAt, DateOnly DueOn, LocalizedText DueOnHijri,
+    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, bool IsFinal, DateTimeOffset IssuedAt, DateOnly DueOn, LocalizedText DueOnHijri,
     decimal Total, decimal Outstanding, IReadOnlyList<LocalizedText> Students);
 
 /// <summary>المستحق على الأسرة، ورصيدها الدائن، وأقرب موعد استحقاق لم يُسدد.</summary>
@@ -50,7 +50,7 @@ internal static class MyInvoiceEndpoints
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         await using var cmd = tx.CreateCommand("""
             SELECT i.id, i.number, i.installment_seq, i.is_opening_balance, i.issued_at, i.due_on, i.total, b.outstanding, i.currency,
-                   jsonb_path_query_array(i.snapshot, '$.students[*].name')::text
+                   jsonb_path_query_array(i.snapshot, '$.students[*].name')::text, i.is_final
             FROM fees.invoice i JOIN fees.v_invoice_balance b ON b.tenant_id = i.tenant_id AND b.invoice_id = i.id
             WHERE i.guardian_profile_id = $1 AND i.status = 'issued' ORDER BY i.issued_at DESC, i.number DESC LIMIT 100
             """);
@@ -70,7 +70,7 @@ internal static class MyInvoiceEndpoints
             using var students = System.Text.Json.JsonDocument.Parse(reader.GetString(9));
             var due = reader.GetFieldValue<DateOnly>(5);
             currency = reader.GetString(8);
-            items.Add(new MyInvoice(reader.GetGuid(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetFieldValue<DateTimeOffset>(4), due,
+            items.Add(new MyInvoice(reader.GetGuid(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetBoolean(10), reader.GetFieldValue<DateTimeOffset>(4), due,
                 DualDate.HijriLocalized(due), reader.GetDecimal(6), reader.GetDecimal(7), [.. students.RootElement.EnumerateArray().Select(s => LocalizedText.FromJson(s.GetRawText()))]));
         }
 

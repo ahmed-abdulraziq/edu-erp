@@ -10,10 +10,9 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, HEADERS, json, OPERATOR, pick, post, schoolFile, shot, SIS, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, json, messagesTo, OPERATOR, pick, post, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
-const GUARDIAN = process.env.GUARDIAN_URL ?? 'http://localhost:8083';
 const SHOTS = useShots('1a-stage4');
 const GUARDIAN_NAME = COLUMN.phone - 2;
 const NATIONALITY = COLUMN.id + 1;
@@ -23,8 +22,6 @@ const money = (n) => (Number.isInteger(n) ? n.toLocaleString('en') : n.toLocaleS
 const round = (n) => Math.round(n * 100) / 100;
 const FEES = [[12000, 400, 600, 350], [15000, 500, 800, 400], [18000, 650, 900, 450], [21000, 800, 1000, 450]];
 const psql = (sql) => execFileSync('docker', ['exec', 'edu-erp-postgres-1', 'psql', '-U', 'postgres', '-d', 'edu_sis', '-Atc', sql]).toString().trim();
-const e164 = (phone) => `+966${phone.slice(1)}`;
-const messagesTo = (phone) => json(`${CORE}/dev/messages?to=${encodeURIComponent(e164(phone))}`);
 
 /** أسرتان معروفتان: بنتان لولي أمر واحد، وطالب وحيد سينسحب. كلهم سعوديون. */
 function families(rows, grades) {
@@ -40,38 +37,8 @@ function families(rows, grades) {
   return { family: { name: a[GUARDIAN_NAME], phone: a[COLUMN.phone] }, leaver: { name: c[COLUMN.name], guardian: c[GUARDIAN_NAME], phone: c[COLUMN.phone] } };
 }
 
-async function switchLanguage(page) {
-  const saved = page.waitForResponse((r) => r.url().endsWith('/auth/me/locale'));
-  await page.getByTestId('language-switch').filter({ visible: true }).click();
-  await saved;
-}
-
 let onFailure;
-
-async function semantics(page) {
-  await page.locator('flt-semantics-placeholder').waitFor({ state: 'attached', timeout: 30000 });
-  await page.evaluate(() => document.querySelector('flt-semantics-placeholder').click());
-}
-
-/** ولي الأمر يدخل التطبيق بجواله ورمز الرسالة. */
-async function guardianApp(browser, options, phone) {
-  const page = await (await browser.newContext(options)).newPage();
-  onFailure = () => shot(page, 'failed', false);
-  await page.goto(GUARDIAN);
-  await semantics(page);
-  const field = page.getByLabel(/رقم الجوال/);
-  await field.waitFor({ timeout: 30000 });
-  await field.click();
-  await page.waitForTimeout(500);
-  await page.keyboard.type(phone, { delay: 30 });
-  await page.getByRole('button', { name: 'إرسال الرمز' }).click();
-  await page.getByText('أدخل رمز التحقق').waitFor();
-  const code = await wait(async () => (await messagesTo(phone)).find((m) => m.parameters?.code)?.parameters.code, 15);
-  await page.getByLabel(/^رمز التحقق/).fill(code);
-  await page.getByRole('button', { name: 'تأكيد والدخول' }).click();
-  await page.getByRole('tab', { name: /الفواتير/ }).waitFor({ timeout: 20000 });
-  return page;
-}
+const watch = (page) => (onFailure = () => shot(page, 'failed', false));
 
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -205,7 +172,7 @@ async function main() {
 
   // ------------------------------------------------------------- 3. الدفع الإلكتروني
   console.log('3) ولي الأمر يدفع من رابط الرسالة');
-  const app = await guardianApp(browser, phone, family.phone);
+  const app = await guardianApp(browser, phone, family.phone, watch);
   await app.getByRole('button', { name: 'عرض الفاتورة والدفع' }).click();
   await app.getByRole('button', { name: /^ادفع/ }).waitFor();
   await app.mouse.move(195, 600);
@@ -267,7 +234,7 @@ async function main() {
   await admin.goto(`${WEB}/invoices/${credit.invoice_id}`);
   await admin.getByText('انسحاب بالتناسب').waitFor();
   await shot(admin, '15-invoice-after-ar');
-  const guardian = await guardianApp(browser, phone, leaver.phone);
+  const guardian = await guardianApp(browser, phone, leaver.phone, watch);
   await guardian.getByLabel(/رصيد دائن لك/).or(guardian.getByText(/رصيد دائن لك/)).first().waitFor({ timeout: 20000 });
   await shot(guardian, '16-guardian-credit-ar', false);
   await guardian.getByRole('tab', { name: /الفواتير/ }).click();

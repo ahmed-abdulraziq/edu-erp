@@ -7,15 +7,19 @@ import '../state/scope.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/money.dart';
+import 'attendance_screen.dart';
 import 'invoices_screen.dart';
 
 class _HomeData {
-  const _HomeData(this.me, this.children, this.invoices);
+  const _HomeData(this.me, this.children, this.invoices, this.today);
   final core.MeResponse me;
   final List<sis.StudentItem> children;
 
   /// null: المدرسة بلا وحدة الرسوم، فلا بطاقة للمستحق.
   final sis.MyInvoices? invoices;
+
+  /// null: المدرسة بلا وحدة الحضور.
+  final sis.ChildrenToday? today;
 }
 
 /// الرئيسية: التحية باسم ولي الأمر، ومدرسته، والمستحق على الأسرة، وأبناؤه من إدارة الطلاب.
@@ -26,16 +30,19 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
     return LoadView<_HomeData>(
+      refreshOnResume: true,
       load: () => session.authed((c, s) async {
         final results = await Future.wait<Object?>([
           core.AuthApi(c).getMe(),
           sis.GuardianApi(s).listMyChildren(),
           loadMyInvoices(s),
+          loadToday(s),
         ]);
         return _HomeData(
           results[0]! as core.MeResponse,
           (results[1] as List<sis.StudentItem>?) ?? const [],
           results[2] as sis.MyInvoices?,
+          results[3] as sis.ChildrenToday?,
         );
       }),
       builder: (context, data) => _Home(data: data),
@@ -52,6 +59,9 @@ class _Home extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
     final me = data.me;
+    final marks = {for (final c in data.today?.children ?? const <sis.ChildToday>[]) c.studentId: c};
+    // في العطلة لا حالة يوم تُنتظر، إلا إن داومت المدرسة وسجّلت
+    final showsToday = data.today != null && (data.today!.isSchoolDay || marks.values.any((c) => c.status != null));
     final school = me.profile == null ? '' : localizedText(me.profile!.schoolName, locale);
     return ListView(
       padding: const EdgeInsets.fromLTRB(EduSpace.lg, EduSpace.xxl, EduSpace.lg, EduSpace.lg),
@@ -101,7 +111,7 @@ class _Home extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            l.guardianHomeChildren,
+            showsToday ? l.guardianHomeToday : l.guardianHomeChildren,
             style: const TextStyle(fontSize: EduFont.lg, fontWeight: EduFont.bold),
           ),
         ),
@@ -113,7 +123,7 @@ class _Home extends StatelessWidget {
         else
           for (final (i, child) in data.children.indexed) ...[
             if (i > 0) const SizedBox(height: EduSpace.sm),
-            _ChildCard(index: i, student: child),
+            _ChildCard(index: i, student: child, today: showsToday ? marks[child.id] : null),
           ],
       ],
     );
@@ -154,7 +164,7 @@ class _DueCard extends StatelessWidget {
             style: const TextStyle(fontSize: EduFont.hero, fontWeight: EduFont.bold, color: Colors.white),
           ),
           Text(
-            '${invoiceTitle(l, next.installmentSeq, next.isOpeningBalance)} · ${dueText(l, next.dueOn, locale)}',
+            '${invoiceTitle(l, next.installmentSeq, opening: next.isOpeningBalance, isFinal: next.isFinal)} · ${dueText(l, next.dueOn, locale)}',
             style: soft,
           ),
           const SizedBox(height: 14),
@@ -174,9 +184,10 @@ class _DueCard extends StatelessWidget {
 }
 
 class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.index, required this.student});
+  const _ChildCard({required this.index, required this.student, this.today});
   final int index;
   final sis.StudentItem student;
+  final sis.ChildToday? today;
 
   // ألوان الصور الرمزية بالتناوب كما في لوحة الشاشات
   static const _avatars = [
@@ -227,19 +238,19 @@ class _ChildCard extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: EduSpace.xs),
-            decoration: BoxDecoration(
-              color: active ? EduColors.successSoft : EduColors.warningSoft,
-              borderRadius: BorderRadius.circular(EduRadius.pill),
+          if (active && today != null)
+            StatusPill.attendance(context, today!)
+          else
+            StatusPill(
+              switch (student.status) {
+                'enrolled' => l.guardianStatusActive,
+                'withdrawn' => l.guardianStatusWithdrawn,
+                'transferred_out' => l.guardianStatusTransferred,
+                _ => l.guardianStatusGraduated,
+              },
+              background: active ? EduColors.successSoft : EduColors.warningSoft,
+              foreground: active ? EduColors.success : EduColors.warningStrong,
             ),
-            child: Text(switch (student.status) {
-              'enrolled' => l.guardianStatusActive,
-              'withdrawn' => l.guardianStatusWithdrawn,
-              'transferred_out' => l.guardianStatusTransferred,
-              _ => l.guardianStatusGraduated,
-            }, style: TextStyle(fontSize: EduFont.xs, color: active ? EduColors.success : EduColors.warningStrong)),
-          ),
         ],
       ),
     );

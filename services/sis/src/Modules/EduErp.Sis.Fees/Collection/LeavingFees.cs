@@ -9,13 +9,17 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using NpgsqlTypes;
 
 namespace EduErp.Sis.Fees.Collection;
 
 /// <summary>بند في حساب الانسحاب، قبل الضريبة وبعد الخصم. Billed صافي ما فُوتر بعد إشعارات سابقة.</summary>
-internal sealed record LeavingItem(LocalizedText Item, decimal Yearly, decimal Billed, decimal Due, decimal Credit);
+internal sealed record LeavingItem(LocalizedText Item, decimal Yearly, decimal Billed, decimal Due, decimal Credit, decimal Invoice);
 
 internal sealed record LeavingCredit(Guid InvoiceId, string InvoiceNumber, decimal Subtotal, decimal Tax, decimal Total);
+
+/// <summary>الفاتورة الختامية: حصة الأشهر التي لم تُفوتر. Problem: ما يمنع صدورها (إعداد فاتورة، أو بلا مسؤول مالي، أو مواطن بلا هوية وطنية).</summary>
+internal sealed record LeavingInvoice(DateOnly DueOn, decimal Subtotal, decimal Tax, decimal Total, string? Problem);
 
 internal sealed record CanceledInstallment(int Seq, decimal Percent, DateOnly DueOn);
 
@@ -24,23 +28,23 @@ internal sealed record LeavingAccount(Guid GuardianId, LocalizedText Guardian, d
 
 /// <summary>
 /// أثر الخروج في تاريخ بسياسة: يُعرض قبل التأكيد، ويُحسب بالطريقة نفسها عند التنفيذ.
-/// NotBilled: فُوتر أقل من حصة الأشهر، ولا تصدر به فاتورة إضافية.
 /// </summary>
 internal sealed record LeavingPreview(
     string Policy, string SchoolPolicy, int Months, int TotalMonths, DateOnly CountedUntil, IReadOnlyList<CanceledInstallment> Canceled, IReadOnlyList<LeavingItem> Items,
-    decimal NotBilled, IReadOnlyList<LeavingCredit> Credits, LeavingAccount? Account, int EnrolledSiblings);
+    LeavingInvoice? FinalInvoice, IReadOnlyList<LeavingCredit> Credits, LeavingAccount? Account, int EnrolledSiblings);
 
 /// <summary>
 /// الانسحاب في منتصف العام (قواعد الرسوم 4.3): المستحق لكل بند = السنوي × أشهر الدراسة حتى التاريخ ÷ أشهر العام، والشهر الجزئي كامل.
-/// الأشهر من بداية العام الدراسي، لا من أول الشهر الميلادي. الزائد عن المستحق إشعار دائن، من أحدث فاتورة فالأقدم.
+/// الأشهر من بداية العام الدراسي، لا من أول الشهر الميلادي. الزائد عن المستحق إشعار دائن، من أحدث فاتورة فالأقدم. وما نقص عنه
+/// فاتورة ختامية بالفرق. والمقارنة فيها بما فُوتر قبل الإشعارات السابقة: ما أسقطته المدرسة بإشعار لا يُطالَب به من جديد.
 /// </summary>
-internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
+internal sealed class LeavingFees(CreditNotes creditNotes, InvoiceIssuer issuer) : ILeavingFees
 {
     public static readonly string[] Policies = ["cancel_unissued", "prorate_credit"];
 
     public static void Map(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/students/{studentId:guid}/leaving-fees", async (
-                Guid studentId, [FromQuery(Name = "effective_date")] DateOnly? date, string? policy, TenantDataSource db, HttpContext http, CancellationToken ct) =>
+                Guid studentId, [FromQuery(Name = "effective_date")] DateOnly? date, string? policy, TenantDataSource db, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct) =>
             {
                 if (date is null || (policy is not null && !Policies.Contains(policy)))
                 {
@@ -50,7 +54,12 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
                 await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
                 try
                 {
-                    return await CalculateAsync(tx, studentId, date.Value, policy, ct) is { } plan ? Results.Ok(plan.Preview) : ApiProblems.NotFound("not_enrolled");
+                    return await CalculateAsync(tx, studentId, date.Value, policy, ct) is { } plan
+                        ? Results.Ok(plan.Preview with
+                        {
+                            FinalInvoice = plan.Preview.FinalInvoice is { Problem: null } final
+                            ? final with { Problem = (await eInvoicing.GetStateAsync(tx, ct)).Problem is { } problem ? "einvoice_" + problem : null } : plan.Preview.FinalInvoice
+                        }) : ApiProblems.NotFound("not_enrolled");
                 }
                 catch (FeeSetupConflictException e)
                 {
@@ -74,7 +83,7 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
 
         // القفل قبل الحساب: لا قسط يصدر ولا دفعة تدخل بين الحساب والإشعار
         await InvoiceIssuer.LockAsync(tx, cancellationToken);
-        if (policy != "prorate_credit" || await CalculateAsync(tx, studentId, effectiveDate, policy, cancellationToken) is not { Notes.Count: > 0 } plan)
+        if (policy != "prorate_credit" || await CalculateAsync(tx, studentId, effectiveDate, policy, cancellationToken) is not { } plan)
         {
             return policy;
         }
@@ -85,6 +94,16 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
             foreach (var (invoice, lines) in plan.Notes)
             {
                 await creditNotes.IssueAsync(tx, invoice, new CreditNoteRequest(Guid.CreateVersion7(), "withdrawal_prorate", note, lines, Release: false), user, cancellationToken);
+            }
+
+            if (plan.Final is { } final)
+            {
+                if (plan.Preview.FinalInvoice!.Problem is { } problem)
+                {
+                    throw new LeavingFeesException(problem, "The final invoice cannot be issued.");
+                }
+
+                await issuer.IssueFinalAsync(tx, final, user, cancellationToken);
             }
         }
         catch (Exception e) when (e is CreditNoteRefusedException or IssueRefusedException)
@@ -97,7 +116,7 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
 
     private sealed record Line(Guid Id, Guid InvoiceId, string InvoiceNumber, Guid ItemId, decimal Net, decimal TaxRate, decimal Tax, decimal Credited, decimal CreditedTax);
 
-    private sealed record Calculation(LeavingPreview Preview, IReadOnlyList<(Guid InvoiceId, List<CreditLineRequest> Lines)> Notes);
+    private sealed record Calculation(LeavingPreview Preview, IReadOnlyList<(Guid InvoiceId, List<CreditLineRequest> Lines)> Notes, FinalInvoice? Final);
 
     /// <summary>فترات شهرية من بداية العام: الجزئي في المدة المنقضية كامل، وعدد أشهر العام مقرّب لأقرب شهر.</summary>
     internal static (int Elapsed, int Total, DateOnly Until) Months(DateOnly start, DateOnly end, DateOnly date)
@@ -109,6 +128,11 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
         }
 
         var total = Math.Max(1, end.AddDays(1).DayNumber - start.AddMonths(whole).DayNumber >= 15 ? whole + 1 : whole);
+        if (date < start)
+        {
+            return (0, total, start.AddDays(-1)); // خرج قبل أن يبدأ العام: لا شهر عليه
+        }
+
         var elapsed = 1;
         while (start.AddMonths(elapsed) <= date)
         {
@@ -148,6 +172,7 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
         var yearly = lines.GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.Sum(l => l.Net));
         var entitled = rules.Entitled(e.Rank, (await FeeRules.ReadGrantedAsync(tx, e.YearId, studentId, ct)).GetValueOrDefault(e.Id));
         var canceled = new List<CanceledInstallment>();
+        var unissued = new List<CalculatedLine>();
         var before = 0m;
         foreach (var part in plan?.Installments ?? [])
         {
@@ -162,19 +187,27 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
             foreach (var line in FeeCalculator.Lines(rules.ItemsOf(e.GradeId), entitled, rules.CapPercent, share, e.Nationality == "SA"))
             {
                 yearly[line.ItemId] = yearly.GetValueOrDefault(line.ItemId) + line.Net;
+                unissued.Add(line);
             }
         }
 
         var prorate = policy == "prorate_credit";
         var items = new List<LeavingItem>();
         var credits = new List<(Line Line, decimal Amount)>();
+        var extra = new List<CalculatedLine>();
         foreach (var (itemId, year) in yearly.OrderBy(y => rules.Items.Keys.ToList().IndexOf(y.Key)))
         {
             var mine = lines.Where(l => l.ItemId == itemId).ToList();
             var billed = mine.Sum(l => l.Net - l.Credited);
             var due = prorate ? FeeCalculator.Round(year * months / totalMonths) : billed;
             var credit = Math.Max(0, billed - due);
-            items.Add(new LeavingItem(rules.Items[itemId].Name, year, billed, due, credit));
+            var more = prorate ? Math.Max(0, due - mine.Sum(l => l.Net)) : 0;
+            items.Add(new LeavingItem(rules.Items[itemId].Name, year, billed, due, credit, more));
+            if (more > 0)
+            {
+                extra.Add(FeeCalculator.Part([.. unissued.Where(l => l.ItemId == itemId)], more));
+            }
+
             foreach (var line in mine.AsEnumerable().Reverse())
             {
                 var amount = Math.Min(credit, line.Net - line.Credited);
@@ -193,9 +226,31 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
                 : Math.Min(FeeCalculator.Round(c.Amount * c.Line.TaxRate / 100m), c.Line.Tax - c.Line.CreditedTax));
             return new LeavingCredit(g.Key.InvoiceId, g.Key.InvoiceNumber, g.Sum(c => c.Amount), tax, g.Sum(c => c.Amount) + tax);
         }).ToList();
-        var (account, siblings) = await AccountAsync(tx, studentId, lines, previews, ct);
+        var final = extra.Count == 0 ? null : await FinalAsync(tx, studentId, e, canceled[0].Seq, extra, rules, ct);
+        var finalPreview = final is null ? null : new LeavingInvoice(final.DueOn, extra.Sum(l => l.Net), extra.Sum(l => l.TaxAmount), extra.Sum(l => l.Net + l.TaxAmount),
+            e.PayerId is null ? "no_payer" : final.Snapshot.Students[0].CitizenId is null && extra.Any(l => l.TaxCode == TaxCodes.CitizenEducation) ? "no_national_id" : null);
+        var (account, siblings) = await AccountAsync(tx, studentId, lines, previews, finalPreview is null ? null : e.PayerId, finalPreview?.Total ?? 0, ct);
         return new Calculation(new LeavingPreview(policy, options.WithdrawalPolicy, months, totalMonths, until, canceled, items,
-            items.Sum(i => Math.Max(0, i.Due - i.Billed)), previews, account, siblings), notes);
+            finalPreview, previews, account, siblings), notes, final);
+    }
+
+    private static async Task<FinalInvoice> FinalAsync(TenantTransaction tx, Guid studentId, StudentFeesEndpoints.Enrollment e, int seq, List<CalculatedLine> lines, FeeRules rules, CancellationToken ct)
+    {
+        SnapshotStudent student;
+        await using (var cmd = tx.CreateCommand("SELECT legal_name::text, student_number, CASE WHEN nationality = 'SA' AND id_type = 'national_id' THEN id_number END FROM student.student WHERE id = $1"))
+        {
+            cmd.Parameters.AddWithValue(studentId);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            await reader.ReadAsync(ct);
+            student = new SnapshotStudent(studentId, LocalizedText.FromJson(reader.GetString(0)), reader.GetString(1), e.Grade,
+                await reader.IsDBNullAsync(2, ct) || lines.All(l => l.TaxCode != TaxCodes.CitizenEducation) ? null : reader.GetString(2));
+        }
+
+        var today = await InvoiceIssuer.SchoolTodayAsync(tx, InvoiceIssuer.Now(), ct);
+        return new FinalInvoice(e.YearId, e.Id, studentId, e.PayerId ?? Guid.Empty, seq, today,
+            new InvoiceSnapshot(null, e.Payer ?? new LocalizedText(null, null), [student], [.. lines.Select(l => new SnapshotName(l.ItemId, rules.Items[l.ItemId].Name))],
+                [.. lines.SelectMany(l => l.DiscountTypeIds).Distinct().Select(id => new SnapshotName(id, rules.DiscountTypes[id].Name))]),
+            lines, lines.ToDictionary(l => l.ItemId, l => rules.Items[l.ItemId].Code));
     }
 
     private static async Task<HashSet<int>> IssuedSequencesAsync(TenantTransaction tx, Guid enrollment, CancellationToken ct)
@@ -236,7 +291,7 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
         return lines;
     }
 
-    private static async Task<(LeavingAccount? Account, int Siblings)> AccountAsync(TenantTransaction tx, Guid student, List<Line> lines, List<LeavingCredit> credits, CancellationToken ct)
+    private static async Task<(LeavingAccount? Account, int Siblings)> AccountAsync(TenantTransaction tx, Guid student, List<Line> lines, List<LeavingCredit> credits, Guid? payer, decimal final, CancellationToken ct)
     {
         int siblings;
         await using (var cmd = tx.CreateCommand("""
@@ -250,27 +305,32 @@ internal sealed class LeavingFees(CreditNotes creditNotes) : ILeavingFees
             siblings = (int)(await cmd.ExecuteScalarAsync(ct))!;
         }
 
-        if (lines.Count == 0)
+        if (lines.Count == 0 && payer is null)
         {
             return (null, siblings);
         }
 
-        // ولي الأمر صاحب أحدث فاتورة. لو تغيّر المسؤول ماليًا بين قسطين فلكل فاتورة صاحبها، والإشعار يذهب إليه
+        // ولي الأمر صاحب الفاتورة الختامية إن صدرت، وإلا صاحب أحدث فاتورة. لو تغيّر المسؤول ماليًا بين قسطين فلكل فاتورة صاحبها، والإشعار يذهب إليه
         var invoices = lines.Select(l => l.InvoiceId).Distinct().ToArray();
         await using var read = tx.CreateCommand("""
-            WITH last AS (SELECT guardian_profile_id, snapshot->'guardian' AS name FROM fees.invoice WHERE id = $2)
-            SELECT l.guardian_profile_id, l.name::text, g.outstanding, g.credit, array_agg(b.invoice_id), array_agg(b.outstanding), array_agg(b.paid)
-            FROM last l JOIN fees.guardian_balance g ON g.guardian_profile_id = l.guardian_profile_id
-            JOIN fees.v_invoice_balance b ON b.invoice_id = ANY($1) AND b.guardian_profile_id = l.guardian_profile_id
+            WITH last AS (
+                SELECT guardian_profile_id, snapshot->'guardian' AS name FROM fees.invoice WHERE id = $2 AND $3::uuid IS NULL
+                UNION ALL SELECT pr.profile_id, pe.display_name FROM ref.profile pr JOIN ref.person pe ON pe.person_id = pr.person_id WHERE pr.profile_id = $3)
+            SELECT l.guardian_profile_id, l.name::text, coalesce(g.outstanding, 0), coalesce(g.credit, 0),
+                   coalesce(array_agg(b.invoice_id) FILTER (WHERE b.invoice_id IS NOT NULL), '{}'), coalesce(array_agg(b.outstanding) FILTER (WHERE b.invoice_id IS NOT NULL), '{}'),
+                   coalesce(array_agg(b.paid) FILTER (WHERE b.invoice_id IS NOT NULL), '{}')
+            FROM last l LEFT JOIN fees.guardian_balance g ON g.guardian_profile_id = l.guardian_profile_id
+            LEFT JOIN fees.v_invoice_balance b ON b.invoice_id = ANY($1) AND b.guardian_profile_id = l.guardian_profile_id
             GROUP BY 1, 2, 3, 4
             """);
         read.Parameters.AddWithValue(invoices);
-        read.Parameters.AddWithValue(invoices[^1]);
+        read.Parameters.AddWithValue(NpgsqlDbType.Uuid, invoices.Length == 0 ? DBNull.Value : invoices[^1]);
+        read.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)payer ?? DBNull.Value);
         await using var reader = await read.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
         var (outstanding, credit) = (reader.GetDecimal(2), reader.GetDecimal(3));
         var (ids, open, paid) = (reader.GetFieldValue<Guid[]>(4), reader.GetFieldValue<decimal[]>(5), reader.GetFieldValue<decimal[]>(6));
-        var (after, freed) = (outstanding, credit);
+        var (after, freed) = (outstanding + final, credit);
         foreach (var note in credits.Where(c => ids.Contains(c.InvoiceId)))
         {
             var canceled = Math.Min(note.Total, open[Array.IndexOf(ids, note.InvoiceId)]);

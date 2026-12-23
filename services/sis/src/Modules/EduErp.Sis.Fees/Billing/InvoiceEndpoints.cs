@@ -14,7 +14,7 @@ using NpgsqlTypes;
 namespace EduErp.Sis.Fees.Billing;
 
 internal sealed record InvoiceListItem(
-    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, DateTimeOffset IssuedAt, DateOnly DueOn, LocalizedText Guardian,
+    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, bool IsFinal, DateTimeOffset IssuedAt, DateOnly DueOn, LocalizedText Guardian,
     IReadOnlyList<LocalizedText> Students, decimal Total, decimal Credited, decimal Outstanding, string? ReportingStatus);
 
 /// <summary>مجاميع كل ما طابق البحث، لا الصفحة وحدها.</summary>
@@ -54,7 +54,7 @@ internal static class InvoiceEndpoints
                  paid AS (SELECT invoice_id, sum(amount) AS paid FROM fees.allocation GROUP BY invoice_id),
                  rows AS (
                     SELECT i.id, i.number, i.installment_seq, i.is_opening_balance, i.issued_at, i.due_on, i.snapshot, i.total, coalesce(c.credited, 0) AS credited,
-                           i.total - coalesce(c.credited, 0) - coalesce(p.paid, 0) AS outstanding, z.status AS reporting
+                           i.total - coalesce(c.credited, 0) - coalesce(p.paid, 0) AS outstanding, z.status AS reporting, i.is_final
                     FROM fees.invoice i
                     LEFT JOIN credits c ON c.invoice_id = i.id LEFT JOIN paid p ON p.invoice_id = i.id
                     LEFT JOIN einvoice.zatca_document z ON z.tenant_id = i.tenant_id AND z.invoice_id = i.id
@@ -66,7 +66,7 @@ internal static class InvoiceEndpoints
                                  OR ($4 = 'overdue' AND outstanding > 0 AND due_on < $7) OR ($4 = 'rejected' AND reporting = 'rejected'))
             SELECT id, number, installment_seq, is_opening_balance, issued_at, due_on, (snapshot->'guardian')::text,
                    jsonb_path_query_array(snapshot, '$.students[*].name')::text, total, credited, outstanding, reporting,
-                   count(*) OVER ()::int, sum(total) OVER (), sum(outstanding) OVER ()
+                   count(*) OVER ()::int, sum(total) OVER (), sum(outstanding) OVER (), is_final
             FROM matching ORDER BY issued_at DESC, number DESC LIMIT $5 OFFSET $6
             """);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Text, string.IsNullOrWhiteSpace(q) ? DBNull.Value : q.Trim());
@@ -82,7 +82,7 @@ internal static class InvoiceEndpoints
         while (await reader.ReadAsync(ct))
         {
             using var students = System.Text.Json.JsonDocument.Parse(reader.GetString(7));
-            items.Add(new InvoiceListItem(reader.GetGuid(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetFieldValue<DateTimeOffset>(4),
+            items.Add(new InvoiceListItem(reader.GetGuid(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetBoolean(15), reader.GetFieldValue<DateTimeOffset>(4),
                 reader.GetFieldValue<DateOnly>(5), LocalizedText.FromJson(reader.GetString(6)), [.. students.RootElement.EnumerateArray().Select(s => LocalizedText.FromJson(s.GetRawText()))],
                 reader.GetDecimal(8), reader.GetDecimal(9), reader.GetDecimal(10), await reader.IsDBNullAsync(11, ct) ? null : reader.GetString(11)));
             (count, amount, outstanding) = (reader.GetInt32(12), reader.GetDecimal(13), reader.GetDecimal(14));

@@ -379,7 +379,7 @@ function Runs({ overview }: { overview: Overview }) {
                 <Table.Tr key={r.id}>
                   <Table.Td>
                     <Text fw={600} fz="sm">
-                      {r.kind === 'opening_balance' ? t('invoices.opening') : t('invoices.installment', { n: String(r.installment_seq) })}
+                      {r.kind === 'opening_balance' ? t('invoices.opening') : r.kind === 'final' ? t('invoices.final') : t('invoices.installment', { n: String(r.installment_seq) })}
                     </Text>
                     <Text fz="xs" c="dimmed">
                       {formatDate(r.issued_at, locale)}، {isolate(timeOf(r.issued_at))} · {t(`invoices.trigger.${r.trigger}`)}
@@ -513,7 +513,7 @@ function InvoiceList({ yearId }: { yearId: string }) {
                             <Ltr>{i.number}</Ltr>
                           </Anchor>
                           <Text fz="xs" c="dimmed">
-                            {i.is_opening_balance ? t('invoices.openingOne') : t('invoices.installment', { n: String(i.installment_seq) })}
+                            {i.is_opening_balance ? t('invoices.openingOne') : i.is_final ? t('invoices.final') : t('invoices.installment', { n: String(i.installment_seq) })}
                           </Text>
                         </Table.Td>
                         <Table.Td>

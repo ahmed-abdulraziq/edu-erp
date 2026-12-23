@@ -132,8 +132,8 @@ describe('leaving with fees', () => {
       enrollment: { id: 'e', year_code: '2026-2027', enrolled_on: '2026-08-23', ended_on: null, grade: { id: 'g', code: 'G5', order: 5, name: t('الخامس') }, section_id: null, section_code: null, campus_unit_id: null },
     };
     const preview = (policy: string) => ({
-      policy, school_policy: 'cancel_unissued', months: 1, total_months: 10, counted_until: '2026-09-22', canceled: [{ seq: 2, percent: 30, due_on: '2027-01-17' }], not_billed: 0, enrolled_siblings: 0,
-      items: [{ item: t('الدراسية'), yearly: 16000, billed: 6400, due: 1600, credit: policy === 'prorate_credit' ? 4800 : 0 }],
+      policy, school_policy: 'cancel_unissued', months: 1, total_months: 10, counted_until: '2026-09-22', canceled: [{ seq: 2, percent: 30, due_on: '2027-01-17' }], final_invoice: null, enrolled_siblings: 0,
+      items: [{ item: t('الدراسية'), yearly: 16000, billed: 6400, due: 1600, credit: policy === 'prorate_credit' ? 4800 : 0, invoice: 0 }],
       credits: policy === 'prorate_credit' ? [{ invoice_id: 'i', invoice_number: 'FEE-2026-000007', subtotal: 4800, tax: 0, total: 4800 }] : [],
       account: { guardian_id: 'g', guardian: t('خالد'), paid: 6400, outstanding_before: 0, outstanding_after: 0, credit_before: 0, credit_after: policy === 'prorate_credit' ? 4800 : 0 },
     });
@@ -154,6 +154,39 @@ describe('leaving with fees', () => {
     expect(await screen.findByText(/وصدر الإشعار الدائن.*لا إخوة مسجّلين/)).toBeInTheDocument();
     expect(screen.getByText('صدر')).toBeInTheDocument();
     expect(JSON.parse(calls.find((c) => c.key.startsWith('POST'))!.body)).toMatchObject({ fee_policy: 'prorate_credit', reason_code: 'relocation' });
+  });
+
+  it('shows the final invoice when more months were attended than invoiced, and stops when it cannot be issued', async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: 's1', student_number: '26-1', legal_name: t('عمر'), birth_date: '2016-03-14', gender: 'male', nationality: 'SA', id_type: 'national_id', id_number: '1', address: null, status: 'enrolled', version: 1, guardians: [], siblings: [], history: [],
+      enrollment: { id: 'e', year_code: '2026-2027', enrolled_on: '2026-08-23', ended_on: null, grade: { id: 'g', code: 'G5', order: 5, name: t('الخامس') }, section_id: null, section_code: null, campus_unit_id: null },
+    };
+    const preview = (problem: string | null) => ({
+      policy: 'prorate_credit', school_policy: 'prorate_credit', months: 6, total_months: 10, counted_until: '2027-02-10', canceled: [{ seq: 2, percent: 30, due_on: '2027-03-17' }], enrolled_siblings: 0,
+      items: [{ item: t('الدراسية'), yearly: 16000, billed: 6400, due: 9600, credit: 0, invoice: 3200 }],
+      credits: [], final_invoice: { due_on: '2027-02-10', subtotal: 3200, tax: 0, total: 3200, problem }, account: null,
+    });
+    let problem: string | null = 'no_payer';
+    mockApi({
+      ...shell(['sis.student.read', 'sis.student.write', 'sis.fees.read', 'sis.fees.issue']),
+      'GET /api/sis/students/s1': () => json(profile),
+      'GET /api/sis/students/s1/leaving-fees': () => json(preview(problem)),
+      'POST /api/sis/students/s1/withdrawal': () => json({ ...profile, status: 'withdrawn' }),
+    });
+    const first = at('/students/s1/leave?kind=withdraw', 'students/:studentId/leave', <LeavePage />);
+    expect(await screen.findByText(/لا مسؤول مالي للطالب/)).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'السبب' }));
+    await user.click(await screen.findByText('انتقال السكن', { selector: '[role=option] *' }));
+    expect(screen.getByRole('button', { name: 'تأكيد الانسحاب وإصدار المستندات' })).toBeDisabled();
+    first.unmount();
+
+    problem = null;
+    at('/students/s1/leave?kind=withdraw', 'students/:studentId/leave', <LeavePage />);
+    await user.click(await screen.findByRole('combobox', { name: 'السبب' }));
+    await user.click(await screen.findByText('انتقال السكن', { selector: '[role=option] *' }));
+    await user.click(await screen.findByRole('button', { name: 'تأكيد الانسحاب وإصدار المستندات' }));
+    expect(await screen.findByText(/وصدرت الفاتورة الختامية/)).toBeInTheDocument();
   });
 });
 

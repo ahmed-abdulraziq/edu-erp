@@ -22,8 +22,11 @@ Future<sis.MyInvoices?> loadMyInvoices(sis.ApiClient api) async {
   }
 }
 
-String invoiceTitle(AppLocalizations l, int seq, bool opening) =>
-    opening ? l.guardianFeesOpening : l.guardianFeesInstallment(ltr('$seq'));
+String invoiceTitle(AppLocalizations l, int seq, {required bool opening, required bool isFinal}) => opening
+    ? l.guardianFeesOpening
+    : isFinal
+    ? l.guardianFeesFinal
+    : l.guardianFeesInstallment(ltr('$seq'));
 
 bool isOverdue(DateTime due) => DateUtils.dateOnly(DateTime.now()).isAfter(DateUtils.dateOnly(due));
 
@@ -74,7 +77,7 @@ class InvoicesScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          invoiceTitle(l, i.installmentSeq, i.isOpeningBalance),
+                          invoiceTitle(l, i.installmentSeq, opening: i.isOpeningBalance, isFinal: i.isFinal),
                           style: const TextStyle(fontWeight: EduFont.semibold),
                         ),
                         Text(
@@ -275,7 +278,7 @@ class _InvoiceState extends State<_Invoice> {
         Semantics(
           header: true,
           child: Text(
-            invoiceTitle(l, i.installmentSeq, i.isOpeningBalance),
+            invoiceTitle(l, i.installmentSeq, opening: i.isOpeningBalance, isFinal: i.isFinal),
             style: const TextStyle(fontSize: EduFont.h2, fontWeight: EduFont.bold),
           ),
         ),

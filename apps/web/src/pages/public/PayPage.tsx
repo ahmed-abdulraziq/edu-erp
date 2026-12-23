@@ -96,7 +96,7 @@ export function PayPage() {
                     {localized(page.school, locale)}
                   </Title>
                   <Text fz="sm" c="dimmed">
-                    {page.is_opening_balance ? t('pay.opening') : t('pay.invoice', { n: String(page.installment_seq) })} · {isolate(page.number)}
+                    {page.is_opening_balance ? t('pay.opening') : page.is_final ? t('pay.final') : t('pay.invoice', { n: String(page.installment_seq) })} · {isolate(page.number)}
                   </Text>
                 </div>
               </Group>

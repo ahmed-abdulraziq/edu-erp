@@ -28,13 +28,13 @@ internal static class SummaryEndpoint
                     WITH credits AS (SELECT invoice_id, sum(total) AS total FROM fees.credit_note GROUP BY invoice_id),
                          paid AS (SELECT invoice_id, sum(amount) AS total FROM fees.allocation GROUP BY invoice_id),
                          invoices AS MATERIALIZED (
-                             SELECT i.guardian_profile_id, i.academic_year_id, i.installment_seq, i.is_opening_balance, i.due_on,
+                             SELECT i.guardian_profile_id, i.academic_year_id, i.installment_seq, i.is_opening_balance, i.is_final, i.due_on,
                                     i.total - coalesce(c.total, 0) AS billed, coalesce(p.total, 0) AS paid
                              FROM fees.invoice i LEFT JOIN credits c ON c.invoice_id = i.id LEFT JOIN paid p ON p.invoice_id = i.id WHERE i.status = 'issued'),
                          current AS (
                              SELECT i.installment_seq AS seq, min(i.due_on) AS due_on, sum(i.billed) AS billed, sum(i.paid) AS paid
                              FROM invoices i JOIN academic.academic_year y ON y.id = i.academic_year_id AND y.status = 'open'
-                             WHERE NOT i.is_opening_balance GROUP BY i.installment_seq ORDER BY i.installment_seq DESC LIMIT 1)
+                             WHERE NOT i.is_opening_balance AND NOT i.is_final GROUP BY i.installment_seq ORDER BY i.installment_seq DESC LIMIT 1)
                     SELECT (SELECT seq FROM current), (SELECT due_on FROM current), (SELECT billed FROM current), (SELECT paid FROM current),
                            coalesce(sum(billed - paid), 0), coalesce(sum(billed - paid) FILTER (WHERE due_on < $1), 0),
                            count(DISTINCT guardian_profile_id) FILTER (WHERE due_on < $1 AND billed > paid)::int,

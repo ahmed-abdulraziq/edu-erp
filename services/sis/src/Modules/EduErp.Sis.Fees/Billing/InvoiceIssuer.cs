@@ -10,6 +10,11 @@ namespace EduErp.Sis.Fees.Billing;
 
 internal sealed record IssueResult(Guid? RunId, int Invoices, int Students, decimal Total, string? FirstNumber, string? LastNumber, int Blocked);
 
+/// <summary>فاتورة ختامية لطالب واحد. البائع يُملأ عند الإصدار.</summary>
+internal sealed record FinalInvoice(
+    Guid YearId, Guid EnrollmentId, Guid StudentId, Guid GuardianId, int InstallmentSeq, DateOnly DueOn, InvoiceSnapshot Snapshot,
+    IReadOnlyList<CalculatedLine> Lines, IReadOnlyDictionary<Guid, string> ItemCodes);
+
 /// <summary>لا يمكن الإصدار الآن: الرمز تترجمه الواجهة.</summary>
 internal sealed class IssueRefusedException(string code, string message) : Exception(message)
 {
@@ -79,6 +84,17 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
         return new IssueResult(runId, invoices.Count, batch.Invoices.Sum(i => i.Students.Count), batch.Invoices.Sum(i => i.Total), first, last, batch.Blocked.Count);
     }
 
+    /// <summary>الفاتورة الختامية في معاملة الخروج نفسها، وتستحق يوم صدورها. المستدعي يمسك قفل الإصدار.</summary>
+    public async Task IssueFinalAsync(TenantTransaction tx, FinalInvoice final, CurrentUser user, CancellationToken ct)
+    {
+        var state = await RequireReadyAsync(tx, ct);
+        var (yearCode, startYear, _) = await ReadYearAsync(tx, final.YearId, ct);
+        var invoice = new NewInvoice(Guid.CreateVersion7(), final.GuardianId, final.InstallmentSeq, final.DueOn, final.Snapshot with { Seller = state.Seller },
+            [.. final.Lines.Select(l => (final.StudentId, l))], [(final.EnrollmentId, final.StudentId, final.InstallmentSeq)]);
+        var (runId, _, _) = await WriteAsync(tx, "final", final.YearId, yearCode, startYear, final.InstallmentSeq, final.DueOn, [invoice], final.ItemCodes, Now(), user, report: true, ct);
+        await AuditTrail.RecordAsync(tx, user, "billing", "fees.invoices.issue", "issue_run", runId.ToString(), cancellationToken: ct);
+    }
+
     /// <summary>يكتب الفواتير وسطورها، ويرقّمها ويصدرها، ثم يوقّع مستنداتها (إلا الافتتاحية) ويكتب أحداثها.</summary>
     public async Task<(Guid RunId, string First, string Last)> WriteAsync(
         TenantTransaction tx, string kind, Guid yearId, string yearCode, int startYear, int installmentSeq, DateOnly? dueOn, IReadOnlyList<NewInvoice> invoices,
@@ -109,9 +125,9 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
 
         // مسودات، ثم سطورها، ثم الإصدار: القاعدة ترفض سطرًا يضاف إلى فاتورة صادرة
         await using (var cmd = tx.CreateCommand("""
-            INSERT INTO fees.invoice (id, tenant_id, guardian_profile_id, academic_year_id, installment_seq, is_opening_balance, due_on, currency,
+            INSERT INTO fees.invoice (id, tenant_id, guardian_profile_id, academic_year_id, installment_seq, is_opening_balance, is_final, due_on, currency,
                                       subtotal, discount_total, tax_total, issue_run_id, snapshot)
-            SELECT id, $1, guardian, $2, seq, seq = 0, due, $3, subtotal, discount, tax, $4, snapshot
+            SELECT id, $1, guardian, $2, seq, seq = 0, $13, due, $3, subtotal, discount, tax, $4, snapshot
             FROM unnest($5::uuid[], $6::uuid[], $7::smallint[], $8::date[], $9::numeric[], $10::numeric[], $11::numeric[], $12::jsonb[])
                  AS t (id, guardian, seq, due, subtotal, discount, tax, snapshot)
             """))
@@ -128,6 +144,7 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
             cmd.Parameters.AddWithValue(invoices.Select(i => i.Lines.Sum(l => l.Line.Discount)).ToArray());
             cmd.Parameters.AddWithValue(invoices.Select(i => i.Lines.Sum(l => l.Line.TaxAmount)).ToArray());
             cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Jsonb, invoices.Select(i => i.Snapshot.ToJson()).ToArray());
+            cmd.Parameters.AddWithValue(kind == "final");
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -191,7 +208,7 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
 
         // الرصيد الدائن يُخصم من الفاتورة التالية، وولي الأمر يُبلَّغ بها برابطها
         await Payments.ApplyCreditAsync(tx, [.. invoices.Select(i => i.GuardianId).Distinct()], ct);
-        if (kind == "installment")
+        if (kind != "opening_balance")
         {
             await GuardianMessages.AddAsync(tx, [.. invoices.Select(i => GuardianMessages.InvoiceIssued(i.GuardianId, i.Id))], ct);
         }

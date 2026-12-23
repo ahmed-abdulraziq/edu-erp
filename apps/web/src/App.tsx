@@ -8,6 +8,8 @@ import { OpsShell } from './pages/ops/OpsShell';
 import { SchoolsPage } from './pages/ops/SchoolsPage';
 import { AcademicPage } from './pages/staff/AcademicPage';
 import { AddStudentPage } from './pages/staff/AddStudentPage';
+import { AttendancePage } from './pages/staff/AttendancePage';
+import { AttendanceSheetPage } from './pages/staff/AttendanceSheetPage';
 import { ImportReviewPage, ImportStartPage } from './pages/staff/ImportPage';
 import { CollectPage } from './pages/staff/CollectPage';
 import { FeeSetupPage } from './pages/staff/FeeSetupPage';
@@ -64,6 +66,8 @@ export function App() {
         <Route path="students/new" element={<AddStudentPage />} />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
         <Route path="students/:studentId/leave" element={<LeavePage />} />
+        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="attendance/:sectionId" element={<AttendanceSheetPage />} />
         <Route path="collect" element={<CollectPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="fees" element={<FeeSetupPage />} />

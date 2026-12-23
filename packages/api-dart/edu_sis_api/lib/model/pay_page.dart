@@ -17,6 +17,7 @@ class PayPage {
     required this.number,
     required this.installmentSeq,
     required this.isOpeningBalance,
+    required this.isFinal,
     required this.dueOn,
     required this.dueOnHijri,
     this.students = const [],
@@ -37,6 +38,8 @@ class PayPage {
   int installmentSeq;
 
   bool isOpeningBalance;
+
+  bool isFinal;
 
   DateTime dueOn;
 
@@ -68,6 +71,7 @@ class PayPage {
           other.number == number &&
           other.installmentSeq == installmentSeq &&
           other.isOpeningBalance == isOpeningBalance &&
+          other.isFinal == isFinal &&
           other.dueOn == dueOn &&
           other.dueOnHijri == dueOnHijri &&
           _deepEquality.equals(other.students, students) &&
@@ -87,6 +91,7 @@ class PayPage {
       (number.hashCode) +
       (installmentSeq.hashCode) +
       (isOpeningBalance.hashCode) +
+      (isFinal.hashCode) +
       (dueOn.hashCode) +
       (dueOnHijri.hashCode) +
       (students.hashCode) +
@@ -101,7 +106,7 @@ class PayPage {
 
   @override
   String toString() =>
-      'PayPage[school=$school, number=$number, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, dueOn=$dueOn, dueOnHijri=$dueOnHijri, students=$students, currency=$currency, total=$total, credited=$credited, paid=$paid, outstanding=$outstanding, canPayOnline=$canPayOnline, waiting=$waiting, payments=$payments]';
+      'PayPage[school=$school, number=$number, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, isFinal=$isFinal, dueOn=$dueOn, dueOnHijri=$dueOnHijri, students=$students, currency=$currency, total=$total, credited=$credited, paid=$paid, outstanding=$outstanding, canPayOnline=$canPayOnline, waiting=$waiting, payments=$payments]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -109,6 +114,7 @@ class PayPage {
     json[r'number'] = this.number;
     json[r'installment_seq'] = this.installmentSeq;
     json[r'is_opening_balance'] = this.isOpeningBalance;
+    json[r'is_final'] = this.isFinal;
     json[r'due_on'] = _dateFormatter.format(this.dueOn);
     json[r'due_on_hijri'] = this.dueOnHijri;
     json[r'students'] = this.students;
@@ -150,6 +156,10 @@ class PayPage {
             'Required key "PayPage[is_opening_balance]" is missing from JSON.');
         assert(json[r'is_opening_balance'] != null,
             'Required key "PayPage[is_opening_balance]" has a null value in JSON.');
+        assert(json.containsKey(r'is_final'),
+            'Required key "PayPage[is_final]" is missing from JSON.');
+        assert(json[r'is_final'] != null,
+            'Required key "PayPage[is_final]" has a null value in JSON.');
         assert(json.containsKey(r'due_on'),
             'Required key "PayPage[due_on]" is missing from JSON.');
         assert(json[r'due_on'] != null,
@@ -202,6 +212,7 @@ class PayPage {
         number: mapValueOfType<String>(json, r'number')!,
         installmentSeq: mapValueOfType<int>(json, r'installment_seq')!,
         isOpeningBalance: mapValueOfType<bool>(json, r'is_opening_balance')!,
+        isFinal: mapValueOfType<bool>(json, r'is_final')!,
         dueOn: mapDateTime(json, r'due_on', r'')!,
         dueOnHijri: LocalizedText.fromJson(json[r'due_on_hijri'])!,
         students: LocalizedText.listFromJson(json[r'students']),
@@ -273,6 +284,7 @@ class PayPage {
     'number',
     'installment_seq',
     'is_opening_balance',
+    'is_final',
     'due_on',
     'due_on_hijri',
     'students',

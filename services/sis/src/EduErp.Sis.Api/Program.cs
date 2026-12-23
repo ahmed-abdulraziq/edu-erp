@@ -65,6 +65,7 @@ app.MapGet("/me", (HttpContext http) =>
 
 app.MapAcademicEndpoints();
 app.MapStudentsEndpoints();
+app.MapAttendanceEndpoints();
 app.MapFeesEndpoints();
 app.MapEInvoiceEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))

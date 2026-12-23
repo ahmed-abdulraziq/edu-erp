@@ -8,6 +8,7 @@ export const COUNT = Number(process.env.STUDENTS ?? 3000);
 export const WEB = process.env.WEB_URL ?? 'http://localhost:8080';
 export const CORE = process.env.CORE_URL ?? 'http://localhost:8081';
 export const SIS = process.env.SIS_URL ?? 'http://localhost:8082';
+export const GUARDIAN = process.env.GUARDIAN_URL ?? 'http://localhost:8083';
 export const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 export const OPERATOR = { login: 'ops@edu-erp.local', password: 'dev-only-operator' }; // appsettings.Development.json
 const STATE = join(homedir(), '.edu-erp-demo.json');
@@ -179,3 +180,37 @@ export function schoolFile(grades) {
 }
 
 export const tokenOf = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('edu.session.staff')).accessToken);
+
+/** آخر ما أُرسل إلى جوال، من قناة التطوير في النواة. */
+export const messagesTo = (phone) => json(`${CORE}/dev/messages?to=${encodeURIComponent(`+966${phone.slice(1)}`)}`);
+
+export async function switchLanguage(page) {
+  const saved = page.waitForResponse((r) => r.url().endsWith('/auth/me/locale'));
+  await page.getByTestId('language-switch').filter({ visible: true }).click();
+  await saved;
+}
+
+async function semantics(page) {
+  await page.locator('flt-semantics-placeholder').waitFor({ state: 'attached', timeout: 30000 });
+  await page.evaluate(() => document.querySelector('flt-semantics-placeholder').click());
+}
+
+/** ولي الأمر يدخل التطبيق بجواله ورمز الرسالة. */
+export async function guardianApp(browser, options, phone, onPage) {
+  const page = await (await browser.newContext(options)).newPage();
+  onPage?.(page);
+  await page.goto(GUARDIAN);
+  await semantics(page);
+  const field = page.getByLabel(/رقم الجوال/);
+  await field.waitFor({ timeout: 30000 });
+  await field.click();
+  await page.waitForTimeout(500);
+  await page.keyboard.type(phone, { delay: 30 });
+  await page.getByRole('button', { name: 'إرسال الرمز' }).click();
+  await page.getByText('أدخل رمز التحقق').waitFor();
+  const code = await wait(async () => (await messagesTo(phone)).find((m) => m.parameters?.code)?.parameters.code, 15);
+  await page.getByLabel(/^رمز التحقق/).fill(code);
+  await page.getByRole('button', { name: 'تأكيد والدخول' }).click();
+  await page.getByRole('tab', { name: /الفواتير/ }).waitFor({ timeout: 20000 });
+  return page;
+}

@@ -50,14 +50,14 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
         }
 
         string number, currency;
-        bool opening;
+        bool opening, final;
         Guid guardian;
         int year, earlier;
         DateTimeOffset issuedAt;
         InvoiceSnapshot snapshot;
         await using (var cmd = tx.CreateCommand("""
             SELECT i.number, i.currency, i.is_opening_balance, left(y.code, 4)::int, i.issued_at, i.snapshot::text,
-                   (SELECT count(*) FROM fees.credit_note c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id)::int, i.guardian_profile_id
+                   (SELECT count(*) FROM fees.credit_note c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id)::int, i.guardian_profile_id, i.is_final
             FROM fees.invoice i JOIN academic.academic_year y ON y.tenant_id = i.tenant_id AND y.id = i.academic_year_id
             WHERE i.id = $1 AND i.status = 'issued'
             """))
@@ -69,9 +69,14 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
                 throw new CreditNoteRefusedException("not_found", "Unknown invoice.");
             }
 
-            (number, currency, opening, year, issuedAt, earlier, guardian) =
-                (reader.GetString(0), reader.GetString(1), reader.GetBoolean(2), reader.GetInt32(3), reader.GetFieldValue<DateTimeOffset>(4), reader.GetInt32(6), reader.GetGuid(7));
+            (number, currency, opening, year, issuedAt, earlier, guardian, final) =
+                (reader.GetString(0), reader.GetString(1), reader.GetBoolean(2), reader.GetInt32(3), reader.GetFieldValue<DateTimeOffset>(4), reader.GetInt32(6), reader.GetGuid(7), reader.GetBoolean(8));
             snapshot = InvoiceSnapshot.FromJson(reader.GetString(5));
+        }
+
+        if (final && request.Release)
+        {
+            throw new CreditNoteRefusedException("final_not_reissued", "The student has left: a final invoice is not issued again.");
         }
 
         if (!opening)

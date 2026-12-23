@@ -18,6 +18,11 @@ public static class EndpointAccess
         where TBuilder : IEndpointConventionBuilder =>
         builder.RequireTenantUser().Require("permission_denied", u => u.HasPermission(permission));
 
+    /// <summary>المستخدم يملك واحدًا من الأذونات (بأي نطاق).</summary>
+    public static TBuilder RequireAnyPermission<TBuilder>(this TBuilder builder, params string[] permissions)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.RequireTenantUser().Require("permission_denied", u => permissions.Any(u.HasPermission));
+
     /// <summary>الميزة ضمن اشتراك مدرسة المستخدم.</summary>
     public static TBuilder RequireFeature<TBuilder>(this TBuilder builder, string feature)
         where TBuilder : IEndpointConventionBuilder =>

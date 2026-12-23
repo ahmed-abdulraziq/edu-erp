@@ -20,7 +20,7 @@ internal sealed record AccountListItem(Guid GuardianId, LocalizedText Guardian, 
 internal sealed record AccountStudent(Guid StudentId, LocalizedText Name, string Number, string Status);
 
 internal sealed record AccountInvoice(
-    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, DateOnly DueOn, int Students, decimal Total, decimal Credited, decimal Paid, decimal Outstanding);
+    Guid Id, string Number, int InstallmentSeq, bool IsOpeningBalance, bool IsFinal, DateOnly DueOn, int Students, decimal Total, decimal Credited, decimal Paid, decimal Outstanding);
 
 /// <summary>أول قسط لم يصدر لأبناء ولي الأمر، ومتى يصدر.</summary>
 internal sealed record NextInstallment(int Seq, decimal Percent, DateOnly DueOn, DateOnly IssuesOn);
@@ -395,7 +395,7 @@ internal static class CollectEndpoints
         var invoices = new List<AccountInvoice>();
         await using (var cmd = tx.CreateCommand("""
             WITH mine AS MATERIALIZED (SELECT * FROM fees.invoice WHERE guardian_profile_id = $1 AND status = 'issued')
-            SELECT i.id, i.number, i.installment_seq, i.is_opening_balance, i.due_on, jsonb_array_length(i.snapshot->'students'), i.total, b.credited, b.paid, b.outstanding
+            SELECT i.id, i.number, i.installment_seq, i.is_opening_balance, i.due_on, jsonb_array_length(i.snapshot->'students'), i.total, b.credited, b.paid, b.outstanding, i.is_final
             FROM mine i JOIN LATERAL (SELECT * FROM fees.v_invoice_balance v WHERE v.invoice_id = i.id) b ON b.outstanding > 0
             ORDER BY i.due_on, i.issued_at, i.number
             """))
@@ -404,7 +404,7 @@ internal static class CollectEndpoints
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
-                invoices.Add(new AccountInvoice(reader.GetGuid(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetFieldValue<DateOnly>(4), reader.GetInt32(5),
+                invoices.Add(new AccountInvoice(reader.GetGuid(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetBoolean(10), reader.GetFieldValue<DateOnly>(4), reader.GetInt32(5),
                     reader.GetDecimal(6), reader.GetDecimal(7), reader.GetDecimal(8), reader.GetDecimal(9)));
             }
         }

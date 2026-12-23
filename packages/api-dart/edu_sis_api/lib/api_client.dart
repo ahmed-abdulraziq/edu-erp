@@ -220,6 +220,20 @@ class ApiClient {
           return AssignmentItem.fromJson(value);
         case 'AssignmentsRequest':
           return AssignmentsRequest.fromJson(value);
+        case 'AttendanceCounts':
+          return AttendanceCounts.fromJson(value);
+        case 'AttendanceDay':
+          return AttendanceDay.fromJson(value);
+        case 'AttendanceEntryDay':
+          return AttendanceEntryDay.fromJson(value);
+        case 'AttendanceMark':
+          return AttendanceMark.fromJson(value);
+        case 'AttendanceSheet':
+          return AttendanceSheet.fromJson(value);
+        case 'AttendanceTeacher':
+          return AttendanceTeacher.fromJson(value);
+        case 'AttendanceTotals':
+          return AttendanceTotals.fromJson(value);
         case 'AutoPlacementRequest':
           return AutoPlacementRequest.fromJson(value);
         case 'BlockedStudent':
@@ -228,6 +242,10 @@ class ApiClient {
           return CanceledInstallment.fromJson(value);
         case 'CheckoutLink':
           return CheckoutLink.fromJson(value);
+        case 'ChildToday':
+          return ChildToday.fromJson(value);
+        case 'ChildrenToday':
+          return ChildrenToday.fromJson(value);
         case 'CloseTillRequest':
           return CloseTillRequest.fromJson(value);
         case 'CollectionSummary':
@@ -348,6 +366,8 @@ class ApiClient {
           return LeavingAccount.fromJson(value);
         case 'LeavingCredit':
           return LeavingCredit.fromJson(value);
+        case 'LeavingInvoice':
+          return LeavingInvoice.fromJson(value);
         case 'LeavingItem':
           return LeavingItem.fromJson(value);
         case 'LeavingPreview':
@@ -432,6 +452,10 @@ class ApiClient {
           return RolloverTarget.fromJson(value);
         case 'RolloverYear':
           return RolloverYear.fromJson(value);
+        case 'SaveAttendanceRequest':
+          return SaveAttendanceRequest.fromJson(value);
+        case 'SectionDay':
+          return SectionDay.fromJson(value);
         case 'SectionDetail':
           return SectionDetail.fromJson(value);
         case 'SectionNode':
@@ -442,6 +466,8 @@ class ApiClient {
           return SectionStudent.fromJson(value);
         case 'SellerDetails':
           return SellerDetails.fromJson(value);
+        case 'SheetStudent':
+          return SheetStudent.fromJson(value);
         case 'SiblingItem':
           return SiblingItem.fromJson(value);
         case 'SisMe':
@@ -452,6 +478,8 @@ class ApiClient {
           return StageRequest.fromJson(value);
         case 'StatusEntry':
           return StatusEntry.fromJson(value);
+        case 'StudentAttendance':
+          return StudentAttendance.fromJson(value);
         case 'StudentCounts':
           return StudentCounts.fromJson(value);
         case 'StudentDiscount':

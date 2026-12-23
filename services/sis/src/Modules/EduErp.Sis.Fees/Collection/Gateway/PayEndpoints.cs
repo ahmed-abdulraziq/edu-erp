@@ -3,8 +3,8 @@ using EduErp.Platform.Api;
 using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 using EduErp.Sis.Fees.Billing;
-using EduErp.Sis.Fees.Documents;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -13,7 +13,7 @@ namespace EduErp.Sis.Fees.Collection.Gateway;
 
 /// <summary>ما يراه من يفتح رابط الرسالة بلا دخول: ملخص يكفي للدفع، بلا هوية ولا جوال، والطالب باسمه الأول.</summary>
 internal sealed record PayPage(
-    LocalizedText School, string Number, int InstallmentSeq, bool IsOpeningBalance, DateOnly DueOn, LocalizedText DueOnHijri, IReadOnlyList<LocalizedText> Students,
+    LocalizedText School, string Number, int InstallmentSeq, bool IsOpeningBalance, bool IsFinal, DateOnly DueOn, LocalizedText DueOnHijri, IReadOnlyList<LocalizedText> Students,
     string Currency, decimal Total, decimal Credited, decimal Paid, decimal Outstanding, bool CanPayOnline, bool Waiting, IReadOnlyList<InvoicePayment> Payments);
 
 internal sealed record CheckoutLink(Uri Url);
@@ -144,7 +144,7 @@ internal static class PayEndpoints
         var payments = await InvoiceReader.PaymentsAsync(tx, invoice, ct);
         await using (var cmd = tx.CreateCommand("""
             SELECT o.name::text, i.number, i.installment_seq, i.is_opening_balance, i.due_on, i.snapshot::text, i.currency, i.total, b.credited, b.paid, b.outstanding,
-                   EXISTS (SELECT 1 FROM fees.gateway_account), EXISTS (SELECT 1 FROM fees.checkout c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id AND c.status = 'open')
+                   EXISTS (SELECT 1 FROM fees.gateway_account), EXISTS (SELECT 1 FROM fees.checkout c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id AND c.status = 'open'), i.is_final
             FROM fees.invoice i JOIN fees.v_invoice_balance b ON b.tenant_id = i.tenant_id AND b.invoice_id = i.id JOIN ref.organization o ON o.tenant_id = i.tenant_id
             WHERE i.id = $1
             """))
@@ -153,7 +153,7 @@ internal static class PayEndpoints
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
             var due = reader.GetFieldValue<DateOnly>(4);
-            return new PayPage(LocalizedText.FromJson(reader.GetString(0)), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), due, DualDate.HijriLocalized(due),
+            return new PayPage(LocalizedText.FromJson(reader.GetString(0)), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetBoolean(13), due, DualDate.HijriLocalized(due),
                 [.. InvoiceSnapshot.FromJson(reader.GetString(5)).Students.Select(s => First(s.Name))], reader.GetString(6), reader.GetDecimal(7), reader.GetDecimal(8), reader.GetDecimal(9),
                 reader.GetDecimal(10), reader.GetBoolean(11), reader.GetBoolean(12), payments);
         }

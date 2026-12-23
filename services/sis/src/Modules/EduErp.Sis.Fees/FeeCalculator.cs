@@ -69,6 +69,14 @@ internal static class FeeCalculator
         return lines;
     }
 
+    /// <summary>جزء صافيه <paramref name="net"/> من سطور بند واحد، بنسبة الخصم نفسها وضريبته محسوبة عليه.</summary>
+    public static CalculatedLine Part(IReadOnlyList<CalculatedLine> lines, decimal net)
+    {
+        var amount = Round(net * lines.Sum(l => l.Amount) / lines.Sum(l => l.Net));
+        var first = lines[0];
+        return first with { Amount = amount, Discount = amount - net, DiscountTypeIds = [.. lines.SelectMany(l => l.DiscountTypeIds).Distinct()], TaxAmount = Round(net * first.TaxRate / 100m) };
+    }
+
     /// <summary>نسبة الخصم المطبقة على كل بند (0 إلى 1)، والأنواع التي أنتجتها.</summary>
     private static (Dictionary<Guid, decimal> Rates, IReadOnlyList<EntitledDiscount> Types) Choose(
         IReadOnlyList<YearlyItem> items, IReadOnlyList<EntitledDiscount> discounts, decimal capPercent)

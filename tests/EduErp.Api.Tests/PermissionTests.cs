@@ -12,7 +12,7 @@ public sealed class PermissionTests(ApiHost host)
         // الدور، نوع الملف، /students، /fees/settings، دعوة موظف
         { "registrar", "staff", true, false, false },
         { "accountant", "staff", true, true, false },
-        { "teacher", "teacher", true, false, false },
+        { "teacher", "teacher", false, false, false },
     };
 
     [Theory]

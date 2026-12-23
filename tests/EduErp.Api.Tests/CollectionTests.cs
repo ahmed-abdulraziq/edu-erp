@@ -531,7 +531,64 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         await CleanAsync(s);
     }
 
+    [Fact]
+    public async Task Leaving_with_proration_after_more_months_than_were_invoiced_issues_a_final_invoice()
+    {
+        var s = await BoardSchoolAsync("prorate_credit");
+        var family = await FamilyAsync(s, enrolledOn: "2026-08-22");
+        await IssueAsync(s, First);
+
+        // خمسة أشهر من عشرة: الدراسية 8,800 فُوتر منها 7,040، والكتب 550 فُوترت 1,100
+        var preview = await GetAsync($"/students/{family.Student}/leaving-fees?effective_date=2026-12-22", s.Admin);
+        var items = preview.GetProperty("items").EnumerateArray().Select(i => (Num(i, "billed"), Num(i, "due"), Num(i, "credit"), Num(i, "invoice"))).ToList();
+        Assert.Equal([(7040m, 8800m, 0m, 1760m), (1100m, 550m, 550m, 0m)], items);
+        var final = preview.GetProperty("final_invoice");
+        Assert.Equal((1760m, 0m, 1760m, null), (Num(final, "subtotal"), Num(final, "tax"), Num(final, "total"), final.GetProperty("problem").GetString())); // مواطن: بنسبة الصفر
+        Assert.Equal(8140m - 550m + 1760m, Num(preview.GetProperty("account"), "outstanding_after"));
+
+        await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/students/{family.Student}/withdrawal", Leave("2026-12-22", "prorate_credit"), s.Admin), HttpStatusCode.OK);
+        Assert.Equal((9350m, 0m), (Num(await AccountAsync(s, family.Guardian), "outstanding"), 0m)); // 8,800 + 550
+        var invoice = (await GetAsync("/fees/invoices", s.Admin)).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("is_final").GetBoolean());
+        Assert.Equal((1760m, 2), (Num(invoice, "total"), invoice.GetProperty("installment_seq").GetInt32()));
+        var detail = await GetAsync($"/fees/invoices/{invoice.GetProperty("id").GetGuid()}", s.Admin);
+        Assert.Equal(JsonValueKind.Object, detail.GetProperty("reporting").ValueKind); // مستندها الضريبي في السلسلة
+
+        // خرج: لا قسط بعدها، ولا تُحسب الختامية قسطًا جاريًا، ولا يُعاد إصدارها
+        Assert.Equal(0, (await PreviewAsync(s, Second)).GetProperty("invoices").GetInt32());
+        Assert.Equal(1, (await GetAsync("/fees/summary", s.Admin)).GetProperty("installment").GetProperty("seq").GetInt32());
+        var lines = detail.GetProperty("lines").EnumerateArray().Select(l => new { invoice_line_id = l.GetProperty("id").GetGuid(), amount = 1760m }).ToArray();
+        Assert.Equal("final_not_reissued", await RefusedAsync(await Flows.PostAsync(Api.Sis, $"/fees/invoices/{invoice.GetProperty("id").GetGuid()}/credit-notes",
+            new { request_id = Guid.NewGuid(), reason_code = "correction", note = "x", lines, release = true }, s.Admin)));
+        await CleanAsync(s);
+    }
+
+    [Fact]
+    public async Task A_final_invoice_charges_the_first_month_before_any_installment_and_never_what_a_credit_note_waived()
+    {
+        var s = await BoardSchoolAsync("prorate_credit");
+        var early = await FamilyAsync(s, enrolledOn: "2026-08-22");
+        var before = await FamilyAsync(s, "ريم", "2026-08-20");
+        var waived = await FamilyAsync(s, "سارة", "2026-08-22");
+        var none = await GetAsync($"/students/{before.Student}/leaving-fees?effective_date=2026-08-21", s.Admin); // قبل أن يبدأ العام
+        Assert.Equal((0, JsonValueKind.Null), (none.GetProperty("months").GetInt32(), none.GetProperty("final_invoice").ValueKind));
+        await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/students/{before.Student}/withdrawal", Leave("2026-08-21", "prorate_credit"), s.Admin), HttpStatusCode.OK);
+        await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/students/{early.Student}/withdrawal", Leave("2026-09-10", "prorate_credit"), s.Admin), HttpStatusCode.OK);
+        var final = await OnlyInvoiceAsync(s);
+        Assert.Equal((1870m, true), (Num(final, "total"), final.GetProperty("is_final").GetBoolean())); // شهر من كل بند
+
+        // إعفاء من الدراسية بإشعار بعد القسط الأول: ما أُعفي منه لا يعود في الختامية
+        await IssueAsync(s, First);
+        var invoice = (await GetAsync("/fees/invoices", s.Admin)).GetProperty("items").EnumerateArray().Single(i => !i.GetProperty("is_final").GetBoolean());
+        var tuition = (await GetAsync($"/fees/invoices/{invoice.GetProperty("id").GetGuid()}", s.Admin)).GetProperty("lines").EnumerateArray().Single(l => Num(l, "amount") == 7040);
+        await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/fees/invoices/{invoice.GetProperty("id").GetGuid()}/credit-notes",
+            new { request_id = Guid.NewGuid(), reason_code = "discount_granted", note = "إعفاء", lines = new[] { new { invoice_line_id = tuition.GetProperty("id").GetGuid(), amount = 1000 } }, release = false }, s.Admin), HttpStatusCode.Created);
+        var preview = await GetAsync($"/students/{waived.Student}/leaving-fees?effective_date=2026-12-01", s.Admin); // أربعة أشهر = 7,040
+        Assert.Equal(JsonValueKind.Null, preview.GetProperty("final_invoice").ValueKind);
+        await CleanAsync(s);
+    }
+
     [Theory]
+    [InlineData("2026-08-22", "2027-06-08", "2026-08-21", 0, 10)] // قبل بداية العام
     [InlineData("2026-08-22", "2027-06-08", "2026-09-12", 1, 10)] // اللوحة
     [InlineData("2026-08-22", "2027-06-08", "2026-09-21", 1, 10)]
     [InlineData("2026-08-22", "2027-06-08", "2026-09-22", 2, 10)] // أول يوم من الشهر الثاني يُحسب كاملًا

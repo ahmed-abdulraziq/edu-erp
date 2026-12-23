@@ -38,6 +38,7 @@ export function StaffShell() {
           { to: '/', label: t('nav.home'), show: true },
           { to: '/academic', label: t('nav.academic'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/students', label: t('nav.students'), show: can(data, 'sis.students', 'sis.student.read') },
+          { to: '/attendance', label: t('nav.attendance'), show: can(data, 'sis.attendance', 'sis.attendance.read') },
           { to: '/collect', label: t('nav.collect'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/invoices', label: t('nav.invoices'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/fees', label: t('nav.fees'), show: can(data, 'sis.fees', 'sis.fees.read') },

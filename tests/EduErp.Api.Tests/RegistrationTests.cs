@@ -177,12 +177,15 @@ public sealed class RegistrationTests(ApiHost host)
         await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, $"/academic/sections/{s.Section5A}/assignments",
             new { assignments = new[] { new { teacher_profile_id = Guid.NewGuid(), is_homeroom = true } } }, s.Admin), HttpStatusCode.BadRequest);
 
-        var structure = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/academic/structure", teacher), HttpStatusCode.OK);
+        var structure = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/academic/structure", s.Admin), HttpStatusCode.OK);
         var section = structure.GetProperty("stages").EnumerateArray().SelectMany(x => x.GetProperty("grades").EnumerateArray())
             .SelectMany(g => g.GetProperty("sections").EnumerateArray()).Single(x => x.GetProperty("id").GetGuid() == s.Section5A);
         Assert.Equal(teacherProfile, section.GetProperty("homeroom").GetProperty("profile_id").GetGuid());
 
-        // المعلم يقرأ الهيكل ولا يعدّله، ويظهر في قائمة موظفي المدرسة
+        // المعلم يرى شعبته في مساحته لا هيكل المدرسة، ويظهر في قائمة موظفي المدرسة
+        var mine = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/attendance/sections", teacher), HttpStatusCode.OK);
+        Assert.Equal(s.Section5A, Assert.Single(mine.GetProperty("sections").EnumerateArray()).GetProperty("section_id").GetGuid());
+        await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/academic/structure", teacher), HttpStatusCode.Forbidden);
         await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, "/academic/sections", new { grade_id = s.Grade5, code = "5C" }, teacher), HttpStatusCode.Forbidden);
         var staff = await Flows.ReadAsync(await Flows.GetAsync(_api.Core, "/staff", s.Admin), HttpStatusCode.OK);
         var member = staff.EnumerateArray().Single(m => m.GetProperty("email").GetString() == email);

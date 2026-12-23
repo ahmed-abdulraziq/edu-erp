@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Sis.Attendance;
@@ -6,6 +7,24 @@ namespace EduErp.Sis.Attendance;
 public static class AttendanceModule
 {
     public const string Schema = "attendance";
+    internal const string Feature = "sis.attendance";
 
-    public static IServiceCollection AddAttendanceModule(this IServiceCollection services) => services;
+    /// <summary>حضور المدرسة كلها أو الفروع الممنوحة. من يسجّل بلا هذا الإذن (المعلم) يصل شعبه المسندة إليه وحدها.</summary>
+    internal const string ReadAll = "sis.attendance.read";
+    internal const string Write = "sis.attendance.write";
+
+    public static IServiceCollection AddAttendanceModule(this IServiceCollection services)
+    {
+        services.AddSingleton<AbsenceNotices>();
+        services.AddHostedService(sp => sp.GetRequiredService<AbsenceNotices>());
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapAttendanceEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        DayEndpoints.Map(endpoints);
+        SheetEndpoints.Map(endpoints);
+        StudentAttendanceEndpoints.Map(endpoints);
+        return endpoints;
+    }
 }

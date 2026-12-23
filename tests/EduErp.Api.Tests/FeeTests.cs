@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using ClosedXML.Excel;
 using EduErp.Platform;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 using EduErp.Sis.EInvoice;
 using EduErp.Sis.EInvoice.Zatca;
 using EduErp.Sis.Fees.Billing;

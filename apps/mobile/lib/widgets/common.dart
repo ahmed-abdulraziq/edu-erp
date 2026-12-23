@@ -116,8 +116,11 @@ class EduCard extends StatelessWidget {
 
 /// يحمّل ويعرض: مؤشر، ثم المحتوى مع السحب للتحديث، أو الخطأ وزر إعادة المحاولة.
 class LoadView<T extends Object> extends StatefulWidget {
-  const LoadView({super.key, required this.load, required this.builder});
+  const LoadView({super.key, required this.load, required this.builder, this.refreshOnResume = false});
   final Future<T> Function() load;
+
+  /// يُحدَّث حين يعود ولي الأمر إلى التطبيق، كمن وصله إشعار ففتحه. وإن تعذّر بقي ما كان معروضًا.
+  final bool refreshOnResume;
   final Widget Function(BuildContext context, T data) builder;
 
   @override
@@ -126,6 +129,29 @@ class LoadView<T extends Object> extends StatefulWidget {
 
 class _LoadViewState<T extends Object> extends State<LoadView<T>> {
   Future<T>? _data;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.refreshOnResume) _lifecycle = AppLifecycleListener(onResume: _refreshQuietly);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshQuietly() async {
+    try {
+      final data = await widget.load();
+      if (!mounted) return;
+      setState(() {
+        _data = Future.value(data);
+      });
+    } on Exception catch (_) {}
+  }
 
   @override
   void didChangeDependencies() {
@@ -135,7 +161,9 @@ class _LoadViewState<T extends Object> extends State<LoadView<T>> {
 
   Future<void> _reload() async {
     final next = widget.load();
-    setState(() => _data = next);
+    setState(() {
+      _data = next; // بقوسين: setState ترفض أن تُرجع Future
+    });
     await next.then((_) {}, onError: (_) {}); // الخطأ يعرضه FutureBuilder
   }
 

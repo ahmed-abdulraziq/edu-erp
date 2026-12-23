@@ -17,6 +17,8 @@ class FakeServer {
   final requests = <http.Request>[];
   String code = '471950';
   int refreshes = 0;
+  bool attendance = true;
+  String? today;
 
   late final client = MockClient((request) async {
     requests.add(request);
@@ -58,6 +60,40 @@ class FakeServer {
           'section_code': '5A',
         },
       ]);
+    }
+    if (path == '/api/sis/my/attendance/today') {
+      if (!attendance) return _json({'code': 'feature_not_enabled'}, 403);
+      return _json({
+        'date': '2026-12-23',
+        'hijri': _hijri,
+        'is_school_day': true,
+        'children': [
+          {
+            'student_id': 's1',
+            'gender': 'female',
+            'status': today,
+            'minutes_late': null,
+            'recorded_at': today == null ? null : '2026-12-23T04:05:00Z',
+          },
+        ],
+      });
+    }
+    if (path == '/api/sis/my/children/s1/attendance') {
+      return _json({
+        'student_id': 's1',
+        'gender': 'female',
+        'from': '2026-08-23',
+        'to': '2026-12-23',
+        'term_code': 'T1',
+        'counts': {'days': 3, 'present': 1, 'absent': 1, 'late': 1, 'excused': 0},
+        'last_absent': '2026-12-23',
+        'last_late': '2026-12-22',
+        'days': [
+          {'date': '2026-12-23', 'hijri': _hijri, 'status': 'absent', 'minutes_late': null},
+          {'date': '2026-12-22', 'hijri': _hijri, 'status': 'late', 'minutes_late': 12},
+          {'date': '2026-12-21', 'hijri': _hijri, 'status': 'present', 'minutes_late': null},
+        ],
+      });
     }
     if (path == '/api/sis/my/invoices') {
       if (!fees) return _json({'code': 'feature_not_enabled'}, 403);
@@ -144,6 +180,7 @@ class FakeServer {
     'number': 'FEE-2099-000001',
     'installment_seq': 1,
     'is_opening_balance': false,
+    'is_final': false,
     'issued_at': '2099-09-01T03:00:00Z',
     'due_on': '2099-09-15',
     'due_on_hijri': _hijri,
@@ -188,6 +225,16 @@ Future<(FakeServer, Session)> start(WidgetTester tester, {String? refreshToken, 
 
 TextDirection directionOf(WidgetTester tester) => Directionality.of(tester.element(find.byType(Scaffold).first));
 
+Future<void> signIn(WidgetTester tester) async {
+  await tester.enterText(find.byKey(const Key('phone-field')), '0551234412');
+  await tester.tap(find.byKey(const Key('send-code')));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('otp-field')), '471950');
+  await tester.pump();
+  await tester.tap(find.byKey(const Key('confirm-code')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('guardian signs in with phone and OTP, in Arabic from the right', (tester) async {
     final (server, session) = await start(tester);
@@ -216,14 +263,14 @@ void main() {
     expect(find.text('عبدالله القحطاني'), findsOneWidget);
     expect(find.text('مدرسة المثال'), findsOneWidget);
     expect(find.text('سارة'), findsOneWidget);
-    expect(find.text('منتظم'), findsOneWidget);
+    expect(find.text('لم يُسجَّل بعد'), findsOneWidget);
     expect(find.textContaining('الخامس الابتدائي · الشعبة'), findsOneWidget);
     expect(server.paths, contains('PUT /api/core/auth/me/locale'));
   });
 
   testWidgets('language switches to English from the left without a restart', (tester) async {
     final (server, _) = await start(tester, refreshToken: 'refresh');
-    expect(find.text('أبنائي'), findsOneWidget);
+    expect(find.text('أبنائي اليوم'), findsOneWidget);
 
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
@@ -234,7 +281,7 @@ void main() {
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('My children'), findsOneWidget);
+    expect(find.text('My children today'), findsOneWidget);
     expect(find.text('Abdullah Alqahtani'), findsOneWidget);
     expect(find.text('Sarah'), findsOneWidget);
     final locale = server.requests.lastWhere((r) => r.url.path == '/api/core/auth/me/locale');
@@ -335,16 +382,50 @@ void main() {
     expect(find.byKey(const Key('pay')), findsNothing);
   });
 
+  testWidgets('the guardian sees the absence today and the days of the term', (tester) async {
+    final (server, _) = await start(tester, refreshToken: 'refresh');
+    expect(find.text('أبنائي اليوم'), findsOneWidget);
+    expect(find.text('لم يُسجَّل بعد'), findsOneWidget);
+
+    // حُفظ الحضور ووصله الإشعار: عاد إلى التطبيق فرأى الحالة بلا سحب للتحديث
+    server.today = 'absent';
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 20)); // تحديث بلا مؤشر، فلا إطار يُنتظر
+    }
+    expect(
+      find.descendant(of: find.byKey(const Key('today-s1')), matching: find.textContaining('غائبة')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('الحضور'));
+    await tester.pumpAndSettle();
+    expect(find.text('سارة · هذا الفصل'), findsOneWidget);
+    expect(find.text('متأخرة \u206612\u2069 د'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('تواصل مع المدرسة'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+  });
+
+  testWidgets('a school without attendance shows the children only', (tester) async {
+    final (server, _) = await start(tester);
+    server.attendance = false;
+    await signIn(tester);
+    expect(find.text('أبنائي'), findsOneWidget);
+    expect(find.text('لم يُسجَّل بعد'), findsNothing);
+  });
+
   testWidgets('a school without fees still opens, without a due card', (tester) async {
     final (server, _) = await start(tester, locale: 'en');
     server.fees = false;
-    await tester.enterText(find.byKey(const Key('phone-field')), '0551234412');
-    await tester.tap(find.byKey(const Key('send-code')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('otp-field')), '471950');
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('confirm-code')));
-    await tester.pumpAndSettle();
+    await signIn(tester);
     expect(find.text('Sarah'), findsOneWidget);
     expect(find.byKey(const Key('due-card')), findsNothing);
     await tester.tap(find.text('Invoices'));

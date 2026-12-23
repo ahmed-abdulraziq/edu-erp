@@ -18,6 +18,7 @@ class LeavingItem {
     required this.billed,
     required this.due,
     required this.credit,
+    required this.invoice,
   });
 
   LocalizedText item;
@@ -30,6 +31,8 @@ class LeavingItem {
 
   double credit;
 
+  double invoice;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -38,7 +41,8 @@ class LeavingItem {
           other.yearly == yearly &&
           other.billed == billed &&
           other.due == due &&
-          other.credit == credit;
+          other.credit == credit &&
+          other.invoice == invoice;
 
   @override
   int get hashCode =>
@@ -47,11 +51,12 @@ class LeavingItem {
       (yearly.hashCode) +
       (billed.hashCode) +
       (due.hashCode) +
-      (credit.hashCode);
+      (credit.hashCode) +
+      (invoice.hashCode);
 
   @override
   String toString() =>
-      'LeavingItem[item=$item, yearly=$yearly, billed=$billed, due=$due, credit=$credit]';
+      'LeavingItem[item=$item, yearly=$yearly, billed=$billed, due=$due, credit=$credit, invoice=$invoice]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -60,6 +65,7 @@ class LeavingItem {
     json[r'billed'] = this.billed;
     json[r'due'] = this.due;
     json[r'credit'] = this.credit;
+    json[r'invoice'] = this.invoice;
     return json;
   }
 
@@ -94,6 +100,10 @@ class LeavingItem {
             'Required key "LeavingItem[credit]" is missing from JSON.');
         assert(json[r'credit'] != null,
             'Required key "LeavingItem[credit]" has a null value in JSON.');
+        assert(json.containsKey(r'invoice'),
+            'Required key "LeavingItem[invoice]" is missing from JSON.');
+        assert(json[r'invoice'] != null,
+            'Required key "LeavingItem[invoice]" has a null value in JSON.');
         return true;
       }());
 
@@ -103,6 +113,7 @@ class LeavingItem {
         billed: mapValueOfType<double>(json, r'billed')!,
         due: mapValueOfType<double>(json, r'due')!,
         credit: mapValueOfType<double>(json, r'credit')!,
+        invoice: mapValueOfType<double>(json, r'invoice')!,
       );
     }
     return null;
@@ -164,5 +175,6 @@ class LeavingItem {
     'billed',
     'due',
     'credit',
+    'invoice',
   };
 }

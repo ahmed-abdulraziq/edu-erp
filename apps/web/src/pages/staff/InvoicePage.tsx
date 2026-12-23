@@ -60,7 +60,7 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
           title={isolate(invoice.number)}
           subtitle={
             <>
-              {localized(invoice.guardian, locale)} · {invoice.is_opening_balance ? t('invoices.openingOne') : t('invoices.installment', { n: String(invoice.installment_seq) })} · {isolate(invoice.year_code)}
+              {localized(invoice.guardian, locale)} · {invoice.is_opening_balance ? t('invoices.openingOne') : invoice.is_final ? t('invoices.final') : t('invoices.installment', { n: String(invoice.installment_seq) })} · {isolate(invoice.year_code)}
             </>
           }
           actions={
@@ -274,7 +274,7 @@ function IssueCreditNote({ invoice, onIssued }: { invoice: Invoice; onIssued: (n
   const tax = round2(chosen.reduce((s, l) => s + taxOf(l, amounts[l.id]!), 0));
   // من شمله الإشعار يُعاد كله: عندها يمكن تحرير قسطه
   const students = new Set(chosen.map((l) => l.student_id));
-  const releasable = !invoice.is_opening_balance && chosen.length > 0 && lines.filter((l) => students.has(l.student_id)).every((l) => amounts[l.id] === leftOf(l));
+  const releasable = !invoice.is_opening_balance && !invoice.is_final && chosen.length > 0 && lines.filter((l) => students.has(l.student_id)).every((l) => amounts[l.id] === leftOf(l));
   const ready = chosen.length > 0 && !!reason && (reason !== 'other' || note.trim() !== '') && chosen.every((l) => amounts[l.id]! <= leftOf(l));
 
   const open = () => {
@@ -352,7 +352,7 @@ function IssueCreditNote({ invoice, onIssued }: { invoice: Invoice; onIssued: (n
           </Table.ScrollContainer>
           <Select label={t('creditNote.reason')} value={reason} onChange={setReason} data={['correction', 'discount_granted', 'other'].map((r) => ({ value: r, label: t(`creditNote.reason.${r}`) }))} />
           <Textarea label={t('creditNote.note')} description={t('creditNote.noteHint')} maxLength={300} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-          {!invoice.is_opening_balance && <Checkbox label={t('creditNote.release')} description={t('creditNote.releaseHint')} checked={release && releasable} disabled={!releasable} onChange={(e) => setRelease(e.currentTarget.checked)} />}
+          {!invoice.is_opening_balance && !invoice.is_final && <Checkbox label={t('creditNote.release')} description={t('creditNote.releaseHint')} checked={release && releasable} disabled={!releasable} onChange={(e) => setRelease(e.currentTarget.checked)} />}
           <SimpleGrid cols={3} p="md" style={{ background: tokens.color.surfaceMuted, borderRadius: tokens.radius.md }}>
             {([['creditNote.net', net], ['money.tax', tax], ['creditNote.total', round2(net + tax)]] as const).map(([label, value]) => (
               <div key={label} role="group" aria-label={t(label)}>

@@ -17,6 +17,7 @@ class MyInvoice {
     required this.number,
     required this.installmentSeq,
     required this.isOpeningBalance,
+    required this.isFinal,
     required this.issuedAt,
     required this.dueOn,
     required this.dueOnHijri,
@@ -32,6 +33,8 @@ class MyInvoice {
   int installmentSeq;
 
   bool isOpeningBalance;
+
+  bool isFinal;
 
   DateTime issuedAt;
 
@@ -53,6 +56,7 @@ class MyInvoice {
           other.number == number &&
           other.installmentSeq == installmentSeq &&
           other.isOpeningBalance == isOpeningBalance &&
+          other.isFinal == isFinal &&
           other.issuedAt == issuedAt &&
           other.dueOn == dueOn &&
           other.dueOnHijri == dueOnHijri &&
@@ -67,6 +71,7 @@ class MyInvoice {
       (number.hashCode) +
       (installmentSeq.hashCode) +
       (isOpeningBalance.hashCode) +
+      (isFinal.hashCode) +
       (issuedAt.hashCode) +
       (dueOn.hashCode) +
       (dueOnHijri.hashCode) +
@@ -76,7 +81,7 @@ class MyInvoice {
 
   @override
   String toString() =>
-      'MyInvoice[id=$id, number=$number, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, issuedAt=$issuedAt, dueOn=$dueOn, dueOnHijri=$dueOnHijri, total=$total, outstanding=$outstanding, students=$students]';
+      'MyInvoice[id=$id, number=$number, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, isFinal=$isFinal, issuedAt=$issuedAt, dueOn=$dueOn, dueOnHijri=$dueOnHijri, total=$total, outstanding=$outstanding, students=$students]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -84,6 +89,7 @@ class MyInvoice {
     json[r'number'] = this.number;
     json[r'installment_seq'] = this.installmentSeq;
     json[r'is_opening_balance'] = this.isOpeningBalance;
+    json[r'is_final'] = this.isFinal;
     json[r'issued_at'] = this.issuedAt.toUtc().toIso8601String();
     json[r'due_on'] = _dateFormatter.format(this.dueOn);
     json[r'due_on_hijri'] = this.dueOnHijri;
@@ -120,6 +126,10 @@ class MyInvoice {
             'Required key "MyInvoice[is_opening_balance]" is missing from JSON.');
         assert(json[r'is_opening_balance'] != null,
             'Required key "MyInvoice[is_opening_balance]" has a null value in JSON.');
+        assert(json.containsKey(r'is_final'),
+            'Required key "MyInvoice[is_final]" is missing from JSON.');
+        assert(json[r'is_final'] != null,
+            'Required key "MyInvoice[is_final]" has a null value in JSON.');
         assert(json.containsKey(r'issued_at'),
             'Required key "MyInvoice[issued_at]" is missing from JSON.');
         assert(json[r'issued_at'] != null,
@@ -152,6 +162,7 @@ class MyInvoice {
         number: mapValueOfType<String>(json, r'number')!,
         installmentSeq: mapValueOfType<int>(json, r'installment_seq')!,
         isOpeningBalance: mapValueOfType<bool>(json, r'is_opening_balance')!,
+        isFinal: mapValueOfType<bool>(json, r'is_final')!,
         issuedAt: mapDateTime(json, r'issued_at', r'')!,
         dueOn: mapDateTime(json, r'due_on', r'')!,
         dueOnHijri: LocalizedText.fromJson(json[r'due_on_hijri'])!,
@@ -218,6 +229,7 @@ class MyInvoice {
     'number',
     'installment_seq',
     'is_opening_balance',
+    'is_final',
     'issued_at',
     'due_on',
     'due_on_hijri',

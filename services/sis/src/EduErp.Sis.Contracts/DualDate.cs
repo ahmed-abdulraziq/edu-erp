@@ -1,10 +1,10 @@
 using System.Globalization;
 using EduErp.Platform;
 
-namespace EduErp.Sis.Fees.Documents;
+namespace EduErp.Sis.Contracts;
 
 /// <summary>التاريخ ميلاديًا وهجريًا (تقويم أم القرى).</summary>
-internal static class DualDate
+public static class DualDate
 {
     private static readonly UmAlQuraCalendar Hijri = new();
 

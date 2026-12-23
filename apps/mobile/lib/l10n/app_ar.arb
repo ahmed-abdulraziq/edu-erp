@@ -1,5 +1,24 @@
 {
   "@@locale": "ar",
+  "attendPresentM": "حاضر",
+  "attendPresentF": "حاضرة",
+  "attendAbsentM": "غائب",
+  "attendAbsentF": "غائبة",
+  "attendLateM": "متأخر",
+  "attendLateF": "متأخرة",
+  "attendExcusedM": "مستأذن",
+  "attendExcusedF": "مستأذنة",
+  "attendLateBy": "{status} {minutes} د",
+  "@attendLateBy": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "appName": "منصة المدرسة",
   "langSwitch": "English",
   "langSwitchLabel": "التبديل إلى الإنجليزية",
@@ -73,6 +92,34 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianNavAttendance": "الحضور",
+  "guardianFeesFinal": "فاتورة ختامية",
+  "guardianHomeToday": "أبنائي اليوم",
+  "guardianHomeNotRecorded": "لم يُسجَّل بعد",
+  "guardianAttendAt": "{status} {time}",
+  "@guardianAttendAt": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianAttendTerm": "هذا الفصل",
+  "guardianAttendRecent": "آخر 90 يومًا",
+  "guardianAttendDays": "الأيام المسجَّلة: {count}",
+  "@guardianAttendDays": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianAttendEmpty": "لم تسجّل المدرسة حضورًا بعد.",
+  "guardianAttendLog": "الأيام",
+  "guardianAttendContact": "إن كان في الحضور خطأ فتواصل مع المدرسة، وهي تصححه ويصلك التصحيح.",
   "guardianPhoneTitle": "الدخول برقم الجوال",
   "guardianPhoneHint": "أدخل الرقم المسجّل لدى المدرسة. سنرسل رمز تحقق، ولا تحتاج كلمة مرور.",
   "guardianPhoneLabel": "رقم الجوال",

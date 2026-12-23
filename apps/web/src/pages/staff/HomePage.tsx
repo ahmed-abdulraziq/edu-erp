@@ -5,20 +5,15 @@ import { Link } from 'react-router';
 import { ApiError, staffApi, unwrap, type SisModel } from '../../api/client';
 import { useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
-import { localized, type Locale } from '../../i18n';
+import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
+import { isTeacher } from './attendance';
+import { loadDay, rateOf, TeacherSections } from './AttendancePage';
+import { datesOf } from './dates';
 import { useMethodText } from './methods';
 import { daysFromNow, money, timeOf } from './money';
 import { can, useMe } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr } from './ui';
-
-/** التاريخ بالتقويمين كما في لوحة الشاشات: الميلادي ثم الهجري (أم القرى)، بأرقام لاتينية. */
-export function datesOf(date: Date, locale: Locale) {
-  const tag = locale === 'ar' ? 'ar-SA' : 'en-GB';
-  const gregorian = new Intl.DateTimeFormat(`${tag}-u-ca-gregory-nu-latn`, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
-  const hijri = new Intl.DateTimeFormat(`${tag}-u-ca-islamic-umalqura-nu-latn`, { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
-  return { gregorian, hijri };
-}
 
 function Stat({ label, value, note, testId }: { label: string; value: ReactNode; note?: ReactNode; testId: string }) {
   return (
@@ -59,6 +54,10 @@ export function HomePage() {
   const payments = useLoad(() => (configured ? optional(unwrap(staffApi.sis.GET('/fees/payments', { params: { query: { page_size: 5 } } }))) : Promise.resolve(null)), [configured]);
   const checks = useLoad(() => (configured ? optional(unwrap(staffApi.sis.GET('/fees/reconciliation'))) : Promise.resolve(null)), [configured]);
 
+  const seesAttendance = can(me, 'sis.attendance', 'sis.attendance.read');
+  const attendance = useLoad(() => (seesAttendance ? optional(loadDay()) : Promise.resolve(null)), [me]);
+  const today = attendance.data;
+
   const now = new Date();
   const { gregorian, hijri } = datesOf(now, locale);
   const name = localized(me.display_name, locale);
@@ -94,6 +93,7 @@ export function HomePage() {
         </Group>
       </Group>
 
+      {isTeacher(me) && <TeacherSections />}
       {differences > 0 && (
         <Alert color="red" variant="light" role="alert">
           {t('recon.alert', { count: String(differences) })}{' '}
@@ -120,6 +120,29 @@ export function HomePage() {
             note={students.data?.counts.enrolled === 0 ? t('staff.home.studentsNone') : undefined}
           />
         )}
+        {today && today.in_year && today.totals.sections > 0 && (
+          <Stat
+            testId="stat-attendance"
+            label={t('home.attendance')}
+            value={rateOf(today.totals)}
+            note={
+              !today.is_school_day && today.totals.recorded_sections === 0 ? (
+                t('home.attendanceOff')
+              ) : (
+                <>
+                  {today.totals.recorded_sections === 0
+                    ? t('home.attendanceNone')
+                    : t('home.attendanceNote', { absent: String(today.totals.absent), late: String(today.totals.late), n: String(today.totals.recorded_sections), total: String(today.totals.sections) })}
+                  {today.totals.recorded_sections < today.totals.sections && (
+                    <Anchor component={Link} to="/attendance?show=missing" fz="sm" display="block" mt={4}>
+                      {t('home.attendanceMissing')}
+                    </Anchor>
+                  )}
+                </>
+              )
+            }
+          />
+        )}
         {fees.data !== null && !configured && <Stat testId="stat-fees" label={t('staff.home.fees')} value={fees.loading ? <Skeleton h={34} w={60} /> : '—'} note={fees.loading ? undefined : t('staff.home.feesPending')} />}
         {summary && current && (
           <Stat
@@ -136,7 +159,7 @@ export function HomePage() {
         )}
         {summary && <Stat testId="stat-overdue" label={t('home.overdue')} value={money(summary.overdue)} note={t('home.overdueNote', { count: String(summary.overdue_guardians) })} />}
         {summary && <Stat testId="stat-arrears" label={t('home.arrears')} value={money(summary.arrears)} note={t('home.arrearsNote', { count: String(summary.arrears_guardians) })} />}
-        {!summary && !totals.loading && (
+        {!summary && !totals.loading && !isTeacher(me) && (
           <Stat testId="stat-features" label={t('staff.home.subscription')} value={me.features.length} note={t('staff.home.subscriptionCount', { count: String(me.features.length) })} />
         )}
       </SimpleGrid>
@@ -155,13 +178,6 @@ export function HomePage() {
           <LatestPayments payments={payments.data.items} />
         </Card>
       )}
-
-      <Paper withBorder radius="lg" p="lg" style={{ borderColor: tokens.color.border }}>
-        <Title order={2} fz={tokens.font.size.h3} mb="xs">
-          {t('staff.home.next')}
-        </Title>
-        <Text c="dimmed">{t('staff.home.nextBody')}</Text>
-      </Paper>
     </>
   );
 }

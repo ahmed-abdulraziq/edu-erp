@@ -9,7 +9,7 @@ import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { allocate } from './allocation';
-import { datesOf } from './HomePage';
+import { datesOf } from './dates';
 import { daysFromNow, money, parseMoney, round2, timeOf } from './money';
 import { Reconciliation } from './Reconciliation';
 import { printReceipt, useMethodText } from './methods';
@@ -226,7 +226,7 @@ function AccountView({ account, canPay, onPaid, onRefunded, onCancel }: { accoun
                           <Ltr>{i.number}</Ltr>
                         </Text>
                         <Text fz="xs" c="dimmed">
-                          {i.is_opening_balance ? t('invoices.openingOne') : t('invoices.installment', { n: String(i.installment_seq) })} · {t('collect.students', { count: String(i.students) })}
+                          {i.is_opening_balance ? t('invoices.openingOne') : i.is_final ? t('invoices.final') : t('invoices.installment', { n: String(i.installment_seq) })} · {t('collect.students', { count: String(i.students) })}
                         </Text>
                       </Table.Td>
                       <Table.Td>

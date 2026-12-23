@@ -10,6 +10,7 @@ import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
 import { can, useMe } from './StaffShell';
+import { AttendanceSummary, StudentAttendanceTab, useStudentAttendance } from './StudentAttendanceTab';
 import { StudentFeesTab } from './StudentFeesTab';
 import { Card, CardTitle, formatDate, isolate, Ltr, StatusBadge } from './ui';
 
@@ -161,6 +162,8 @@ export function StudentProfilePage() {
   const [current, setCurrent] = useState<Profile>();
   const [error, setError] = useState<unknown>();
   const writer = can(me, 'sis.students', 'sis.student.write');
+  const seesAttendance = can(me, 'sis.attendance', 'sis.attendance.read');
+  const attendance = useStudentAttendance(studentId, seesAttendance);
 
   const unlink = async (linkId: string) => {
     try {
@@ -220,6 +223,7 @@ export function StudentProfilePage() {
                 <Tabs.Tab value="siblings">
                   {t('student.profile.siblings')} ({Math.max(p.siblings.length - 1, 0)})
                 </Tabs.Tab>
+                {seesAttendance && <Tabs.Tab value="attendance">{t('student.profile.attendance')}</Tabs.Tab>}
                 {can(me, 'sis.fees', 'sis.fees.read') && <Tabs.Tab value="fees">{t('student.profile.fees')}</Tabs.Tab>}
                 <Tabs.Tab value="history">{t('student.profile.history')}</Tabs.Tab>
               </Tabs.List>
@@ -250,6 +254,7 @@ export function StudentProfilePage() {
                       </SimpleGrid>
                     </Card>
                   )}
+                  {attendance.data && <AttendanceSummary data={attendance.data} />}
                 </Stack>
               </Tabs.Panel>
 
@@ -325,6 +330,10 @@ export function StudentProfilePage() {
                     </Table>
                   )}
                 </Card>
+              </Tabs.Panel>
+
+              <Tabs.Panel value="attendance">
+                <StudentAttendanceTab studentId={p.id} />
               </Tabs.Panel>
 
               <Tabs.Panel value="fees">

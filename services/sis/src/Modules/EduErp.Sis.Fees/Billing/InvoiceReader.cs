@@ -19,7 +19,7 @@ internal sealed record CreditNoteItem(
     decimal Subtotal, decimal Tax, decimal Total, InvoiceReporting? Reporting);
 
 internal sealed record InvoiceDetail(
-    Guid Id, string Number, string YearCode, int InstallmentSeq, bool IsOpeningBalance, DateTimeOffset IssuedAt, DateOnly DueOn, string Currency,
+    Guid Id, string Number, string YearCode, int InstallmentSeq, bool IsOpeningBalance, bool IsFinal, DateTimeOffset IssuedAt, DateOnly DueOn, string Currency,
     Guid GuardianId, LocalizedText Guardian, IReadOnlyList<InvoiceStudent> Students, IReadOnlyList<InvoiceLine> Lines,
     decimal Subtotal, decimal Discount, decimal Tax, decimal Total, decimal Credited, decimal Paid, decimal Outstanding,
     InvoiceReporting? Reporting, IReadOnlyList<CreditNoteItem> CreditNotes, IReadOnlyList<InvoicePayment> Payments);
@@ -37,7 +37,7 @@ internal static class InvoiceReader
         InvoiceSnapshot snapshot;
         await using (var cmd = tx.CreateCommand("""
             SELECT i.number, y.code, i.installment_seq, i.is_opening_balance, i.issued_at, i.due_on, i.currency, i.guardian_profile_id, i.snapshot::text,
-                   i.subtotal, i.discount_total, i.tax_total, i.total, b.credited, b.paid, b.outstanding
+                   i.subtotal, i.discount_total, i.tax_total, i.total, b.credited, b.paid, b.outstanding, i.is_final
             FROM fees.invoice i JOIN fees.v_invoice_balance b ON b.tenant_id = i.tenant_id AND b.invoice_id = i.id
             JOIN academic.academic_year y ON y.tenant_id = i.tenant_id AND y.id = i.academic_year_id
             WHERE i.id = $1 AND i.status = 'issued' AND ($2::uuid IS NULL OR i.guardian_profile_id = $2)
@@ -52,7 +52,7 @@ internal static class InvoiceReader
             }
 
             snapshot = InvoiceSnapshot.FromJson(reader.GetString(8));
-            invoice = new InvoiceDetail(invoiceId, reader.GetString(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetFieldValue<DateTimeOffset>(4),
+            invoice = new InvoiceDetail(invoiceId, reader.GetString(0), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetBoolean(16), reader.GetFieldValue<DateTimeOffset>(4),
                 reader.GetFieldValue<DateOnly>(5), reader.GetString(6), reader.GetGuid(7), snapshot.Guardian,
                 [.. snapshot.Students.Select(s => new InvoiceStudent(s.Id, s.Name, s.Number, s.Grade))], [],
                 reader.GetDecimal(9), reader.GetDecimal(10), reader.GetDecimal(11), reader.GetDecimal(12), reader.GetDecimal(13), reader.GetDecimal(14), reader.GetDecimal(15), null, [], []);

@@ -51,6 +51,7 @@ function Leave({ profile, withdraw }: { profile: Profile; withdraw: boolean }) {
   );
   const shown = done ? done.preview : (preview.data ?? null);
   const credited = (shown?.credits.length ?? 0) > 0;
+  const final = shown?.final_invoice ?? null;
   const kind = withdraw ? 'withdraw' : 'transfer';
 
   const save = async () => {
@@ -94,7 +95,7 @@ function Leave({ profile, withdraw }: { profile: Profile; withdraw: boolean }) {
       </div>
       {done && (
         <Alert color="teal" variant="light" role="status">
-          {t(credited ? 'leave.doneCredit' : 'leave.done')} {done.preview && (done.preview.enrolled_siblings === 0 ? t('leave.noSiblings') : t('leave.siblings', { count: String(done.preview.enrolled_siblings) }))}
+          {t(final ? 'leave.doneFinal' : credited ? 'leave.doneCredit' : 'leave.done')} {done.preview && (done.preview.enrolled_siblings === 0 ? t('leave.noSiblings') : t('leave.siblings', { count: String(done.preview.enrolled_siblings) }))}
         </Alert>
       )}
       {!enrolled && !done && <Alert color="yellow">{t('leave.notEnrolled')}</Alert>}
@@ -152,8 +153,8 @@ function Leave({ profile, withdraw }: { profile: Profile; withdraw: boolean }) {
           {shown && <Effect preview={shown} issued={!!done} />}
           <ErrorAlert error={error} />
           {enrolled && !done && (
-            <Button size="lg" color={withdraw ? 'red' : undefined} loading={busy} disabled={!date || (withdraw && !reason) || (seesFees && !shown)} onClick={save}>
-              {t(`leave.confirm.${kind}${credited ? 'Credit' : ''}`)}
+            <Button size="lg" color={withdraw ? 'red' : undefined} loading={busy} disabled={!date || (withdraw && !reason) || (seesFees && !shown) || !!final?.problem} onClick={save}>
+              {t(`leave.confirm.${kind}${final ? 'Final' : credited ? 'Credit' : ''}`)}
             </Button>
           )}
         </Stack>
@@ -197,6 +198,7 @@ function Items({ preview }: { preview: Preview }) {
               <Table.Th ta="end">{t('leave.billed')}</Table.Th>
               <Table.Th ta="end">{t('leave.due')}</Table.Th>
               <Table.Th ta="end">{t('leave.creditNote')}</Table.Th>
+              {preview.final_invoice && <Table.Th ta="end">{t('leave.finalInvoice')}</Table.Th>}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -209,6 +211,11 @@ function Items({ preview }: { preview: Preview }) {
                 <Table.Td ta="end" fw={600}>
                   {money(i.credit)}
                 </Table.Td>
+                {preview.final_invoice && (
+                  <Table.Td ta="end" fw={600}>
+                    {money(i.invoice)}
+                  </Table.Td>
+                )}
               </Table.Tr>
             ))}
           </Table.Tbody>
@@ -219,15 +226,11 @@ function Items({ preview }: { preview: Preview }) {
               <Table.Th ta="end">{sum((i) => i.billed)}</Table.Th>
               <Table.Th ta="end">{sum((i) => i.due)}</Table.Th>
               <Table.Th ta="end">{sum((i) => i.credit)}</Table.Th>
+              {preview.final_invoice && <Table.Th ta="end">{sum((i) => i.invoice)}</Table.Th>}
             </Table.Tr>
           </Table.Tfoot>
         </Table>
       </Table.ScrollContainer>
-      {preview.not_billed > 0 && (
-        <Text px="lg" pb="md" fz="sm" c="orange.8">
-          {t('leave.notBilled', { amount: money(preview.not_billed) })}
-        </Text>
-      )}
     </Card>
   );
 }
@@ -272,7 +275,33 @@ function Effect({ preview, issued }: { preview: Preview; issued: boolean }) {
           </Stack>
         </Card>
       ))}
-      {preview.credits.length === 0 && (
+      {preview.final_invoice && (
+        <Card>
+          <CardTitle
+            actions={
+              <Badge variant="light" radius="sm" color={issued ? 'teal' : 'gray'}>
+                {t(issued ? 'leave.issued' : 'leave.preview')}
+              </Badge>
+            }
+          >
+            {t('leave.finalInvoice')}
+          </CardTitle>
+          <Stack p="lg" gap="xs">
+            {row(t('leave.beforeTax'), money(preview.final_invoice.subtotal))}
+            {row(t('money.tax'), money(preview.final_invoice.tax))}
+            {row(t('money.total'), money(preview.final_invoice.total), true)}
+            <Text fz="xs" c="dimmed">
+              {t('leave.finalNote', { date: formatDate(preview.final_invoice.due_on, locale) })}
+            </Text>
+            {preview.final_invoice.problem && (
+              <Alert color="red" variant="light" role="alert">
+                {t([`error.${preview.final_invoice.problem}`, 'error.generic'])}
+              </Alert>
+            )}
+          </Stack>
+        </Card>
+      )}
+      {preview.credits.length === 0 && !preview.final_invoice && (
         <Card p="lg">
           <Text fz="sm">{t(preview.policy === 'prorate_credit' ? 'leave.noCredit' : 'leave.noCreditCancel')}</Text>
         </Card>

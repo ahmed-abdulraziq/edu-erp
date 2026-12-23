@@ -89,7 +89,7 @@ public sealed class EInvoiceTests
     }
 
     /// <summary>
-    /// كل أنواع المستندات التي تصدرها الرسوم، في سلسلة واحدة لأداة الهيئة: أسرة بثلاثة أبناء (هويتان وطنيتان ومقيم)،
+    /// كل أنواع المستندات التي تصدرها الرسوم، في سلسلة واحدة لأداة الهيئة: أسرة بثلاثة أبناء (مواطنتان، والثانية هويتها في سطرها، ومقيم)،
     /// وضرائب سطور لا يساوي مجموعها ضريبة المجموع، ومنحة كاملة بإجمالي صفر، وإشعار دائن جزئي، وآخر بباقي السطر.
     /// </summary>
     [Fact]
@@ -101,12 +101,12 @@ public sealed class EInvoiceTests
         const string Education = "Private education to citizen";
         SimplifiedLine Citizen(string name, decimal amount, decimal discount = 0) => new(name, 1, amount, discount, "Z", 0, "VATEX-SA-EDU", Education);
         SimplifiedLine Taxed(string name, decimal amount, decimal discount = 0, decimal? tax = null) => new(name, 1, amount, discount, "S", 15, TaxAmount: tax);
-        var family = new Buyer("عبدالله القحطاني", [StudentNationalId, "1000000016"]);
+        var family = new Buyer("عبدالله القحطاني", StudentNationalId);
         var at = new DateTime(2026, 9, 1, 9, 0, 0);
         var correction = new Correction("FEE-2026-000001", at, "تصحيح خصم التفوق");
         (string Name, SimplifiedInvoice Invoice)[] documents =
         [
-            ("family", Document(family, [Citizen("الرسوم الدراسية - سارة", 6800), Taxed("الكتب - سارة", 1100), Citizen("الرسوم الدراسية - ريم", 6000, 600), Taxed("الرسوم الدراسية - طالب مقيم", 5200, 780)])),
+            ("family", Document(family, [Citizen("الرسوم الدراسية - سارة", 6800), Taxed("الكتب - سارة", 1100), Citizen("الرسوم الدراسية - ريم - هوية الطالب 1000000016", 6000, 600), Taxed("الرسوم الدراسية - طالب مقيم", 5200, 780)])),
             ("line-rounding", Document(null, [Taxed("بند 1", 10.10m), Taxed("بند 2", 10.10m), Taxed("بند 3", 10.10m), Taxed("بند 4", 10.10m)])),
             ("zero-total", Document(family, [Citizen("الرسوم الدراسية - منحة كاملة", 6800, 6800)])),
             ("credit-note", Document(family, [Citizen("الرسوم الدراسية - سارة", 650), Taxed("الكتب - سارة", 100)]) with { Number = "CN-2026-000001", Corrects = correction }),
@@ -126,6 +126,41 @@ public sealed class EInvoiceTests
         File.WriteAllText(Path.Combine(output, "test-certificate.pem"), certificate.ExportCertificatePem());
 
         SimplifiedInvoice Document(Buyer? buyer, SimplifiedLine[] lines) => new("FEE-2026-000001", Guid.CreateVersion7(), at, 1, SimplifiedInvoice.FirstPreviousHash, School, buyer, lines);
+    }
+
+    /// <summary>ردود واجهة الهيئة: ما أُبلغ من قبل نجاح، والمخالف لا يعاد، والعطل يعاد.</summary>
+    [Theory]
+    [InlineData(200, """{"reportingStatus":"REPORTED"}""", "reported", null)]
+    [InlineData(202, """{"reportingStatus":"REPORTED","validationResults":{"warningMessages":[{"code":"W","message":"w"}]}}""", "reported", null)]
+    [InlineData(409, """{"message":"already reported"}""", "reported", null)]
+    [InlineData(400, """{"validationResults":{"errorMessages":[{"code":"BR-KSA-49","message":"no id"}]}}""", "rejected", "BR-KSA-49: no id")]
+    [InlineData(429, "", "retry", "HTTP 429")]
+    [InlineData(503, "<html>down</html>", "retry", "HTTP 503")]
+    public async Task Gateway_answers_become_outcomes(int status, string body, string outcome, string? error)
+    {
+        var handler = new FakeZatca(status, body);
+        var gateway = new ZatcaGateways(handler, Microsoft.Extensions.Options.Options.Create(new EduErp.Sis.EInvoice.EInvoiceOptions())).For("sandbox");
+        var result = await gateway.ReportAsync("token", "secret", new OutgoingDocument(Guid.NewGuid(), "hash", "<Invoice/>"), TestContext.Current.CancellationToken);
+
+        Assert.Equal((outcome, error), (result.Outcome, result.Error));
+        using var _ = System.Text.Json.JsonDocument.Parse(result.Response); // يُحفظ jsonb، ولو كان الرد صفحة خطأ
+        Assert.Equal("https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal/invoices/reporting/single", handler.Url);
+        Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes("token:secret")), handler.Credential);
+    }
+
+    private sealed class FakeZatca(int status, string body) : HttpMessageHandler, IHttpClientFactory
+    {
+        public string? Url { get; private set; }
+
+        public string? Credential { get; private set; }
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            (Url, Credential) = (request.RequestUri!.ToString(), request.Headers.Authorization?.Parameter);
+            return Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)status) { Content = new StringContent(body) });
+        }
     }
 
     [Fact]
@@ -150,7 +185,7 @@ public sealed class EInvoiceTests
         using var certificate = TestCertificate(key);
         var signer = new ZatcaSigner(key, certificate);
 
-        foreach (var buyer in new Buyer?[] { null, new("ولي أمر", []), new("ولي أمر", ["2000000006"]), new("ولي أمر", ["10000000"]), new("ولي أمر", [StudentNationalId, "2000000006"]) })
+        foreach (var buyer in new Buyer?[] { null, new("ولي أمر", null), new("ولي أمر", "2000000006"), new("ولي أمر", "10000000") })
         {
             var invoice = Invoice(1, SimplifiedInvoice.FirstPreviousHash) with { Buyer = buyer };
             var error = Assert.Throws<InvalidOperationException>(() => signer.Sign(invoice, DateTime.UtcNow));
@@ -183,7 +218,7 @@ public sealed class EInvoiceTests
 
     private static SimplifiedInvoice Invoice(long icv, string previousHash) => new(
         $"FEE-2026-{icv:000000}", Guid.CreateVersion7(), new DateTime(2026, 9, 1, 9, icv == 1 ? 0 : 5, 0), icv, previousHash, School,
-        new Buyer("ولي أمر", [StudentNationalId]),
+        new Buyer("ولي أمر", StudentNationalId),
         [
             new SimplifiedLine("كتب الصف الرابع", 1, 500, 10, "S", 15),
             new SimplifiedLine("الرسوم الدراسية: القسط الأول", 1, 7000, 0, "Z", 0, "VATEX-SA-EDU", "Private education to citizen"),

@@ -2,18 +2,18 @@ using EduErp.Platform.Data;
 
 namespace EduErp.Sis.Contracts;
 
-/// <summary>سطر مستند ضريبي. الضريبة محسوبة ومقرّبة لكل سطر في وحدة الرسوم، وفاتورة تكتبها كما هي.</summary>
-public sealed record TaxDocumentLine(string Name, decimal Amount, decimal Discount, string TaxCode, decimal TaxRate, decimal TaxAmount);
+/// <summary>
+/// سطر مستند ضريبي. الضريبة محسوبة ومقرّبة لكل سطر في وحدة الرسوم، وفاتورة تكتبها كما هي. <c>CitizenId</c>: هوية الطالب
+/// السعودي حين يكون السطر تعليمًا بنسبة الصفر، فالهيئة تشترط هوية المواطن المستفيد.
+/// </summary>
+public sealed record TaxDocumentLine(string Name, decimal Amount, decimal Discount, string TaxCode, decimal TaxRate, decimal TaxAmount, string? CitizenId = null);
 
 /// <summary>الفاتورة التي يصححها الإشعار الدائن.</summary>
 public sealed record CorrectedInvoice(string Number, DateTimeOffset IssuedAt);
 
-/// <summary>
-/// فاتورة أو إشعار دائن صدر الآن. <c>CitizenIds</c>: هويات الطلاب السعوديين الذين لهم سطر تعليم بنسبة الصفر،
-/// فالهيئة تشترط هوية المواطن المستفيد.
-/// </summary>
+/// <summary>فاتورة أو إشعار دائن صدر الآن.</summary>
 public sealed record TaxDocument(
-    Guid DocumentId, string Number, DateTimeOffset IssuedAt, string Currency, string? BuyerName, IReadOnlyList<string> CitizenIds,
+    Guid DocumentId, string Number, DateTimeOffset IssuedAt, string Currency, string? BuyerName,
     IReadOnlyList<TaxDocumentLine> Lines, CorrectedInvoice? Corrects = null, string? Reason = null)
 {
     public bool IsCreditNote => Corrects is not null;

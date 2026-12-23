@@ -180,8 +180,9 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
 
         var statuses = report
             ? await eInvoicing.RegisterAsync(tx, [.. invoices.Select((i, n) => new TaxDocument(i.Id, numbers[n], now, currency,
-                i.Snapshot.Guardian.Ar ?? i.Snapshot.Guardian.En, i.Snapshot.CitizenIds(i.Lines.Select(l => (l.StudentId, l.Line.TaxCode))),
-                [.. i.Lines.Select(l => new TaxDocumentLine(i.Snapshot.LineName(l.Line.ItemId, l.StudentId), l.Line.Amount, l.Line.Discount, l.Line.TaxCode, l.Line.TaxRate, l.Line.TaxAmount))]))], ct)
+                i.Snapshot.Guardian.Ar ?? i.Snapshot.Guardian.En,
+                [.. i.Lines.Select(l => new TaxDocumentLine(i.Snapshot.LineName(l.Line.ItemId, l.StudentId), l.Line.Amount, l.Line.Discount, l.Line.TaxCode, l.Line.TaxRate, l.Line.TaxAmount,
+                    i.Snapshot.CitizenId(l.StudentId, l.Line.TaxCode)))]))], ct)
             : new Dictionary<Guid, TaxDocumentStatus>();
         await Outbox.AddManyAsync(tx, [.. invoices.Select((i, n) => FeeEvents.InvoiceIssued(i.Id, numbers[n], now, i.DueOn, i.GuardianId, yearCode, i.InstallmentSeq, currency,
             [.. i.Lines.Select(l => new FeeEvents.Line(l.StudentId, itemCodes[l.Line.ItemId], l.Line.Amount, l.Line.Discount, l.Line.TaxCode, l.Line.TaxRate, l.Line.TaxAmount))],

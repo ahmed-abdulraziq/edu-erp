@@ -22,10 +22,11 @@ internal sealed record SimplifiedLine(string Name, decimal Quantity, decimal Uni
 
 /// <summary>
 /// المشتري. الهوية الوطنية (BT-46 بالنوع NAT) شرط لكل فاتورة فيها إعفاء التعليم أو الصحة للمواطن
-/// (VATEX-SA-EDU، VATEX-SA-HEA؛ القاعدة BR-KSA-49): هوية المواطن المستفيد، أي الطالب. فاتورة الأسرة فيها أكثر من
-/// طالب، فتُكتب هوياتهم كلها، كل منها في PartyIdentification، وأداة الهيئة تقبلها.
+/// (VATEX-SA-EDU، VATEX-SA-HEA؛ القاعدة BR-KSA-49): هوية المواطن المستفيد، أي الطالب. والخانة لهوية واحدة:
+/// واجهة الهيئة ترفض المستند إن تكرر PartyIdentification ("Unable to execute Business Rules validation")، مع أن أداتها
+/// الرسمية تقبله. ففي فاتورة الأسرة تحمل الخانة هوية أول طالب معفى، ويحمل كل سطر معفى هوية طالبه في وصفه.
 /// </summary>
-internal sealed record Buyer(string? Name, IReadOnlyList<string> NationalIds);
+internal sealed record Buyer(string? Name, string? NationalId);
 
 /// <summary>
 /// إشعار دائن (381): الفاتورة التي يصححها (BR-KSA-56)، وسببه (BR-KSA-17). المدين (383) لا تصدره المدرسة،
@@ -73,9 +74,9 @@ internal static class UblInvoiceWriter
     public static XDocument Write(SimplifiedInvoice invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        var citizenIds = invoice.Buyer?.NationalIds ?? [];
+        var citizenId = invoice.Buyer?.NationalId;
         if (invoice.Lines.Any(l => l.ExemptionCode is not null && SimplifiedInvoice.CitizenExemptions.Contains(l.ExemptionCode))
-            && (citizenIds.Count == 0 || citizenIds.Any(id => id.Length != 10 || id[0] != '1' || !id.All(char.IsAsciiDigit))))
+            && (citizenId is not { Length: 10 } || citizenId[0] != '1' || !citizenId.All(char.IsAsciiDigit)))
         {
             throw new InvalidOperationException(
                 "BR-KSA-49: an education or health exemption needs the citizen's national ID (10 digits starting with 1) as the buyer ID.");
@@ -114,7 +115,7 @@ internal static class UblInvoiceWriter
                 new XElement(Cac + "PartyTaxScheme", new XElement(Cbc + "CompanyID", seller.VatNumber), TaxScheme()),
                 new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", seller.RegistrationName)))),
             new XElement(Cac + "AccountingCustomerParty", new XElement(Cac + "Party",
-                citizenIds.Select(id => new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "NAT"), id))),
+                citizenId is null ? null : new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "NAT"), citizenId)),
                 invoice.Buyer?.Name is null ? null : new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", invoice.Buyer.Name)))),
             new XElement(Cac + "PaymentMeans", new XElement(Cbc + "PaymentMeansCode", "10"),
                 invoice.Corrects is null ? null : new XElement(Cbc + "InstructionNote", invoice.Corrects.Reason)),

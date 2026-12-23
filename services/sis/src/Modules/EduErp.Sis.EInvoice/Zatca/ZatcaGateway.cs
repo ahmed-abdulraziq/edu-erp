@@ -231,6 +231,11 @@ internal sealed class StubGateway : IZatcaGateway
             return "invalid-invoice-hash";
         }
 
+        if (doc.SelectNodes("//cac:AccountingCustomerParty//cac:PartyIdentification", ns)!.Count > 1)
+        {
+            return "more-than-one-buyer-id"; // كما ترفضه واجهة الهيئة، وأداتها الرسمية تقبله
+        }
+
         using var certificate = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(doc.SelectSingleNode("//ds:X509Certificate", ns)!.InnerText));
         using var key = certificate.GetECDsaPublicKey()!;
         return key.VerifyData(Convert.FromBase64String(hash), Convert.FromBase64String(doc.SelectSingleNode("//ds:SignatureValue", ns)!.InnerText),

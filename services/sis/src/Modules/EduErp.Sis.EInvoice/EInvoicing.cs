@@ -125,7 +125,7 @@ internal sealed class EInvoicing(SigningUnits units, IOptions<EInvoiceOptions> o
 
     private static SimplifiedInvoice Convert(TaxDocument document, Seller seller, Guid uuid, long counter, string previous) => new(
         document.Number, uuid, Riyadh(document.IssuedAt), counter, previous, seller,
-        document.BuyerName is null && document.CitizenIds.Count == 0 ? null : new Buyer(document.BuyerName, document.CitizenIds),
+        new Buyer(document.BuyerName, document.Lines.FirstOrDefault(l => l.CitizenId is not null)?.CitizenId),
         [.. document.Lines.Select(ToLine)], document.Currency,
         document.Corrects is null ? null : new Correction(document.Corrects.Number, Riyadh(document.Corrects.IssuedAt), document.Reason ?? "Correction"));
 
@@ -133,7 +133,7 @@ internal sealed class EInvoicing(SigningUnits units, IOptions<EInvoiceOptions> o
     private static SimplifiedLine ToLine(TaxDocumentLine line) => line.TaxCode switch
     {
         "VAT_STANDARD" => new SimplifiedLine(line.Name, 1, line.Amount, line.Discount, "S", line.TaxRate, TaxAmount: line.TaxAmount),
-        "VAT_EDU_CITIZEN" => new SimplifiedLine(line.Name, 1, line.Amount, line.Discount, "Z", 0, "VATEX-SA-EDU", "Private education to citizen", line.TaxAmount),
+        "VAT_EDU_CITIZEN" => new SimplifiedLine($"{line.Name} - هوية الطالب {line.CitizenId}", 1, line.Amount, line.Discount, "Z", 0, "VATEX-SA-EDU", "Private education to citizen", line.TaxAmount),
         _ => throw new InvalidOperationException($"No e-invoice category for tax code {line.TaxCode}."),
     };
 

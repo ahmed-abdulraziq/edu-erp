@@ -272,9 +272,15 @@ public sealed class FeeTests(ApiHost host)
     public async Task Every_invoice_and_credit_note_is_signed_into_one_chain_and_reported()
     {
         var s = await SetupAsync();
+        string[] sisters = [RegistrationTests.ValidId(), RegistrationTests.ValidId()];
         for (var i = 0; i < 3; i++)
         {
-            await StudentAsync(s, $"طالبة {i}", "G5", Father(Flows.UniquePhone(), $"ولي {i}"));
+            var father = Father(Flows.UniquePhone(), $"ولي {i}");
+            await StudentAsync(s, $"طالبة {i}", "G5", father, i == 1 ? sisters[0] : null);
+            if (i == 1)
+            {
+                await StudentAsync(s, "أختها الكبرى", "G7", father, sisters[1]);
+            }
         }
 
         await IssueAsync(s, First);
@@ -288,6 +294,10 @@ public sealed class FeeTests(ApiHost host)
         Assert.Equal(["invoice", "invoice", "invoice", "credit_note"], documents.Select(d => d.Type));
         Assert.Equal([SimplifiedInvoice.FirstPreviousHash, .. documents.SkipLast(1).Select(d => d.Hash)], documents.Select(d => d.Previous));
         Assert.All(documents, d => Assert.Equal(d.Hash, ZatcaSigner.InvoiceHash(ZatcaSigner.Load(d.Xml))));
+
+        // خانة المشتري لهوية واحدة (واجهة الهيئة ترفض غير ذلك)، وفي فاتورة الأختين يحمل كل سطر معفى هوية طالبته
+        Assert.All(documents.Where(d => d.Type == "invoice"), d => Assert.Single(System.Text.RegularExpressions.Regex.Matches(d.Xml, "schemeID=\"NAT\"")));
+        Assert.Single(documents, d => sisters.All(id => d.Xml.Contains($"هوية الطالب {id}</cbc:Name>", StringComparison.Ordinal)));
 
         // مستندات صدرت من الخدمة نفسها تمر بأداة الهيئة الرسمية مع عيّنات الأنواع (scripts/einvoice-check.sh)
         var output = Path.Combine(EInvoiceTests.RepoRoot(), "artifacts", "einvoice", "issued");

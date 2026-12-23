@@ -14,9 +14,8 @@ internal sealed record SnapshotName(Guid Id, LocalizedText Name);
 internal sealed record InvoiceSnapshot(
     SellerDetails? Seller, LocalizedText Guardian, IReadOnlyList<SnapshotStudent> Students, IReadOnlyList<SnapshotName> Items, IReadOnlyList<SnapshotName> Discounts)
 {
-    /// <summary>هويات من لهم سطر معفى بين هذه السطور، دون تكرار.</summary>
-    public IReadOnlyList<string> CitizenIds(IEnumerable<(Guid StudentId, string TaxCode)> lines) =>
-        [.. lines.Where(l => l.TaxCode == TaxCodes.CitizenEducation).Select(l => Student(l.StudentId).CitizenId!).Distinct()];
+    /// <summary>هوية الطالب إن كان السطر تعليم مواطن بنسبة الصفر.</summary>
+    public string? CitizenId(Guid studentId, string taxCode) => taxCode == TaxCodes.CitizenEducation ? Student(studentId).CitizenId : null;
 
     public string ToJson() => JsonSerializer.Serialize(this, EventEnvelope.Json);
 

@@ -109,8 +109,8 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
         {
             var reason = Reasons[request.ReasonCode!];
             await eInvoicing.RegisterAsync(tx, [new TaxDocument(id, noteNumber, now, currency, snapshot.Guardian.Ar ?? snapshot.Guardian.En,
-                snapshot.CitizenIds(credited.Select(c => (c.Line.StudentId, c.Line.TaxCode))),
-                [.. credited.Select(c => new TaxDocumentLine(snapshot.LineName(c.Line.ItemId, c.Line.StudentId), c.Amount, 0, c.Line.TaxCode, c.Line.TaxRate, c.Tax))],
+                [.. credited.Select(c => new TaxDocumentLine(snapshot.LineName(c.Line.ItemId, c.Line.StudentId), c.Amount, 0, c.Line.TaxCode, c.Line.TaxRate, c.Tax,
+                    snapshot.CitizenId(c.Line.StudentId, c.Line.TaxCode)))],
                 new CorrectedInvoice(number, issuedAt), request.Note is { Length: > 0 } note ? $"{reason}: {note}" : reason)], ct);
         }
 

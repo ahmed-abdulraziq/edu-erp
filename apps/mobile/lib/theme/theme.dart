@@ -30,7 +30,7 @@ ThemeData buildTheme() {
       backgroundColor: EduColors.surface,
       titleTextStyle: TextStyle(
         fontFamily: EduFont.family,
-        fontSize: EduFont.xl,
+        fontSize: EduFont.h3,
         fontWeight: EduFont.semibold,
         color: EduColors.text,
       ),

@@ -110,7 +110,7 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("Auth:Issuer", Issuer);
             b.UseSetting("Core:BaseUrl", Issuer);
             b.UseSetting("Core:ServiceSecret", SisServiceSecret);
-            b.ConfigureTestServices(s => s.AddHttpClient("core").ConfigurePrimaryHttpMessageHandler(() => Core.Server.CreateHandler()));
+            b.ConfigureTestServices(s => s.AddHttpClient("core").ConfigurePrimaryHttpMessageHandler(() => new CoreHandler(this) { InnerHandler = Core.Server.CreateHandler() }));
             // Configure لا PostConfigure: معالج JwtBearer يبني عميل HTTP من الإعداد في مرحلة PostConfigure
             b.ConfigureTestServices(s => s.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
                 o => o.BackchannelHttpHandler = Core.Server.CreateHandler()));
@@ -129,6 +129,21 @@ public sealed class ApiHost : IAsyncLifetime
     {
         client.DefaultRequestHeaders.Add(ClientIpHeader, $"10.{Random.Shared.Next(256)}.{Random.Shared.Next(256)}.{Random.Shared.Next(1, 255)}");
         return client;
+    }
+
+    private int _coreRejections;
+
+    /// <summary>طلب SIS التالي من النواة (غير طلب الرمز) يُرفض بـ401 مرة، كما بعد تدوير مفتاح التوقيع.</summary>
+    public void RejectNextCoreCall() => Interlocked.Exchange(ref _coreRejections, 1);
+
+    public bool CoreCallRejected => Volatile.Read(ref _coreRejections) == 0;
+
+    private sealed class CoreHandler(ApiHost host) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            request.RequestUri!.AbsolutePath != "/connect/token" && Interlocked.CompareExchange(ref host._coreRejections, 0, 1) == 1
+                ? Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized) { RequestMessage = request })
+                : base.SendAsync(request, cancellationToken);
     }
 
     private sealed class ClientIpFilter : IStartupFilter

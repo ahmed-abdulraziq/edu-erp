@@ -186,7 +186,9 @@ class _ChildCard extends StatelessWidget {
     final name = localizedSisText(student.legalName, Localizations.localeOf(context));
     final (background, foreground) = _avatars[index % _avatars.length];
     final active = student.status == 'enrolled';
-    final grade = student.gradeName == null ? null : localizedSisText(student.gradeName!, Localizations.localeOf(context));
+    final grade = student.gradeName == null
+        ? null
+        : localizedSisText(student.gradeName!, Localizations.localeOf(context));
     return _Card(
       child: Row(
         children: [

@@ -44,7 +44,7 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
                 SELECT $1, 'phone', $2, false,
                        NOT EXISTS (SELECT 1 FROM identity.person_identifier WHERE person_id = $1 AND kind = 'phone')
                 WHERE NOT EXISTS (SELECT 1 FROM identity.person_identifier
-                                  WHERE person_id = $1 AND kind = 'phone' AND value_normalized = $2)
+                                  WHERE person_id = $1 AND kind = 'phone' AND value_normalized = $2::citext)
                 """);
             cmd.Parameters.AddWithValue(personId);
             cmd.Parameters.AddWithValue(phone);
@@ -138,11 +138,11 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
     {
         await using (var cmd = tx.CreateCommand("""
             SELECT i.person_id, i.id, true FROM identity.person_identifier i
-            WHERE i.kind = 'email' AND i.value_normalized = $1 AND i.verified_at IS NOT NULL
+            WHERE i.kind = 'email' AND i.value_normalized = $1::citext AND i.verified_at IS NOT NULL
             UNION ALL
             (SELECT i.person_id, i.id, false FROM identity.person_identifier i
              JOIN identity.profile p ON p.person_id = i.person_id
-             WHERE i.kind = 'email' AND i.value_normalized = $1 AND i.verified_at IS NULL
+             WHERE i.kind = 'email' AND i.value_normalized = $1::citext AND i.verified_at IS NULL
              ORDER BY i.created_at LIMIT 1)
             LIMIT 1
             """))

@@ -273,6 +273,28 @@ public sealed class RegistrationTests(ApiHost host)
     }
 
     [Fact]
+    public async Task Simultaneous_registrations_take_consecutive_numbers()
+    {
+        var s = await SetupAsync();
+        var created = await Task.WhenAll(Enumerable.Range(1, 8).Select(async i =>
+            await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, "/students", Student($"طالبة {i}", ValidId(), grade: s.Grade5,
+                guardians: [Father(Flows.UniquePhone())]), s.Admin), HttpStatusCode.Created)));
+
+        Assert.Equal(Enumerable.Range(1, 8).Select(i => $"{s.YearCode[..4]}-{i:D4}"),
+            created.Select(c => c.GetProperty("student_number").GetString()).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Registration_renews_its_service_token_when_the_core_rejects_it()
+    {
+        var s = await SetupAsync();
+        host.RejectNextCoreCall();
+        await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, "/students", Student("هند الدوسري", ValidId(), grade: s.Grade5,
+            guardians: [Father(Flows.UniquePhone())]), s.Admin), HttpStatusCode.Created);
+        Assert.True(host.CoreCallRejected);
+    }
+
+    [Fact]
     public async Task Registration_refuses_wrong_ids_duplicates_and_sections_that_cannot_take_the_student()
     {
         var s = await SetupAsync(capacity5A: 1);

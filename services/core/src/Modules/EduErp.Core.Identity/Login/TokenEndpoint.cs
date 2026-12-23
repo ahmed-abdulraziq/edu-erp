@@ -254,7 +254,7 @@ internal static class TokenEndpoint
             SELECT i.id, i.person_id, i.verified_at IS NOT NULL
             FROM identity.person_identifier i
             JOIN identity.person p ON p.id = i.person_id AND p.status = 'active'
-            WHERE i.kind = 'phone' AND i.value_normalized = $1
+            WHERE i.kind = 'phone' AND i.value_normalized = $1::citext
               AND (i.verified_at IS NOT NULL OR EXISTS (
                     SELECT 1 FROM identity.profiles_of_person(i.person_id) pr
                     WHERE pr.kind = 'guardian' AND pr.status IN ('invited', 'active')))

@@ -55,10 +55,7 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
 
     private async Task<CoreProfile> SendAsync(string path, object body, string idempotencyKey, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Base(path)) { Content = JsonContent.Create(body, options: Json) };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(ct));
-        request.Headers.Add("Idempotency-Key", idempotencyKey);
-        using var response = await clients.CreateClient(ClientName).SendAsync(request, ct);
+        using var response = await PostAsync(path, body, idempotencyKey, ct);
         if (response.IsSuccessStatusCode)
         {
             return (await response.Content.ReadFromJsonAsync<CoreProfile>(Json, ct))!;
@@ -75,6 +72,45 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
 
         response.EnsureSuccessStatusCode();
         throw new InvalidOperationException("Unreachable.");
+    }
+
+    /// <summary>
+    /// رمز الخدمة محفوظ حتى قرب انتهائه؛ إن رفضته النواة (تدوير مفتاح التوقيع مثلًا) يُطلب رمز جديد مرة واحدة،
+    /// ومفتاح التكرار نفسه يجعل الإعادة آمنة.
+    /// </summary>
+    private async Task<HttpResponseMessage> PostAsync(string path, object body, string idempotencyKey, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var token = await TokenAsync(ct);
+            using var request = new HttpRequestMessage(HttpMethod.Post, Base(path)) { Content = JsonContent.Create(body, options: Json) };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Add("Idempotency-Key", idempotencyKey);
+            var response = await clients.CreateClient(ClientName).SendAsync(request, ct);
+            if (response.StatusCode != HttpStatusCode.Unauthorized || attempt > 0)
+            {
+                return response;
+            }
+
+            response.Dispose();
+            await ForgetTokenAsync(token, ct);
+        }
+    }
+
+    private async Task ForgetTokenAsync(string rejected, CancellationToken ct)
+    {
+        await _tokenLock.WaitAsync(ct);
+        try
+        {
+            if (_token == rejected)
+            {
+                _token = null;
+            }
+        }
+        finally
+        {
+            _tokenLock.Release();
+        }
     }
 
     private async Task<string> TokenAsync(CancellationToken ct)

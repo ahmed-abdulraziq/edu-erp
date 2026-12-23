@@ -60,6 +60,9 @@ export function formatDate(iso: string | null | undefined, locale: 'ar' | 'en'):
   return new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar-SA' : 'en-GB'}-u-ca-gregory-nu-latn`, { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
+/** رمز لاتيني (مثل 2026-2027) داخل جملة مترجمة: يُعزل اتجاهه فلا ينقلب في العربية. */
+export const isolate = (text: string) => `\u2066${text}\u2069`;
+
 /** أرقام وأكواد لاتينية تبقى من اليسار داخل النص العربي. */
 export function Ltr({ children }: { children: ReactNode }) {
   return (

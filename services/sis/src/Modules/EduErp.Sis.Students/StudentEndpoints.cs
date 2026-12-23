@@ -100,11 +100,12 @@ internal static class StudentEndpoints
 
         const string Base = """
             WITH cur AS (
-                SELECT e.student_id, p.grade_id, p.section_id
+                -- آخر توزيع لكل طالب. DISTINCT ON لا «valid_from = max»: الثانية يقدّرها المخطِّط صفًا واحدًا فيقارن كل طالب بكل توزيع.
+                SELECT DISTINCT ON (e.student_id) e.student_id, p.grade_id, p.section_id
                 FROM student.enrollment e
                 JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id
                 WHERE e.academic_year_id = $1
-                  AND p.valid_from = (SELECT max(valid_from) FROM student.placement x WHERE x.tenant_id = p.tenant_id AND x.enrollment_id = e.id)
+                ORDER BY e.student_id, p.valid_from DESC
             ), fin AS (
                 SELECT DISTINCT ON (g.student_id) g.student_id, g.guardian_profile_id, pe.display_name
                 FROM student.guardian_link g
@@ -241,13 +242,15 @@ internal static class StudentEndpoints
 
         EnrollmentInfo? enrollment = null;
         await using (var cmd = tx.CreateCommand("""
+            WITH mine AS MATERIALIZED (
+                SELECT id, tenant_id, academic_year_id, enrolled_on FROM student.enrollment WHERE student_id = $1
+            )
             SELECT e.id, y.code, e.enrolled_on, g.id, g.code, g.grade_order, g.name::text, p.section_id, s.code, p.campus_unit_id
-            FROM student.enrollment e
+            FROM mine e
             JOIN academic.academic_year y ON y.tenant_id = e.tenant_id AND y.id = e.academic_year_id
             JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id
             JOIN academic.grade g ON g.tenant_id = p.tenant_id AND g.id = p.grade_id
             LEFT JOIN academic.section s ON s.tenant_id = p.tenant_id AND s.id = p.section_id
-            WHERE e.student_id = $1
             ORDER BY (y.status = 'open') DESC, y.starts_on DESC, p.valid_from DESC LIMIT 1
             """))
         {
@@ -266,20 +269,30 @@ internal static class StudentEndpoints
 
         var siblings = new List<SiblingItem>();
         await using (var cmd = tx.CreateCommand("""
-            WITH mine AS (
+            -- MATERIALIZED مقصودة: مدرسة تُملأ الآن لا إحصاءات لها، فيقدّر المخطِّط صفًا واحدًا ويعيد حساب «mine»
+            -- لكل رابط في المدرسة (تربيعي). هكذا تُحسب كل خطوة مرة واحدة أيًا كانت الإحصاءات.
+            WITH mine AS MATERIALIZED (
                 SELECT DISTINCT guardian_person_id FROM student.guardian_link
                 WHERE student_id = $1 AND is_financially_responsible AND valid_to IS NULL
-            ), family AS (
-                SELECT DISTINCT g.student_id, g.guardian_person_id FROM student.guardian_link g
+            ), family AS MATERIALIZED (
+                SELECT DISTINCT g.tenant_id, g.student_id, g.guardian_person_id FROM student.guardian_link g
                 WHERE g.guardian_person_id IN (SELECT guardian_person_id FROM mine) AND g.is_financially_responsible AND g.valid_to IS NULL
+            ), info AS (
+                SELECT f.student_id, f.guardian_person_id, s.legal_name, s.birth_date, gr.id AS grade_id, gr.code, gr.grade_order, gr.name,
+                       y.id IS NOT NULL AND gr.id IS NOT NULL AS ranked
+                FROM family f JOIN student.student s ON s.tenant_id = f.tenant_id AND s.id = f.student_id
+                LEFT JOIN student.enrollment e ON e.tenant_id = s.tenant_id AND e.student_id = s.id AND e.ended_on IS NULL
+                LEFT JOIN academic.academic_year y ON y.tenant_id = e.tenant_id AND y.id = e.academic_year_id AND y.status = 'open'
+                LEFT JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id AND p.valid_to IS NULL
+                LEFT JOIN academic.grade gr ON gr.tenant_id = p.tenant_id AND gr.id = p.grade_id
+            ), rank AS (
+                -- ترتيب student.v_sibling_rank نفسه، لكن على أسرة الطالب وحدها لا على المدرسة كلها
+                SELECT *, CASE WHEN ranked THEN rank() OVER (PARTITION BY guardian_person_id, ranked
+                                                             ORDER BY grade_order DESC, birth_date, student_id) END AS sibling_rank
+                FROM info
             )
-            SELECT DISTINCT ON (s.id) s.id, s.legal_name::text, gr.id, gr.code, gr.grade_order, gr.name::text, r.sibling_rank::int
-            FROM family f JOIN student.student s ON s.id = f.student_id
-            LEFT JOIN student.v_sibling_rank r ON r.tenant_id = s.tenant_id AND r.student_id = s.id AND r.guardian_person_id = f.guardian_person_id
-            LEFT JOIN student.enrollment e ON e.tenant_id = s.tenant_id AND e.student_id = s.id AND e.ended_on IS NULL
-            LEFT JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id AND p.valid_to IS NULL
-            LEFT JOIN academic.grade gr ON gr.tenant_id = p.tenant_id AND gr.id = p.grade_id
-            ORDER BY s.id, r.sibling_rank NULLS LAST
+            SELECT DISTINCT ON (student_id) student_id, legal_name::text, grade_id, code, grade_order, name::text, sibling_rank::int
+            FROM rank ORDER BY student_id, sibling_rank NULLS LAST
             """))
         {
             cmd.Parameters.AddWithValue(studentId);
@@ -399,77 +412,96 @@ internal static class StudentEndpoints
             return GuardianEndpoints.FromCore(ex);
         }
 
-        await using var tx = await db.BeginAsync(tenant, ct);
         var studentId = Guid.CreateVersion7();
-        try
+        await using (var tx = await db.BeginAsync(tenant, ct))
         {
-            var number = await NextNumberAsync(tx, yearCode[..4], ct);
-            await GuardianEndpoints.UpsertReferenceAsync(tx, studentProfile, "student", request.LegalName!, ct);
-            await using (var cmd = tx.CreateCommand("""
+            try
+            {
+                // رقم الطالب يُؤخذ في آخر المعاملة: قفل صف السلسلة يرتّب التسجيلات المتزامنة في المدرسة، فكلما قصر
+                // قلّ انتظارها. حتى ذلك الحين يحمل الصف رقمًا مؤقتًا فريدًا لا يراه أحد خارج المعاملة.
+                await GuardianEndpoints.UpsertReferenceAsync(tx, studentProfile, "student", request.LegalName!, ct);
+                foreach (var (input, profile) in resolved.Where(r => r.Input.Name is { IsValid: true }))
+                {
+                    await GuardianEndpoints.UpsertReferenceAsync(tx, profile, "guardian", input.Name!, ct);
+                }
+
+                await using (var cmd = tx.CreateCommand("""
                 INSERT INTO student.student (id, tenant_id, profile_id, person_id, student_number, legal_name, birth_date, gender,
                                              nationality, id_type, id_number, home_address, version)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0)
                 """))
-            {
-                cmd.Parameters.AddWithValue(studentId);
-                cmd.Parameters.AddWithValue(tenant.Value);
-                cmd.Parameters.AddWithValue(studentProfile.ProfileId);
-                cmd.Parameters.AddWithValue(studentProfile.PersonId);
-                cmd.Parameters.AddWithValue(number);
-                cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, request.LegalName!.ToJson());
-                cmd.Parameters.AddWithValue(request.BirthDate!.Value);
-                cmd.Parameters.AddWithValue(request.Gender!);
-                cmd.Parameters.AddWithValue(request.Nationality!);
-                cmd.Parameters.AddWithValue(request.IdType!);
-                cmd.Parameters.AddWithValue(idNumber);
-                cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, string.IsNullOrWhiteSpace(request.Address)
-                    ? DBNull.Value : JsonSerializer.Serialize(new { text = request.Address.Trim() }));
-                await cmd.ExecuteNonQueryAsync(ct);
-            }
+                {
+                    cmd.Parameters.AddWithValue(studentId);
+                    cmd.Parameters.AddWithValue(tenant.Value);
+                    cmd.Parameters.AddWithValue(studentProfile.ProfileId);
+                    cmd.Parameters.AddWithValue(studentProfile.PersonId);
+                    cmd.Parameters.AddWithValue($"pending-{studentId:N}");
+                    cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, request.LegalName!.ToJson());
+                    cmd.Parameters.AddWithValue(request.BirthDate!.Value);
+                    cmd.Parameters.AddWithValue(request.Gender!);
+                    cmd.Parameters.AddWithValue(request.Nationality!);
+                    cmd.Parameters.AddWithValue(request.IdType!);
+                    cmd.Parameters.AddWithValue(idNumber);
+                    cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, string.IsNullOrWhiteSpace(request.Address)
+                        ? DBNull.Value : JsonSerializer.Serialize(new { text = request.Address.Trim() }));
+                    await cmd.ExecuteNonQueryAsync(ct);
+                }
 
-            var enrollmentId = Guid.CreateVersion7();
-            await using (var cmd = tx.CreateCommand("""
+                var enrollmentId = Guid.CreateVersion7();
+                await using (var cmd = tx.CreateCommand("""
                 INSERT INTO student.enrollment (id, tenant_id, student_id, academic_year_id, enrolled_on) VALUES ($1, $2, $3, $4, $5)
                 """))
-            {
-                cmd.Parameters.AddWithValue(enrollmentId);
-                cmd.Parameters.AddWithValue(tenant.Value);
-                cmd.Parameters.AddWithValue(studentId);
-                cmd.Parameters.AddWithValue(yearId);
-                cmd.Parameters.AddWithValue(enrolledOn);
-                await cmd.ExecuteNonQueryAsync(ct);
-            }
+                {
+                    cmd.Parameters.AddWithValue(enrollmentId);
+                    cmd.Parameters.AddWithValue(tenant.Value);
+                    cmd.Parameters.AddWithValue(studentId);
+                    cmd.Parameters.AddWithValue(yearId);
+                    cmd.Parameters.AddWithValue(enrolledOn);
+                    await cmd.ExecuteNonQueryAsync(ct);
+                }
 
-            var placement = await PlacementEndpoints.InsertAsync(tx, enrollmentId, yearId, request.GradeId!.Value, request.SectionId, enrolledOn, "initial", ct);
-            await using (var cmd = tx.CreateCommand("""
+                var placement = await PlacementEndpoints.InsertAsync(tx, enrollmentId, yearId, request.GradeId!.Value, request.SectionId, enrolledOn, "initial", ct);
+                await using (var cmd = tx.CreateCommand("""
                 INSERT INTO student.status_history (tenant_id, student_id, from_status, to_status, effective_date, reason_code, recorded_by)
                 VALUES ($1, $2, NULL, 'enrolled', $3, 'registered', $4)
                 """))
+                {
+                    cmd.Parameters.AddWithValue(tenant.Value);
+                    cmd.Parameters.AddWithValue(studentId);
+                    cmd.Parameters.AddWithValue(enrolledOn);
+                    cmd.Parameters.AddWithValue(user.ProfileId!.Value);
+                    await cmd.ExecuteNonQueryAsync(ct);
+                }
+
+                var number = await NextNumberAsync(tx, yearCode[..4], ct);
+                await using (var cmd = tx.CreateCommand("UPDATE student.student SET student_number = $2 WHERE id = $1"))
+                {
+                    cmd.Parameters.AddWithValue(studentId);
+                    cmd.Parameters.AddWithValue(number);
+                    await cmd.ExecuteNonQueryAsync(ct);
+                }
+
+                await StudentEvents.RegisteredAsync(tx, studentId, studentProfile.ProfileId, studentProfile.PersonId, number, placement, enrolledOn, ct);
+                foreach (var (input, profile) in GuardianEndpoints.WithPrimary(resolved))
+                {
+                    await GuardianEndpoints.LinkAsync(tx, studentId, input, profile, ct);
+                }
+            }
+            catch (PostgresException ex) when (ApiProblems.IsConstraint(ex))
             {
-                cmd.Parameters.AddWithValue(tenant.Value);
-                cmd.Parameters.AddWithValue(studentId);
-                cmd.Parameters.AddWithValue(enrolledOn);
-                cmd.Parameters.AddWithValue(user.ProfileId!.Value);
-                await cmd.ExecuteNonQueryAsync(ct);
+                return ApiProblems.FromConstraint(ex, Constraints);
             }
 
-            await StudentEvents.RegisteredAsync(tx, studentId, studentProfile.ProfileId, studentProfile.PersonId, number, placement, enrolledOn, ct);
-            foreach (var (input, profile) in GuardianEndpoints.WithPrimary(resolved))
-            {
-                await GuardianEndpoints.LinkAsync(tx, studentId, input, profile, ct);
-            }
-        }
-        catch (PostgresException ex) when (ApiProblems.IsConstraint(ex))
-        {
-            return ApiProblems.FromConstraint(ex, Constraints);
+            await tx.CommitAsync(ct);
         }
 
-        var created = await ReadProfileAsync(tx, studentId, fullId: true, ct);
-        await tx.CommitAsync(ct);
+        await using var read = await db.BeginAsync(tenant, ct);
+        var created = await ReadProfileAsync(read, studentId, fullId: true, ct);
+        await read.CommitAsync(ct);
         return Results.Created($"/students/{studentId}", created);
     }
 
-    /// <summary>رقم الطالب التالي في سلسلة السنة: القفل على صف السلسلة يرتّب التسجيلات المتزامنة.</summary>
+    /// <summary>رقم الطالب التالي في سلسلة السنة. يبقى صف السلسلة مقفلًا حتى نهاية المعاملة، فلا يُستدعى إلا في آخرها.</summary>
     private static async Task<string> NextNumberAsync(TenantTransaction tx, string prefix, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("""

@@ -20,7 +20,7 @@ internal static class SaudiTemplate
     [
         new("KG", new LocalizedText("رياض الأطفال", "Kindergarten"), [new Grade("KG", 0, new LocalizedText("التمهيدي", "KG"))]),
         new("PRI", new LocalizedText("الابتدائية", "Primary"),
-            [.. Enumerable.Range(1, 6).Select(i => new Grade($"G{i}", i, new LocalizedText(Ordinals[i - 1], $"Grade {i}")))]),
+            [.. Enumerable.Range(1, 6).Select(i => new Grade($"G{i}", i, new LocalizedText($"{Ordinals[i - 1]} الابتدائي", $"Grade {i}")))]),
         new("INT", new LocalizedText("المتوسطة", "Intermediate"),
             [.. Enumerable.Range(1, 3).Select(i => new Grade($"G{i + 6}", i + 6, new LocalizedText($"{Ordinals[i - 1]} المتوسط", $"Grade {i + 6}")))]),
         new("SEC", new LocalizedText("الثانوية", "Secondary"),

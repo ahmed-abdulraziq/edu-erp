@@ -9,7 +9,7 @@ import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { can, useMe } from './StaffShell';
-import { Card, CardTitle, formatDate, Ltr, PageHeader } from './ui';
+import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
 type Structure = SisModel<'AcademicStructure'>;
 type GradeNode = SisModel<'GradeNode'>;
@@ -209,7 +209,7 @@ function SectionDrawer({ sectionId, onClose, onSaved, editable }: { sectionId: s
                 <ErrorAlert error={error} />
                 {saved && (
                   <Alert variant="light" color="teal">
-                    ✓
+                    {t('action.saved')}
                   </Alert>
                 )}
                 {editable && (
@@ -285,7 +285,7 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
         title={t('academic.title')}
         subtitle={
           <>
-            {t('academic.year', { code: year.code })} · {formatDate(year.starts_on, locale)} – {formatDate(year.ends_on, locale)}{' '}
+            {t('academic.year', { code: isolate(year.code) })} · {formatDate(year.starts_on, locale)} – {formatDate(year.ends_on, locale)}{' '}
             <Badge variant="light" color={year.status === 'open' ? 'teal' : 'gray'} ms={6}>
               {t(`academic.yearStatus.${year.status}`)}
             </Badge>

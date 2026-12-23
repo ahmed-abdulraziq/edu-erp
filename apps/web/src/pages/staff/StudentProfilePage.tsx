@@ -10,7 +10,7 @@ import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
 import { can, useMe } from './StaffShell';
-import { Card, CardTitle, formatDate, Ltr, StatusBadge } from './ui';
+import { Card, CardTitle, formatDate, isolate, Ltr, StatusBadge } from './ui';
 
 type Profile = SisModel<'StudentProfile'>;
 
@@ -225,7 +225,7 @@ export function StudentProfilePage() {
                   </Card>
                   {e && (
                     <Card>
-                      <CardTitle actions={writer && <MoveSection profile={p} onDone={setCurrent} />}>{t('student.profile.year', { year: e.year_code })}</CardTitle>
+                      <CardTitle actions={writer && <MoveSection profile={p} onDone={setCurrent} />}>{t('student.profile.year', { year: isolate(e.year_code) })}</CardTitle>
                       <SimpleGrid cols={{ base: 1, sm: 3 }} p="lg" spacing="lg">
                         <Field label={t('staff.students.grade')}>{localized(e.grade.name, locale)}</Field>
                         <Field label={t('staff.students.section')}>{e.section_code ?? t('staff.students.unplaced')}</Field>

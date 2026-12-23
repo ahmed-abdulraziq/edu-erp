@@ -113,7 +113,7 @@ internal static class ResolveProfileEndpoint
         {
             await using var cmd = tx.CreateCommand("""
                 SELECT person_id FROM identity.person_identifier
-                WHERE kind = $1::identity.identifier_kind AND value_normalized = $2 AND verified_at IS NOT NULL
+                WHERE kind = $1::identity.identifier_kind AND value_normalized = $2::citext AND verified_at IS NOT NULL
                 """);
             cmd.Parameters.AddWithValue(kind);
             cmd.Parameters.AddWithValue(value);
@@ -158,7 +158,7 @@ internal static class ResolveProfileEndpoint
                 SELECT $1, $2::identity.identifier_kind, $3, false,
                        NOT EXISTS (SELECT 1 FROM identity.person_identifier WHERE person_id = $1 AND kind = $2::identity.identifier_kind)
                 WHERE NOT EXISTS (SELECT 1 FROM identity.person_identifier
-                                  WHERE person_id = $1 AND kind = $2::identity.identifier_kind AND value_normalized = $3)
+                                  WHERE person_id = $1 AND kind = $2::identity.identifier_kind AND value_normalized = $3::citext)
                 """);
             cmd.Parameters.AddWithValue(personId);
             cmd.Parameters.AddWithValue(kind);
@@ -247,7 +247,7 @@ internal static class ResolveProfileEndpoint
             await using var cmd = tx.CreateCommand("""
                 SELECT i.person_id FROM identity.person_identifier i
                 JOIN identity.profile p ON p.person_id = i.person_id AND p.kind = $3::identity.profile_kind
-                WHERE i.kind = $1::identity.identifier_kind AND i.value_normalized = $2
+                WHERE i.kind = $1::identity.identifier_kind AND i.value_normalized = $2::citext
                 ORDER BY i.created_at LIMIT 1
                 """);
             cmd.Parameters.AddWithValue(idKind);

@@ -194,9 +194,9 @@ internal sealed class StaffOtp(TenantDataSource db, Throttle throttle, IMessageS
         {
             await using var verify = tx.CreateCommand("""
                 UPDATE identity.person_identifier i SET verified_at = now(), usable_for_login = true
-                WHERE i.person_id = $1 AND i.kind = 'phone' AND i.value_normalized = $2 AND i.verified_at IS NULL
+                WHERE i.person_id = $1 AND i.kind = 'phone' AND i.value_normalized = $2::citext AND i.verified_at IS NULL
                   AND NOT EXISTS (SELECT 1 FROM identity.person_identifier o
-                                  WHERE o.kind = 'phone' AND o.value_normalized = $2 AND o.verified_at IS NOT NULL)
+                                  WHERE o.kind = 'phone' AND o.value_normalized = $2::citext AND o.verified_at IS NOT NULL)
                 """);
             verify.Parameters.AddWithValue(person);
             verify.Parameters.AddWithValue(phone);

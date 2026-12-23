@@ -82,7 +82,7 @@ internal static class LoginEndpoints
                 FROM identity.person_identifier i
                 JOIN identity.person p ON p.id = i.person_id AND p.status = 'active'
                 LEFT JOIN identity.credential c ON c.person_id = p.id AND c.kind = 'password'
-                WHERE i.kind = $1::identity.identifier_kind AND i.value_normalized = $2
+                WHERE i.kind = $1::identity.identifier_kind AND i.value_normalized = $2::citext
                   AND i.verified_at IS NOT NULL AND i.usable_for_login
                 """);
             cmd.Parameters.AddWithValue(l.Kind);
@@ -202,7 +202,7 @@ internal static class LoginEndpoints
             SELECT 1 FROM identity.person_identifier i
             JOIN identity.person p ON p.id = i.person_id AND p.status = 'active'
             CROSS JOIN LATERAL identity.profiles_of_person(i.person_id) pr
-            WHERE i.kind = 'phone' AND i.value_normalized = $1
+            WHERE i.kind = 'phone' AND i.value_normalized = $1::citext
               AND pr.kind = 'guardian' AND pr.status IN ('invited', 'active')
             LIMIT 1
             """))
@@ -251,7 +251,7 @@ internal static class LoginEndpoints
             INSERT INTO identity.password_reset (person_id, token_hash, expires_at)
             SELECT i.person_id, $3, now() + interval '30 minutes'
             FROM identity.person_identifier i JOIN identity.person p ON p.id = i.person_id AND p.status = 'active'
-            WHERE i.kind = $1::identity.identifier_kind AND i.value_normalized = $2 AND i.verified_at IS NOT NULL AND i.usable_for_login
+            WHERE i.kind = $1::identity.identifier_kind AND i.value_normalized = $2::citext AND i.verified_at IS NOT NULL AND i.usable_for_login
             RETURNING person_id
             """);
         cmd.Parameters.AddWithValue(login.Kind);

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router';
 import { RequireSession } from './components/common';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AcceptInvitationPage, ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordPages';
+import { ApplyPage } from './pages/public/apply/ApplyPage';
 import { PayPage } from './pages/public/PayPage';
 import { VerifyPage } from './pages/public/VerifyPage';
 import { CreateSchoolPage } from './pages/ops/CreateSchoolPage';
@@ -9,6 +10,11 @@ import { OpsShell } from './pages/ops/OpsShell';
 import { SchoolsPage } from './pages/ops/SchoolsPage';
 import { AcademicPage } from './pages/staff/AcademicPage';
 import { AddStudentPage } from './pages/staff/AddStudentPage';
+import { AdmissionPage } from './pages/staff/admissions/AdmissionPage';
+import { AdmissionSetupPage } from './pages/staff/admissions/AdmissionSetupPage';
+import { AdmissionsPage } from './pages/staff/admissions/AdmissionsPage';
+import { DeletionsPage } from './pages/staff/admissions/DeletionsPage';
+import { RegisterPage } from './pages/staff/admissions/RegisterPage';
 import { AttendancePage } from './pages/staff/AttendancePage';
 import { AttendanceSheetPage } from './pages/staff/AttendanceSheetPage';
 import { ImportReviewPage, ImportStartPage } from './pages/staff/ImportPage';
@@ -46,6 +52,7 @@ export function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
       <Route path="/pay/:token" element={<PayPage />} />
+      <Route path="/apply/:slug" element={<ApplyPage />} />
       <Route path="/verify/:code?" element={<VerifyPage />} />
       <Route path="/ops/login" element={<LoginPage app="ops" />} />
       <Route
@@ -77,6 +84,11 @@ export function App() {
         <Route path="students/new" element={<AddStudentPage />} />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
         <Route path="students/:studentId/leave" element={<LeavePage />} />
+        <Route path="admissions" element={<AdmissionsPage />} />
+        <Route path="admissions/setup" element={<AdmissionSetupPage />} />
+        <Route path="admissions/deletions" element={<DeletionsPage />} />
+        <Route path="admissions/:id" element={<AdmissionPage />} />
+        <Route path="admissions/:id/register" element={<RegisterPage />} />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="attendance/:sectionId" element={<AttendanceSheetPage />} />
         <Route path="results" element={<ResultsPage />} />

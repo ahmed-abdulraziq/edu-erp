@@ -12,6 +12,7 @@ import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraf
 import { can, useMe } from './StaffShell';
 import { AttendanceSummary, StudentAttendanceTab, useStudentAttendance } from './StudentAttendanceTab';
 import { canSeeDocuments } from './documents/shared';
+import { StudentAdmissionCard } from './admissions/StudentAdmissionCard';
 import { StudentDocumentsTab } from './documents/StudentDocumentsTab';
 import { StudentFeesTab } from './StudentFeesTab';
 import { StudentResultsTab } from './StudentResultsTab';
@@ -347,7 +348,10 @@ export function StudentProfilePage() {
               </Tabs.Panel>
 
               <Tabs.Panel value="documents">
-                <StudentDocumentsTab student={{ id: p.id, name: p.legal_name }} />
+                <Stack gap="lg">
+                  <StudentDocumentsTab student={{ id: p.id, name: p.legal_name }} />
+                  <StudentAdmissionCard studentId={p.id} />
+                </Stack>
               </Tabs.Panel>
 
               <Tabs.Panel value="fees">

@@ -73,13 +73,14 @@ internal static class Grading
         var (settled, resat) = (mark, false);
         if (missing.Count == 0 && input.Second is { } second)
         {
-            settled = Better(settled, RoundUp(Kept(second.Reason) + (second.Score ?? 0)));
+            // الدرجة الجديدة تحل محل القديمة. ومن غاب عنه تبقى درجته، والغائب عن النهائي أصلًا بما احتفظ به
+            settled = second.Score is { } score ? RoundUp(Kept(second.Reason) + score) : settled ?? RoundUp(Kept(second.Reason));
             resat = second.Score is not null;
         }
 
         if (missing.Count == 0 && input.Carry is { } carry)
         {
-            settled = Better(settled, RoundUp(carry.Score ?? 0));
+            settled = carry.Score is { } score ? RoundUp(score) : settled;
             resat |= carry.Score is not null;
         }
 
@@ -100,7 +101,7 @@ internal static class Grading
                 return max > 0 ? null : 0;
             }
 
-            return counted.Sum(i => entries[i.Id].Score ?? 0) / counted.Sum(i => i.Max!.Value) * max;
+            return counted.Sum(i => entries[i.Id].Score ?? 0) * max / counted.Sum(i => i.Max!.Value); // الضرب أولًا: القسمة آخر خطوة
         }
 
         decimal Kept(string reason) => reason switch { "term_missed" => 0, "excused" => (tasks ?? 0) + (tests ?? 0), _ => tasks ?? 0 };
@@ -202,6 +203,4 @@ internal static class Grading
     public static string Letter(int mark, GradeRules rules) => rules.Scale == "secondary"
         ? mark switch { >= 95 => "A+", >= 90 => "A", >= 85 => "B+", >= 80 => "B", >= 75 => "C+", >= 70 => "C", >= 65 => "D+", >= 60 => "D", >= 50 => "E", _ => "F" }
         : mark switch { >= 90 => "A", >= 80 => "B", >= 70 => "C", >= 50 => "D", _ => "F" };
-
-    private static int? Better(int? a, int b) => a is { } x && x > b ? x : b;
 }

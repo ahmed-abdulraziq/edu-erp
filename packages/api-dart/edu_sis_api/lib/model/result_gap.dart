@@ -1,0 +1,142 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+// @dart=2.18
+
+// ignore_for_file: unused_element, unused_import
+// ignore_for_file: always_put_required_named_parameters_first
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: lines_longer_than_80_chars
+
+part of openapi.api;
+
+class ResultGap {
+  /// Returns a new [ResultGap] instance.
+  ResultGap({
+    required this.studentId,
+    required this.student,
+    required this.subject,
+  });
+
+  String studentId;
+
+  LocalizedText student;
+
+  LocalizedText subject;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ResultGap &&
+          other.studentId == studentId &&
+          other.student == student &&
+          other.subject == subject;
+
+  @override
+  int get hashCode =>
+      // ignore: unnecessary_parenthesis
+      (studentId.hashCode) + (student.hashCode) + (subject.hashCode);
+
+  @override
+  String toString() =>
+      'ResultGap[studentId=$studentId, student=$student, subject=$subject]';
+
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{};
+    json[r'student_id'] = this.studentId;
+    json[r'student'] = this.student;
+    json[r'subject'] = this.subject;
+    return json;
+  }
+
+  /// Returns a new [ResultGap] instance and imports its values from
+  /// [value] if it's a [Map], null otherwise.
+  // ignore: prefer_constructors_over_static_methods
+  static ResultGap? fromJson(dynamic value) {
+    if (value is Map) {
+      final json = value.cast<String, dynamic>();
+
+      // Ensure that the map contains the required keys.
+      // Note 1: the values aren't checked for validity beyond being non-null.
+      // Note 2: this code is stripped in release mode!
+      assert(() {
+        assert(json.containsKey(r'student_id'),
+            'Required key "ResultGap[student_id]" is missing from JSON.');
+        assert(json[r'student_id'] != null,
+            'Required key "ResultGap[student_id]" has a null value in JSON.');
+        assert(json.containsKey(r'student'),
+            'Required key "ResultGap[student]" is missing from JSON.');
+        assert(json[r'student'] != null,
+            'Required key "ResultGap[student]" has a null value in JSON.');
+        assert(json.containsKey(r'subject'),
+            'Required key "ResultGap[subject]" is missing from JSON.');
+        assert(json[r'subject'] != null,
+            'Required key "ResultGap[subject]" has a null value in JSON.');
+        return true;
+      }());
+
+      return ResultGap(
+        studentId: mapValueOfType<String>(json, r'student_id')!,
+        student: LocalizedText.fromJson(json[r'student'])!,
+        subject: LocalizedText.fromJson(json[r'subject'])!,
+      );
+    }
+    return null;
+  }
+
+  static List<ResultGap> listFromJson(
+    dynamic json, {
+    bool growable = false,
+  }) {
+    final result = <ResultGap>[];
+    if (json is List && json.isNotEmpty) {
+      for (final row in json) {
+        final value = ResultGap.fromJson(row);
+        if (value != null) {
+          result.add(value);
+        }
+      }
+    }
+    return result.toList(growable: growable);
+  }
+
+  static Map<String, ResultGap> mapFromJson(dynamic json) {
+    final map = <String, ResultGap>{};
+    if (json is Map && json.isNotEmpty) {
+      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
+      for (final entry in json.entries) {
+        final value = ResultGap.fromJson(entry.value);
+        if (value != null) {
+          map[entry.key] = value;
+        }
+      }
+    }
+    return map;
+  }
+
+  // maps a json object with a list of ResultGap-objects as value to a dart map
+  static Map<String, List<ResultGap>> mapListFromJson(
+    dynamic json, {
+    bool growable = false,
+  }) {
+    final map = <String, List<ResultGap>>{};
+    if (json is Map && json.isNotEmpty) {
+      // ignore: parameter_assignments
+      json = json.cast<String, dynamic>();
+      for (final entry in json.entries) {
+        map[entry.key] = ResultGap.listFromJson(
+          entry.value,
+          growable: growable,
+        );
+      }
+    }
+    return map;
+  }
+
+  /// The list of required keys that must be present in a JSON.
+  static const requiredKeys = <String>{
+    'student_id',
+    'student',
+    'subject',
+  };
+}

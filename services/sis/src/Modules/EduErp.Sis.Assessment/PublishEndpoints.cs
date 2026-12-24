@@ -178,7 +178,7 @@ internal static class PublishEndpoints
         await RetakesAsync(tx, scope, kind, [.. view.Students.Select(s => s.StudentId)], book!, ct);
         await ResultNotices.AddAsync(tx, id, 1, kind switch { "mid" => "results.coursework", "end" => "results.term", _ => "results.second_round" }, null, ct);
         var year = (await tx.Command("SELECT code FROM academic.academic_year WHERE id = $1", scope.Term.YearId).ListAsync(r => r.GetString(0), ct))[0];
-        await Outbox.AddAsync(tx, new OutboxEvent("assessment", "ResultsPublished", 1, "ResultsRelease", id.ToString(), 1, new
+        await Outbox.AddAsync(tx, new OutboxEvent("results", "ResultsPublished", 1, "ResultsRelease", id.ToString(), 1, new
         {
             release_id = id,
             academic_year = year,

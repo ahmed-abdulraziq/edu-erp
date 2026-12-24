@@ -49,6 +49,7 @@ configMapGenerator:
       - EInvoice__Environment=simulation
       - Files__Bucket=edu-erp-staging-edu-erp-files
       - Documents__VerifyPageUrl=https://portal.staging.edu-erp.invalid/verify/
+      - Admissions__PageUrl=https://portal.staging.edu-erp.invalid/apply/
   - name: core-api
     behavior: merge
     literals:

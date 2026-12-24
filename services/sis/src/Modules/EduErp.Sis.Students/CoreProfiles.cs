@@ -33,7 +33,7 @@ internal sealed class CoreRejectedException(HttpStatusCode status, string code, 
 /// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage) ورسائل أولياء الأمور (sendNotification).
 /// برمز خدمة (client_credentials) يُجدَّد قبل انتهائه، وبمفتاح تكرار يجعل إعادة المحاولة آمنة.
 /// </summary>
-internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IProfileNotifier, IDisposable
+internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IProfileNotifier, IApplicantMessenger, IDisposable
 {
     public const string ClientName = "core";
 
@@ -116,6 +116,15 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
             variables = notice.Variables,
             link = notice.Link,
         }, idempotencyKey, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>sendDirectMessage: رسالة نصية لجوال بلا ملف. القوالب التي يجوز إرسالها هكذا تحددها النواة.</summary>
+    public async Task SendAsync(
+        Guid tenant, string phone, string locale, string templateCode, IReadOnlyDictionary<string, string> variables, Uri? link, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        using var response = await CallAsync(HttpMethod.Post, "notifications/direct",
+            new { tenant_id = tenant, template_code = templateCode, phone, locale, variables, link }, idempotencyKey, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 

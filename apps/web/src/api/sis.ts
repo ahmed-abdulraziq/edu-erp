@@ -1109,6 +1109,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admission-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdmissionSetup"];
+        put: operations["saveAdmissionSetup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admission-deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdmissionDeletions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/students/{studentId}/admission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStudentAdmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["returnApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["scheduleAdmissionMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/meeting-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordAdmissionMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/waitlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["waitlistApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["declineApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewAdmissionRegistration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registerAdmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fees/settings": {
         parameters: {
             query?: never;
@@ -2293,6 +2501,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apply/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplyPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createApplyChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sendApplyCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startApplicantSession"];
+        delete: operations["endApplicantSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyApplications"];
+        put?: never;
+        post: operations["createApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateApplication"];
+        post?: never;
+        delete: operations["discardApplication"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/applications/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadApplicationFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/applications/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeApplicationFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/applications/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/applications/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apply/{slug}/applications/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2366,11 +2750,229 @@ export interface components {
             number: string;
             status: string;
         };
+        AdmissionDeletion: {
+            number: string | null;
+            last_status: string;
+            grade: components["schemas"]["LocalizedText"];
+            academic_year: string;
+            /** Format: date-time */
+            submitted_at: string | null;
+            /** Format: int32 */
+            files: number;
+            reason: string;
+            /** Format: date-time */
+            deleted_at: string;
+        };
+        AdmissionMeeting: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: date-time */
+            starts_at: string;
+            place: string;
+            status: string;
+            result_note: string | null;
+        };
+        AdmissionRegistered: {
+            /** Format: uuid */
+            student_id: string;
+            student_number: string;
+            invoices: components["schemas"]["FirstInvoice"][];
+            invoice_problem: string | null;
+        };
+        AdmissionSetup: {
+            slug: string | null;
+            /** Format: uri */
+            page_base: string;
+            intro: components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            retention_days: number;
+            /** Format: int32 */
+            confirm_days: number;
+            years: components["schemas"]["AdmissionYear"][];
+            /** Format: uuid */
+            academic_year_id: string | null;
+            /** Format: date */
+            opens_on: string | null;
+            /** Format: date */
+            closes_on: string | null;
+            grades: components["schemas"]["GradeSeats"][];
+            documents: components["schemas"]["DocumentSetup"][];
+        };
+        AdmissionSetupUpdate: {
+            slug: string | null;
+            intro: (null) | components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            retention_days: number;
+            /** Format: int32 */
+            confirm_days: number;
+            /** Format: uuid */
+            academic_year_id: string;
+            /** Format: date */
+            opens_on: string | null;
+            /** Format: date */
+            closes_on: string | null;
+            grades: components["schemas"]["GradeSeats"][] | null;
+            documents: components["schemas"]["DocumentSetup"][] | null;
+        };
+        AdmissionYear: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: string;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+        };
+        ApplicantSession: {
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ApplicationDetail: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            status: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: uuid */
+            academic_year_id: string;
+            academic_year: string;
+            year_status: string;
+            /** Format: date */
+            year_starts_on: string;
+            /** Format: uuid */
+            grade_id: string;
+            grade: components["schemas"]["LocalizedText"];
+            data: components["schemas"]["ApplicationInput"];
+            phone: string;
+            /** Format: date-time */
+            submitted_at: string;
+            /** Format: int32 */
+            waiting_position: number | null;
+            /** Format: date */
+            confirm_by: string | null;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            decline_reason: string | null;
+            /** Format: uuid */
+            student_id: string | null;
+            /** Format: date */
+            deletes_on: string | null;
+            pool: (null) | components["schemas"]["SeatPool"];
+            missing_documents: components["schemas"]["RequiredDocument"][];
+            files: components["schemas"]["ApplicationFile"][];
+            meetings: components["schemas"]["AdmissionMeeting"][];
+            steps: components["schemas"]["ApplicationStep"][];
+            known_guardian: (null) | components["schemas"]["KnownGuardian"];
+            same_child: components["schemas"]["SameChild"][];
+        };
+        ApplicationFile: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            document_id: string;
+            document: components["schemas"]["LocalizedText"];
+            content_type: string;
+            /** Format: int32 */
+            size: number;
+            /** Format: date-time */
+            uploaded_at: string;
+            link: components["schemas"]["FileLink"];
+        };
+        ApplicationInput: {
+            /** Format: uuid */
+            academic_year_id: string | null;
+            /** Format: uuid */
+            grade_id: string | null;
+            legal_name: (null) | components["schemas"]["LocalizedText"];
+            /** Format: date */
+            birth_date: string | null;
+            gender: string | null;
+            nationality: string | null;
+            id_type: string | null;
+            id_number: string | null;
+            address: string | null;
+            previous_school: string | null;
+            guardian_name: (null) | components["schemas"]["LocalizedText"];
+            relationship: string | null;
+            email: string | null;
+            second_name: (null) | components["schemas"]["LocalizedText"];
+            second_relationship: string | null;
+            second_phone: string | null;
+            payer: string | null;
+            note: string | null;
+            locale: string | null;
+            /** Format: int32 */
+            version: number | null;
+        };
+        ApplicationList: {
+            years: components["schemas"]["AdmissionYear"][];
+            /** Format: uuid */
+            academic_year_id: string | null;
+            /** Format: date */
+            opens_on: string | null;
+            /** Format: date */
+            closes_on: string | null;
+            /** Format: uri */
+            page_url: string | null;
+            counts: components["schemas"]["StatusCount"][];
+            items: components["schemas"]["ApplicationRow"][];
+            /** Format: int32 */
+            total: number;
+            seats: components["schemas"]["SeatPool"][];
+        };
+        ApplicationRow: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            student: components["schemas"]["LocalizedText"];
+            gender: string;
+            /** Format: uuid */
+            grade_id: string;
+            grade: components["schemas"]["LocalizedText"];
+            status: string;
+            /** Format: date-time */
+            submitted_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            meeting_kind: string | null;
+            /** Format: date-time */
+            meeting_at: string | null;
+            meeting_status: string | null;
+            /** Format: int32 */
+            waiting_position: number | null;
+            /** Format: date */
+            confirm_by: string | null;
+            confirmed: boolean;
+            decline_reason: string | null;
+            duplicate: boolean;
+        };
+        ApplicationStep: {
+            kind: string;
+            message: string | null;
+            internal_note: string | null;
+            by: (null) | components["schemas"]["LocalizedText"];
+            /** Format: date-time */
+            at: string;
+            notice_status: string | null;
+        };
         AppliedTemplate: {
             /** Format: int32 */
             grades: number;
             /** Format: int32 */
             subjects: number;
+        };
+        ApplyPageInfo: {
+            school: components["schemas"]["LocalizedText"];
+            logo: (null) | components["schemas"]["FileLink"];
+            intro: components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            retention_days: number;
+            rounds: components["schemas"]["OpenRound"][];
+            documents: components["schemas"]["RequiredDocument"][];
         };
         ApproveRolloverRequest: {
             counts: (null) | components["schemas"]["RolloverCounts"];
@@ -2697,6 +3299,11 @@ export interface components {
             counted_cash: number | null;
             note: string | null;
         };
+        CodeRequest: {
+            phone: string | null;
+            locale: string | null;
+            proof: (null) | components["schemas"]["ProofAnswer"];
+        };
         CollectionReport: {
             /** Format: date */
             as_of: string;
@@ -2928,6 +3535,18 @@ export interface components {
             source: string;
             school_name: string | null;
         };
+        DecisionRequest: {
+            /** Format: int32 */
+            version: number | null;
+            message: string | null;
+        };
+        DeclineRequest: {
+            /** Format: int32 */
+            version: number | null;
+            reason: string | null;
+            message: string | null;
+            internal_note: string | null;
+        };
         Difference: {
             kind: string;
             subject: string;
@@ -3017,6 +3636,16 @@ export interface components {
             signatory_name: (null) | components["schemas"]["LocalizedText"];
             signatory_title: (null) | components["schemas"]["LocalizedText"];
         };
+        DocumentSetup: {
+            /** Format: uuid */
+            id: string | null;
+            name: (null) | components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            from_order: number;
+            /** Format: int32 */
+            to_order: number;
+            is_required: boolean;
+        };
         EInvoiceRegistration: {
             otp: string | null;
         };
@@ -3074,6 +3703,12 @@ export interface components {
             /** Format: int32 */
             reminder_days_after: number | null;
         };
+        FeeQuote: {
+            lines: components["schemas"]["QuoteLine"][];
+            /** Format: double */
+            total: number;
+            plans: components["schemas"]["QuotePlan"][];
+        };
         FeeSettings: {
             configured: boolean;
             currency: string | null;
@@ -3113,6 +3748,15 @@ export interface components {
             path: string;
             /** Format: date-time */
             expires_at: string;
+        };
+        FirstInvoice: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: date */
+            due_on: string;
+            /** Format: double */
+            total: number;
         };
         GatewayStatus: {
             connected: boolean;
@@ -3169,6 +3813,26 @@ export interface components {
             /** Format: int32 */
             order: number | null;
             name: (null) | components["schemas"]["LocalizedText"];
+        };
+        GradeSeats: {
+            /** Format: uuid */
+            grade_id: string;
+            grade: (null) | components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            grade_order: number;
+            /** Format: int32 */
+            boys: number | null;
+            /** Format: int32 */
+            girls: number | null;
+            /** Format: int32 */
+            mixed: number | null;
+            needs_meeting: boolean;
+            /** Format: int32 */
+            suggested_boys: number | null;
+            /** Format: int32 */
+            suggested_girls: number | null;
+            /** Format: int32 */
+            suggested_mixed: number | null;
         };
         GradeSheet: {
             /** Format: uuid */
@@ -3650,6 +4314,17 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        KnownChild: {
+            /** Format: uuid */
+            student_id: string;
+            name: components["schemas"]["LocalizedText"];
+            grade: (null) | components["schemas"]["LocalizedText"];
+        };
+        KnownGuardian: {
+            /** Format: uuid */
+            profile_id: string;
+            children: components["schemas"]["KnownChild"][];
+        };
         LeavingAccount: {
             /** Format: uuid */
             guardian_id: string;
@@ -3736,6 +4411,21 @@ export interface components {
             level: string | null;
             note: string | null;
         };
+        MeetingRequest: {
+            /** Format: int32 */
+            version: number | null;
+            kind: string | null;
+            /** Format: date-time */
+            starts_at: string | null;
+            place: string | null;
+            message: string | null;
+        };
+        MeetingResultRequest: {
+            /** Format: int32 */
+            version: number | null;
+            attended: boolean;
+            note: string | null;
+        };
         MethodTotal: {
             method: string;
             /** Format: int32 */
@@ -3751,6 +4441,31 @@ export interface components {
             /** Format: int32 */
             students: number;
             gender: string;
+        };
+        MyApplication: {
+            /** Format: uuid */
+            id: string;
+            number: string | null;
+            status: string;
+            /** Format: int32 */
+            version: number;
+            editable: boolean;
+            /** Format: uuid */
+            academic_year_id: string;
+            academic_year: string;
+            /** Format: uuid */
+            grade_id: string;
+            grade: components["schemas"]["LocalizedText"];
+            data: components["schemas"]["ApplicationInput"];
+            phone: string;
+            files: components["schemas"]["ApplicationFile"][];
+            documents: components["schemas"]["RequiredDocument"][];
+            meeting: (null) | components["schemas"]["MyMeeting"];
+            steps: components["schemas"]["MyStep"][];
+            /** Format: date */
+            confirm_by: string | null;
+            confirmed: boolean;
+            fees: (null) | components["schemas"]["FeeQuote"];
         };
         MyInvoice: {
             /** Format: uuid */
@@ -3789,6 +4504,12 @@ export interface components {
             next_due_on_hijri: (null) | components["schemas"]["LocalizedText"];
             items: components["schemas"]["MyInvoice"][];
         };
+        MyMeeting: {
+            kind: string;
+            /** Format: date-time */
+            starts_at: string;
+            place: string;
+        };
         MyPayment: {
             /** Format: uuid */
             id: string;
@@ -3805,6 +4526,12 @@ export interface components {
         };
         MyPayments: {
             items: components["schemas"]["MyPayment"][];
+        };
+        MyStep: {
+            kind: string;
+            message: string | null;
+            /** Format: date-time */
+            at: string;
         };
         MyTill: {
             open: (null) | components["schemas"]["Till"];
@@ -3823,6 +4550,16 @@ export interface components {
             due_on: string;
             /** Format: date */
             issues_on: string;
+        };
+        OpenGrade: {
+            /** Format: uuid */
+            grade_id: string;
+            grade: components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            grade_order: number;
+            gender: string;
+            full: boolean;
+            needs_meeting: boolean;
         };
         OpeningBalanceFile: {
             file_name: string;
@@ -3855,6 +4592,16 @@ export interface components {
             guardian: components["schemas"]["LocalizedText"];
             /** Format: double */
             amount: number;
+        };
+        OpenRound: {
+            /** Format: uuid */
+            academic_year_id: string;
+            academic_year: string;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            closes_on: string;
+            grades: components["schemas"]["OpenGrade"][];
         };
         OpenTillRequest: {
             /** Format: double */
@@ -4076,6 +4823,18 @@ export interface components {
             detail?: string | null;
             instance?: string | null;
         };
+        ProofAnswer: {
+            token: string | null;
+            /** Format: int32 */
+            number: number | null;
+        };
+        ProofChallenge: {
+            token: string;
+            salt: string;
+            target: string;
+            /** Format: int32 */
+            max: number;
+        };
         PublishedResult: {
             /** Format: uuid */
             release_id: string;
@@ -4088,6 +4847,28 @@ export interface components {
         };
         PublishRequest: {
             kind: string | null;
+        };
+        QuoteInstallment: {
+            /** Format: int32 */
+            seq: number;
+            /** Format: date */
+            due_on: string;
+            /** Format: double */
+            total: number;
+        };
+        QuoteLine: {
+            item: components["schemas"]["LocalizedText"];
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            tax: number;
+        };
+        QuotePlan: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            is_default: boolean;
+            installments: components["schemas"]["QuoteInstallment"][];
         };
         ReasonRequest: {
             reason: string | null;
@@ -4169,8 +4950,33 @@ export interface components {
             refunded_on: string | null;
             note: string | null;
         };
+        RegisterRequest: {
+            /** Format: int32 */
+            version: number | null;
+            /** Format: uuid */
+            section_id: string | null;
+            /** Format: uuid */
+            plan_id: string | null;
+            issue_invoice: boolean;
+        };
+        RegistrationPreview: {
+            problem: string | null;
+            sections: components["schemas"]["SectionChoice"][];
+            fees: (null) | components["schemas"]["FeeQuote"];
+            may_issue: boolean;
+        };
         RemindTeachersRequest: {
             section_ids: string[] | null;
+        };
+        RequiredDocument: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            from_order: number;
+            /** Format: int32 */
+            to_order: number;
+            is_required: boolean;
         };
         ResultDetail: {
             kind: string;
@@ -4420,6 +5226,15 @@ export interface components {
             /** Format: int32 */
             conduct_periods: number;
         };
+        SameChild: {
+            /** Format: uuid */
+            application_id: string | null;
+            number: string | null;
+            status: string | null;
+            /** Format: uuid */
+            student_id: string | null;
+            student_number: string | null;
+        };
         SaveAttendanceRequest: {
             /** Format: int32 */
             version: number | null;
@@ -4446,6 +5261,35 @@ export interface components {
             /** Format: int32 */
             conduct_periods: number;
             subjects: components["schemas"]["TemplateSubjectInput"][] | null;
+        };
+        SeatPool: {
+            /** Format: uuid */
+            grade_id: string;
+            grade: components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            grade_order: number;
+            gender: string;
+            /** Format: int32 */
+            seats: number;
+            /** Format: int32 */
+            taken: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            waiting: number;
+            needs_meeting: boolean;
+            /** Format: int32 */
+            free?: number;
+        };
+        SectionChoice: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            gender: string | null;
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            capacity: number | null;
         };
         SectionDay: {
             /** Format: uuid */
@@ -4624,6 +5468,10 @@ export interface components {
             name: (null) | components["schemas"]["LocalizedText"];
             title: (null) | components["schemas"]["LocalizedText"];
         };
+        SignInRequest: {
+            phone: string | null;
+            code: string | null;
+        };
         SisMe: {
             /** Format: uuid */
             person_id: string;
@@ -4669,6 +5517,11 @@ export interface components {
             /** Format: double */
             balance: number;
         };
+        StatusCount: {
+            status: string;
+            /** Format: int32 */
+            count: number;
+        };
         StatusEntry: {
             from_status: string | null;
             to_status: string;
@@ -4678,6 +5531,14 @@ export interface components {
             note: string | null;
             /** Format: date-time */
             recorded_at: string;
+        };
+        StudentAdmission: {
+            /** Format: uuid */
+            application_id: string;
+            number: string;
+            /** Format: date-time */
+            submitted_at: string;
+            files: components["schemas"]["ApplicationFile"][];
         };
         StudentAttendance: {
             /** Format: uuid */
@@ -4924,6 +5785,11 @@ export interface components {
             code: string | null;
             name: (null) | components["schemas"]["LocalizedText"];
         };
+        SubmitRequest: {
+            /** Format: int32 */
+            version: number | null;
+            consent: boolean;
+        };
         TeacherReminderResult: {
             /** Format: int32 */
             reminded: number;
@@ -5084,6 +5950,10 @@ export interface components {
             issued_at: string;
             has_marks: boolean;
         };
+        VersionRequest: {
+            /** Format: int32 */
+            version: number | null;
+        };
         VolunteerEntry: {
             /** Format: uuid */
             id: string;
@@ -5140,7 +6010,21 @@ export type AcademicStructure = components['schemas']['AcademicStructure'];
 export type AccountInvoice = components['schemas']['AccountInvoice'];
 export type AccountListItem = components['schemas']['AccountListItem'];
 export type AccountStudent = components['schemas']['AccountStudent'];
+export type AdmissionDeletion = components['schemas']['AdmissionDeletion'];
+export type AdmissionMeeting = components['schemas']['AdmissionMeeting'];
+export type AdmissionRegistered = components['schemas']['AdmissionRegistered'];
+export type AdmissionSetup = components['schemas']['AdmissionSetup'];
+export type AdmissionSetupUpdate = components['schemas']['AdmissionSetupUpdate'];
+export type AdmissionYear = components['schemas']['AdmissionYear'];
+export type ApplicantSession = components['schemas']['ApplicantSession'];
+export type ApplicationDetail = components['schemas']['ApplicationDetail'];
+export type ApplicationFile = components['schemas']['ApplicationFile'];
+export type ApplicationInput = components['schemas']['ApplicationInput'];
+export type ApplicationList = components['schemas']['ApplicationList'];
+export type ApplicationRow = components['schemas']['ApplicationRow'];
+export type ApplicationStep = components['schemas']['ApplicationStep'];
 export type AppliedTemplate = components['schemas']['AppliedTemplate'];
+export type ApplyPageInfo = components['schemas']['ApplyPageInfo'];
 export type ApproveRolloverRequest = components['schemas']['ApproveRolloverRequest'];
 export type ArrearsAging = components['schemas']['ArrearsAging'];
 export type ArrearsReport = components['schemas']['ArrearsReport'];
@@ -5173,6 +6057,7 @@ export type ChildDocuments = components['schemas']['ChildDocuments'];
 export type ChildrenToday = components['schemas']['ChildrenToday'];
 export type ChildToday = components['schemas']['ChildToday'];
 export type CloseTillRequest = components['schemas']['CloseTillRequest'];
+export type CodeRequest = components['schemas']['CodeRequest'];
 export type CollectionReport = components['schemas']['CollectionReport'];
 export type CollectionRow = components['schemas']['CollectionRow'];
 export type CollectionSummary = components['schemas']['CollectionSummary'];
@@ -5196,6 +6081,8 @@ export type CreditNoteItem = components['schemas']['CreditNoteItem'];
 export type CreditNoteRequest = components['schemas']['CreditNoteRequest'];
 export type CumulativeAverage = components['schemas']['CumulativeAverage'];
 export type CumulativeYear = components['schemas']['CumulativeYear'];
+export type DecisionRequest = components['schemas']['DecisionRequest'];
+export type DeclineRequest = components['schemas']['DeclineRequest'];
 export type Difference = components['schemas']['Difference'];
 export type DiscountType = components['schemas']['DiscountType'];
 export type Distribution = components['schemas']['Distribution'];
@@ -5204,15 +6091,18 @@ export type DocumentPage = components['schemas']['DocumentPage'];
 export type DocumentRequestRow = components['schemas']['DocumentRequestRow'];
 export type DocumentRow = components['schemas']['DocumentRow'];
 export type DocumentSettings = components['schemas']['DocumentSettings'];
+export type DocumentSetup = components['schemas']['DocumentSetup'];
 export type EInvoiceRegistration = components['schemas']['EInvoiceRegistration'];
 export type EInvoiceStatus = components['schemas']['EInvoiceStatus'];
 export type EnrollmentInfo = components['schemas']['EnrollmentInfo'];
 export type FeeItem = components['schemas']['FeeItem'];
 export type FeeOptions = components['schemas']['FeeOptions'];
+export type FeeQuote = components['schemas']['FeeQuote'];
 export type FeeSettings = components['schemas']['FeeSettings'];
 export type FeeSetup = components['schemas']['FeeSetup'];
 export type FeeSetupUpdate = components['schemas']['FeeSetupUpdate'];
 export type FileLink = components['schemas']['FileLink'];
+export type FirstInvoice = components['schemas']['FirstInvoice'];
 export type GatewayStatus = components['schemas']['GatewayStatus'];
 export type GradeBrief = components['schemas']['GradeBrief'];
 export type GradeCount = components['schemas']['GradeCount'];
@@ -5220,6 +6110,7 @@ export type GradeFees = components['schemas']['GradeFees'];
 export type GradeNode = components['schemas']['GradeNode'];
 export type GradeRef = components['schemas']['GradeRef'];
 export type GradeRequest = components['schemas']['GradeRequest'];
+export type GradeSeats = components['schemas']['GradeSeats'];
 export type GradeSheet = components['schemas']['GradeSheet'];
 export type GradeTemplate = components['schemas']['GradeTemplate'];
 export type GrantableDiscount = components['schemas']['GrantableDiscount'];
@@ -5259,6 +6150,8 @@ export type IssueRequest = components['schemas']['IssueRequest'];
 export type IssueResult = components['schemas']['IssueResult'];
 export type IssueRun = components['schemas']['IssueRun'];
 export type ItemAmount = components['schemas']['ItemAmount'];
+export type KnownChild = components['schemas']['KnownChild'];
+export type KnownGuardian = components['schemas']['KnownGuardian'];
 export type LeavingAccount = components['schemas']['LeavingAccount'];
 export type LeavingCredit = components['schemas']['LeavingCredit'];
 export type LeavingInvoice = components['schemas']['LeavingInvoice'];
@@ -5266,19 +6159,26 @@ export type LeavingItem = components['schemas']['LeavingItem'];
 export type LeavingPreview = components['schemas']['LeavingPreview'];
 export type LocalizedText = components['schemas']['LocalizedText'];
 export type MarkInput = components['schemas']['MarkInput'];
+export type MeetingRequest = components['schemas']['MeetingRequest'];
+export type MeetingResultRequest = components['schemas']['MeetingResultRequest'];
 export type MethodTotal = components['schemas']['MethodTotal'];
 export type MissingSection = components['schemas']['MissingSection'];
+export type MyApplication = components['schemas']['MyApplication'];
 export type MyInvoice = components['schemas']['MyInvoice'];
 export type MyInvoiceDetail = components['schemas']['MyInvoiceDetail'];
 export type MyInvoices = components['schemas']['MyInvoices'];
+export type MyMeeting = components['schemas']['MyMeeting'];
 export type MyPayment = components['schemas']['MyPayment'];
 export type MyPayments = components['schemas']['MyPayments'];
+export type MyStep = components['schemas']['MyStep'];
 export type MyTill = components['schemas']['MyTill'];
 export type NewDocumentRequest = components['schemas']['NewDocumentRequest'];
 export type NextInstallment = components['schemas']['NextInstallment'];
+export type OpenGrade = components['schemas']['OpenGrade'];
 export type OpeningBalanceFile = components['schemas']['OpeningBalanceFile'];
 export type OpeningBalanceIssue = components['schemas']['OpeningBalanceIssue'];
 export type OpeningBalanceRow = components['schemas']['OpeningBalanceRow'];
+export type OpenRound = components['schemas']['OpenRound'];
 export type OpenTillRequest = components['schemas']['OpenTillRequest'];
 export type OverviewRelease = components['schemas']['OverviewRelease'];
 export type OverviewSection = components['schemas']['OverviewSection'];
@@ -5302,8 +6202,13 @@ export type PrintableResult = components['schemas']['PrintableResult'];
 export type PriorYearInput = components['schemas']['PriorYearInput'];
 export type PriorYearsRequest = components['schemas']['PriorYearsRequest'];
 export type ProblemDetails = components['schemas']['ProblemDetails'];
+export type ProofAnswer = components['schemas']['ProofAnswer'];
+export type ProofChallenge = components['schemas']['ProofChallenge'];
 export type PublishedResult = components['schemas']['PublishedResult'];
 export type PublishRequest = components['schemas']['PublishRequest'];
+export type QuoteInstallment = components['schemas']['QuoteInstallment'];
+export type QuoteLine = components['schemas']['QuoteLine'];
+export type QuotePlan = components['schemas']['QuotePlan'];
 export type ReasonRequest = components['schemas']['ReasonRequest'];
 export type ReconciliationRun = components['schemas']['ReconciliationRun'];
 export type ReconciliationStatus = components['schemas']['ReconciliationStatus'];
@@ -5312,7 +6217,10 @@ export type RecordPaymentRequest = components['schemas']['RecordPaymentRequest']
 export type RecordSubject = components['schemas']['RecordSubject'];
 export type RecordYear = components['schemas']['RecordYear'];
 export type RefundRequest = components['schemas']['RefundRequest'];
+export type RegisterRequest = components['schemas']['RegisterRequest'];
+export type RegistrationPreview = components['schemas']['RegistrationPreview'];
 export type RemindTeachersRequest = components['schemas']['RemindTeachersRequest'];
+export type RequiredDocument = components['schemas']['RequiredDocument'];
 export type ResultDetail = components['schemas']['ResultDetail'];
 export type ResultGap = components['schemas']['ResultGap'];
 export type ResultLine = components['schemas']['ResultLine'];
@@ -5335,11 +6243,14 @@ export type RolloverStudentItem = components['schemas']['RolloverStudentItem'];
 export type RolloverTarget = components['schemas']['RolloverTarget'];
 export type RolloverYear = components['schemas']['RolloverYear'];
 export type RulesView = components['schemas']['RulesView'];
+export type SameChild = components['schemas']['SameChild'];
 export type SaveAttendanceRequest = components['schemas']['SaveAttendanceRequest'];
 export type SaveConductRequest = components['schemas']['SaveConductRequest'];
 export type SaveRetakesRequest = components['schemas']['SaveRetakesRequest'];
 export type SaveSheetRequest = components['schemas']['SaveSheetRequest'];
 export type SaveTemplateRequest = components['schemas']['SaveTemplateRequest'];
+export type SeatPool = components['schemas']['SeatPool'];
+export type SectionChoice = components['schemas']['SectionChoice'];
 export type SectionDay = components['schemas']['SectionDay'];
 export type SectionDetail = components['schemas']['SectionDetail'];
 export type SectionNode = components['schemas']['SectionNode'];
@@ -5357,12 +6268,15 @@ export type SheetStudent = components['schemas']['SheetStudent'];
 export type SheetVersionRequest = components['schemas']['SheetVersionRequest'];
 export type SiblingItem = components['schemas']['SiblingItem'];
 export type SignatoryRequest = components['schemas']['SignatoryRequest'];
+export type SignInRequest = components['schemas']['SignInRequest'];
 export type SisMe = components['schemas']['SisMe'];
 export type SkippedStudent = components['schemas']['SkippedStudent'];
 export type StageNode = components['schemas']['StageNode'];
 export type StageRequest = components['schemas']['StageRequest'];
 export type StatementEntry = components['schemas']['StatementEntry'];
+export type StatusCount = components['schemas']['StatusCount'];
 export type StatusEntry = components['schemas']['StatusEntry'];
+export type StudentAdmission = components['schemas']['StudentAdmission'];
 export type StudentAttendance = components['schemas']['StudentAttendance'];
 export type StudentCounts = components['schemas']['StudentCounts'];
 export type StudentDiscount = components['schemas']['StudentDiscount'];
@@ -5383,6 +6297,7 @@ export type StudentResults = components['schemas']['StudentResults'];
 export type StudentSummary = components['schemas']['StudentSummary'];
 export type SubjectItem = components['schemas']['SubjectItem'];
 export type SubjectRequest = components['schemas']['SubjectRequest'];
+export type SubmitRequest = components['schemas']['SubmitRequest'];
 export type TeacherReminderResult = components['schemas']['TeacherReminderResult'];
 export type TemplateGrade = components['schemas']['TemplateGrade'];
 export type TemplateItem = components['schemas']['TemplateItem'];
@@ -5398,6 +6313,7 @@ export type TransferRequest = components['schemas']['TransferRequest'];
 export type UpdateAttendanceSettingsRequest = components['schemas']['UpdateAttendanceSettingsRequest'];
 export type UpdateStudentRequest = components['schemas']['UpdateStudentRequest'];
 export type VerifiedDocument = components['schemas']['VerifiedDocument'];
+export type VersionRequest = components['schemas']['VersionRequest'];
 export type VolunteerEntry = components['schemas']['VolunteerEntry'];
 export type VolunteerRequest = components['schemas']['VolunteerRequest'];
 export type VolunteerTotal = components['schemas']['VolunteerTotal'];
@@ -10040,6 +10956,7 @@ export interface operations {
                 content: {
                     "application/pdf": components["schemas"]["IFormFile"];
                     "image/png": components["schemas"]["IFormFile"];
+                    "image/jpeg": components["schemas"]["IFormFile"];
                 };
             };
             /** @description Not Found */
@@ -11618,6 +12535,1102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getAdmissionSetup: {
+        parameters: {
+            query?: {
+                academicYearId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionSetup"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    saveAdmissionSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdmissionSetupUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionSetup"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAdmissions: {
+        parameters: {
+            query?: {
+                academicYearId?: string;
+                status?: string;
+                gradeId?: string;
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getAdmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAdmissionDeletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionDeletion"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getStudentAdmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentAdmission"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    returnApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    scheduleAdmissionMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MeetingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    recordAdmissionMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MeetingResultRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    waitlistApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    acceptApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    declineApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeclineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    previewAdmissionRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    registerAdmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionRegistered"];
                 };
             };
             /** @description Bad Request */
@@ -17656,6 +19669,1107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RolloverResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getApplyPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyPageInfo"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createApplyChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofChallenge"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    sendApplyCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    startApplicantSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantSession"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    endApplicantSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listMyApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    discardApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    uploadApplicationFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: components["schemas"]["IFormFile"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    removeApplicationFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    submitApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    confirmSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    withdrawApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplication"];
                 };
             };
             /** @description Bad Request */

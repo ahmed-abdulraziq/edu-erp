@@ -99,3 +99,9 @@ internal static class SettingsEndpoints
         ON CONFLICT (tenant_id) DO UPDATE SET logo_file_id = excluded.logo_file_id, updated_by = excluded.updated_by, updated_at = now()
         """, tx.Tenant.Value, Sql.Null(logo), user.ProfileId!.Value).RunAsync(ct);
 }
+
+internal sealed class SchoolLogo(IFileStore files) : ISchoolLogo
+{
+    public async Task<FileLink?> LinkAsync(TenantTransaction tx, CancellationToken cancellationToken) =>
+        (await tx.Command("SELECT logo_file_id FROM documents.settings").ListAsync(r => r.Value<Guid>(0), cancellationToken)).FirstOrDefault() is { } logo ? files.Link(tx.Tenant, logo) : null;
+}

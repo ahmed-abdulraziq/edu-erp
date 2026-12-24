@@ -30,6 +30,7 @@ public static class FeesModule
         services.AddSingleton<MessageJob>();
         services.AddSingleton<Reconciliation>();
         services.AddSingleton<ILeavingFees, LeavingFees>();
+        services.AddSingleton<IEnrollmentFees, EnrollmentFees>();
         services.AddHostedService<CollectionJob>();
         return services.AddEventSubscriber<SchoolProvisioning>();
     }

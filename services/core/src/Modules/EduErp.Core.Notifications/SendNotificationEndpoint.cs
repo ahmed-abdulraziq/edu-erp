@@ -14,6 +14,8 @@ internal sealed record NotificationRequest(
     Guid TenantId, string? TemplateCode, string? Category, IReadOnlyList<NotificationRecipient>? Recipients, IReadOnlyList<string>? Channels,
     IReadOnlyDictionary<string, string>? Variables, string? Link);
 
+internal sealed record DirectMessageRequest(Guid TenantId, string? TemplateCode, string? Phone, string? Locale, IReadOnlyDictionary<string, string>? Variables, string? Link);
+
 internal sealed record NotificationAccepted(IReadOnlyList<Guid> MessageIds);
 
 /// <summary>
@@ -25,8 +27,76 @@ internal static class SendNotificationEndpoint
     private static readonly string[] Allowed = [MessageChannels.Email, MessageChannels.Sms, MessageChannels.Push, MessageChannels.InApp];
     private static readonly Dictionary<string, string> Products = new() { ["sis-service"] = "sis" };
 
-    public static void Map(IEndpointRouteBuilder endpoints) =>
+    /// <summary>ما يجوز إرساله لجوال ليس لصاحبه ملف: المتقدم للقبول قبل أن يُسجَّل ابنه.</summary>
+    private const string DirectTemplates = "admissions.";
+
+    public static void Map(IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapPost("/notifications", SendAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
+        endpoints.MapPost("/notifications/direct", SendDirectAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
+    }
+
+    /// <summary>
+    /// sendDirectMessage: رسالة نصية لجوال سعودي بلا ملف. لا يُنشأ له شخص، ولا يبقى في السجل من رقمه إلا آخر أربعة.
+    /// </summary>
+    private static async Task<IResult> SendDirectAsync(DirectMessageRequest request, HttpContext http, TenantDataSource db, IMessageSender sender, CancellationToken ct)
+    {
+        var key = http.Request.Headers["Idempotency-Key"].ToString();
+        var errors = new Dictionary<string, string[]>();
+        if (key.Length is < 8 or > 128)
+        {
+            errors["Idempotency-Key"] = ["Required, 8-128 characters."];
+        }
+
+        if (request.TemplateCode?.StartsWith(DirectTemplates, StringComparison.Ordinal) != true)
+        {
+            errors["template_code"] = ["A template that may be sent to someone without a profile."];
+        }
+
+        if (request.Phone is not { Length: 13 } phone || !phone.StartsWith("+9665", StringComparison.Ordinal) || phone.AsSpan(1).ContainsAnyExceptInRange('0', '9'))
+        {
+            errors["phone"] = ["A Saudi mobile number, like +9665XXXXXXXX."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        if (!Products.TryGetValue(http.User.FindFirst(EduClaims.Subject)?.Value ?? "", out var product))
+        {
+            return Results.Forbid();
+        }
+
+        await using var tx = await db.BeginAsync(new TenantId(request.TenantId), ct);
+        await using (var cmd = tx.CreateCommand("SELECT pg_advisory_xact_lock(hashtextextended('notify:' || $1 || ':' || $2, 0))"))
+        {
+            cmd.Parameters.AddWithValue(product);
+            cmd.Parameters.AddWithValue(key);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if ((await KnownAsync(tx, product, [key], ct)).TryGetValue((key, MessageChannels.Sms), out var sent))
+        {
+            return Results.Accepted(value: new NotificationAccepted([sent]));
+        }
+
+        if (!(await TemplateChannelsAsync(tx, request.TemplateCode!, ct)).Contains(MessageChannels.Sms))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["template_code"] = ["Unknown template."] });
+        }
+
+        var parameters = new Dictionary<string, string>(request.Variables ?? new Dictionary<string, string>());
+        if (request.Link is not null)
+        {
+            parameters["link"] = request.Link;
+        }
+
+        var id = Guid.CreateVersion7();
+        await sender.SendAsync(new OutboundMessage(MessageChannels.Sms, request.Phone!, request.TemplateCode!, request.Locale == "en" ? "en" : "ar", parameters, request.TenantId,
+            Request: new MessageRequest(id, product, key, null)), ct);
+        return Results.Accepted(value: new NotificationAccepted([id]));
+    }
 
     private static async Task<IResult> SendAsync(
         NotificationRequest request, HttpContext http, TenantDataSource db, IRecipientDirectory directory, IMessageSender sender, CancellationToken ct)

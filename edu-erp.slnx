@@ -20,6 +20,7 @@
   </Folder>
   <Folder Name="/services/sis/src/Modules/">
     <Project Path="services/sis/src/Modules/EduErp.Sis.Academic/EduErp.Sis.Academic.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Admissions/EduErp.Sis.Admissions.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Assessment/EduErp.Sis.Assessment.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Attendance/EduErp.Sis.Attendance.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Documents/EduErp.Sis.Documents.csproj" />

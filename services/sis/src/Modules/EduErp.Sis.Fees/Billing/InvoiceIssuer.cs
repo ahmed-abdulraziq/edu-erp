@@ -32,8 +32,8 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
         IReadOnlyList<(Guid StudentId, CalculatedLine Line)> Lines, IReadOnlyList<(Guid EnrollmentId, Guid StudentId, int Seq)> Billed);
 
     /// <summary>يُنهي معاملة <paramref name="tx"/> المستدعي؛ لا شيء محفوظ قبل ذلك. <paramref name="user"/> فارغ للمجدول،
-    /// و<paramref name="expected"/> ما رآه الموظف في المعاينة: لا يصدر غيره.</summary>
-    public async Task<IssueResult> IssueInstallmentAsync(TenantTransaction tx, Guid yearId, DateOnly dueOn, CurrentUser? user, CancellationToken ct, (int Invoices, decimal Total)? expected = null)
+    /// و<paramref name="expected"/> ما رآه الموظف في المعاينة: لا يصدر غيره. و<paramref name="onlyStudent"/> طالب واحد بفاتورة وحده.</summary>
+    public async Task<IssueResult> IssueInstallmentAsync(TenantTransaction tx, Guid yearId, DateOnly dueOn, CurrentUser? user, CancellationToken ct, (int Invoices, decimal Total)? expected = null, Guid? onlyStudent = null)
     {
         await LockAsync(tx, ct);
         var (yearCode, startYear, yearStatus) = await ReadYearAsync(tx, yearId, ct);
@@ -43,7 +43,7 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
         }
 
         var state = await RequireReadyAsync(tx, ct);
-        var batch = await BillingPlanner.PlanAsync(tx, yearId, dueOn, ct);
+        var batch = await BillingPlanner.PlanAsync(tx, yearId, dueOn, ct, onlyStudent);
         if (!batch.Approved)
         {
             throw new IssueRefusedException("fees_not_approved", "Approve the fee setup first.");

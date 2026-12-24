@@ -27,4 +27,9 @@ public static class AuditTrail
         var entry = new DataAccessed(category, action, outcome, user.PersonId, user.ProfileId, resourceType, resourceId, DateTimeOffset.UtcNow);
         return Outbox.AddAsync(tx, new OutboxEvent(RoutingGroup, EventType, 1, "AuditEntry", Guid.CreateVersion7().ToString(), 1, entry), cancellationToken);
     }
+
+    /// <summary>عمل قامت به الخدمة نفسها في موعده، لا مستخدم (حذف ما انتهت مدته).</summary>
+    public static Task RecordSystemAsync(TenantTransaction tx, string category, string action, string resourceType, string resourceId, CancellationToken cancellationToken) =>
+        Outbox.AddAsync(tx, new OutboxEvent(RoutingGroup, EventType, 1, "AuditEntry", Guid.CreateVersion7().ToString(), 1,
+            new DataAccessed(category, action, "success", null, null, resourceType, resourceId, DateTimeOffset.UtcNow)), cancellationToken);
 }

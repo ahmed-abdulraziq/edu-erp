@@ -38,6 +38,7 @@ configMapGenerator:
       - Files__Scanner__Host=clamav
       # تُطبع على الوثائق في رمز QR: تغييرها بعد الإصدار يكسر ما طُبع. تحددها كل بيئة
       - Documents__VerifyPageUrl=https://portal.edu-erp.invalid/verify/
+      - Admissions__PageUrl=https://portal.edu-erp.invalid/apply/
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
   - name: otel-collector
     literals:

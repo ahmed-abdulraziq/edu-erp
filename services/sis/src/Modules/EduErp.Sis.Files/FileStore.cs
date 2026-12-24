@@ -66,6 +66,35 @@ internal sealed class FileStore(IBlobStore blobs, FieldCipher cipher, IMalwareSc
 
     public async Task<StoredFile> SaveImageAsync(TenantTransaction tx, string purpose, string name, byte[] upload, int maxSide, Guid by, CancellationToken cancellationToken)
     {
+        await ScanAsync(upload, cancellationToken);
+        return await SaveAsync(tx, purpose, name, "image/png", Reencode(upload, maxSide, SKEncodedImageFormat.Png), by, null, cancellationToken);
+    }
+
+    public async Task<StoredFile> SaveUploadAsync(TenantTransaction tx, string purpose, string name, byte[] upload, int maxSide, CancellationToken cancellationToken)
+    {
+        await ScanAsync(upload, cancellationToken);
+        if (upload.AsSpan().StartsWith("%PDF-"u8))
+        {
+            return UploadedPdf.IsPlain(upload)
+                ? await SaveAsync(tx, purpose, $"{name}.pdf", "application/pdf", upload, null, null, cancellationToken)
+                : throw new FileRefusedException("file_unsafe");
+        }
+
+        byte[] image;
+        try
+        {
+            image = Reencode(upload, maxSide, SKEncodedImageFormat.Jpeg);
+        }
+        catch (FileRefusedException e) when (e.Code == "file_not_image")
+        {
+            throw new FileRefusedException("file_not_supported");
+        }
+
+        return await SaveAsync(tx, purpose, $"{name}.jpg", "image/jpeg", image, null, null, cancellationToken);
+    }
+
+    private async Task ScanAsync(byte[] upload, CancellationToken cancellationToken)
+    {
         if (upload.Length is 0 or > MaxUpload)
         {
             throw new FileRefusedException(upload.Length == 0 ? "file_empty" : "file_too_large");
@@ -78,11 +107,9 @@ internal sealed class FileStore(IBlobStore blobs, FieldCipher cipher, IMalwareSc
             case ScanVerdict.Unavailable:
                 throw new FileRefusedException("scanner_unavailable");
         }
-
-        return await SaveAsync(tx, purpose, name, "image/png", Reencode(upload, maxSide), by, null, cancellationToken);
     }
 
-    private static byte[] Reencode(byte[] upload, int maxSide)
+    private static byte[] Reencode(byte[] upload, int maxSide, SKEncodedImageFormat format)
     {
         using var data = SKData.CreateCopy(upload);
         using var codec = SKCodec.Create(data);
@@ -101,8 +128,38 @@ internal sealed class FileStore(IBlobStore blobs, FieldCipher cipher, IMalwareSc
         using var fitted = scale < 1
             ? original.Resize(new SKImageInfo(Math.Max(1, (int)(original.Width * scale)), Math.Max(1, (int)(original.Height * scale))), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
             : original.Copy();
-        using var png = fitted.Encode(SKEncodedImageFormat.Png, 100);
-        return png.ToArray();
+        using var upright = Upright(fitted, codec.EncodedOrigin);
+        using var output = (upright ?? fitted).Encode(format, format == SKEncodedImageFormat.Jpeg ? 82 : 100);
+        return output.ToArray();
+    }
+
+    /// <summary>الجوال يحفظ الصورة كما التقطها ويكتب اتجاهها جانبها، وإعادة الترميز تُسقط ما كُتب: فتُدار هنا. فارغ: لا تحتاج.</summary>
+    private static SKBitmap? Upright(SKBitmap image, SKEncodedOrigin origin)
+    {
+        var (w, h) = (image.Width, image.Height);
+        var matrix = origin switch
+        {
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
+            _ => SKMatrix.Identity,
+        };
+        if (matrix.IsIdentity)
+        {
+            return null;
+        }
+
+        var turned = origin >= SKEncodedOrigin.LeftTop;
+        var result = new SKBitmap(turned ? h : w, turned ? w : h);
+        using var canvas = new SKCanvas(result);
+        canvas.SetMatrix(matrix);
+        using var picture = SKImage.FromBitmap(image);
+        canvas.DrawImage(picture, 0, 0, SKSamplingOptions.Default);
+        return result;
     }
 
     public async Task<byte[]?> ReadAsync(TenantTransaction tx, Guid id, CancellationToken cancellationToken) => (await OpenAsync(tx, id, cancellationToken))?.Content;

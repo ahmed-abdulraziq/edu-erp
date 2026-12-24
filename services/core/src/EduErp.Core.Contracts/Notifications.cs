@@ -17,8 +17,8 @@ public sealed record OutboundMessage(
     Guid? PersonId = null,
     MessageRequest? Request = null);
 
-/// <summary>رسالة طلبها منتج آخر بمفتاح تكرار، لملف بعينه: معرّفها معروف قبل إرسالها، ولا تُرسل بالمفتاح نفسه مرتين.</summary>
-public sealed record MessageRequest(Guid MessageId, string SourceProduct, string IdempotencyKey, Guid ProfileId);
+/// <summary>رسالة طلبها منتج آخر بمفتاح تكرار، لملف بعينه أو لجوال بلا ملف: معرّفها معروف قبل إرسالها، ولا تُرسل بالمفتاح نفسه مرتين.</summary>
+public sealed record MessageRequest(Guid MessageId, string SourceProduct, string IdempotencyKey, Guid? ProfileId);
 
 /// <summary>
 /// تقدمه وحدة الإشعارات: يعرض القالب بلغة المستلم، ويرسل عبر محوّل القناة، ويسجّل الإرسال.

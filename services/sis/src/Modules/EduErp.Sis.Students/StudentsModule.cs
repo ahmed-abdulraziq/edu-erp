@@ -21,6 +21,9 @@ public static class StudentsModule
         services.AddHttpClient(CoreProfiles.ClientName);
         services.AddSingleton<CoreProfiles>();
         services.AddSingleton<IProfileNotifier>(sp => sp.GetRequiredService<CoreProfiles>());
+        services.AddSingleton<IApplicantMessenger>(sp => sp.GetRequiredService<CoreProfiles>());
+        services.AddSingleton<StudentRegistration>();
+        services.AddSingleton<IStudentRegistration>(sp => sp.GetRequiredService<StudentRegistration>());
         services.AddSingleton<ImportChecker>();
         services.AddSingleton<ISpreadsheets, Spreadsheets>();
         services.AddSingleton<IEnrollmentPlans, EnrollmentPlans>();

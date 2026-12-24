@@ -45,7 +45,7 @@ internal static class FileEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints) =>
         // بلا دخول: الرابط نفسه هو الإذن، لملف واحد ولدقائق
-        endpoints.MapGet("/files/{token}", OpenAsync).WithName("openFile").WithTags("Files").Produces<IFormFile>(StatusCodes.Status200OK, "application/pdf", "image/png")
+        endpoints.MapGet("/files/{token}", OpenAsync).WithName("openFile").WithTags("Files").Produces<IFormFile>(StatusCodes.Status200OK, "application/pdf", "image/png", "image/jpeg")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status429TooManyRequests).AllowAnonymous().RequireRateLimiting(PublicLimits.Files);
 
     private static async Task<IResult> OpenAsync(string token, TenantDataSource db, FieldCipher cipher, FileStore files, HttpContext http, CancellationToken ct)

@@ -1,3 +1,4 @@
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ public static class DocumentsModule
         ArgumentNullException.ThrowIfNull(configuration);
         services.AddSingleton(_ => new PaperPdf(new Uri(configuration["Documents:VerifyPageUrl"] is { Length: > 0 } url && url.EndsWith('/')
             ? url : throw new InvalidOperationException("Documents:VerifyPageUrl is required and ends with a slash."))));
+        services.AddSingleton<ISchoolLogo, SchoolLogo>();
         services.AddSingleton<DocumentIssuer>();
         services.AddSingleton<DocumentNotices>();
         services.AddHostedService(sp => sp.GetRequiredService<DocumentNotices>());

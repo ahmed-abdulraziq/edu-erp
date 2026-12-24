@@ -39,7 +39,7 @@ internal static class ImportWriter
             foreach (var student in students)
             {
                 next++;
-                student.Number = StudentEndpoints.FormatNumber(yearCode[..4], next);
+                student.Number = StudentRegistration.FormatNumber(yearCode[..4], next);
             }
         }
 

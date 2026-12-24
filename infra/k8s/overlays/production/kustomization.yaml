@@ -49,6 +49,7 @@ configMapGenerator:
       - EInvoice__Environment=production
       - Files__Bucket=edu-erp-production-edu-erp-files
       - Documents__VerifyPageUrl=https://portal.edu-erp.invalid/verify/
+      - Admissions__PageUrl=https://portal.edu-erp.invalid/apply/
   - name: core-api
     behavior: merge
     literals:

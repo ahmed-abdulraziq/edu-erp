@@ -321,6 +321,46 @@ paths:
                 message_ids: [00000000-0000-7000-8000-00000000f101]
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /notifications/direct:
+    post:
+      tags: [notify]
+      operationId: sendDirectMessage
+      summary: رسالة نصية لجوال لا ملف لصاحبه
+      description: >-
+        للمتقدم للقبول قبل أن يُسجَّل ابنه: قوالب admissions وحدها، ولجوال سعودي وحده. لا يُنشأ له شخص، ولا يبقى في السجل من رقمه إلا آخر أربعة.
+        مفتاح Idempotency-Key مع المنتج المرسل يمنع الإرسال المكرر.
+      security:
+        - service: [core.notifications.send]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectMessageRequest'
+            example:
+              tenant_id: 00000000-0000-7000-8000-0000000001b1
+              template_code: admissions.submitted
+              phone: '+966500000000'
+              locale: ar
+              variables:
+                school: مدرسة المثال
+                school_en: Example School
+                number: ADM-2028-000117
+              link: https://app.example/apply/almithal
+      responses:
+        '202':
+          description: قُبل للإرسال
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationAccepted'
+              example:
+                message_ids: [00000000-0000-7000-8000-00000000f102]
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /audit-events:
     post:
       tags: [audit]
@@ -659,6 +699,25 @@ components:
           items:
             type: string
             enum: [email, sms, push, in_app, whatsapp]
+        variables:
+          type: object
+          additionalProperties: { type: string }
+        link: { type: string, format: uri }
+    DirectMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [tenant_id, template_code, phone, locale]
+      properties:
+        tenant_id: { $ref: '#/components/schemas/Uuid' }
+        template_code:
+          type: string
+          pattern: '^admissions\.'
+        phone:
+          type: string
+          pattern: '^\+9665[0-9]{8}$'
+        locale:
+          type: string
+          enum: [ar, en]
         variables:
           type: object
           additionalProperties: { type: string }

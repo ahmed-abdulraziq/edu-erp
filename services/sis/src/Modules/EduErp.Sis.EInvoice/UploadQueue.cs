@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using EduErp.Platform;
 using EduErp.Platform.Data;
 using EduErp.Sis.EInvoice.Zatca;
@@ -9,7 +11,7 @@ using NpgsqlTypes;
 namespace EduErp.Sis.EInvoice;
 
 /// <summary>
-/// طابور الإبلاغ: المستندات المنتظرة لكل المدارس، بترتيب سلسلة كل مدرسة، وبمعدل محدود. المستند يُحجز دقيقتين قبل إرساله
+/// طابور الإبلاغ: المستندات المنتظرة لكل المدارس، بترتيب سلسلة كل مدرسة، وعدة مدارس معًا، وبمعدل محدود للجميع. المستند يُحجز دقيقتين قبل إرساله
 /// خارج المعاملة، فنسختان من الخدمة لا ترسلانه معًا، وما انقطع إرساله يعود وحده. العطل يُعاد بمهلة متزايدة حتى ساعة
 /// (المهلة النظامية 24 ساعة)، والرفض نهائي ويظهر للمدرسة.
 /// </summary>
@@ -19,13 +21,36 @@ internal sealed partial class UploadQueue(
     private static readonly TimeSpan[] Backoff = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromHours(1)];
     private const int BatchSize = 50;
 
+    /// <summary>دفعات المدرسة في الدورة الواحدة، ثم تعود إلى آخر الصف: قسط مدرسة كبيرة لا يحجز فاتورة صدرت لغيرها.</summary>
+    private const int BatchesPerTurn = 4;
+
+    public const string MeterName = "EduErp.EInvoice";
+    private static readonly Meter Meter = new(MeterName);
+    private static readonly Counter<long> Documents = Meter.CreateCounter<long>("edu.einvoice.documents", "{document}", "مستندات أُرسلت للهيئة، بنتيجتها");
+    private static double _oldestWaiting;
+    private static readonly ObservableGauge<double> OldestWaiting = Meter.CreateObservableGauge("edu.einvoice.oldest_waiting", () => Volatile.Read(ref _oldestWaiting), "s", "عمر أقدم مستند لم يُبلَّغ");
+
+    private readonly Lock _turns = new();
+    private long _nextTurn = Stopwatch.GetTimestamp();
+
     private sealed record Claimed(long Icv, Guid Uuid, string Hash, byte[] File, int Attempts);
 
-    /// <summary>يرسل ما حان إرساله، ويعيد عدد ما أُبلغ. مدرسة متعثرة لا توقف غيرها.</summary>
+    /// <summary>يرسل ما حان إرساله الآن، ويعيد عدد ما أُبلغ.</summary>
     public async Task<int> RunOnceAsync(CancellationToken ct)
     {
+        var reported = 0;
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = ct };
+        await Parallel.ForEachAsync(await WaitingAsync(ct), parallel, async (tenant, token) => Interlocked.Add(ref reported, await TryTenantAsync(tenant, token)));
+        return reported;
+    }
+
+    private int Parallelism => Math.Max(options.Value.ParallelSchools, 1);
+
+    /// <summary>المدارس التي لها ما حان إرساله. ومعه عمر أقدم مستند منتظر، للتنبيه.</summary>
+    private async Task<List<Guid>> WaitingAsync(CancellationToken ct)
+    {
         var tenants = new List<Guid>();
-        await using (var tx = await db.BeginWithoutTenantAsync(ct))
+        await using var tx = await db.BeginWithoutTenantAsync(ct);
         await using (var cmd = tx.CreateCommand("SELECT tenant_id FROM einvoice.waiting_uploads()"))
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
@@ -35,27 +60,46 @@ internal sealed partial class UploadQueue(
             }
         }
 
-        var reported = 0;
-        foreach (var tenant in tenants)
+        await using var age = tx.CreateCommand("SELECT einvoice.oldest_waiting_seconds()");
+        Volatile.Write(ref _oldestWaiting, (double)(await age.ExecuteScalarAsync(ct))!);
+        return tenants;
+    }
+
+    /// <summary>دور مدرسة واحدة. مدرسة متعثرة لا توقف غيرها.</summary>
+    private async Task<int> TryTenantAsync(Guid tenant, CancellationToken ct)
+    {
+        try
         {
-            try
-            {
-                reported += await RunTenantAsync(new TenantId(tenant), ct);
-            }
-            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
-            {
-                LogTenantFailed(logger, tenant, e);
-            }
+            return await RunTenantAsync(new TenantId(tenant), ct);
+        }
+#pragma warning disable CA1031 // يُسجَّل، والمستند يعود بعد مدة حجزه
+        catch (Exception e) when (!ct.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogTenantFailed(logger, tenant, e);
+            return 0;
+        }
+    }
+
+    /// <summary>ينتظر دوره في المعدل المشترك بين كل المدارس.</summary>
+    private Task TurnAsync(CancellationToken ct)
+    {
+        TimeSpan wait;
+        lock (_turns)
+        {
+            var now = Stopwatch.GetTimestamp();
+            var turn = Math.Max(_nextTurn, now);
+            _nextTurn = turn + (long)(Stopwatch.Frequency / Math.Max(options.Value.MaxUploadsPerSecond, 0.1));
+            wait = Stopwatch.GetElapsedTime(now, turn);
         }
 
-        return reported;
+        return wait > TimeSpan.Zero ? Task.Delay(wait, ct) : Task.CompletedTask;
     }
 
     internal async Task<int> RunTenantAsync(TenantId tenant, CancellationToken ct)
     {
         var reported = 0;
-        var pause = TimeSpan.FromSeconds(1 / Math.Max(options.Value.MaxUploadsPerSecond, 0.1));
-        while (true)
+        for (var turn = 0; turn < BatchesPerTurn; turn++)
         {
             OpenUnit? unit;
             List<Claimed> batch;
@@ -76,7 +120,11 @@ internal sealed partial class UploadQueue(
                 var gateway = gateways.For(unit!.Environment);
                 foreach (var document in batch)
                 {
-                    var started = TimeProvider.System.GetTimestamp();
+                    if (unit.Environment != ZatcaEnvironments.Stub || options.Value.StubLatency > TimeSpan.Zero)
+                    {
+                        await TurnAsync(ct);
+                    }
+
                     var result = await gateway.ReportAsync(unit.Token!, unit.Secret!, new OutgoingDocument(document.Uuid, document.Hash, EInvoicing.Decompress(document.File)), ct);
                     await RecordAsync(tenant, document, result, ct);
                     reported += result.Outcome == SubmissionResult.Reported ? 1 : 0;
@@ -84,14 +132,11 @@ internal sealed partial class UploadQueue(
                     {
                         return reported; // الواجهة متعثرة: لا فائدة من بقية الدفعة الآن
                     }
-
-                    if (unit.Environment != ZatcaEnvironments.Stub && pause - TimeProvider.System.GetElapsedTime(started) is { Ticks: > 0 } rest)
-                    {
-                        await Task.Delay(rest, ct);
-                    }
                 }
             }
         }
+
+        return reported;
     }
 
     private static async Task<List<Claimed>> ClaimAsync(TenantTransaction tx, string environment, CancellationToken ct)
@@ -130,6 +175,7 @@ internal sealed partial class UploadQueue(
         cmd.Parameters.AddWithValue(NpgsqlDbType.Interval, Backoff[Math.Min(document.Attempts, Backoff.Length) - 1]);
         await cmd.ExecuteNonQueryAsync(ct);
         await tx.CommitAsync(ct);
+        Documents.Add(1, new KeyValuePair<string, object?>("outcome", result.Outcome));
         if (result.Outcome == SubmissionResult.Rejected)
         {
             LogRejected(logger, tenant.Value, document.Icv, result.Error);
@@ -140,23 +186,37 @@ internal sealed partial class UploadQueue(
         }
     }
 
+    /// <summary>
+    /// كل مدرسة لها منتظر تبدأ حين يخلو مكان، ولا تنتظر أن ينتهي غيرها: مدرسة أصدرت أولًا لا تؤخر التي أصدرت بعدها بثانية.
+    /// والأولوية لمن مضى على دورها أطول.
+    /// </summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var running = new Dictionary<Guid, Task<int>>();
+        var lastTurn = new Dictionary<Guid, long>();
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                var reported = await RunOnceAsync(stoppingToken);
-                if (reported > 0)
+                foreach (var tenant in (await WaitingAsync(stoppingToken)).Where(t => !running.ContainsKey(t)).OrderBy(t => lastTurn.GetValueOrDefault(t)).Take(Parallelism - running.Count).ToList())
                 {
-                    LogReported(logger, reported);
+                    running[tenant] = TryTenantAsync(tenant, stoppingToken);
                 }
 
-                await Task.Delay(options.Value.PollInterval, stoppingToken);
+                await Task.WhenAny([.. running.Values, Task.Delay(options.Value.PollInterval, stoppingToken)]);
+                foreach (var (tenant, turn) in running.Where(r => r.Value.IsCompleted).ToList())
+                {
+                    running.Remove(tenant);
+                    lastTurn[tenant] = Stopwatch.GetTimestamp();
+                    if (await turn is > 0 and var reported)
+                    {
+                        LogReported(logger, reported, tenant);
+                    }
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
-                return;
+                break;
             }
 #pragma warning disable CA1031 // الحلقة تستمر بعد أي عطل، وتسجله
             catch (Exception e)
@@ -166,10 +226,12 @@ internal sealed partial class UploadQueue(
                 await Task.Delay(options.Value.PollInterval, stoppingToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
+
+        await ((Task)Task.WhenAll(running.Values)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Reported {Count} e-invoice documents.")]
-    private static partial void LogReported(ILogger logger, int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reported {Count} e-invoice documents of tenant {Tenant}.")]
+    private static partial void LogReported(ILogger logger, int count, Guid tenant);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "E-invoice document {Icv} of tenant {Tenant} was rejected: {Error}")]
     private static partial void LogRejected(ILogger logger, Guid tenant, long icv, string? error);

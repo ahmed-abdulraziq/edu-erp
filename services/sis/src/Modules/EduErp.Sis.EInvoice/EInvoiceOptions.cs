@@ -24,5 +24,14 @@ internal sealed class EInvoiceOptions
     /// <summary>حد الرفع لكل نسخة من الخدمة، فلا تغرق دفعة قسط واجهة الهيئة.</summary>
     public double MaxUploadsPerSecond { get; set; } = 10;
 
+    /// <summary>
+    /// مدارس يُرفع لها في وقت واحد. مستندات المدرسة الواحدة بترتيب سلسلتها واحدًا بعد الآخر، ورد الهيئة نحو 0.4 ثانية؛
+    /// بلا توازٍ تنتظر آخر مدرسة أقساط كل من سبقها يوم إصدار القسط.
+    /// </summary>
+    public int ParallelSchools { get; set; } = 4;
+
+    /// <summary>زمن رد المحوّل الوهمي، لاختبار الأحمال فقط: كزمن الهيئة. وعندها يسري حد الرفع عليه أيضًا.</summary>
+    public TimeSpan StubLatency { get; set; }
+
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(10);
 }

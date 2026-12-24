@@ -445,6 +445,10 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
         var template = await Flows.GetAsync(Api.Sis, "/fees/opening-balances/template?locale=ar", s.Admin);
         using var book = new XLWorkbook(await template.Content.ReadAsStreamAsync());
         Assert.Contains(book.Worksheets.First().CellsUsed(), c => c.GetString() == numbers[2]);
+        // رقم الهوية بجانبه يصل الطالب بالنظام السابق، وتنزيله مسجل في التدقيق
+        var row = book.Worksheets.First().CellsUsed().First(c => c.GetString() == numbers[2]).Address.RowNumber;
+        Assert.Matches("^[12][0-9]{9}$", book.Worksheets.First().Cell(row, 2).GetString());
+        await RegistrationTests.EventuallyAsync(() => Host.CoreDb.ScalarAsync($"SELECT count(*) FROM audit.event WHERE data_tenant_id = '{s.School.TenantId}' AND action = 'student.ids.export'"), n => n == 1);
     }
 
     // ------------------------------------------------------------- ولي الأمر

@@ -121,6 +121,22 @@ public sealed class LoginSecurityTests(ApiHost host)
         Assert.Throws<InvalidOperationException>(() => _api.LastOtp(unknown));
     }
 
+    /// <summary>أولياء أمور كثيرون من عنوان واحد (شبكة المدرسة، أو شركة الجوال): كلهم يصلهم الرمز. وجده اختبار الأحمال.</summary>
+    [Fact]
+    public async Task Guardians_behind_one_shared_address_all_get_their_code()
+    {
+        var school = await _api.CreateSchoolAsync();
+        var phones = new List<string>();
+        for (var i = 0; i < 25; i++)
+        {
+            phones.Add(Flows.UniquePhone());
+            await _api.ResolveGuardianAsync(school.TenantId, phones[i], Guid.NewGuid().ToString());
+            await Flows.ReadAsync(await Flows.PostAsync(_api.Core, "/auth/otp", new { phone = phones[i] }), HttpStatusCode.Accepted); // عميل واحد: عنوان واحد
+        }
+
+        Assert.All(phones, phone => Assert.Equal(6, _api.LastOtp(phone).Length));
+    }
+
     [Fact]
     public async Task Resolve_profile_is_idempotent_and_matches_only_on_verified_identifiers()
     {

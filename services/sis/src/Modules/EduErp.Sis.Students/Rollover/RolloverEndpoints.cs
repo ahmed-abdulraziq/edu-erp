@@ -204,6 +204,7 @@ internal static class RolloverEndpoints
             approvedAt = new DateTimeOffset((DateTime)(await cmd.ExecuteScalarAsync(ct))!);
         }
 
+        await BulkStatistics.RefreshAsync(tx, "students", counts.Promoted + counts.Repeated, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(new RolloverResult(counts, placed, counts.Promoted + counts.Repeated - placed, approvedAt));
     }

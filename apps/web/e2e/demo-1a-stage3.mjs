@@ -11,24 +11,17 @@
 //   cd apps/web && node e2e/demo-1a-stage3.mjs        (STUDENTS لعدد آخر، وSKIP_SDK=1 بلا أداة الهيئة)
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, HEADERS, json, OPERATOR, pick, post, schoolFile, shot, SIS, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { expected, FEES, forOfficialTool, GUARDIAN_NAME, NATIONALITY, psql, ROOT } from './school-fees.mjs';
 import { readSheet, writeSheet } from './xlsx.mjs';
 
 const GUARDIAN = process.env.GUARDIAN_URL ?? 'http://localhost:8083';
-const ROOT = join(import.meta.dirname, '..', '..', '..');
 const SHOTS = useShots('1a-stage3');
-const GUARDIAN_NAME = COLUMN.phone - 2;
-const NATIONALITY = COLUMN.id + 1;
 const DUE = '2026-09-15';
 const money = (n) => (Number.isInteger(n) ? n.toLocaleString('en') : n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-
-// مبالغ كل مرحلة بترتيبها: الدراسية، والكتب، والأنشطة، والزي
-const FEES = [[12000, 400, 600, 350], [15000, 500, 800, 400], [18000, 650, 900, 450], [21000, 800, 1000, 450]];
-
-const psql = (sql) => execFileSync('docker', ['exec', 'edu-erp-postgres-1', 'psql', '-U', 'postgres', '-d', 'edu_sis', '-Atc', sql]).toString().trim();
 
 /** ثلاث بنات سعوديات لولي أمر واحد، كل منهن وحدها في الملف قبل ذلك: السابع والرابع والأول (بترتيب الصف). */
 function threeSisters(rows, grades) {
@@ -44,44 +37,6 @@ function threeSisters(rows, grades) {
     r[COLUMN.phone] = phone;
   });
   return { sisters, phone };
-}
-
-/** القسط الأول كما تقوله القواعد المعتمدة، محسوبًا بالهللة من الملف نفسه بلا أي كود من الخدمة. */
-function expected(rows, grades, stageOf) {
-  const order = (r) => grades.find((g) => g.name.ar === r[COLUMN.grade]).order;
-  const total = { invoices: 0, subtotal: 0, discount: 0, tax: 0 };
-  const byPhone = new Map();
-  for (const family of Map.groupBy(rows, (r) => r[COLUMN.phone]).values()) {
-    let sum = 0;
-    [...family].sort((a, b) => order(b) - order(a)).forEach((r, i) => {
-      const [tuition, books, activities, uniform] = FEES[stageOf(r)].map((x) => x * 100);
-      const saudi = r[COLUMN.id][0] === '1';
-      const lines = [[tuition * 0.4, i === 0 ? 0 : i === 1 ? 10 : 15, saudi ? 0 : 15], [books, 0, 15], [activities * 0.4, 0, 15], [uniform, 0, 15]];
-      for (const [amount, percent, rate] of lines) {
-        const discount = Math.round((amount * percent) / 100);
-        const tax = Math.round(((amount - discount) * rate) / 100);
-        total.subtotal += amount;
-        total.discount += discount;
-        total.tax += tax;
-        sum += amount - discount + tax;
-      }
-    });
-    total.invoices++;
-    byPhone.set(family[0][COLUMN.phone], sum / 100);
-  }
-  for (const key of ['subtotal', 'discount', 'tax']) total[key] /= 100;
-  return { ...total, total: Math.round((total.subtotal - total.discount + total.tax) * 100) / 100, byPhone };
-}
-
-/** المستند كما وُقّع، في مجلد تقرؤه أداة الهيئة: شهادته من داخله، وتجزئة ما قبله من السجل. */
-function forOfficialTool(name, xml, icv, tenant) {
-  const dir = join(ROOT, 'artifacts', 'einvoice', name);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${name}.xml`), xml);
-  writeFileSync(join(dir, 'test-certificate.pem'), `-----BEGIN CERTIFICATE-----\n${xml.match(/<ds:X509Certificate>([^<]+)</)[1]}\n-----END CERTIFICATE-----\n`);
-  writeFileSync(join(dir, 'pih.txt'), psql(`SELECT invoice_hash FROM einvoice.zatca_document WHERE tenant_id = '${tenant}' AND icv = ${icv - 1}`));
-  return dir;
 }
 
 /** اللغة تُحفظ في حساب المستخدم: ننتظر حفظها، وإلا فتحت الصفحة التالية بالسابقة. */

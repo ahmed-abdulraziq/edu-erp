@@ -141,6 +141,15 @@ public sealed class ReportTests(ApiHost host) : FeeTestBase(host)
         var second = await GetAsync("/reports/arrears?page=2&page_size=1", cashier);
         Assert.Equal((2, 1), (second.GetProperty("guardians").GetInt32(), second.GetProperty("rows").GetArrayLength()));
 
+        using (var book = await WorkbookAsync("/reports/arrears/excel", cashier))
+        {
+            // أرقام الطلاب تصل صفوفه بالنظام السابق في التشغيل الموازي
+            var sheet = book.Worksheet(1);
+            var header = sheet.RowsUsed().First(row => row.Cell(2).GetString() == "أرقام الطلاب").RowNumber();
+            Assert.Equal([2, 1], new[] { family, other }.Select(g => sheet.Cell(header + 1 + arrears.GetProperty("rows").EnumerateArray().ToList().FindIndex(r => r.GetProperty("guardian_id").GetGuid() == g), 2).GetString().Split('،').Length));
+            Assert.Equal(Num(arrears, "overdue"), Last(sheet).Cell(7).GetValue<decimal>());
+        }
+
         // كشف الحساب: رصيده الجاري ينتهي إلى رصيد الحساب نفسه، ومدة من الغد تفتح به
         foreach (var guardian in new[] { family, other })
         {

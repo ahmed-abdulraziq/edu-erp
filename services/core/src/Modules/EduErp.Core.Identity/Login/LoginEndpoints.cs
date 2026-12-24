@@ -42,6 +42,9 @@ internal sealed record ProfileItem(Guid ProfileId, Guid TenantId, string Kind, s
 /// </summary>
 internal static class LoginEndpoints
 {
+    /// <summary>رسائل الدخول لكل عنوان كل 10 دقائق.</summary>
+    internal const int OtpPerAddress = 300;
+
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         var auth = endpoints.MapGroup("/auth");
@@ -188,10 +191,11 @@ internal static class LoginEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["phone"] = ["Invalid phone number."] });
         }
 
-        // الحد لكل رقم ولكل عنوان: ثلاث رسائل كل 10 دقائق للرقم، و20 للعنوان
+        // الحد لكل رقم ولكل عنوان: ثلاث رسائل كل 10 دقائق للرقم، و300 للعنوان. العنوان الواحد يجمع كثيرين: شبكة المدرسة
+        // يوم التعريف، وشركات الجوال التي تُخرج مشتركيها من عناوين مشتركة. والتكلفة يحدها الرقم: لا رسالة إلا لولي أمر معروف.
         var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (!await throttle.HitAsync($"otp-send:{phone}", blockAt: 4, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10), ct)
-            || !await throttle.HitAsync($"otp-send-ip:{ip}", blockAt: 21, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10), ct))
+            || !await throttle.HitAsync($"otp-send-ip:{ip}", blockAt: OtpPerAddress + 1, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10), ct))
         {
             return Results.Accepted();
         }

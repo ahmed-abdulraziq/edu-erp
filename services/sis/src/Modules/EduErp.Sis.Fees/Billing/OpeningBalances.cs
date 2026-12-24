@@ -50,16 +50,19 @@ internal static class OpeningBalanceEndpoints
 
     private static async Task<IResult> TemplateAsync(string? locale, TenantDataSource db, ISpreadsheets spreadsheets, HttpContext http, CancellationToken ct)
     {
-        await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         var arabic = locale != "en";
-        // القالب فيه الطلاب المسجلون: لا يبقى على المدرسة إلا كتابة الرصيد
+        // القالب فيه الطلاب المسجلون: لا يبقى على المدرسة إلا كتابة الرصيد. ورقم الهوية يصل كل طالب بالنظام السابق، فالأسماء تتكرر؛ وتنزيله مسجل
         var rows = (await SchoolWide.ReadAsync(tx, () => StudentsAsync(tx, ct), ct)).Where(s => s is { Enrollment: not null, Imported: false })
-            .Select(s => (IReadOnlyList<string?>)[s.Number, arabic ? s.Name.Ar ?? s.Name.En : s.Name.En ?? s.Name.Ar, null]).ToList();
+            .Select(s => (IReadOnlyList<string?>)[s.Number, s.IdNumber, arabic ? s.Name.Ar ?? s.Name.En : s.Name.En ?? s.Name.Ar, null]).ToList();
         var file = spreadsheets.Write(arabic, arabic ? "الأرصدة" : "Balances",
-            arabic ? [("رقم الطالب", true), ("الاسم", false), ("الرصيد", true)] : [("Student number", true), ("Name", false), ("Balance", true)],
+            arabic ? [("رقم الطالب", true), ("رقم الهوية", false), ("الاسم", false), ("الرصيد", true)] : [("Student number", true), ("ID number", false), ("Name", false), ("Balance", true)],
             rows,
             arabic ? ["اكتب ما على كل طالب بالريال في عمود الرصيد، واترك الباقي فارغًا.", "الرصيد شامل ما سبق من ضريبة، فلا تُحسب عليه ضريبة هنا.", "من له رصيد دائن (مبلغ زائد دفعه) لا يُكتب هنا."]
                    : ["Write what each student owes, in riyals, in the balance column. Leave the rest empty.", "Balances include any earlier VAT, so no VAT is added here.", "A credit balance (money paid in excess) is not entered here."]);
+        await AuditTrail.RecordAsync(tx, user, "data_access", "student.ids.export", "school", user.RequireTenant().Value.ToString(), cancellationToken: ct);
+        await tx.CommitAsync(ct);
         return Results.File(file, ISpreadsheets.ContentType, arabic ? "قالب-الأرصدة-الافتتاحية.xlsx" : "opening-balances-template.xlsx");
     }
 

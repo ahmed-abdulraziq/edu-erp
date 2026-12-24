@@ -192,6 +192,19 @@ public sealed class ImportTests(ApiHost host)
         Assert.Equal(HttpStatusCode.Conflict, (await Flows.PostAsync(_api.Sis, path + "/sections", new { }, admin)).StatusCode); // بعد الاستيراد لا
     }
 
+    /// <summary>بلا تحديث الإحصاءات مع الاستيراد يقدّر المخطِّط المدرسة بصف واحد، فتبطؤ شاشاتها. وجده اختبار الأحمال.</summary>
+    [Fact]
+    public async Task The_planner_knows_the_size_of_a_school_right_after_its_import()
+    {
+        var (school, admin) = await SchoolAsync();
+        var rows = Enumerable.Range(0, 240).Select(_ => (object[])Row("ريم", RegistrationTests.ValidId(), Local(Flows.UniquePhone()))).ToArray();
+        await Flows.ReadAsync(await UploadAndCommitAsync(rows, admin), HttpStatusCode.OK);
+
+        var plan = string.Join('\n', await host.SisDb.QueryAsync($"EXPLAIN (FORMAT JSON) SELECT * FROM student.student WHERE tenant_id = '{school.TenantId}'", r => r.GetString(0)));
+        var estimated = JsonDocument.Parse(plan).RootElement[0].GetProperty("Plan").GetProperty("Plan Rows").GetInt32();
+        Assert.InRange(estimated, 120, 480);
+    }
+
     [Fact]
     public async Task Cells_are_read_as_excel_keeps_them_and_unknown_columns_wait_for_mapping()
     {

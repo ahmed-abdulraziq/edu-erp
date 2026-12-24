@@ -13,25 +13,10 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, HEADERS, OPERATOR, pick, post, schoolFile, shot, SIS, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { breakRows } from './school-fees.mjs';
 import { readSheet, writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1a-stage2');
-
-/** أخطاء معروفة في أماكن معروفة، ومعها قيمتها الصحيحة. */
-function breakRows(rows) {
-  const broken = new Map();
-  const spoil = (row, column, value) => {
-    broken.set(row, { column, right: rows[row][column] });
-    rows[row][column] = value;
-  };
-  const saudi = (from) => { let r = from; while (rows[r][COLUMN.id][0] !== '1' || broken.has(r)) r++; return r; };
-  for (let i = 0; i < 4; i++) { const r = saudi(100 + i * 311); spoil(r, COLUMN.id, `2${rows[r][COLUMN.id].slice(1)}`); }
-  for (let i = 0; i < 4; i++) spoil(150 + i * 301, COLUMN.phone, '');
-  for (let i = 0; i < 3; i++) spoil(210 + i * 290, COLUMN.grade, 'الثالث عشر');
-  for (let i = 0; i < 3; i++) spoil(255 + i * 280, COLUMN.birth, '2016-13-40');
-  { const r = saudi(1500); const other = saudi(r + 40); broken.set(other, { column: COLUMN.id, right: rows[other][COLUMN.id] }); rows[other][COLUMN.id] = rows[r][COLUMN.id]; }
-  return broken; // والمكرر خطآن: صفه والصف الأصلي
-}
 
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });

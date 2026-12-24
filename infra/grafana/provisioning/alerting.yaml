@@ -73,3 +73,104 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+  # الفاتورة الإلكترونية: 99% تُبلَّغ خلال ساعة، والمرفوض ينبّه خلال 15 دقيقة (docs/quality-targets-ar.md)
+  - orgId: 1
+    name: einvoice
+    folder: edu-erp
+    interval: 1m
+    rules:
+      - uid: edu-einvoice-rejected
+        title: E-invoice rejected by ZATCA
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "ZATCA rejected an e-invoice document."
+          description: >-
+            ابحث في السجلات عن «E-invoice document» بمستوى Error لمعرفة المدرسة ورقم المستند وسبب الرفض. المستند المرفوض
+            لا يُعاد إرساله: تُصحَّح علته، ثم إشعار دائن وفاتورة بديلة من شاشة الفواتير.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum(increase(edu_einvoice_documents_total{outcome="rejected"}[1h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: edu-einvoice-waiting
+        title: E-invoices waiting for over 45 minutes
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "The oldest unreported e-invoice is older than 45 minutes."
+          description: >-
+            الهدف ساعة، والمهلة النظامية 24 ساعة. ابحث عن «was not reported» في السجلات: واجهة الهيئة متعثرة (تُعاد وحدها)، أو شهادة
+            مدرسة انتهت، أو قسط أكبر من معدل الرفع (EInvoice:MaxUploadsPerSecond وParallelSchools).
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: max(edu_einvoice_oldest_waiting_seconds)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [2700] }
+  # الأحداث بين الخدمات: التأخر p95 أقل من 5 ثوانٍ. التنبيه عند دقيقة يدوم خمس دقائق، فلا ينبّه يوم إصدار عادي
+  - orgId: 1
+    name: outbox
+    folder: edu-erp
+    interval: 1m
+    rules:
+      - uid: edu-outbox-lag
+        title: Events between services are late
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Outbox lag p95 has been over a minute for five minutes."
+          description: >-
+            الوسيط متوقف أو ممتلئ، أو ناشر الأحداث متوقف. ابحث عن «outbox» في سجلات الخدمة. لا يضيع حدث: يُنشر المتأخر حين يعود الوسيط.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: histogram_quantile(0.95, sum by (le) (rate(edu_outbox_lag_seconds_bucket[5m])))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [60] }

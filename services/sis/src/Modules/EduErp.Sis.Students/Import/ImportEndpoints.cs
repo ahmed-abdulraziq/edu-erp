@@ -407,6 +407,7 @@ internal static class ImportEndpoints
                 await cmd.ExecuteNonQueryAsync(ct);
             }
 
+            await BulkStatistics.RefreshAsync(tx, "students", students.Count, ct);
             await tx.CommitAsync(ct);
         }
 

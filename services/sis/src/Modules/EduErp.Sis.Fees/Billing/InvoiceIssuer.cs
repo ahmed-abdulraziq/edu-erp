@@ -81,6 +81,7 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
             await AuditTrail.RecordAsync(tx, user, "billing", "fees.invoices.issue", "issue_run", runId.ToString(), cancellationToken: ct);
         }
 
+        await BulkStatistics.RefreshAsync(tx, "billing", invoices.Count, ct);
         return new IssueResult(runId, invoices.Count, batch.Invoices.Sum(i => i.Students.Count), batch.Invoices.Sum(i => i.Total), first, last, batch.Blocked.Count);
     }
 

@@ -46,7 +46,7 @@ internal interface IZatcaGateways
 
 internal sealed class ZatcaGateways(IHttpClientFactory http, IOptions<EInvoiceOptions> options) : IZatcaGateways
 {
-    private readonly StubGateway _stub = new();
+    private readonly StubGateway _stub = new(options.Value.StubLatency);
 
     public IZatcaGateway For(string environment) => environment switch
     {
@@ -196,7 +196,7 @@ internal sealed class HttpZatcaGateway(IHttpClientFactory factory, Uri baseUri) 
 /// محوّل وهمي حتى التسجيل: يصدر شهادة محلية، ولا يخرج شيء من الخدمة. يعيد فحص تجزئة المستند وتوقيعه من نصه
 /// كما تفعل الهيئة، فمستند عُدّل بعد توقيعه يُرفض هنا أيضًا.
 /// </summary>
-internal sealed class StubGateway : IZatcaGateway
+internal sealed class StubGateway(TimeSpan latency = default) : IZatcaGateway
 {
     public Task<ZatcaCredential> RequestComplianceAsync(string csrPem, string otp, CancellationToken ct)
     {
@@ -216,10 +216,13 @@ internal sealed class StubGateway : IZatcaGateway
 
     public Task<ZatcaCredential> RequestProductionAsync(ZatcaCredential compliance, CancellationToken ct) => Task.FromResult(compliance);
 
-    public Task<SubmissionResult> ReportAsync(string token, string secret, OutgoingDocument document, CancellationToken ct) =>
-        Task.FromResult(Verify(document) is { } error
+    public async Task<SubmissionResult> ReportAsync(string token, string secret, OutgoingDocument document, CancellationToken ct)
+    {
+        await Task.Delay(latency, ct);
+        return Verify(document) is { } error
             ? new SubmissionResult(SubmissionResult.Rejected, "{\"reportingStatus\":\"NOT_REPORTED\"}", error)
-            : new SubmissionResult(SubmissionResult.Reported, "{\"reportingStatus\":\"REPORTED\"}", null));
+            : new SubmissionResult(SubmissionResult.Reported, "{\"reportingStatus\":\"REPORTED\"}", null);
+    }
 
     private static string? Verify(OutgoingDocument document)
     {

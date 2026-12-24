@@ -98,6 +98,7 @@ internal static class StudentEndpoints
         var number = Math.Max(page ?? 1, 1);
         await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
         var year = await ShownYearAsync(tx, ct);
+        await SchoolWide.HintAsync(tx, ct);
 
         const string Base = """
             WITH cur AS (

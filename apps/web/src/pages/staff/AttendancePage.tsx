@@ -69,6 +69,19 @@ export function AttendancePage() {
       </Group>
       {limits ? <AbsenceLimits /> : <LoadState loaded={loaded}>
         {(day) => {
+          const recorded = day.sections.filter((s) => s.recorded);
+          // يوم بلا دوام: لا شعبة متأخرة فيه، ولا يظهر إلا ما سُجّل قبل أن يصير إجازة
+          if (!day.is_school_day)
+            return (
+              <>
+                <DayNote day={day} />
+                {recorded.length > 0 && (
+                  <Card>
+                    <SectionsTable sections={recorded} date={date} />
+                  </Card>
+                )}
+              </>
+            );
           const unrecorded = day.sections.filter((s) => !s.recorded);
           const shown = missing ? unrecorded : day.sections;
           return (
@@ -85,7 +98,7 @@ export function AttendancePage() {
                       { value: 'missing', label: t('attend.filter.missing', { count: String(unrecorded.length) }) },
                     ]}
                   />
-                  {missing && unrecorded.length > 0 && day.is_school_day && date === day.today && <RemindButton onReminded={loaded.reload} />}
+                  {missing && unrecorded.length > 0 && date === day.today && <RemindButton onReminded={loaded.reload} />}
                 </Group>
                 {shown.length === 0 ? (
                   <Text c="dimmed" ta="center" p="lg">
@@ -261,12 +274,14 @@ export function TeacherSections() {
                           {!s.can_record && s.homeroom && ` · ${t('attend.homeroom', { name: localized(s.homeroom.name, locale) })}`}
                         </Text>
                       </div>
-                      <RecordedBadge section={s} />
+                      {(s.recorded || day.is_school_day) && <RecordedBadge section={s} />}
                     </Group>
                     {s.recorded && <Counts section={s} />}
-                    <Button component={Link} to={sheetLink(s, day.date)} size="md" fullWidth variant={s.can_record && !s.recorded ? 'filled' : 'default'} disabled={s.students === 0}>
-                      {t(!s.can_record ? 'attend.view' : s.recorded ? 'attend.open' : 'attend.record')}
-                    </Button>
+                    {(s.recorded || day.is_school_day) && (
+                      <Button component={Link} to={sheetLink(s, day.date)} size="md" fullWidth variant={s.can_record && !s.recorded ? 'filled' : 'default'} disabled={s.students === 0}>
+                        {t(!s.can_record ? 'attend.view' : s.recorded ? 'attend.open' : 'attend.record')}
+                      </Button>
+                    )}
                   </Stack>
                 </Card>
               ))}

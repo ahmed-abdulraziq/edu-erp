@@ -47,6 +47,6 @@ public static class NotificationsModule
     }
 
     /// <summary>آخر رسالة لوجهة؛ تستخدمه الاختبارات بدل مزوّد الرسائل.</summary>
-    public static OutboundMessage? LastMessageTo(IServiceProvider services, string to) =>
-        services.GetRequiredService<CapturingMessageSender>().Recent(to) is [var last, ..] ? last : null;
+    public static OutboundMessage? LastMessageTo(IServiceProvider services, string to, string? parameter = null) =>
+        services.GetRequiredService<CapturingMessageSender>().Recent(to).FirstOrDefault(m => parameter is null || m.Parameters.ContainsKey(parameter));
 }

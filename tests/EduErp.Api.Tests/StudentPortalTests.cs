@@ -58,7 +58,11 @@ public sealed class StudentPortalTests(ApiHost host) : ResultsTestBase(host)
         var (username, code) = await CodeAsync(reem, father);
         Assert.Equal($"{s.School.ShortCode}.{reem.Number}".ToLowerInvariant(), username);
         Assert.Equal("weak_password", await WhyAsync(FirstAsync(username, code, "1234567")));
-        Assert.Equal("weak_password", await WhyAsync(FirstAsync(username, code, "aaaaaaaaaa")));
+        foreach (var weak in new[] { "aaaaaaaaaa", "20140719", "Password2026", $"ريم{reem.Number}" })
+        {
+            Assert.Equal("weak_password", await WhyAsync(FirstAsync(username, code, weak)));
+        }
+
         var student = await SessionAsync(FirstAsync(username.ToUpperInvariant(), code.ToLowerInvariant().Replace("-", " ", StringComparison.Ordinal)));
         Assert.Equal("invalid_credentials", await WhyAsync(FirstAsync(username, code))); // مرة واحدة
         student = await SessionAsync(SignInAsync(username));
@@ -156,6 +160,12 @@ public sealed class StudentPortalTests(ApiHost host) : ResultsTestBase(host)
         Assert.Equal("too_many_attempts", await WhyAsync(FirstAsync(username, code)));
         Assert.Equal("invalid_credentials", await WhyAsync(SignInAsync("nobody.2026-0001")));
         Assert.Equal("invalid_credentials", await WhyAsync(Api.TokenAsync(("grant_type", Grant), ("client_id", "student-portal"))));
+
+        // من له ملف آخر لا تغيّر مدرسةٌ كلمة مروره: هي للشخص كله
+        var other = await Api.CreateSchoolAsync("sis-complete");
+        await Host.CoreDb.ExecuteAsync($"INSERT INTO identity.profile (person_id, tenant_id, kind, status) SELECT person_id, '{other.TenantId}', 'teacher', 'active' FROM identity.person_identifier WHERE value_normalized = '{username}'");
+        Assert.Equal("portal_unavailable", Code(await PostAsync($"/my/children/{reem.Id}/portal", new { consent = true }, father, HttpStatusCode.Conflict)));
+        await Host.CoreDb.ExecuteAsync($"DELETE FROM identity.profile WHERE tenant_id = '{other.TenantId}' AND kind = 'teacher'");
 
         // رمز جديد من ولي الأمر يرفع الحظر
         var student = await SessionAsync(FirstAsync(username, (await CodeAsync(reem, father)).Code));

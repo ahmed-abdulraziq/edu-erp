@@ -20,6 +20,7 @@
     "demo:1b-stage1": "node e2e/demo-1b-stage1.mjs",
     "demo:1b-stage2": "node e2e/demo-1b-stage2.mjs",
     "demo:1b-stage3": "node e2e/demo-1b-stage3.mjs",
+    "demo:1b-stage4": "node e2e/demo-1b-stage4.mjs",
     "demo:zatca-sandbox": "node e2e/demo-zatca-sandbox.mjs"
   },
   "dependencies": {

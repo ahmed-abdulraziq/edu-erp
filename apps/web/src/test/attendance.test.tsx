@@ -57,6 +57,22 @@ describe('attendance', () => {
     expect(calls.some((c) => c.key === 'GET /api/sis/students')).toBe(false);
   });
 
+  it('calls no section late on a holiday, for the teacher or the office', async () => {
+    const holiday = { ...day([section()]), is_school_day: false, holiday: t('إجازة اليوم الوطني') };
+    const sections = { 'GET /api/sis/attendance/sections': () => json(holiday) };
+    mockApi({ ...teacher, ...sections });
+    const { unmount } = at('/', '', <HomePage />);
+    expect(await screen.findByText(/إجازة: إجازة اليوم الوطني/)).toBeInTheDocument();
+    expect(screen.queryByText('لم يُسجَّل')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تسجيل الحضور' })).not.toBeInTheDocument();
+    unmount();
+
+    mockApi({ ...admin, ...sections });
+    at('/attendance', 'attendance', <AttendancePage />);
+    expect(await screen.findByText(/إجازة: إجازة اليوم الوطني/)).toBeInTheDocument();
+    expect(screen.queryByText(/لم يُسجَّل|لم تسجّل/)).not.toBeInTheDocument();
+  });
+
   it('starts everyone present, records by exception, and says how many guardians were told', async () => {
     const user = userEvent.setup();
     const calls = mockApi({

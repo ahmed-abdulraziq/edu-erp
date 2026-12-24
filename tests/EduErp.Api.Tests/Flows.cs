@@ -224,7 +224,7 @@ public sealed class Flows(ApiHost host)
         ?? throw new InvalidOperationException($"No message to {to}.");
 
     public string LastOtp(string phone) =>
-        NotificationsModule.LastMessageTo(host.Core.Services, phone)?.Parameters["code"]
+        NotificationsModule.LastMessageTo(host.Core.Services, phone, "code")?.Parameters["code"]
         ?? throw new InvalidOperationException($"No message to {phone}.");
 
     public async Task AcceptAsync(string invitationToken, string password) =>

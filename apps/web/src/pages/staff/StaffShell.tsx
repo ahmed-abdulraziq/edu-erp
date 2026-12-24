@@ -1,4 +1,4 @@
-import { AppShell, Burger, Button, Center, Group, Loader, NavLink, Stack, Text } from '@mantine/core';
+import { AppShell, Box, Burger, Button, Center, Group, Loader, NavLink, Stack, Text } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -72,7 +72,7 @@ export function StaffShell() {
                   </Group>
                 </Group>
               </AppShell.Header>
-              <AppShell.Navbar p="md" style={{ borderColor: tokens.color.border }}>
+              <AppShell.Navbar p="md" style={{ overflowY: 'auto', borderColor: tokens.color.border }}>
                 <Stack gap="lg" h="100%">
                   <Group gap={10} wrap="nowrap">
                     <Logo size={36} />
@@ -102,12 +102,14 @@ export function StaffShell() {
                     <Text fz="xs" c="dimmed" truncate>
                       {localized(data.display_name, locale)}
                     </Text>
-                    <Group gap="xs" visibleFrom="sm">
-                      <LanguageSwitch />
+                    <Group gap="xs" wrap="nowrap" justify="space-between">
+                      <Box visibleFrom="sm">
+                        <LanguageSwitch />
+                      </Box>
+                      <Button variant="subtle" color="gray" size="sm" px="xs" onClick={signOut}>
+                        {t('action.signOut')}
+                      </Button>
                     </Group>
-                    <Button variant="subtle" color="gray" size="sm" onClick={signOut} justify="flex-start">
-                      {t('action.signOut')}
-                    </Button>
                   </Stack>
                 </Stack>
               </AppShell.Navbar>

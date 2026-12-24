@@ -60,7 +60,7 @@ export function AbsenceLimits() {
                           </Anchor>
                           <Text fz="xs" c="dimmed">
                             {localized(s.grade, locale)}
-                            {s.section && ` / ${isolate(s.section)}`}
+                            {s.section && ` / ${isolate(s.section)}`} · {isolate(s.student_number)}
                           </Text>
                         </Table.Td>
                         <Table.Td ta="center">{s.absences}</Table.Td>

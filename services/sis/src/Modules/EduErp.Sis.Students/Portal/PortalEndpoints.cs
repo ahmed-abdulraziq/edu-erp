@@ -116,7 +116,7 @@ internal static partial class PortalEndpoints
     private sealed record Account(Guid Profile, string StudentNumber, PortalAccount State);
 
     /// <summary>لولي الأمر أبناؤه وحدهم، ولمن مُنح فروعًا بعينها طلابها. فارغ: لا يُقال إن الطالب موجود.</summary>
-    private static async Task<Account?> ReadAsync(TenantTransaction tx, CurrentUser user, bool guardian, Guid student, CancellationToken ct) => (await tx.Command("""
+    private static async Task<Account?> ReadAsync(TenantTransaction tx, CurrentUser user, bool guardian, Guid student, CancellationToken ct, string permission = "sis.student.read") => (await tx.Command("""
         SELECT s.profile_id, s.student_number, s.status = 'enrolled' AND coalesce(g.grade_order >= f.grade_order, false), coalesce(a.status, 'none'), a.username, pe.display_name::text, a.consented_at, a.stopped_at,
                coalesce(a.stopped_by_school, false)
         FROM student.student s
@@ -129,7 +129,7 @@ internal static partial class PortalEndpoints
         WHERE s.id = $1 AND ($3::uuid[] IS NULL OR p.campus_unit_id = ANY($3))
           AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM student.guardian_link l WHERE l.tenant_id = s.tenant_id AND l.student_id = s.id AND l.guardian_profile_id = $2
                                            AND l.valid_from <= (now() AT TIME ZONE 'Asia/Riyadh')::date AND (l.valid_to IS NULL OR l.valid_to > (now() AT TIME ZONE 'Asia/Riyadh')::date)))
-        """, student, Sql.Null(guardian ? user.ProfileId : null), Sql.Null(guardian || user.ScopeOf("sis.student.read") is not { WholeTenant: false } scope ? null : [.. scope.Units]))
+        """, student, Sql.Null(guardian ? user.ProfileId : null), Sql.Null(guardian || user.ScopeOf(permission) is not { WholeTenant: false } scope ? null : [.. scope.Units]))
         .ListAsync(r => new Account(r.GetGuid(0), r.GetString(1), new PortalAccount(r.GetBoolean(2), r.GetString(3), r.Str(4), r.IsDBNull(5) ? null : r.Text(5), r.Value<DateTimeOffset>(6), r.Value<DateTimeOffset>(7), r.GetBoolean(8))), ct))
         .SingleOrDefault();
 
@@ -170,7 +170,16 @@ internal static partial class PortalEndpoints
             return ApiProblems.Conflict("stopped_by_school", "The school stopped this account.");
         }
 
-        var issued = await core.IssueStudentLoginAsync(user.RequireTenant().Value, account.Profile, account.StudentNumber, ct);
+        StudentLogin issued;
+        try
+        {
+            issued = await core.IssueStudentLoginAsync(user.RequireTenant().Value, account.Profile, account.StudentNumber, ct);
+        }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return ApiProblems.Conflict("portal_unavailable", "This person signs in to the platform in another way."); // له ملف آخر، فكلمة مروره ليست للطالب وحده
+        }
+
         await using (var tx = await db.BeginAsync(user.RequireTenant(), ct))
         {
             if (await tx.Command("""
@@ -198,7 +207,7 @@ internal static partial class PortalEndpoints
         Account? account;
         await using (var tx = await db.BeginAsync(user.RequireTenant(), ct))
         {
-            if (await ReadAsync(tx, user, guardian, studentId, ct) is not { State.Status: not "none" } found)
+            if (await ReadAsync(tx, user, guardian, studentId, ct, "sis.student.write") is not { State.Status: not "none" } found)
             {
                 return ApiProblems.NotFound();
             }
@@ -231,7 +240,7 @@ internal static partial class PortalEndpoints
     {
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
-        if (await ReadAsync(tx, user, guardian: false, studentId, ct) is not { State.Status: not "none" })
+        if (await ReadAsync(tx, user, guardian: false, studentId, ct, "sis.student.write") is not { State.Status: not "none" })
         {
             return ApiProblems.NotFound();
         }

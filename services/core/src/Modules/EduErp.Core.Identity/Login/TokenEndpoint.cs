@@ -105,7 +105,7 @@ internal static class TokenEndpoint
         }
         else if (request.GrantType == Grants.Student)
         {
-            var (person, error) = await studentLogin.VerifyAsync((string?)request["username"], (string?)request["password"], (string?)request["code"], (string?)request["new_password"], ct);
+            var (person, error) = await studentLogin.VerifyAsync((string?)request["username"], (string?)request["password"], (string?)request["code"], (string?)request["new_password"], ip, ct);
             if (person is not { } id)
             {
                 await audit.WriteAsync(new AuditEntry("security", "login.student_failed", "denied", IpAddress: ip), ct);

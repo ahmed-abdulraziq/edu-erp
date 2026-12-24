@@ -45,7 +45,9 @@ public sealed class CalendarTests(ApiHost host)
         (DateOnly From, DateOnly To)[] terms = [(new(2026, 8, 23), new(2027, 1, 7)), (new(2027, 1, 17), new(2027, 6, 24))];
         var year = (await ReadAsync(Flows.PostAsync(_api.Sis, "/academic/years", new
         {
-            code = "2026-2027", starts_on = "2026-08-23", ends_on = "2027-06-24",
+            code = "2026-2027",
+            starts_on = "2026-08-23",
+            ends_on = "2027-06-24",
             terms = new[] { new { code = "T1", starts_on = Day(terms[0].From), ends_on = Day(terms[0].To) }, new { code = "T2", starts_on = Day(terms[1].From), ends_on = Day(terms[1].To) } },
         }, admin), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
@@ -218,8 +220,15 @@ public sealed class CalendarTests(ApiHost host)
 
     private async Task<Guid> StudentAsync(Session admin, Guid grade, Guid section) => (await ReadAsync(Flows.PostAsync(_api.Sis, "/students", new
     {
-        legal_name = new { ar = "ريم القحطاني" }, birth_date = "2016-03-14", gender = "female", nationality = "SA", id_type = "national_id", id_number = RegistrationTests.ValidId(),
-        grade_id = grade, section_id = section, enrolled_on = Day(Today.AddDays(-100)),
+        legal_name = new { ar = "ريم القحطاني" },
+        birth_date = "2016-03-14",
+        gender = "female",
+        nationality = "SA",
+        id_type = "national_id",
+        id_number = RegistrationTests.ValidId(),
+        grade_id = grade,
+        section_id = section,
+        enrolled_on = Day(Today.AddDays(-100)),
         guardians = new[] { new { name = new { ar = "عبدالله القحطاني" }, phone = Flows.UniquePhone(), relationship = "father", is_financially_responsible = true, is_primary_contact = true } },
     }, admin), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 

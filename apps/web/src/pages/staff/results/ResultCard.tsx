@@ -40,7 +40,7 @@ export function ResultCard({ result }: { result: Result }) {
         ))}
       </SimpleGrid>
       {result.conduct_note && <Alert variant="light">{result.conduct_note}</Alert>}
-      <Table.ScrollContainer minWidth={420}>
+      <Table.ScrollContainer minWidth={260}>
         <Table verticalSpacing="sm">
           <Table.Thead>
             <Table.Tr>
@@ -109,7 +109,7 @@ function SubjectRow({ line, result }: { line: Line; result: Result }) {
         ) : line.mark != null ? (
           <Group gap={6} justify="flex-end" wrap="nowrap">
             <Text fw={700}>{line.mark}</Text>
-            <Badge variant="light" radius="sm" color={line.mark < result.pass_mark ? 'red' : 'teal'}>
+            <Badge variant="light" radius="sm" miw="fit-content" style={{ flexShrink: 0 }} styles={{ label: { overflow: 'visible' } }} color={line.mark < result.pass_mark ? 'red' : 'teal'}>
               {letter(line.grade)}
             </Badge>
           </Group>

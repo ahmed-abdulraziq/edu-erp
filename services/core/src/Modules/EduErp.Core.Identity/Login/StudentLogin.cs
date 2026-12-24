@@ -25,6 +25,8 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
 {
     public const int MinPassword = 8;
     private const int CodeDays = 7;
+    private const int FailuresPerAddress = 100;
+    private static readonly string[] Common = ["password", "passw0rd", "qwerty", "123456", "abcd1234", "abc123", "iloveyou"];
 
     /// <summary>بلا 0 وO و1 وI وL: يُكتب بخط اليد أحيانًا.</summary>
     private const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -106,8 +108,13 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
         return true;
     }
 
+    /// <summary>كلمة المرور للشخص لا للملف: من له ملف آخر (موظف مثلًا، أو في مدرسة أخرى) لا تغيّرها مدرسة ولا ولي أمر من هنا.</summary>
     private static async Task<Guid?> StudentAsync(TenantTransaction tx, Guid profile, CancellationToken ct) =>
-        await tx.Command("SELECT person_id FROM identity.profile WHERE id = $1 AND kind = 'student' AND status = 'active' FOR UPDATE", profile).ListAsync(r => r.GetGuid(0), ct) is [var person] ? person : null;
+        await tx.Command("""
+            SELECT person_id FROM identity.profile p WHERE id = $1 AND kind = 'student' AND status = 'active'
+              AND NOT EXISTS (SELECT 1 FROM identity.profiles_of_person(p.person_id) o WHERE o.profile_id <> p.id)
+              AND NOT EXISTS (SELECT 1 FROM identity.platform_operator o WHERE o.person_id = p.person_id) FOR UPDATE
+            """, profile).ListAsync(r => r.GetGuid(0), ct) is [var person] ? person : null;
 
     private async Task RevokeAsync(Guid person, CancellationToken ct)
     {
@@ -119,9 +126,10 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
 
     /// <summary>
     /// اسم المستخدم مع كلمة المرور، أو مع رمز أول دخول وكلمة المرور الجديدة. خمس محاولات خاطئة تحظر الاسم ربع ساعة،
-    /// والحساب المجهول يأخذ وقت المعروف نفسه.
+    /// والحساب المجهول يأخذ وقت المعروف نفسه. وأسماء الدخول تُخمَّن من أرقام الطلاب، فلكل عنوان حد أيضًا لمن يجرب كلمة واحدة على
+    /// أسماء كثيرة؛ واسع لأن أجهزة المدرسة تخرج من عنوان واحد.
     /// </summary>
-    public async Task<(Guid? Person, string? Error)> VerifyAsync(string? username, string? password, string? code, string? newPassword, CancellationToken ct)
+    public async Task<(Guid? Person, string? Error)> VerifyAsync(string? username, string? password, string? code, string? newPassword, string? ip, CancellationToken ct)
     {
         var name = username?.Trim().ToLowerInvariant() ?? "";
         if (name.Length is 0 or > 100)
@@ -129,7 +137,8 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
             return (null, "invalid_credentials");
         }
 
-        if (await throttle.IsBlockedAsync(Key(name), ct))
+        var address = $"student-ip:{ip}";
+        if (await throttle.IsBlockedAsync(Key(name), ct) || await throttle.IsBlockedAsync(address, ct))
         {
             return (null, "too_many_attempts");
         }
@@ -147,12 +156,13 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
         if (!ok)
         {
             await throttle.HitAsync(Key(name), blockAt: 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15), ct);
+            await throttle.HitAsync(address, FailuresPerAddress, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15), ct);
             return (null, "invalid_credentials");
         }
 
         if (first)
         {
-            if (newPassword is not { Length: >= MinPassword and <= PasswordHasher.MaxLength } || newPassword.Contains(name, StringComparison.OrdinalIgnoreCase) || newPassword.Distinct().Count() < 4)
+            if (IsWeak(newPassword, name))
             {
                 return (null, "weak_password"); // الرمز ما زال صالحًا
             }
@@ -170,6 +180,12 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
         await throttle.ResetAsync(Key(name), ct);
         return (known.Person, null);
     }
+
+    /// <summary>أول ما يجربه من يخمّن: الأرقام وحدها (تاريخ ميلاد أو جوال)، ورقم الطالب، والمشهور.</summary>
+    private static bool IsWeak([System.Diagnostics.CodeAnalysis.NotNullWhen(false)] string? password, string username) =>
+        password is not { Length: >= MinPassword and <= PasswordHasher.MaxLength } || password.Distinct().Count() < 4 || !password.Any(char.IsLetter)
+        || password.Contains(username[(username.IndexOf('.', StringComparison.Ordinal) + 1)..], StringComparison.OrdinalIgnoreCase)
+        || Common.Any(c => password.Contains(c, StringComparison.OrdinalIgnoreCase));
 
     private static string Key(string username) => $"student:{username}";
 

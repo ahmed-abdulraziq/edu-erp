@@ -41,8 +41,16 @@ public sealed class MessageTests(ApiHost host)
 
     private async Task<Guid> StudentAsync(Setup s, bool girl, string name, params object[] guardians) => (await ReadAsync(Flows.PostAsync(_api.Sis, "/students", new
     {
-        legal_name = new { ar = name }, birth_date = "2016-03-14", gender = girl ? "female" : "male", nationality = "SA", id_type = "national_id", id_number = RegistrationTests.ValidId(),
-        grade_id = girl ? s.Grade4 : s.Grade5, section_id = girl ? s.Girls : s.Boys, enrolled_on = Day(Today.AddDays(-90)), guardians,
+        legal_name = new { ar = name },
+        birth_date = "2016-03-14",
+        gender = girl ? "female" : "male",
+        nationality = "SA",
+        id_type = "national_id",
+        id_number = RegistrationTests.ValidId(),
+        grade_id = girl ? s.Grade4 : s.Grade5,
+        section_id = girl ? s.Girls : s.Boys,
+        enrolled_on = Day(Today.AddDays(-90)),
+        guardians,
     }, s.Admin), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     private static object Content(string text, string audience = "all", bool both = false, string? english = null, params Guid[] ids) =>

@@ -14,7 +14,7 @@ type Calendar = SisModel<'SchoolCalendar'>;
 type Holiday = SisModel<'HolidayItem'>;
 
 const dayText = (iso: string, locale: Locale, year: boolean) =>
-  new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar-SA' : 'en-GB'}-u-ca-gregory-nu-latn`, { weekday: 'long', day: 'numeric', month: 'long', year: year ? 'numeric' : undefined }).format(new Date(`${iso}T00:00:00`));
+  new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar-SA' : 'en-GB'}-u-ca-gregory-nu-latn`, { weekday: 'long', day: 'numeric', month: 'long', year: year ? 'numeric' : undefined }).format(new Date(`${iso}T00:00:00`)).replace(',', '');
 
 export function useRange() {
   const { locale } = useLocale();

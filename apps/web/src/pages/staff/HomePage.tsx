@@ -148,7 +148,7 @@ export function HomePage() {
                   {today.totals.recorded_sections === 0
                     ? t('home.attendanceNone')
                     : t('home.attendanceNote', { absent: String(today.totals.absent), late: String(today.totals.late), n: String(today.totals.recorded_sections), total: String(today.totals.sections) })}
-                  {today.totals.recorded_sections < today.totals.sections && (
+                  {today.is_school_day && today.totals.recorded_sections < today.totals.sections && (
                     <Anchor component={Link} to="/attendance?show=missing" fz="sm" display="block" mt={4}>
                       {t('home.attendanceMissing')}
                     </Anchor>

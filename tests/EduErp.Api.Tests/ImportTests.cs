@@ -166,6 +166,33 @@ public sealed class ImportTests(ApiHost host)
     }
 
     [Fact]
+    public async Task Sections_that_exist_only_in_the_file_are_created_after_review()
+    {
+        var (school, admin) = await SchoolAsync();
+        string[] New(string name, string gender, string grade, string section) =>
+            Row(name, RegistrationTests.ValidId(), Local(Flows.UniquePhone()), gender: gender, grade: grade, section: section);
+        object[][] rows =
+        [
+            New("ريم", "أنثى", "الخامس الابتدائي", "أ"), New("هند", "أنثى", "الخامس الابتدائي", "ا"), // «أ» و«ا» شعبة واحدة
+            New("فهد", "ذكر", "السادس الابتدائي", "أ"), New("سعد", "ذكر", "السادس الابتدائي", "6C"), New("منى", "أنثى", "السادس الابتدائي", "6C"),
+            New("نورة", "أنثى", "الخامس الابتدائي", "5A"),
+        ];
+        var import = await Flows.ReadAsync(await UploadAsync(Workbook(rows), admin), HttpStatusCode.Created);
+        var path = $"/imports/students/{import.GetProperty("id").GetGuid()}";
+        Assert.Equal(5, import.GetProperty("errors").GetInt32()); // لا شيء يُنشأ قبل الطلب
+        Assert.Equal([("G5-أ", 2, "girls"), ("6C", 2, "mixed"), ("G6-أ", 1, "boys")], import.GetProperty("missing_sections").EnumerateArray()
+            .Select(s => (s.GetProperty("code").GetString()!, s.GetProperty("students").GetInt32(), s.GetProperty("gender").GetString()!)).Order(Comparer<(string, int, string)>.Create((a, b) => b.Item2 != a.Item2 ? b.Item2 - a.Item2 : string.CompareOrdinal(b.Item1, a.Item1))));
+
+        Assert.Equal("capacity_below_enrolled", RegistrationTests.Code(await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, path + "/sections", new { capacity = 1 }, admin), HttpStatusCode.Conflict)));
+        var ready = await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, path + "/sections", new { capacity = 30 }, admin), HttpStatusCode.OK);
+        Assert.Equal((0, 0), (ready.GetProperty("errors").GetInt32(), ready.GetProperty("missing_sections").GetArrayLength()));
+        await Flows.ReadAsync(await Flows.PostAsync(_api.Sis, path + "/commit", new { }, admin), HttpStatusCode.OK);
+        Assert.Equal(6, await host.SisDb.ScalarAsync($"SELECT count(section_id) FROM student.placement WHERE tenant_id = '{school.TenantId}'"));
+        Assert.Equal(2, await host.SisDb.ScalarAsync($"SELECT count(*) FROM student.placement p JOIN academic.section s ON s.id = p.section_id WHERE s.tenant_id = '{school.TenantId}' AND s.code = 'G5-أ' AND s.capacity = 30"));
+        Assert.Equal(HttpStatusCode.Conflict, (await Flows.PostAsync(_api.Sis, path + "/sections", new { }, admin)).StatusCode); // بعد الاستيراد لا
+    }
+
+    [Fact]
     public async Task Cells_are_read_as_excel_keeps_them_and_unknown_columns_wait_for_mapping()
     {
         var (school, admin) = await SchoolAsync();

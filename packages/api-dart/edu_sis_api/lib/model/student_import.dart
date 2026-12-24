@@ -30,6 +30,7 @@ class StudentImport {
     required this.errorIssues,
     required this.warningIssues,
     this.issues = const [],
+    this.missingSections = const [],
   });
 
   String id;
@@ -66,6 +67,8 @@ class StudentImport {
 
   List<ImportIssueItem> issues;
 
+  List<MissingSection> missingSections;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -86,7 +89,8 @@ class StudentImport {
           _deepEquality.equals(other.missingFields, missingFields) &&
           other.errorIssues == errorIssues &&
           other.warningIssues == warningIssues &&
-          _deepEquality.equals(other.issues, issues);
+          _deepEquality.equals(other.issues, issues) &&
+          _deepEquality.equals(other.missingSections, missingSections);
 
   @override
   int get hashCode =>
@@ -107,11 +111,12 @@ class StudentImport {
       (missingFields.hashCode) +
       (errorIssues.hashCode) +
       (warningIssues.hashCode) +
-      (issues.hashCode);
+      (issues.hashCode) +
+      (missingSections.hashCode);
 
   @override
   String toString() =>
-      'StudentImport[id=$id, fileName=$fileName, status=$status, yearCode=$yearCode, createdAt=$createdAt, completedAt=$completedAt, total=$total, ready=$ready, warnings=$warnings, errors=$errors, skipped=$skipped, columns=$columns, mapping=$mapping, missingFields=$missingFields, errorIssues=$errorIssues, warningIssues=$warningIssues, issues=$issues]';
+      'StudentImport[id=$id, fileName=$fileName, status=$status, yearCode=$yearCode, createdAt=$createdAt, completedAt=$completedAt, total=$total, ready=$ready, warnings=$warnings, errors=$errors, skipped=$skipped, columns=$columns, mapping=$mapping, missingFields=$missingFields, errorIssues=$errorIssues, warningIssues=$warningIssues, issues=$issues, missingSections=$missingSections]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -136,6 +141,7 @@ class StudentImport {
     json[r'error_issues'] = this.errorIssues;
     json[r'warning_issues'] = this.warningIssues;
     json[r'issues'] = this.issues;
+    json[r'missing_sections'] = this.missingSections;
     return json;
   }
 
@@ -216,6 +222,10 @@ class StudentImport {
             'Required key "StudentImport[issues]" is missing from JSON.');
         assert(json[r'issues'] != null,
             'Required key "StudentImport[issues]" has a null value in JSON.');
+        assert(json.containsKey(r'missing_sections'),
+            'Required key "StudentImport[missing_sections]" is missing from JSON.');
+        assert(json[r'missing_sections'] != null,
+            'Required key "StudentImport[missing_sections]" has a null value in JSON.');
         return true;
       }());
 
@@ -245,6 +255,7 @@ class StudentImport {
         errorIssues: mapValueOfType<int>(json, r'error_issues')!,
         warningIssues: mapValueOfType<int>(json, r'warning_issues')!,
         issues: ImportIssueItem.listFromJson(json[r'issues']),
+        missingSections: MissingSection.listFromJson(json[r'missing_sections']),
       );
     }
     return null;
@@ -318,5 +329,6 @@ class StudentImport {
     'error_issues',
     'warning_issues',
     'issues',
+    'missing_sections',
   };
 }

@@ -280,6 +280,8 @@ class ApiClient {
           return ConnectGatewayRequest.fromJson(value);
         case 'CopiedSections':
           return CopiedSections.fromJson(value);
+        case 'CreateMissingSectionsRequest':
+          return CreateMissingSectionsRequest.fromJson(value);
         case 'CreateStudentRequest':
           return CreateStudentRequest.fromJson(value);
         case 'CreateYearRequest':
@@ -410,6 +412,8 @@ class ApiClient {
           return LocalizedText.fromJson(value);
         case 'MethodTotal':
           return MethodTotal.fromJson(value);
+        case 'MissingSection':
+          return MissingSection.fromJson(value);
         case 'MyInvoice':
           return MyInvoice.fromJson(value);
         case 'MyInvoiceDetail':

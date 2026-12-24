@@ -45,6 +45,9 @@ internal sealed class ImportRow(int number, IReadOnlyList<string?> cells)
 
     public SectionOption? Section { get; set; }
 
+    /// <summary>شعبة كُتبت في الملف لصف معروف، ولا وجود لها هذا العام: تُعرض للإنشاء.</summary>
+    public string? MissingSection { get; set; }
+
     public List<ImportGuardian> Guardians { get; } = [];
 
     /// <summary>الطالب نفسه مسجَّل من قبل: يُترك، فيُعاد رفع الملف بعد إضافة طلاب إليه.</summary>
@@ -309,6 +312,8 @@ internal sealed partial class ImportRowParser
         }
     }
 
+    public static string InGrade(GradeOption grade, string code) => $"{grade.Code}-{code}";
+
     private void Placement(ImportRow row)
     {
         if (Required(row, ImportFields.Grade) is { } grade)
@@ -325,10 +330,18 @@ internal sealed partial class ImportRowParser
             return;
         }
 
-        if (!_sections.TryGetValue(Key(code), out var section))
+        // «أ» في كل صف: شعبة كل صف باسمه (G5-أ)، لأن رمز الشعبة لا يتكرر في العام
+        var section = _sections.GetValueOrDefault(Key(code));
+        if (row.Grade is { } own && section?.GradeId != own.Id && _sections.GetValueOrDefault(Key(InGrade(own, code))) is { } named && named.GradeId == own.Id)
         {
+            section = named;
+        }
+
+        if (section is null)
+        {
+            row.MissingSection = row.Grade is null ? null : code;
             row.Error(ImportFields.Section, "unknown_section", T($"الشعبة «{Short(code)}» غير موجودة هذا العام", $"There is no section “{Short(code)}” this year"),
-                T("اكتب رمز شعبة موجودة أو اتركها فارغة", "Write an existing section code, or leave it empty"));
+                T("أنشئ الشعبة، أو اكتب رمز شعبة موجودة، أو اتركها فارغة", "Create the section, write an existing code, or leave it empty"));
         }
         else if (row.Grade is not null && section.GradeId != row.Grade.Id)
         {

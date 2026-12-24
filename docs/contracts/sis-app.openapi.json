@@ -10129,6 +10129,112 @@
         ]
       }
     },
+    "/imports/students/{importId}/sections": {
+      "post": {
+        "tags": [
+          "Import"
+        ],
+        "operationId": "createImportSections",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMissingSectionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentImport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/imports/students/{importId}/report": {
       "get": {
         "tags": [
@@ -12075,6 +12181,19 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "CreateMissingSectionsRequest": {
+        "required": [
+          "capacity"
+        ],
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         }
       },
@@ -14674,6 +14793,35 @@
           }
         }
       },
+      "MissingSection": {
+        "required": [
+          "code",
+          "grade_id",
+          "grade",
+          "students",
+          "gender"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "grade_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gender": {
+            "type": "string"
+          }
+        }
+      },
       "MyInvoice": {
         "required": [
           "id",
@@ -16900,7 +17048,8 @@
           "missing_fields",
           "error_issues",
           "warning_issues",
-          "issues"
+          "issues",
+          "missing_sections"
         ],
         "type": "object",
         "properties": {
@@ -16976,6 +17125,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ImportIssueItem"
+            }
+          },
+          "missing_sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingSection"
             }
           }
         }

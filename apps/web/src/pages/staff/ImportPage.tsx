@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, Paper, Select, SimpleGrid, Stack, Stepper, Table, Tabs, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, NumberInput, Paper, Select, SimpleGrid, Stack, Stepper, Table, Tabs, Text } from '@mantine/core';
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -299,6 +299,66 @@ function Mapping({ data, onDone }: { data: StudentImport; onDone: (i: StudentImp
   );
 }
 
+/** الشعب التي في الملف وليست في المدرسة: تُراجع بأعداد طلابها، ثم تُنشأ كلها ويُعاد الفحص. */
+function MissingSections({ data, onDone }: { data: StudentImport; onDone: (i: StudentImport) => void }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const me = useMe();
+  const largest = Math.max(...data.missing_sections.map((s) => s.students));
+  const [capacity, setCapacity] = useState<number | string>(Math.min(200, Math.max(30, largest)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const count = String(data.missing_sections.length);
+  const create = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      onDone(await unwrap(staffApi.sis.POST('/imports/students/{importId}/sections', { params: { path: { importId: data.id } }, body: { capacity: Number(capacity) || null } })));
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <CardTitle>{t('import.sections.title', { count })}</CardTitle>
+      <Stack p="lg" gap="md">
+        <Text c="dimmed" fz="sm">
+          {t('import.sections.text')}
+        </Text>
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg" verticalSpacing="sm">
+          {[...new Set(data.missing_sections.map((s) => s.grade_id))].map((grade) => ({ grade, sections: data.missing_sections.filter((s) => s.grade_id === grade) })).map(({ grade, sections }) => (
+            <div key={grade}>
+              <Text fw={600} fz="sm" mb={4}>
+                {localized(sections[0]!.grade, locale)}
+              </Text>
+              <Group gap={6}>
+                {sections.map((s) => (
+                  <Badge key={s.code} variant="light" tt="none" color={s.students <= 2 ? 'yellow' : 'gray'}>
+                    {isolate(s.code)} · {s.students}
+                    {s.gender === 'mixed' && ` · ${t('sectionGender.mixed')}`}
+                  </Badge>
+                ))}
+              </Group>
+            </div>
+          ))}
+        </SimpleGrid>
+        <ErrorAlert error={error} />
+        {can(me, 'sis.students', 'sis.academic.manage') ? (
+          <Group align="flex-end">
+            <NumberInput label={t('import.sections.capacity')} value={capacity} onChange={setCapacity} min={largest} max={200} allowDecimal={false} w={160} />
+            <Button onClick={create} loading={busy}>
+              {t('import.sections.create', { count })}
+            </Button>
+          </Group>
+        ) : (
+          <Text fz="sm">{t('import.sections.noPermission')}</Text>
+        )}
+      </Stack>
+    </Card>
+  );
+}
+
 function Review({ data, onChange }: { data: StudentImport; onChange: (i: StudentImport) => void }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -364,6 +424,7 @@ function Review({ data, onChange }: { data: StudentImport; onChange: (i: Student
         </SimpleGrid>
       )}
       {data.skipped > 0 && <Text c="dimmed">{t('import.skipped', { count: String(data.skipped) })}</Text>}
+      {mapped && data.missing_sections.length > 0 && <MissingSections data={data} onDone={onChange} />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.space.lg, alignItems: 'flex-start' }}>
         {mapped && (
           <Card style={{ flex: '3 1 560px', borderColor: tokens.color.border, overflow: 'hidden' }}>

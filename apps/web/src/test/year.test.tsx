@@ -23,7 +23,7 @@ const batch = (over: object) => ({
   id: 'i1', file_name: 'students.xlsx', status: 'checked', year_code: '2025-2026', created_at: '2026-12-23T07:05:00Z', completed_at: null,
   total: 3, ready: 1, warnings: 1, errors: 1, skipped: 0, columns: ['الاسم', 'الهوية', 'ملاحظات'],
   mapping: [{ field: 'name_ar', label: t('اسم الطالب'), required: true, column: 0 }, { field: 'id_number', label: t('رقم الهوية'), required: true, column: 1 }],
-  missing_fields: [], error_issues: 1, warning_issues: 1, issues: [issue(3, 'error', 'الرقم لا يبدأ بـ 1'), issue(2, 'warning', 'الاسم بالإنجليزية فارغ')], ...over,
+  missing_fields: [], missing_sections: [], error_issues: 1, warning_issues: 1, issues: [issue(3, 'error', 'الرقم لا يبدأ بـ 1'), issue(2, 'warning', 'الاسم بالإنجليزية فارغ')], ...over,
 });
 const shell = { 'GET /api/core/auth/me': () => json(me) };
 
@@ -98,6 +98,25 @@ describe('Excel import', () => {
     await user.click(await screen.findByRole('button', { name: 'استيراد الطلاب (3)' }));
     expect(await screen.findByText('استُورد الطلاب: 3')).toBeInTheDocument();
     expect(JSON.parse(calls.find((c) => c.key.startsWith('PUT'))!.body)).toEqual({ mapping: [{ field: 'name_ar', column: 0 }, { field: 'id_number', column: 1 }] });
+  });
+});
+
+describe('sections of the file', () => {
+  it('lists what the school does not have, and creates it with one press', async () => {
+    const user = userEvent.setup();
+    const section = (code: string, students: number, gender: string) => ({ code, grade_id: 'g5', grade: t('الخامس الابتدائي'), students, gender });
+    const calls = mockApi({
+      ...shell,
+      'GET /api/sis/imports/students/i1': () => json(batch({ missing_sections: [section('G5-أ', 34, 'girls'), section('5Z', 1, 'mixed')] })),
+      'POST /api/sis/imports/students/i1/sections': () => json(batch({ issues: [], errors: 0, warnings: 0, ready: 3, error_issues: 0, warning_issues: 0 })),
+    });
+    renderAt('/students/import/i1', <Route path="/" element={<StaffShell />}><Route path="students/import/:importId" element={<ImportReviewPage />} /></Route>);
+    expect(await screen.findByText(/5Z.*1.*مختلطة/)).toBeInTheDocument();
+    expect(screen.getByLabelText('سعة كل شعبة')).toHaveValue('34'); // لا أقل من أكبر شعبة في الملف
+    await user.click(screen.getByRole('button', { name: 'إنشاء الشعب (2)' }));
+    expect(await screen.findByRole('button', { name: 'استيراد الطلاب (3)' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /إنشاء الشعب/ })).not.toBeInTheDocument();
+    expect(JSON.parse(calls.find((c) => c.key.endsWith('/sections'))!.body)).toEqual({ capacity: 34 });
   });
 });
 

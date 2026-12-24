@@ -3,6 +3,7 @@ using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -15,11 +16,16 @@ internal sealed record ImportColumn(string Field, LocalizedText Label, bool Requ
 
 internal sealed record ImportIssueItem(int Row, string? Student, string Severity, string? Field, string Code, LocalizedText Message, LocalizedText Fix);
 
+/// <summary>شعبة في الملف لا وجود لها هذا العام: رمزها حين تُنشأ، وصفها، وعدد طلابها في الملف، وجنسها منهم.</summary>
+internal sealed record MissingSection(string Code, Guid GradeId, LocalizedText Grade, int Students, string Gender);
+
+internal sealed record CreateMissingSectionsRequest(int? Capacity);
+
 internal sealed record StudentImport(
     Guid Id, string FileName, string Status, string YearCode, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt,
     int Total, int Ready, int Warnings, int Errors, int Skipped,
     IReadOnlyList<string> Columns, IReadOnlyList<ImportColumn> Mapping, IReadOnlyList<string> MissingFields,
-    int ErrorIssues, int WarningIssues, IReadOnlyList<ImportIssueItem> Issues);
+    int ErrorIssues, int WarningIssues, IReadOnlyList<ImportIssueItem> Issues, IReadOnlyList<MissingSection> MissingSections);
 
 internal sealed record StudentImportItem(Guid Id, string FileName, string Status, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt, int Total, int Imported, int Errors);
 
@@ -36,6 +42,7 @@ internal static class ImportEndpoints
 {
     private const string Feature = "sis.students";
     private const string Write = "sis.student.write";
+    private const string Manage = "sis.academic.manage";
     private const int ShownIssues = 200;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
@@ -55,6 +62,7 @@ internal static class ImportEndpoints
             .DisableAntiforgery().RequireFeature(Feature).RequirePermission(Write); // الدخول برمز في الرأس، لا بملف تعريف ارتباط
         g.MapGet("/{importId:guid}", GetAsync).Returns<StudentImport>("getStudentImport", "Import").RequireFeature(Feature).RequirePermission(Write);
         g.MapPut("/{importId:guid}/mapping", RemapAsync).Returns<StudentImport>("setImportMapping", "Import").RequireFeature(Feature).RequirePermission(Write);
+        g.MapPost("/{importId:guid}/sections", CreateSectionsAsync).Returns<StudentImport>("createImportSections", "Import").RequireFeature(Feature).RequirePermission(Write).RequirePermission(Manage);
         g.MapGet("/{importId:guid}/report", ReportAsync).WithName("downloadImportReport").WithTags("Import")
             .Produces<IFormFile>(StatusCodes.Status200OK, WorkbookWriter.ContentType).ProducesProblem(StatusCodes.Status404NotFound)
             .RequireFeature(Feature).RequirePermission(Write);
@@ -190,7 +198,64 @@ internal static class ImportEndpoints
             return ApiProblems.Invalid(new() { ["mapping"] = ["Known fields, each with one column of the file, and no column twice."] });
         }
 
-        var mapping = entries.ToDictionary(m => m.Field!, m => m.Column!.Value);
+        return await RecheckAsync(batch, entries.ToDictionary(m => m.Field!, m => m.Column!.Value), source, tenant, db, checker, ct);
+    }
+
+    /// <summary>
+    /// ينشئ شعب الملف التي ليست في المدرسة دفعة واحدة، ثم يعيد الفحص. خطوة يطلبها المسجّل بعد مراجعة القائمة: رمز كُتب
+    /// خطأ يظهر فيها شعبةً بطالب واحد.
+    /// </summary>
+    private static async Task<IResult> CreateSectionsAsync(Guid importId, CreateMissingSectionsRequest request, TenantDataSource db, ImportChecker checker,
+        ISectionCreator creator, HttpContext http, CancellationToken ct)
+    {
+        if (request.Capacity is <= 0 or > 200)
+        {
+            return ApiProblems.Invalid(new() { ["capacity"] = ["1 to 200."] });
+        }
+
+        var tenant = CurrentUser.From(http.User).RequireTenant();
+        Batch batch;
+        List<SheetRow> source;
+        await using (var tx = await db.BeginAsync(tenant, ct))
+        {
+            if (await ReadBatchAsync(tx, importId, forUpdate: true, ct) is not { } found)
+            {
+                return ApiProblems.NotFound();
+            }
+
+            if (found.Status != "checked" || found.YearStatus != "open")
+            {
+                return found.Status != "checked"
+                    ? ApiProblems.Conflict("import_completed", "This file was already imported.")
+                    : ApiProblems.Conflict("import_year_closed", "The academic year of this file is no longer open; upload the file again.");
+            }
+
+            (batch, source) = (found, await SourceAsync(tx, importId, ct));
+            var missing = await MissingSectionsAsync(tx, batch, ct);
+            if (request.Capacity is { } capacity && missing.FirstOrDefault(s => s.Students > capacity) is { } larger)
+            {
+                return ApiProblems.Conflict("capacity_below_enrolled", $"{larger.Students} students are in section {larger.Code} of this file.", "capacity");
+            }
+
+            try
+            {
+                await creator.CreateAsync(tx, batch.YearId, [.. missing.Select(s => new NewSection(s.GradeId, s.Code, request.Capacity, s.Gender))], ct);
+            }
+            catch (PostgresException ex) when (ApiProblems.IsConstraint(ex))
+            {
+                return ApiProblems.Conflict("import_changed", "The school changed while importing; check the file again.");
+            }
+
+            await tx.CommitAsync(ct);
+        }
+
+        return await RecheckAsync(batch, batch.Mapping, source, tenant, db, checker, ct);
+    }
+
+    private static async Task<IResult> RecheckAsync(Batch batch, Dictionary<string, int> mapping, List<SheetRow> source, TenantId tenant,
+        TenantDataSource db, ImportChecker checker, CancellationToken ct)
+    {
+        var importId = batch.Id;
         var rows = await CheckAsync(checker, tenant, batch.YearId, batch.Columns, mapping, source, ct);
         await using (var tx = await db.BeginAsync(tenant, ct))
         {
@@ -454,10 +519,35 @@ internal static class ImportEndpoints
             }
         }
 
+        var sections = batch.Status == "checked" ? await MissingSectionsAsync(tx, batch, ct) : [];
         return new StudentImport(batch.Id, batch.FileName, batch.Status, batch.YearCode, batch.CreatedAt, batch.CompletedAt,
             batch.Total, batch.Ready, batch.Warnings, batch.Errors, batch.Skipped, batch.Columns,
             [.. ImportFields.All.Select(f => new ImportColumn(f.Code, f.Label, f.Required, batch.Mapping.TryGetValue(f.Code, out var c) ? c : null))],
-            [.. ImportFields.Missing(batch.Mapping)], errors, warnings, issues);
+            [.. ImportFields.Missing(batch.Mapping)], errors, warnings, issues, sections);
+    }
+
+    private static async Task<List<MissingSection>> MissingSectionsAsync(TenantTransaction tx, Batch batch, CancellationToken ct)
+    {
+        var source = new List<SheetRow>();
+        await using (var cmd = tx.CreateCommand("""
+            SELECT row_number, cells::text FROM student.import_row WHERE import_id = $1 AND issues @> '[{"code":"unknown_section"}]' ORDER BY row_number
+            """))
+        {
+            cmd.Parameters.AddWithValue(batch.Id);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                source.Add(new SheetRow(reader.GetInt32(0), Parse<List<string?>>(reader.GetString(1))));
+            }
+        }
+
+        if (source.Count == 0)
+        {
+            return [];
+        }
+
+        var parser = new ImportRowParser(batch.Mapping, batch.Columns, await ImportChecker.GradesAsync(tx, ct), await ImportChecker.SectionsAsync(tx, batch.YearId, ct));
+        return ImportChecker.MissingSections(source.Select(parser.Parse));
     }
 
     private static T Parse<T>(string json) => JsonSerializer.Deserialize<T>(json, Json)!;

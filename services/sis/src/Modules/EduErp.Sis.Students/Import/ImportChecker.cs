@@ -81,6 +81,26 @@ internal sealed class ImportChecker(TenantDataSource db, CoreProfiles core)
         [.. rows.SelectMany(r => r.Guardians).GroupBy(g => g.Phone).Select(g => new CoreProfiles.ImportItem(GuardianRef(g.Key), "guardian",
             new LocalizedText(g.First().Name, null), g.Key, g.Select(x => x.Email).FirstOrDefault(e => e is not null)))];
 
+    /// <summary>
+    /// الشعب التي في الملف وليست في المدرسة. ما تكرر رمزه في أكثر من صف («أ») يأخذ رمز صفه معه، والجنس من طلاب الشعبة.
+    /// </summary>
+    public static List<MissingSection> MissingSections(IEnumerable<ImportRow> rows)
+    {
+        var groups = rows.Where(r => r.MissingSection is not null).GroupBy(r => (Grade: r.Grade!, Code: Key(r.MissingSection)))
+            .OrderBy(g => g.Key.Grade.Order).ThenBy(g => g.Key.Code, StringComparer.Ordinal).ToList();
+        var shared = groups.GroupBy(g => g.Key.Code).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        return
+        [
+            .. groups.Select(g =>
+            {
+                var code = g.First().MissingSection!;
+                var genders = g.Select(r => r.Gender).Where(x => x is not null).Distinct().ToList();
+                return new MissingSection(shared.Contains(g.Key.Code) ? ImportRowParser.InGrade(g.Key.Grade, code) : code, g.Key.Grade.Id, g.Key.Grade.Name, g.Count(),
+                    genders switch { ["male"] => "boys", ["female"] => "girls", _ => "mixed" });
+            }),
+        ];
+    }
+
     public static async Task<List<GradeOption>> GradesAsync(TenantTransaction tx, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("SELECT id, code, grade_order, name::text FROM academic.grade ORDER BY grade_order");

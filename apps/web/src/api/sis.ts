@@ -1493,6 +1493,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/imports/students/{importId}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createImportSections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports/students/{importId}/report": {
         parameters: {
             query?: never;
@@ -1992,6 +2008,10 @@ export interface components {
         CreatedRef: {
             /** Format: uuid */
             id: string;
+        };
+        CreateMissingSectionsRequest: {
+            /** Format: int32 */
+            capacity: number | null;
         };
         CreateStudentRequest: {
             legal_name: (null) | components["schemas"]["LocalizedText"];
@@ -2725,6 +2745,15 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        MissingSection: {
+            code: string;
+            /** Format: uuid */
+            grade_id: string;
+            grade: components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            students: number;
+            gender: string;
+        };
         MyInvoice: {
             /** Format: uuid */
             id: string;
@@ -3376,6 +3405,7 @@ export interface components {
             /** Format: int32 */
             warning_issues: number;
             issues: components["schemas"]["ImportIssueItem"][];
+            missing_sections: components["schemas"]["MissingSection"][];
         };
         StudentImportItem: {
             /** Format: uuid */
@@ -3646,6 +3676,7 @@ export type CollectionTotals = components['schemas']['CollectionTotals'];
 export type ConnectGatewayRequest = components['schemas']['ConnectGatewayRequest'];
 export type CopiedSections = components['schemas']['CopiedSections'];
 export type CreatedRef = components['schemas']['CreatedRef'];
+export type CreateMissingSectionsRequest = components['schemas']['CreateMissingSectionsRequest'];
 export type CreateStudentRequest = components['schemas']['CreateStudentRequest'];
 export type CreateYearRequest = components['schemas']['CreateYearRequest'];
 export type CreditLineRequest = components['schemas']['CreditLineRequest'];
@@ -3711,6 +3742,7 @@ export type LeavingItem = components['schemas']['LeavingItem'];
 export type LeavingPreview = components['schemas']['LeavingPreview'];
 export type LocalizedText = components['schemas']['LocalizedText'];
 export type MethodTotal = components['schemas']['MethodTotal'];
+export type MissingSection = components['schemas']['MissingSection'];
 export type MyInvoice = components['schemas']['MyInvoice'];
 export type MyInvoiceDetail = components['schemas']['MyInvoiceDetail'];
 export type MyInvoices = components['schemas']['MyInvoices'];
@@ -11565,6 +11597,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ImportMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentImport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createImportSections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMissingSectionsRequest"];
             };
         };
         responses: {

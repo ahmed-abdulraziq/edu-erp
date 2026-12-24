@@ -77,7 +77,12 @@ internal static class PublishEndpoints
                 blockers.Add("retakes_pending");
             }
 
-            if ((await tx.Command("SELECT 1 FROM assessment.release WHERE section_id = $1 AND term_id = $2 AND kind = $3", section, term.Id, kind == "second" ? "end" : "second").ListAsync(_ => true, ct)).Count == 0)
+            // التعثر نشر واحد لمواد العام كلها، فلا يسبق دورًا ثانيًا لم يُنشر
+            if ((await tx.Command("SELECT 1 FROM assessment.release WHERE section_id = $1 AND term_id = $2 AND kind = 'end'", section, term.Id).ListAsync(_ => true, ct)).Count == 0
+                || (kind == "carry" && (await tx.Command("""
+                    SELECT 1 FROM assessment.retake k JOIN academic.term t ON t.tenant_id = k.tenant_id AND t.id = k.release_term_id WHERE k.section_id = $1 AND t.academic_year_id = $2 AND k.round = 'second'
+                      AND NOT EXISTS (SELECT 1 FROM assessment.release l WHERE l.tenant_id = k.tenant_id AND l.section_id = k.section_id AND l.term_id = k.release_term_id AND l.kind = 'second') LIMIT 1
+                    """, section, term.YearId).ListAsync(_ => true, ct)).Count > 0))
             {
                 blockers.Add("result_first");
             }
@@ -199,18 +204,58 @@ internal static class PublishEndpoints
         """, tx.Tenant.Value, release, (short)version, rows.Select(r => r.Student).ToArray(), rows.Select(r => r.Detail.Outcome).ToArray(), Data.Numbers(rows.Select(r => r.Detail.Average)),
         rows.Select(r => r.Detail.ToJson()).ToArray()).RunAsync(ct);
 
-    /// <summary>من أكمل في نتيجة الفصل له دور ثانٍ. ومن لم ينجح فيه في الثانوي له اختبار تعثر من 100 أول العام التالي.</summary>
+    /// <summary>من أكمل في نتيجة الفصل له دور ثانٍ.</summary>
     private static async Task RetakesAsync(TenantTransaction tx, SectionScope scope, string kind, List<Guid> students, ResultBook book, CancellationToken ct)
     {
         if (kind == "end")
         {
             await InsertRetakesAsync(tx, scope, "second", [.. students.SelectMany(s => book.Subjects(s, scope.Term, kind).Where(x => x.Status == "retake").SelectMany(x => x.Needs).Select(n => (s, n)))], ct);
         }
-        else if (kind == "second" && book.Rules.ByTerm)
+
+        if (kind is "end" or "second")
         {
-            await InsertRetakesAsync(tx, scope, "carry", [.. students.SelectMany(s => book.Subjects(s, scope.Term, kind).Where(x => x.Status == "failed")
-                .Select(x => (s, new RetakeNeed(x.Terms[^1].Plan, "failed", 100, 0))))], ct);
+            await SyncCarriesAsync(tx, scope.GradeId, book.Rules, scope.Term, students, ct);
         }
+    }
+
+    /// <summary>
+    /// التعثر للثانوي، من 100 أول العام التالي: مواد العام التي لم ينجح فيها بعد دورها الثاني. يُحسم بعد نتيجة آخر فصل، فالمادة الممتدة قد ينقذها متوسطها.
+    /// يُستدعى بعد كل نشر أو تصحيح: يضيف ما لزم، ويلغي ما لم يعد لازمًا إن لم يُختبر.
+    /// </summary>
+    private static async Task SyncCarriesAsync(TenantTransaction tx, Guid grade, GradeRules rules, Term any, IReadOnlyCollection<Guid> students, CancellationToken ct)
+    {
+        if (!rules.ByTerm)
+        {
+            return;
+        }
+
+        var last = (await Term.OfYearAsync(tx, any.Id, ct)).Single(t => t.IsLast);
+        var sections = (await tx.Command("""
+            SELECT DISTINCT r.student_id, l.section_id FROM assessment.result r JOIN assessment.release l ON l.tenant_id = r.tenant_id AND l.id = r.release_id
+            WHERE r.student_id = ANY($1) AND l.term_id = $2 AND l.kind = 'end'
+            """, students.ToArray(), last.Id).ListAsync(r => (Student: r.GetGuid(0), Section: r.GetGuid(1)), ct)).DistinctBy(x => x.Student).ToDictionary(x => x.Student, x => x.Section);
+        if (sections.Count == 0)
+        {
+            return;
+        }
+
+        var ids = sections.Keys.ToArray();
+        var book = (await ResultBook.LoadAsync(tx, grade, last, ids, ct))!;
+        var resat = (await tx.Command("""
+            SELECT k.student_id, k.plan_id FROM assessment.retake k JOIN assessment.release l ON l.tenant_id = k.tenant_id AND l.section_id = k.section_id AND l.term_id = k.release_term_id AND l.kind = 'second'
+            WHERE k.student_id = ANY($1) AND k.round = 'second'
+            """, ids).ListAsync(r => (r.GetGuid(0), r.GetGuid(1)), ct)).ToHashSet();
+        var needs = ids.SelectMany(s => book.Subjects(s, last, "second").Select(x => Grading.FailedTerms(x, rules)).Where(f => f.All(t => resat.Contains((s, t.Plan.Id))))
+            .SelectMany(f => f).Select(t => (Student: s, Plan: t.Plan.Id))).ToList();
+        var (who, plans) = (needs.Select(n => n.Student).ToArray(), needs.Select(n => n.Plan).ToArray());
+        await tx.Command("""
+            DELETE FROM assessment.retake k USING assessment.plan p WHERE p.tenant_id = k.tenant_id AND p.id = k.plan_id AND p.term_id = ANY($4) AND k.student_id = ANY($1) AND k.round = 'carry' AND k.status = 'open'
+              AND NOT EXISTS (SELECT 1 FROM unnest($2::uuid[], $3::uuid[]) AS n (student, plan) WHERE n.student = k.student_id AND n.plan = k.plan_id)
+            """, ids, who, plans, book.Terms.Select(t => t.Id).ToArray()).RunAsync(ct);
+        await tx.Command("""
+            INSERT INTO assessment.retake (id, tenant_id, student_id, plan_id, section_id, release_term_id, round, reason, out_of, kept)
+            SELECT gen_random_uuid(), $1, student, plan, section, $2, 'carry', 'failed', 100, 0 FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) AS t (student, plan, section) ON CONFLICT DO NOTHING
+            """, tx.Tenant.Value, last.Id, who, plans, who.Select(s => sections[s]).ToArray()).RunAsync(ct);
     }
 
     private static Task InsertRetakesAsync(TenantTransaction tx, SectionScope scope, string round, List<(Guid Student, RetakeNeed Need)> needs, CancellationToken ct) =>
@@ -261,6 +306,11 @@ internal static class PublishEndpoints
                 await InsertResultsAsync(tx, old.Release, old.Version + 1, [(student, fresh)], ct);
                 tell = (old.Release, old.Version + 1);
             }
+        }
+
+        if (tell is not null && await ResultBook.RulesAsync(tx, scope.Term.YearId, scope.GradeId, ct) is { } rules)
+        {
+            await SyncCarriesAsync(tx, scope.GradeId, rules, scope.Term, [student], ct);
         }
 
         if (tell is not { } t2)

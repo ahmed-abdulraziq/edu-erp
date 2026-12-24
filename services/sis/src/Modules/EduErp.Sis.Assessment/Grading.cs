@@ -159,21 +159,27 @@ internal static class Grading
     private static bool Passed(TermMark t, int passMark, bool byAverage) =>
         t.Settled is { } mark && (mark >= passMark || byAverage) && (t.Resat || (t.Mark is not null && !t.FinalTooLow));
 
+    /// <summary>فصول لم ينجح فيها في مادة، وقد ظهر العام كله. الممتدة ينقذها متوسطها.</summary>
+    public static IReadOnlyList<TermMark> FailedTerms(SubjectOutcome s, GradeRules rules)
+    {
+        var average = s.Terms.Count > 1 && s.Terms.All(t => t.Plan.IsExtended) && s.YearMark >= rules.PassMark;
+        return s.Status is "level" ? [] : [.. s.Terms.Where(t => !Passed(t, rules.PassMark, average))];
+    }
+
     /// <summary>نتيجة الثانوي آخر العام: ينتقل من نجح في نصف مواده فأكثر، والممتدة تُحسب واحدة.</summary>
     public static string YearByTerms(IEnumerable<SubjectOutcome> subjects, GradeRules rules)
     {
         var results = new List<bool>();
         foreach (var s in subjects.Where(s => s.Status is not "level"))
         {
-            var average = s.Terms.Count > 1 && s.Terms.All(t => t.Plan.IsExtended) && s.YearMark >= rules.PassMark;
-            var terms = s.Terms.Select(t => Passed(t, rules.PassMark, average)).ToList();
+            var failed = FailedTerms(s, rules);
             if (s.Terms.All(t => t.Plan.IsExtended))
             {
-                results.Add(terms.All(x => x));
+                results.Add(failed.Count == 0);
             }
             else
             {
-                results.AddRange(terms);
+                results.AddRange(s.Terms.Select(t => !failed.Contains(t)));
             }
         }
 

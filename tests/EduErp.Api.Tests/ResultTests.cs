@@ -378,6 +378,58 @@ public sealed class ResultTests(ApiHost host)
     }
 
     [Fact]
+    public async Task Secondary_judges_each_term_and_leaves_one_make_up_exam_for_the_year()
+    {
+        var s = await SetupAsync("G11", ["MAT", "PHY"]);
+        var (reem, sara) = (await StudentAsync(s, "ريم القحطاني"), await StudentAsync(s, "سارة الشهري"));
+        async Task TermAsync(Guid term, (string Mid, string End) mathReem, (string Mid, string End) mathSara, (string Mid, string End) physicsReem, (string Mid, string End) physicsSara)
+        {
+            await ApprovedAsync(s, term, "MAT", "mid", (reem, mathReem.Mid), (sara, mathSara.Mid));
+            await ApprovedAsync(s, term, "MAT", "end", (reem, mathReem.End), (sara, mathSara.End));
+            await ApprovedAsync(s, term, "PHY", "mid", (reem, physicsReem.Mid), (sara, physicsSara.Mid));
+            await ApprovedAsync(s, term, "PHY", "end", (reem, physicsReem.End), (sara, physicsSara.End));
+            await PublishAsync(s, term, "end");
+        }
+
+        async Task SecondAsync(Guid term, string round, params decimal[] scores)
+        {
+            foreach (var teacher in new[] { s.MathTeacher, s.OtherTeacher })
+            {
+                var mine = (await GetAsync($"/assessment/retakes?term_id={term}&round={round}", teacher)).EnumerateArray().ToList();
+                if (mine.Count > 0)
+                {
+                    await PutAsync("/assessment/retakes", new { marks = mine.Select(r => new { retake_id = r.GetProperty("retake_id").GetGuid(), score = scores[r.GetProperty("student_id").GetGuid() == reem.Id ? 0 : 1], is_absent = false }) }, teacher);
+                    await PostAsync("/assessment/retakes/review", new { retake_ids = mine.Select(r => r.GetProperty("retake_id").GetGuid()), approve = true }, s.Deputy);
+                }
+            }
+
+            await PublishAsync(s, term, round);
+        }
+
+        async Task<Dictionary<Guid, JsonElement>> LatestAsync(string kind) => (await GetAsync($"/assessment/sections/{s.Section}/terms/{s.Term2}/results?kind={kind}", s.Principal)).GetProperty("students")
+            .EnumerateArray().ToDictionary(r => r.GetProperty("student_id").GetGuid(), r => r.GetProperty("result"));
+
+        // الفصل الأول: الاثنتان دون 50 في المادتين، وكذلك في الدور الثاني (20 + 24 = 44)
+        await TermAsync(s.Term1, ("10+8", "10+8+15"), ("10+8", "10+8+15"), ("10+8", "10+8+15"), ("10+8", "10+8+15"));
+        await SecondAsync(s.Term1, "second", 24, 24);
+        Assert.Empty((await GetAsync($"/assessment/retakes?term_id={s.Term1}&round=carry", s.Principal)).EnumerateArray()); // لا يُحسم التعثر قبل آخر العام
+
+        // الثاني: ريم 60 في الرياضيات فينقذها المتوسط 52، والفيزياء تُحسب لكل فصل. وسارة ترسب فيه أيضًا
+        await TermAsync(s.Term2, ("15+10", "15+10+20"), ("10+8", "10+8+15"), ("20+18", "20+18+36"), ("10+8", "10+8+15"));
+        var carries = (await GetAsync($"/assessment/retakes?term_id={s.Term2}&round=carry", s.Principal)).EnumerateArray().Select(r => (r.GetProperty("student_id").GetGuid(), r.GetProperty("term_code").GetString())).ToList();
+        Assert.Equal([(reem.Id, "T1")], carries); // سارة تنتظر دورها الثاني
+        Assert.Equal("promoted", (await LatestAsync("end"))[reem.Id].GetProperty("outcome").GetString()); // نجحت في مادتين من ثلاث
+        Assert.Equal("result_first", Code(await PublishAsync(s, s.Term2, "carry", status: HttpStatusCode.Conflict)).Replace("retakes_pending", "result_first", StringComparison.Ordinal));
+        await SecondAsync(s.Term2, "second", 0, 25);
+        Assert.Equal("repeat", (await LatestAsync("second"))[sara.Id].GetProperty("outcome").GetString());
+
+        await SecondAsync(s.Term2, "carry", 50, 55);
+        var final = await LatestAsync("carry");
+        Assert.Equal((2, "passed", "passed"), (final.Count, final[reem.Id].GetProperty("outcome").GetString(), final[sara.Id].GetProperty("outcome").GetString())); // والحكم على العام كله
+        Assert.Equal([50, 94], final[reem.Id].GetProperty("subjects")[1].GetProperty("terms").EnumerateArray().Select(t => t.GetProperty("mark").GetInt32()));
+    }
+
+    [Fact]
     public async Task Grades_one_and_two_use_levels_without_an_average()
     {
         var s = await SetupAsync("G1", ["MAT", "SCI"], lastTermOnly: true);

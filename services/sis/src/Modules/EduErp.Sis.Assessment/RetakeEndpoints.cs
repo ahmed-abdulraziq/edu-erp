@@ -173,13 +173,9 @@ internal static class RetakeEndpoints
             Guid.CreateVersion7(), tx.Tenant.Value, retakeId, row.StudentId, Data.Json(Value(row.Score, row.IsAbsent)), Data.Json(Value(request.Score, false)), reason, user.ProfileId!.Value).RunAsync(ct);
         var plan = (await tx.Command("UPDATE assessment.retake SET score = $2, is_absent = false WHERE id = $1 RETURNING plan_id", retakeId, request.Score).ListAsync(r => r.GetGuid(0), ct))[0];
         await AuditTrail.RecordAsync(tx, user, "admin", "results.correct_published", "retake", retakeId.ToString(), cancellationToken: ct);
-        if (await SheetEndpoints.ScopeAsync(tx, user, row.SectionId, plan, "end", ct) is { } scope && await PublishEndpoints.RefreshAsync(tx, row.StudentId, scope, ct))
+        if (await SheetEndpoints.ScopeAsync(tx, user, row.SectionId, plan, "end", ct) is { } scope)
         {
-            // التعثر الذي لم يُختبر بعد ولم يعد لازمًا
-            if (row.Round == "second" && Grading.RoundUp(row.Kept + request.Score) >= scope.Rules.PassMark)
-            {
-                await tx.Command("DELETE FROM assessment.retake WHERE student_id = $1 AND plan_id = $2 AND round = 'carry' AND status = 'open'", row.StudentId, plan).RunAsync(ct);
-            }
+            await PublishEndpoints.RefreshAsync(tx, row.StudentId, scope, ct);
         }
 
         var saved = (await ReadAsync(tx, user, null, null, [retakeId], ct))[0];

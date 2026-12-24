@@ -310,7 +310,7 @@ export function ApplicationForm({ slug, page, applicant, application, onSaved, o
           <Review title={t('apply.guardian')} onEdit={() => go(2)}>
             <Line label={t('apply.guardianName')} value={<><bdi>{v.guardianName}</bdi> · {t(`relationship.${v.relationship}`)}</>} />
             <Line label={t('apply.phone')} value={localPhone(applicant.phone)} />
-            {v.second && <Line label={t('apply.second')} value={<><bdi>{v.secondName}</bdi> · {localPhone(saved.data.second_phone ?? '')}</>} />}
+            {v.second && <Line label={t('adm.second')} value={<><bdi>{v.secondName}</bdi> · {localPhone(saved.data.second_phone ?? '')}</>} />}
           </Review>
           {saved.documents.length > 0 && (
             <Review title={t('apply.docs')} onEdit={() => go(3)}>

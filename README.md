@@ -22,9 +22,10 @@
 | `infra/otel`, `infra/grafana` | مجمّع المراقبة (يحجب البيانات الشخصية)، ولوحة Grafana وتنبيه Dead-Letter |
 | `infra/k8s`, `infra/tofu` | ملفات Kubernetes (Kustomize وArgo CD) والبنية بالكود (OpenTofu، Google Cloud في الدمام)، مُتحقق منها ولم تُطبَّق؛ انظر `README-ar.md` في كل منهما |
 | `tools/tenant-restore` | أداة استعادة مدرسة واحدة إلى لحظة سابقة (`docs/runbooks/tenant-restore-ar.md`) |
-| `tests/load` | اختبار الأحمال (k6) وتجهيز بياناته؛ النتائج في `docs/load-baseline-ar.md` |
+| `tests/load` | اختبار الأحمال (k6): خط الأساس (`docs/load-baseline-ar.md`)، وأيام التشغيل التجريبي `pilot.sh` (`docs/load-pilot-ar.md`) |
+| `tests/semester`, `tests/stack` | محاكاة فصل كامل بدفتر مستقل، والمنظومة بساعة متحركة التي تعمل عليها هي والأحمال |
 | `scripts/restore-drill.sh`, `scripts/security-scan.sh`, `scripts/einvoice-check.sh`, `scripts/infra-validate.sh` | تمرين الاستعادة، وفحص التبعيات والصور، وتجربة الفاتورة مع أداة الهيئة الرسمية، والتحقق من ملفات النشر؛ كلها في التكامل المستمر |
-| `docs/runbooks` | أدلة التشغيل: استعادة مدرسة، وتدوير المفاتيح |
+| `docs/runbooks` | أدلة التشغيل: استعادة مدرسة، وتدوير المفاتيح، وتجهيز المدرسة التجريبية |
 | `compose.yaml` | المنظومة كاملة محليًا |
 | `.github/workflows/ci.yml` | التكامل المستمر |
 
@@ -124,6 +125,9 @@ dotnet test --solution edu-erp.slnx
 | `docs/phase1a-stage4-report-ar.md` | تقرير المرحلة 4 من الشريحة 1أ: التحصيل والخزينة والدفع الإلكتروني والتذكير والانسحاب والمطابقة، وعرض 3,000 طالب |
 | `docs/phase1a-stage5-report-ar.md` | تقرير المرحلة 5 من الشريحة 1أ: مساحة المعلم والحضور وإشعار الغياب، والفاتورة الختامية، وعرض 3,000 طالب |
 | `docs/phase1a-stage6-report-ar.md` | تقرير المرحلة 6 من الشريحة 1أ: تطبيق ولي الأمر وإشعاراته، ولوحة المدرسة، والتقارير الخمسة، ومطابقتها بحساب مستقل |
+| `docs/phase1a-stage7-report-ar.md` | تقرير المرحلة 7 من الشريحة 1أ: معيار الخروج كاملًا في عرض واحد، ومحاكاة الفصل، والأحمال، ودليل المدرسة التجريبية |
+| `docs/load-pilot-ar.md` | أحمال التشغيل التجريبي: ست مدارس في أثقل أيام الفصل، وما كشفته |
+| `docs/runbooks/pilot-school-ar.md` | دليل تجهيز المدرسة التجريبية: الاستيراد، والأرصدة، والتشغيل الموازي وملف مقارنته، والتدريب |
 | `docs/runbooks/firebase-android-ar.md` | خطوات إنشاء مشروع Firebase لإشعارات أندرويد |
 | `docs/prerequisites-ar.md` | متطلبات الإطلاق خارج الكود: الخطوات عند وجود الكيان، ورسائل جاهزة للبوابات والسحابة والمستشارين |
 | `docs/events-catalog-ar.md` | كتالوج الأحداث والواجهات (شرح) |

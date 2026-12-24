@@ -119,9 +119,18 @@ export async function acceptAndSignIn(page, email, password, prefix) {
   if (prefix) await shot(page, prefix);
 }
 
+const drawn = new Set();
+/** ثمانية أرقام عشوائية لا تتكرر في التشغيل: في 3,000 طالب يتطابق عشوائيان مرة كل بضعة تشغيلات، والمنتج يرفض المكرر. */
+function eightDigits() {
+  for (;;) {
+    const digits = String(Math.floor(10_000_000 + Math.random() * 89_999_999));
+    if (!drawn.has(digits)) return drawn.add(digits) && digits;
+  }
+}
+
 /** رقم هوية بقواعد الخادم: يبدأ بـ 1 للسعودي و2 للمقيم، ورقم تحقق Luhn. */
 export function nationalId(first = '1') {
-  const base = `${first}${String(Math.floor(10_000_000 + Math.random() * 89_999_999))}`;
+  const base = `${first}${eightDigits()}`;
   for (let d = 0; d <= 9; d++) {
     const id = base + d;
     const sum = [...id].reverse().reduce((acc, ch, i) => {
@@ -164,7 +173,7 @@ export function schoolFile(grades) {
     const nth = Math.floor(i / grades.length);
     const male = nth % 2 === 1;
     const sibling = i % 3 === 2;
-    if (!sibling) families_.push({ father: `${at(fathers, i * 7)} ${at(fathers, i * 3 + 1)}`, family: at(families, i * 5 + Math.floor(i / 12)), phone: `05${String(10_000_000 + Math.floor(Math.random() * 89_999_999))}`, saudi: i % 5 !== 0 });
+    if (!sibling) families_.push({ father: `${at(fathers, i * 7)} ${at(fathers, i * 3 + 1)}`, family: at(families, i * 5 + Math.floor(i / 12)), phone: `05${eightDigits()}`, saudi: i % 5 !== 0 });
     const f = sibling ? families_[families_.length - 2] ?? families_[0] : families_.at(-1);
     const year = 2019 - grade.order;
     // عشرة في المئة بتاريخ هجري كما في سجلات قديمة

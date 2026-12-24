@@ -217,6 +217,30 @@ jobs:
             artifacts/restore-drill/*.log
           retention-days: 30
 
+  semester:
+    # معيار الخروج 8 من الشريحة 1أ: فصل دراسي كامل على الخدمات الحقيقية بساعة متحركة، وكل رقم يُقارن بدفتر مستقل.
+    # وفيه تمرين استعادة مدرسة بعد يوم كامل من الفواتير والدفعات
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: A whole semester, compared with an independent ledger every day
+        run: ./tests/semester/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semester
+          path: |
+            artifacts/semester/*.json
+            artifacts/semester/*.log
+          retention-days: 30
+
   secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

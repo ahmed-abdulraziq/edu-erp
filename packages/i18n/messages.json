@@ -117,6 +117,8 @@
     "error.identifier_conflict": { "ar": "الجوال أو البريد لشخص آخر في النظام.", "en": "The mobile or email belongs to another person." }
   },
   "web": {
+    "error.too_many_uploads": { "ar": "رفعت ملفات كثيرة. اخرج ثم ادخل برمز جديد لتكمل.", "en": "You have uploaded too many files. Sign out, then sign in with a new code to continue." },
+    "error.too_many_applications_today": { "ar": "طلبات كثيرة من هذا الجوال اليوم. حاول غدًا أو تواصل مع المدرسة.", "en": "Too many applications from this phone today. Try tomorrow or contact the school." },
     "apply.dueNow": { "ar": "يستحق عند التسجيل", "en": "due at registration" },
     "adm.reg.dueNow": { "ar": "عند إصدار الفاتورة", "en": "When the invoice is issued" },
     "adm.internal": { "ar": "ملاحظة داخلية", "en": "Internal note" },

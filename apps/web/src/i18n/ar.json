@@ -113,6 +113,8 @@
   "error.one_teacher_per_subject": "لكل مادة معلم واحد في الشعبة.",
   "error.not_enrolled_this_year": "الطالب غير مسجل في العام المفتوح.",
   "error.identifier_conflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "error.too_many_uploads": "رفعت ملفات كثيرة. اخرج ثم ادخل برمز جديد لتكمل.",
+  "error.too_many_applications_today": "طلبات كثيرة من هذا الجوال اليوم. حاول غدًا أو تواصل مع المدرسة.",
   "apply.dueNow": "يستحق عند التسجيل",
   "adm.reg.dueNow": "عند إصدار الفاتورة",
   "adm.internal": "ملاحظة داخلية",

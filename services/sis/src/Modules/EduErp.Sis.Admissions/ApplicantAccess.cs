@@ -33,6 +33,9 @@ internal sealed class ApplicantAccess(TenantDataSource db, Proofs proofs, IAppli
     /// <summary>سقف المدرسة في الساعة: لا تتحمل فاتورة رسائل من يهاجم صفحتها.</summary>
     public const int SchoolPerHour = 500;
 
+    public const short UploadsPerSession = 60;
+    public const short DraftsPerSession = 10;
+
     private static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SessionLife = TimeSpan.FromHours(2);
 
@@ -131,6 +134,17 @@ internal sealed class ApplicantAccess(TenantDataSource db, Proofs proofs, IAppli
         http.Request.Headers[Header].ToString() is { Length: > 20 and < 100 } token
             ? (await tx.Command("SELECT phone FROM admission.session WHERE token_hash = $1 AND expires_at > now()", TokenHash(token)).ListAsync(r => r.GetString(0), ct)).FirstOrDefault()
             : null;
+
+    /// <summary>
+    /// يعدّ على الجلسة نفسها، لا على الطلب: حذف المسودة لا يعيد العد. والجلسات برسائل، والرسائل محدودة في اليوم.
+    /// العدّ يُحفظ مع معاملة المستدعي، فعليه أن يحفظها ولو رُفض ما بعده.
+    /// </summary>
+    public static async Task<bool> SpendUploadAsync(TenantTransaction tx, HttpContext http, CancellationToken ct) =>
+        await tx.Command("UPDATE admission.session SET uploads = uploads + 1 WHERE token_hash = $1 AND uploads < $2", TokenHash(http.Request.Headers[Header].ToString()), UploadsPerSession).RunAsync(ct) == 1;
+
+    /// <inheritdoc cref="SpendUploadAsync"/>
+    public static async Task<bool> SpendDraftAsync(TenantTransaction tx, HttpContext http, CancellationToken ct) =>
+        await tx.Command("UPDATE admission.session SET drafts = drafts + 1 WHERE token_hash = $1 AND drafts < $2", TokenHash(http.Request.Headers[Header].ToString()), DraftsPerSession).RunAsync(ct) == 1;
 
     public static Task<int> SignOutAsync(TenantTransaction tx, HttpContext http, CancellationToken ct) =>
         tx.Command("DELETE FROM admission.session WHERE token_hash = $1", TokenHash(http.Request.Headers[Header].ToString())).RunAsync(ct);

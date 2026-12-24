@@ -88,6 +88,13 @@ put_file() { # المستأجر، والمعرّف
     VALUES ('$2', '$1', 'document', 'شهادة قيد.pdf', 'application/pdf', 5000, '\x$sha', '\x$sha', '\x00', 1)"
 }
 for n in 1 2 3; do put_file "$SIS_DAMAGED" "f0000000-0000-0000-0000-00000000000$n"; done
+# متقدم إلى المدرسة، وجلسته على جواله
+psql_primary -d edu_sis <<SQL
+INSERT INTO admission.application (id, tenant_id, academic_year_id, grade_id, phone, locale, legal_name, birth_date, gender, nationality, id_type, id_number, guardian_name, relationship)
+  SELECT 'f2000000-0000-0000-0000-000000000001', '$SIS_DAMAGED', y.id, g.id, '+966500000009', 'ar', '{"ar":"متقدم"}', '2020-03-01', 'female', 'SA', 'national_id', '1000000008', '{"ar":"ولي أمره"}', 'father'
+  FROM (SELECT id FROM academic.academic_year WHERE tenant_id = '$SIS_DAMAGED' LIMIT 1) y, (SELECT id FROM academic.grade WHERE tenant_id = '$SIS_DAMAGED' LIMIT 1) g;
+INSERT INTO admission.session (token_hash, tenant_id, phone, expires_at) VALUES (sha256('applicant'), '$SIS_DAMAGED', '+966500000009', now() + interval '2 hours');
+SQL
 sleep 1
 T=$(psql_primary -d postgres -tAc "SELECT now()")
 sleep 1
@@ -100,6 +107,9 @@ psql_primary -d edu_sis <<SQL
 DELETE FROM student.health_record WHERE tenant_id = '$SIS_DAMAGED';
 DELETE FROM academic.teaching_assignment WHERE tenant_id = '$SIS_DAMAGED';
 UPDATE files.file SET deleted_at = now() WHERE tenant_id = '$SIS_DAMAGED';
+DELETE FROM admission.session WHERE tenant_id = '$SIS_DAMAGED';
+WITH gone AS (DELETE FROM admission.application WHERE tenant_id = '$SIS_DAMAGED' RETURNING *)
+  INSERT INTO admission.deletion (tenant_id, last_status, academic_year_id, grade_id, files, reason) SELECT tenant_id, status, academic_year_id, grade_id, 0, 'draft_discarded' FROM gone;
 UPDATE student.student SET legal_name = '{"ar":"خطأ"}' WHERE tenant_id = '$SIS_DAMAGED';
 INSERT INTO academic.stage (tenant_id, code, name) VALUES ('$SIS_OTHER', 'INT', '{"ar":"متوسط"}');
 INSERT INTO student.student (tenant_id, profile_id, person_id, student_number, legal_name, birth_date, gender, nationality, id_type, id_number)
@@ -152,6 +162,9 @@ check core-other-before-restore.json core-other-after-restore.json "core: other 
 rows=$(python3 -c "import json,sys; print(sum(int(v.split(':')[0]) for v in json.load(open(sys.argv[1])).values()))" "$OUT/sis-damaged-restored.json")
 tables=$(python3 -c "import json,sys; print(sum(1 for v in json.load(open(sys.argv[1])).values() if not v.startswith('0:')))" "$OUT/sis-damaged-restored.json")
 echo "   sis: $rows rows in $tables non-empty tables restored"
+
+applicant=$(psql_primary -d edu_sis -tAc "SELECT (SELECT count(*) FROM admission.application WHERE tenant_id = '$SIS_DAMAGED') || ' ' || (SELECT count(*) FROM admission.session) || ' ' || (SELECT count(*) FROM admission.deletion WHERE tenant_id = '$SIS_DAMAGED')")
+if [ "$applicant" = "1 0 1" ]; then echo "   OK    the application is back, its ended session is not, and the deletion log keeps its line"; else echo "   FAIL  application, sessions, deletion log: $applicant"; fail=1; fi
 
 step "7) The restored school's files: every row finds its file as it was stored"
 expect() { # رمز الخروج المتوقع، والوصف، والأمر

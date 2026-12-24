@@ -210,6 +210,13 @@ internal static class ApplyEndpoints
                 return ApiProblems.Conflict("too_many_applications", $"At most {MaxActive} open applications for one number.");
             }
 
+            // من يرسل ثم يسحب ثم يعيد يصرف رسائل المدرسة ويملأ قائمتها
+            if ((await tx.Command("SELECT count(*)::int FROM admission.application WHERE phone = $1 AND created_at > now() - interval '1 day'", phone).ListAsync(r => r.GetInt32(0), ct))[0] >= MaxActive
+                || !await ApplicantAccess.SpendDraftAsync(tx, http, ct))
+            {
+                return ApiProblems.Conflict("too_many_applications_today", "Too many applications today for one number.");
+            }
+
             try
             {
                 await tx.Command("""
@@ -316,6 +323,11 @@ internal static class ApplyEndpoints
                 return ApiProblems.Conflict("too_many_files", $"At most {FilesPerDocument} files for one document.", "file");
             }
 
+            if (!await ApplicantAccess.SpendUploadAsync(tx, http, ct))
+            {
+                return ApiProblems.Conflict("too_many_uploads", "Too many files in one session.", "file");
+            }
+
             using var content = new MemoryStream((int)file.Length);
             await file.CopyToAsync(content, ct);
             try
@@ -327,6 +339,7 @@ internal static class ApplyEndpoints
             }
             catch (FileRefusedException e)
             {
+                await tx.CommitAsync(ct); // المرفوض محسوب: فحصه كلّف مثل غيره
                 return ApiProblems.Conflict(e.Code, "The file was refused.", "file");
             }
 

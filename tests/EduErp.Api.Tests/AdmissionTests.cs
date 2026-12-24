@@ -697,6 +697,33 @@ public sealed class AdmissionTests(ApiHost host) : FeeTestBase(host)
     }
 
     [Fact]
+    public async Task Discarding_and_withdrawing_do_not_reset_what_one_phone_may_do()
+    {
+        var a = await OpenAsync();
+        var who = await ApplicantAsync(a);
+        for (var i = 0; i < 10; i++)
+        {
+            await Flows.ReadAsync(await who.SendAsync(HttpMethod.Delete, $"/applications/{(await DraftAsync(who, Child(a))).GetProperty("id").GetGuid()}"), HttpStatusCode.NoContent);
+        }
+
+        Assert.Equal("too_many_applications_today", await RefusedAsync(await who.SendAsync(HttpMethod.Post, "/applications", Child(a))));
+
+        // جلسة جديدة تفتح عشرًا أخرى، والمرفوض من الملفات محسوب كغيره
+        await who.SignInAsync();
+        var id = (await DraftAsync(who, Child(a))).GetProperty("id").GetGuid();
+        Assert.Equal("file_not_supported", await RefusedAsync(await who.UploadAsync(id, a.IdDocument, Encoding.ASCII.GetBytes("not a document"))));
+        await Flows.ReadAsync(await who.UploadAsync(id, a.IdDocument, Pdf), HttpStatusCode.OK);
+        var used = await Host.SisDb.QueryAsync($"SELECT uploads::int, drafts::int FROM admission.session WHERE phone = '{who.Phone}' ORDER BY created_at DESC LIMIT 1", r => (r.GetInt32(0), r.GetInt32(1)));
+        Assert.Equal((2, 1), used[0]);
+        await Host.SisDb.ExecuteAsync($"UPDATE admission.session SET uploads = 60 WHERE phone = '{who.Phone}'");
+        Assert.Equal("too_many_uploads", await RefusedAsync(await who.UploadAsync(id, a.Certificate, Pdf)));
+
+        // ومن أرسل وسحب عشرًا في يوم ينتظر الغد ولو دخل برمز جديد
+        await Host.SisDb.ExecuteAsync($"INSERT INTO admission.application (id, tenant_id, academic_year_id, grade_id, phone, locale, legal_name, birth_date, gender, nationality, id_type, id_number, guardian_name, relationship, payer, status, closed_at, number, submitted_at, retention_days) SELECT gen_random_uuid(), tenant_id, academic_year_id, grade_id, phone, locale, legal_name, birth_date, gender, nationality, id_type, id_number, guardian_name, relationship, payer, 'withdrawn', now(), 'ADM-2026-9' || lpad(n::text, 5, '0'), now(), 90 FROM admission.application, generate_series(1, 9) n WHERE id = '{id}'");
+        Assert.Equal("too_many_applications_today", await RefusedAsync(await who.SendAsync(HttpMethod.Post, "/applications", Child(a))));
+    }
+
+    [Fact]
     public async Task The_setup_refuses_a_taken_address_and_mixed_seats_with_boys_and_girls()
     {
         var a = await OpenAsync();

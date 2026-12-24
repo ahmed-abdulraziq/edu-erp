@@ -113,6 +113,8 @@
   "error.one_teacher_per_subject": "Each subject has one teacher per section.",
   "error.not_enrolled_this_year": "The student is not enrolled in the open year.",
   "error.identifier_conflict": "The mobile or email belongs to another person.",
+  "error.too_many_uploads": "You have uploaded too many files. Sign out, then sign in with a new code to continue.",
+  "error.too_many_applications_today": "Too many applications from this phone today. Try tomorrow or contact the school.",
   "apply.dueNow": "due at registration",
   "adm.reg.dueNow": "When the invoice is issued",
   "adm.internal": "Internal note",

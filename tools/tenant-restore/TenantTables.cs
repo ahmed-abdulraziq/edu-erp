@@ -28,6 +28,8 @@ internal static class TenantTables
         "platform.outbox", "platform.inbox", "platform.idempotency",
         "identity.oidc_token", "identity.oidc_authorization", "identity.throttle", "identity.otp_challenge",
         "identity.password_reset", "identity.invitation", "identity.trusted_device",
+        "admission.phone_code", "admission.session", "admission.spent_proof",
+        "admission.deletion", // سجل ما حُذف، كالتدقيق: ما أعادته الاستعادة تحذفه المهمة ثانية، ويُسجَّل حذفه الثاني
     ];
 
     public static async Task<List<TenantTable>> DiscoverAsync(NpgsqlConnection conn, IReadOnlyCollection<string> excludedTables)

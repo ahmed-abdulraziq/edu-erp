@@ -51,5 +51,9 @@ String errorText(AppLocalizations l, Object error) => switch (AppError.from(erro
   'gateway_unavailable' || 'gateway_not_connected' || 'gateway_key_rejected' => l.guardianErrorGateway,
   'amount_below_minimum' => l.guardianErrorMinimum,
   'invoice_settled' => l.guardianErrorSettled,
+  'no_result' => l.errorNoResult,
+  'no_enrollment' => l.errorNoEnrollment,
+  'request_open' => l.errorRequestOpen,
+  'request_closed' => l.errorRequestClosed,
   _ => l.errorGeneric,
 };

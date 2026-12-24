@@ -1,16 +1,49 @@
-import { Alert, Anchor, Button, Group, Modal, Stack, Table, Text } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Menu, Modal, Stack, Table, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { staffApi, unwrap, type SisModel } from '../../../api/client';
 import { ErrorAlert, LoadState, useLoad } from '../../../components/common';
+import { saveFile } from '../../../components/download';
 import { useLocale } from '../../../components/locale';
 import { localized } from '../../../i18n';
 import { useMe } from '../StaffShell';
 import { Card, formatDate, PageHeader } from '../ui';
 import { ResultCard } from './ResultCard';
 import { canPublish, OutcomeBadge, useSectionName, useTermName, type Kind } from './shared';
+
+/** ملفان بترتيب الإدخال في نور: الدرجات المعتمدة، والحضور لمن عنده ميزته. الشكل النهائي مع أول مدرسة. */
+function NoorMenu({ data, onError }: { data: SisModel<'SectionResults'>; onError: (e: unknown) => void }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const attendance = useMe().features.includes('sis.attendance');
+  const params = { path: { sectionId: data.section_id, termId: data.term.id }, query: { locale } };
+  const download = async (what: 'marks' | 'attendance') => {
+    onError(undefined);
+    try {
+      const file = await unwrap(
+        what === 'marks'
+          ? staffApi.sis.GET('/assessment/sections/{sectionId}/terms/{termId}/noor', { params, parseAs: 'blob' })
+          : staffApi.sis.GET('/attendance/sections/{sectionId}/terms/{termId}/noor', { params, parseAs: 'blob' }),
+      );
+      saveFile(file as Blob, `noor-${what}-${data.section_code}-${data.term.code}.xlsx`);
+    } catch (e) {
+      onError(e);
+    }
+  };
+  return (
+    <Menu position="bottom-end">
+      <Menu.Target>
+        <Button variant="default">{t('noor.export')}</Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item onClick={() => void download('marks')}>{t('noor.marks')}</Menu.Item>
+        {attendance && <Menu.Item onClick={() => void download('attendance')}>{t('noor.attendance')}</Menu.Item>}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
 
 /** نتيجة شعبة قبل النشر وبعده: ما يمنع، وما يُنبَّه إليه، ونتيجة كل طالب، ثم النشر. */
 export function SectionResultsPage() {
@@ -56,6 +89,7 @@ function View({ fetched, kind }: { fetched: SisModel<'SectionResults'>; kind: Ki
           subtitle={[t('publish.subtitle', { term: termName(data.term.code), kind: t(`result.kind.${kind}`) }), data.published_at && t('results.publishedOn', { date: formatDate(data.published_at, locale) })].filter(Boolean).join(' · ')}
           actions={
             <>
+              <NoorMenu data={data} onError={setError} />
               {averaged && (
                 <Button variant="default" component={Link} to={`/results/conduct/${data.section_id}/${data.term.id}`}>
                   {t('results.conduct')}

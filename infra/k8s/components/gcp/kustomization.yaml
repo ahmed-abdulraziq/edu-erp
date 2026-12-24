@@ -14,6 +14,11 @@ patches:
   - target: { kind: ConfigMap, name: sis-api }
     patch: |-
       - { op: add, path: /data/ForwardedHeaders__KnownNetworks, value: 10.16.0.0/14 }
+  # مخزن الملفات بواجهة S3 لـ Cloud Storage. الدلو تحدده كل بيئة من مخرجات infra/tofu
+  - target: { kind: ConfigMap, name: sis-api }
+    patch: |-
+      - { op: add, path: /data/Files__Endpoint, value: https://storage.googleapis.com }
+      - { op: add, path: /data/Files__Region, value: me-central2 }
   - target: { kind: Deployment, name: web }
     patch: |-
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: TRUSTED_PROXY_CIDR, value: 10.10.64.0/23 } }

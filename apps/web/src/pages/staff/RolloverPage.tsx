@@ -14,6 +14,108 @@ import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 type Preview = SisModel<'RolloverPreview'>;
 type Result = SisModel<'RolloverResult'>;
 type Grade = SisModel<'RolloverGrade'>;
+type Student = SisModel<'RolloverStudentItem'>;
+
+/** ما يقترحه الخادم من النتيجة وحدها: اختياره يمسح القرار بدل أن يسجل قرارًا يطابقه. */
+const suggested = (s: Student, last: boolean) => (s.reason === 'repeat' ? 'repeat' : s.reason == null || s.reason === 'passed' || (s.reason === 'promoted' && !last) ? 'promote' : null);
+
+function useDecide(yearId: string, onPreview: (p: Preview) => void) {
+  const [error, setError] = useState<unknown>();
+  const decide = async (s: Student, last: boolean, choice: string) => {
+    const action = choice === 'graduate' ? 'promote' : choice;
+    setError(undefined);
+    try {
+      onPreview(
+        await unwrap(
+          staffApi.sis.PUT('/rollovers/{toYearId}/students', { params: { path: { toYearId: yearId } }, body: { items: [{ student_id: s.id, action: action === suggested(s, last) ? 'auto' : action }] } }),
+        ),
+      );
+      return true;
+    } catch (e) {
+      setError(e);
+      return false;
+    }
+  };
+  return { error, decide };
+}
+
+function Choice({ student: s, last, onChoose, size = 'xs' }: { student: Student; last: boolean; onChoose: (v: string) => void; size?: string }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const stay = last ? 'graduate' : 'promote';
+  return (
+    <SegmentedControl
+      size={size}
+      aria-label={localized(s.legal_name, locale)}
+      value={s.action}
+      onChange={onChoose}
+      color={s.action === stay ? 'teal' : s.action === 'repeat' ? 'orange.9' : 'gray'}
+      data={[stay, 'repeat', 'leave'].map((a) => ({ value: a, label: t(`rollover.action.${a}`) }))}
+    />
+  );
+}
+
+/** من لم تحسمه نتيجته ينتظر المدرسة، ومعه من ينتقل بمواد أو يعيد ليُراجع. لا اعتماد وأحدهم بلا قرار. */
+function NeedsReview({ yearId, preview, onPreview }: { yearId: string; preview: Preview; onPreview: (p: Preview) => void }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const list = useLoad(() => unwrap(staffApi.sis.GET('/rollovers/{toYearId}/students', { params: { path: { toYearId: yearId }, query: { undecided: true } } })), [yearId, preview]);
+  const { error, decide } = useDecide(yearId, onPreview);
+  const last = preview.grades.at(-1)?.grade.id;
+  if (!list.data?.length) return <ErrorAlert error={list.error} />;
+  return (
+    <Card>
+      <CardTitle>{t('rollover.review.title')}</CardTitle>
+      <ErrorAlert error={error} />
+      <Table.ScrollContainer minWidth={640}>
+        <Table verticalSpacing="sm" horizontalSpacing="lg" data-testid="undecided">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('docs.student')}</Table.Th>
+              <Table.Th>{t('rollover.why')}</Table.Th>
+              <Table.Th>{t('rollover.decision')}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {list.data.map((s) => (
+              <Table.Tr key={s.id}>
+                <Table.Td>
+                  <Text fw={600} component={Link} to={`/students/${s.id}?tab=results`} c="inherit">
+                    {localized(s.legal_name, locale)}
+                  </Text>
+                  <Text fz="sm" c="dimmed">
+                    {localized(s.grade.name, locale)}
+                    {s.section_code && ` / ${isolate(s.section_code)}`}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Reason student={s} />
+                </Table.Td>
+                <Table.Td>
+                  <Choice student={s} last={s.grade.id === last} size="sm" onChoose={(v) => void decide(s, s.grade.id === last, v)} />
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </Card>
+  );
+}
+
+function Reason({ student: s }: { student: Student }) {
+  const { t } = useTranslation();
+  return (
+    <Group gap="xs">
+      {s.reason && <Text fz="sm">{t(`rollover.reason.${s.reason}`, { count: String(s.failed_subjects) })}</Text>}
+      {s.decided && (
+        <Badge variant="light" tt="none" radius="sm" color="blue">
+          {t('rollover.decided')}
+        </Badge>
+      )}
+    </Group>
+  );
+}
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
@@ -33,28 +135,15 @@ function GradeDrawer({ yearId, grade, onClose, onPreview }: { yearId: string; gr
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [search, setSearch] = useState('');
-  const [error, setError] = useState<unknown>();
+  const { error, decide } = useDecide(yearId, onPreview);
   const gradeId = grade?.grade.id;
   const students = useLoad(
     () => (gradeId ? unwrap(staffApi.sis.GET('/rollovers/{toYearId}/students', { params: { path: { toYearId: yearId }, query: { grade_id: gradeId } } })) : Promise.resolve([])),
     [yearId, gradeId],
   );
-  const stay = grade?.next_grade ? 'promote' : 'graduate';
-  const set = async (id: string, action: string) => {
-    setError(undefined);
-    try {
-      onPreview(
-        await unwrap(
-          staffApi.sis.PUT('/rollovers/{toYearId}/students', {
-            params: { path: { toYearId: yearId } },
-            body: { items: [{ student_id: id, action: action === 'graduate' ? 'promote' : action }] },
-          }),
-        ),
-      );
-      students.reload(); // الشعبة المقترحة لغيره قد تتغير بخلوّ مكان
-    } catch (e) {
-      setError(e);
-    }
+  const last = grade?.next_grade == null;
+  const choose = async (s: Student, choice: string) => {
+    if (await decide(s, last, choice)) students.reload(); // الشعبة المقترحة لغيره قد تتغير بخلوّ مكان
   };
   const q = search.trim();
   return (
@@ -74,15 +163,9 @@ function GradeDrawer({ yearId, grade, onClose, onPreview }: { yearId: string; gr
                       <Ltr>{s.student_number}</Ltr> · {s.section_code ?? t('staff.students.unplaced')}
                       {s.next_grade && ` ${locale === 'ar' ? '←' : '→'} ${localized(s.next_grade.name, locale)} · ${s.next_section_code ?? t('staff.students.unplaced')}`}
                     </Text>
+                    <Reason student={s} />
                   </div>
-                  <SegmentedControl
-                    size="xs"
-                    aria-label={localized(s.legal_name, locale)}
-                    value={s.action}
-                    onChange={(v) => void set(s.id, v)}
-                    color={s.action === stay ? 'teal' : s.action === 'repeat' ? 'yellow' : 'gray'}
-                    data={[stay, 'repeat', 'leave'].map((a) => ({ value: a, label: t(`rollover.action.${a}`) }))}
-                  />
+                  <Choice student={s} last={last} onChoose={(v) => void choose(s, v)} />
                 </Group>
               ))}
           </Stack>
@@ -133,6 +216,7 @@ function ReviewRollover({ yearId, onDone }: { yearId: string; onDone: (r: Result
     <LoadState loaded={loaded}>
       {(fetched) => {
         const p = current ?? fetched;
+        const fromResults = p.grades.some((g) => g.from_results);
         const arrow = locale === 'ar' ? '←' : '→';
         return (
           <>
@@ -140,7 +224,7 @@ function ReviewRollover({ yearId, onDone }: { yearId: string; onDone: (r: Result
               title={t('rollover.title')}
               subtitle={t('rollover.subtitle', { from: isolate(p.from_year.code), to: isolate(p.to_year.code) })}
               actions={
-                <Button size="md" onClick={open} disabled={p.blockers.length > 0}>
+                <Button size="md" onClick={open} disabled={p.blockers.length > 0 || p.counts.undecided > 0}>
                   {t('rollover.approve')}
                 </Button>
               }
@@ -150,14 +234,21 @@ function ReviewRollover({ yearId, onDone }: { yearId: string; onDone: (r: Result
                 {t('rollover.blocked', { date: formatDate(p.approvable_from, locale) })}
               </Alert>
             ) : (
-              <Text c="dimmed">{t('rollover.saved')}</Text>
+              <Text c="dimmed">{t(fromResults ? 'rollover.fromResults' : 'rollover.saved')}</Text>
+            )}
+            {p.counts.undecided > 0 && (
+              <Alert color="yellow" variant="light" role="status" title={t('rollover.undecidedTitle', { count: String(p.counts.undecided) })}>
+                {t('rollover.undecidedText')}
+              </Alert>
             )}
             <ErrorAlert error={error} />
-            <SimpleGrid cols={{ base: 2, sm: 4 }}>
+            {fromResults && <NeedsReview yearId={yearId} preview={p} onPreview={setCurrent} />}
+            <SimpleGrid cols={{ base: 2, sm: fromResults ? 5 : 4 }}>
               <Stat label={t('rollover.promoted')} value={p.counts.promoted} />
               <Stat label={t('rollover.graduated')} value={p.counts.graduated} />
               <Stat label={t('rollover.repeated')} value={p.counts.repeated} tone={p.counts.repeated ? tokens.color.warning : undefined} />
               <Stat label={t('rollover.leaving')} value={p.counts.leaving} tone={p.counts.leaving ? tokens.color.danger : undefined} />
+              {fromResults && <Stat label={t('rollover.undecided')} value={p.counts.undecided} tone={p.counts.undecided ? tokens.color.warning : undefined} />}
             </SimpleGrid>
             <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg" style={{ alignItems: 'start' }}>
               <Card>
@@ -178,6 +269,11 @@ function ReviewRollover({ yearId, onDone }: { yearId: string; onDone: (r: Result
                         <Table.Td>{g.students}</Table.Td>
                         <Table.Td>
                           <Group gap={6}>
+                            {g.undecided > 0 && (
+                              <Badge variant="light" tt="none" color="orange">
+                                {t('rollover.undecided')} {g.undecided}
+                              </Badge>
+                            )}
                             {g.repeated > 0 && (
                               <Badge variant="light" tt="none" color="yellow">
                                 {t('rollover.action.repeat')} {g.repeated}

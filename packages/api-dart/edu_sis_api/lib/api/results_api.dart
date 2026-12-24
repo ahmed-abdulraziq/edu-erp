@@ -16,6 +16,73 @@ class ResultsApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'POST /students/{studentId}/volunteer-work' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [VolunteerRequest] volunteerRequest (required):
+  Future<Response> addVolunteerWorkWithHttpInfo(
+    String studentId,
+    VolunteerRequest volunteerRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/students/{studentId}/volunteer-work'
+        .replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = volunteerRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [VolunteerRequest] volunteerRequest (required):
+  Future<StudentRecord?> addVolunteerWork(
+    String studentId,
+    VolunteerRequest volunteerRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await addVolunteerWorkWithHttpInfo(
+      studentId,
+      volunteerRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'StudentRecord',
+      ) as StudentRecord;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /assessment/template/apply' operation and returns the [Response].
   Future<Response> applyAssessmentTemplateWithHttpInfo({
     Future<void>? abortTrigger,
@@ -449,6 +516,145 @@ class ResultsApi {
         await _decodeBodyBytes(response),
         'MultipartFile',
       ) as MultipartFile;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /assessment/sections/{sectionId}/terms/{termId}/noor' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] sectionId (required):
+  ///
+  /// * [String] termId (required):
+  ///
+  /// * [String] locale:
+  Future<Response> exportNoorGradesWithHttpInfo(
+    String sectionId,
+    String termId, {
+    String? locale,
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/assessment/sections/{sectionId}/terms/{termId}/noor'
+        .replaceAll('{sectionId}', sectionId)
+        .replaceAll('{termId}', termId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (locale != null) {
+      queryParams.addAll(_queryParams('', 'locale', locale));
+    }
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] sectionId (required):
+  ///
+  /// * [String] termId (required):
+  ///
+  /// * [String] locale:
+  Future<MultipartFile?> exportNoorGrades(
+    String sectionId,
+    String termId, {
+    String? locale,
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await exportNoorGradesWithHttpInfo(
+      sectionId,
+      termId,
+      locale: locale,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MultipartFile',
+      ) as MultipartFile;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /students/{studentId}/academic-record' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<Response> getAcademicRecordWithHttpInfo(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/students/{studentId}/academic-record'
+        .replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<StudentRecord?> getAcademicRecord(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getAcademicRecordWithHttpInfo(
+      studentId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'StudentRecord',
+      ) as StudentRecord;
     }
     return null;
   }
@@ -1240,6 +1446,74 @@ class ResultsApi {
     return null;
   }
 
+  /// Performs an HTTP 'DELETE /students/{studentId}/volunteer-work/{entryId}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [String] entryId (required):
+  Future<Response> removeVolunteerWorkWithHttpInfo(
+    String studentId,
+    String entryId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/students/{studentId}/volunteer-work/{entryId}'
+        .replaceAll('{studentId}', studentId)
+        .replaceAll('{entryId}', entryId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [String] entryId (required):
+  Future<StudentRecord?> removeVolunteerWork(
+    String studentId,
+    String entryId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await removeVolunteerWorkWithHttpInfo(
+      studentId,
+      entryId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'StudentRecord',
+      ) as StudentRecord;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /assessment/sheets/{sectionId}/{planId}/{part}/return' operation and returns the [Response].
   /// Parameters:
   ///
@@ -1672,6 +1946,73 @@ class ResultsApi {
               as List)
           .cast<RetakeItem>()
           .toList(growable: false);
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'PUT /students/{studentId}/prior-years' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [PriorYearsRequest] priorYearsRequest (required):
+  Future<Response> setPriorYearsWithHttpInfo(
+    String studentId,
+    PriorYearsRequest priorYearsRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/students/{studentId}/prior-years'
+        .replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = priorYearsRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [PriorYearsRequest] priorYearsRequest (required):
+  Future<StudentRecord?> setPriorYears(
+    String studentId,
+    PriorYearsRequest priorYearsRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await setPriorYearsWithHttpInfo(
+      studentId,
+      priorYearsRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'StudentRecord',
+      ) as StudentRecord;
     }
     return null;
   }

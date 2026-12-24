@@ -198,12 +198,12 @@ internal static class ReviewEndpoints
         }
 
         await tx.Command("INSERT INTO assessment.correction (id, tenant_id, item_id, student_id, old_value, new_value, reason, after_publish, corrected_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-            Guid.CreateVersion7(), tx.Tenant.Value, item.Id, request.StudentId, old is null ? new Npgsql.NpgsqlParameter { Value = DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Jsonb } : Data.Json(Value(old)),
-            Data.Json(Value(next)), reason, published, user.ProfileId!.Value).RunAsync(ct);
+            Guid.CreateVersion7(), tx.Tenant.Value, item.Id, request.StudentId, old is null ? new Npgsql.NpgsqlParameter { Value = DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Jsonb } : Sql.Json(Value(old)),
+            Sql.Json(Value(next)), reason, published, user.ProfileId!.Value).RunAsync(ct);
         await tx.Command("""
             INSERT INTO assessment.score (tenant_id, item_id, student_id, sheet_id, score, absence, level, note) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             ON CONFLICT (tenant_id, student_id, item_id) DO UPDATE SET score = EXCLUDED.score, absence = EXCLUDED.absence, level = EXCLUDED.level, note = EXCLUDED.note
-            """, tx.Tenant.Value, item.Id, request.StudentId, sheet.Id, Data.Null(next.Score), Data.Null(next.Absence), Data.Null(next.Level), Data.Null(next.Note)).RunAsync(ct);
+            """, tx.Tenant.Value, item.Id, request.StudentId, sheet.Id, Sql.Null(next.Score), Sql.Null(next.Absence), Sql.Null(next.Level), Sql.Null(next.Note)).RunAsync(ct);
         await AuditTrail.RecordAsync(tx, user, "admin", published ? "results.correct_published" : "results.correct", "grade_sheet", sheet.Id.ToString(), cancellationToken: ct);
         var told = published && await PublishEndpoints.RefreshAsync(tx, request.StudentId, scope, ct);
         var result = await SheetEndpoints.ReadAsync(tx, scope, item.Part, user, ct);

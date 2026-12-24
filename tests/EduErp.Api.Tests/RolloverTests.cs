@@ -164,14 +164,14 @@ public sealed class RolloverTests(ApiHost host)
         var url = $"/rollovers/{next}";
         var preview = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, url, admin), HttpStatusCode.OK);
         Assert.Empty(preview.GetProperty("blockers").EnumerateArray());
-        Assert.Equal("""{"promoted":3,"repeated":0,"graduated":1,"leaving":0}""", preview.GetProperty("counts").GetRawText());
+        Assert.Equal("""{"promoted":3,"repeated":0,"graduated":1,"leaving":0,"undecided":0}""", preview.GetProperty("counts").GetRawText());
         var stale = preview.GetProperty("counts");
 
         preview = await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, $"{url}/students", new
         {
             items = new[] { new { student_id = Id(repeater), action = "repeat" }, new { student_id = Id(leaver), action = "leave" } },
         }, admin), HttpStatusCode.OK);
-        Assert.Equal("""{"promoted":1,"repeated":1,"graduated":1,"leaving":1}""", preview.GetProperty("counts").GetRawText());
+        Assert.Equal("""{"promoted":1,"repeated":1,"graduated":1,"leaving":1,"undecided":0}""", preview.GetProperty("counts").GetRawText());
         var fifth = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, $"{url}/students?grade_id={grades["G5"]}", admin), HttpStatusCode.OK);
         Assert.Equal(["ريم promote 6A", "سالم repeat 5B"], fifth.EnumerateArray().Select(s => $"{Get(s.GetProperty("legal_name"), "ar")} {Get(s, "action")} {Get(s, "next_section_code")}"));
         Assert.Equal("student_not_enrolled", RegistrationTests.Code(await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, $"{url}/students",

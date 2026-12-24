@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { staffApi, unwrap } from '../../api/client';
 import { LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
+import { AcademicRecordCard } from './results/AcademicRecordCard';
 import { ResultCard } from './results/ResultCard';
 import { useTermName } from './results/shared';
 import { Card, CardTitle, formatDate, isolate } from './ui';
 
-/** نتائج الطالب المنشورة، الأحدث أولًا. */
-export function StudentResultsTab({ studentId }: { studentId: string }) {
+/** نتائج الطالب المنشورة، الأحدث أولًا، وقبلها معدله التراكمي إن كان في الثانوي. */
+export function StudentResultsTab({ studentId, secondary }: { studentId: string; secondary: boolean }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const termName = useTermName();
@@ -17,6 +18,7 @@ export function StudentResultsTab({ studentId }: { studentId: string }) {
     <LoadState loaded={loaded}>
       {(data) => (
         <Stack gap="lg">
+          {secondary && <AcademicRecordCard studentId={studentId} />}
           {data.results.length === 0 && (
             <Card p="lg">
               <Text c="dimmed">{t('student.resultsNone')}</Text>

@@ -92,7 +92,7 @@ internal static class ConductEndpoints
             ON CONFLICT (tenant_id, term_id, student_id) DO UPDATE SET positive = EXCLUDED.positive, distinguished = EXCLUDED.distinguished, note = EXCLUDED.note, saved_by = EXCLUDED.saved_by, saved_at = now()
             WHERE (conduct.positive, conduct.distinguished, conduct.note) IS DISTINCT FROM (EXCLUDED.positive, EXCLUDED.distinguished, EXCLUDED.note)
             """, tx.Tenant.Value, termId, user.ProfileId!.Value, rows.Select(r => r.StudentId).ToArray(), rows.Select(r => r.Positive).ToArray(), rows.Select(r => r.Distinguished).ToArray(),
-            Data.Texts(rows.Select(r => SheetEndpoints.Clean(r.Note)))).RunAsync(ct);
+            Sql.Texts(rows.Select(r => SheetEndpoints.Clean(r.Note)))).RunAsync(ct);
         await AuditTrail.RecordAsync(tx, user, "admin", "results.conduct_save", "section", sectionId.ToString(), cancellationToken: ct);
         var sheet = await ReadAsync(tx, user, sectionId, termId, ct);
         await tx.CommitAsync(ct);
@@ -115,7 +115,7 @@ internal sealed record SectionScope(Guid SectionId, string Code, Guid GradeId, L
             SELECT s.code, s.grade_id, g.name::text FROM academic.section s JOIN academic.grade g ON g.tenant_id = s.tenant_id AND g.id = s.grade_id
             JOIN academic.term t ON t.tenant_id = s.tenant_id AND t.academic_year_id = s.academic_year_id
             WHERE s.id = $1 AND t.id = $2 AND ($3::uuid[] IS NULL OR s.campus_unit_id = ANY($3))
-            """, sectionId, termId, Data.Null(reach.Campuses)).ListAsync(r => (Code: r.GetString(0), GradeId: r.GetGuid(1), Grade: r.Text(2)), ct);
+            """, sectionId, termId, Sql.Null(reach.Campuses)).ListAsync(r => (Code: r.GetString(0), GradeId: r.GetGuid(1), Grade: r.Text(2)), ct);
         return found.Count == 0 ? null : new SectionScope(sectionId, found[0].Code, found[0].GradeId, found[0].Grade, (await Term.OfYearAsync(tx, termId, ct)).First(t => t.Id == termId));
     }
 

@@ -3,6 +3,7 @@ using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
+using EduErp.Sis.Contracts;
 using EduErp.Sis.Students.Import;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -14,9 +15,10 @@ namespace EduErp.Sis.Students.Rollover;
 
 internal sealed record RolloverYear(Guid Id, string Code, DateOnly StartsOn, DateOnly EndsOn, string Status);
 
-internal sealed record RolloverCounts(int Promoted, int Repeated, int Graduated, int Leaving);
+/// <summary>Undecided: نتيجتهم لا تحسم انتقالهم، ولا يُعتمد الانتقال حتى تقرر المدرسة.</summary>
+internal sealed record RolloverCounts(int Promoted, int Repeated, int Graduated, int Leaving, int Undecided);
 
-internal sealed record RolloverGrade(GradeBrief Grade, GradeBrief? NextGrade, int Students, int Promoted, int Repeated, int Graduated, int Leaving);
+internal sealed record RolloverGrade(GradeBrief Grade, GradeBrief? NextGrade, int Students, int Promoted, int Repeated, int Graduated, int Leaving, int Undecided, bool FromResults);
 
 internal sealed record RolloverSection(Guid Id, string Code, string? Gender, int? Capacity, int Students);
 
@@ -26,7 +28,12 @@ internal sealed record RolloverPreview(
     RolloverYear FromYear, RolloverYear ToYear, IReadOnlyList<string> Blockers, DateOnly ApprovableFrom, RolloverCounts Counts,
     int Placed, int Unplaced, IReadOnlyList<RolloverGrade> Grades, IReadOnlyList<RolloverTarget> NextYear);
 
-internal sealed record RolloverStudentItem(Guid Id, string StudentNumber, LocalizedText LegalName, string? SectionCode, string Action, GradeBrief? NextGrade, string? NextSectionCode);
+/// <summary>
+/// Action: promote أو graduate أو repeat أو leave أو undecided. Reason من النتيجة: passed أو promoted أو repeat أو retake أو carry أو no_result، وفارغ لصف لا يُحكم من النتائج.
+/// Decided: قررته المدرسة، لا النتيجة.
+/// </summary>
+internal sealed record RolloverStudentItem(
+    Guid Id, string StudentNumber, LocalizedText LegalName, GradeBrief Grade, string? SectionCode, string Action, string? Reason, int FailedSubjects, bool Decided, GradeBrief? NextGrade, string? NextSectionCode);
 
 internal sealed record RolloverActionInput(Guid? StudentId, string? Action);
 
@@ -37,7 +44,7 @@ internal sealed record ApproveRolloverRequest(RolloverCounts? Counts);
 internal sealed record RolloverResult(RolloverCounts Counts, int Placed, int Unplaced, DateTimeOffset ApprovedAt);
 
 /// <summary>
-/// إعادة التسجيل السنوي: مراجعة ما سيصير إليه كل طالب في العام الجديد، واستثناء من يعيد أو لا يعود، ثم اعتماد واحد
+/// إعادة التسجيل السنوي: مراجعة ما سيصير إليه كل طالب في العام الجديد (من نتيجته حيث توجد)، وقرار المدرسة فيمن يعيد أو لا يعود أو لم تحسمه نتيجته، ثم اعتماد واحد
 /// يغلق العام الحالي ويفتح الجديد وينقل المدرسة كلها في معاملة واحدة. المعتمِد يرسل الأعداد التي رآها: إن تغيرت
 /// بعده (طالب سُجّل أو انسحب) يُرفض الاعتماد ويراجع من جديد.
 /// </summary>
@@ -61,39 +68,43 @@ internal static class RolloverEndpoints
 
     // ---------------------------------------------------------------- المراجعة
 
-    private static async Task<IResult> PreviewAsync(Guid toYearId, TenantDataSource db, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> PreviewAsync(Guid toYearId, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct)
     {
-        await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         var (years, refused) = await YearsAsync(tx, toYearId, ct);
-        return refused ?? Results.Ok(await DescribeAsync(tx, years!, ct));
+        return refused ?? Results.Ok(await DescribeAsync(tx, years!, FromResults(user, published), ct));
     }
 
     private static async Task<IResult> StudentsAsync(
-        Guid toYearId, [FromQuery(Name = "grade_id")] Guid gradeId, TenantDataSource db, HttpContext http, CancellationToken ct)
+        Guid toYearId, [FromQuery(Name = "grade_id")] Guid? gradeId, bool? undecided, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct)
     {
-        await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         var (years, refused) = await YearsAsync(tx, toYearId, ct);
         if (refused is not null)
         {
             return refused;
         }
 
-        var (decisions, _, current, _) = await PlanAsync(tx, years!, forUpdate: false, ct);
+        var (decisions, grades, current, _) = await PlanAsync(tx, years!, FromResults(user, published), forUpdate: false, ct);
         var codes = current.ToDictionary(s => s.Id, s => s.Code);
-        return Results.Ok(decisions.Where(d => d.Student.GradeId == gradeId)
-            .Select(d => new RolloverStudentItem(d.Student.Id, d.Student.Number, d.Student.Name,
-                d.Student.SectionId is { } s ? codes.GetValueOrDefault(s) : null, d.Action, Brief(d.Grade), d.Section?.Code))
-            .OrderBy(i => i.SectionCode is null).ThenBy(i => i.SectionCode, StringComparer.Ordinal).ThenBy(i => i.LegalName.Ar, StringComparer.Ordinal).ToList());
+        var gradeOf = grades.ToDictionary(g => g.Id);
+        // undecided: من تنتظرهم المدرسة، ومعهم من قررت فيهم على خلاف نتيجته أو بلا نتيجة، ليُراجعوا في مكان واحد
+        return Results.Ok(decisions.Where(d => (gradeId is null || d.Student.GradeId == gradeId) && (undecided != true || d.Action == "undecided" || (d.Student is { Exception: not null, Verdict: { } v } && v.Reason is not "passed")))
+            .Select(d => new RolloverStudentItem(d.Student.Id, d.Student.Number, d.Student.Name, Brief(gradeOf[d.Student.GradeId])!,
+                d.Student.SectionId is { } s ? codes.GetValueOrDefault(s) : null, d.Action, d.Student.Verdict?.Reason, d.Student.Verdict?.FailedSubjects ?? 0, d.Student.Exception is not null, Brief(d.Grade), d.Section?.Code))
+            .OrderBy(i => i.Grade.Order).ThenBy(i => i.SectionCode is null).ThenBy(i => i.SectionCode, StringComparer.Ordinal).ThenBy(i => i.LegalName.Ar, StringComparer.Ordinal).ToList());
     }
 
-    /// <summary>يحفظ من يعيد ومن لا يعود. promote يعيد الطالب للافتراضي (الترفيع، أو التخرج من آخر صف).</summary>
-    private static async Task<IResult> SetActionsAsync(Guid toYearId, RolloverActionsRequest request, TenantDataSource db, HttpContext http, CancellationToken ct)
+    /// <summary>قرار المدرسة: promote (أو التخرج من آخر صف) أو repeat أو leave، يغلب النتيجة. وauto يمسحه فيعود الطالب إلى نتيجته أو الافتراضي.</summary>
+    private static async Task<IResult> SetActionsAsync(Guid toYearId, RolloverActionsRequest request, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct)
     {
         var items = request.Items ?? [];
-        if (items.Count is 0 or > 1000 || items.Any(i => i.StudentId is null || i.Action is not ("promote" or "repeat" or "leave"))
+        if (items.Count is 0 or > 1000 || items.Any(i => i.StudentId is null || i.Action is not ("promote" or "repeat" or "leave" or "auto"))
             || items.DistinctBy(i => i.StudentId).Count() != items.Count)
         {
-            return ApiProblems.Invalid(new() { ["items"] = ["1 to 1000 different students, each with promote, repeat or leave."] });
+            return ApiProblems.Invalid(new() { ["items"] = ["1 to 1000 different students, each with promote, repeat, leave or auto."] });
         }
 
         var user = CurrentUser.From(http.User);
@@ -107,11 +118,11 @@ internal static class RolloverEndpoints
         await using (var cmd = tx.CreateCommand("""
             WITH input AS (SELECT * FROM unnest($3::uuid[], $4::text[]) AS i (student_id, action)),
             cleared AS (
-                DELETE FROM student.rollover_exception WHERE to_year_id = $2 AND student_id IN (SELECT student_id FROM input WHERE action = 'promote')
+                DELETE FROM student.rollover_exception WHERE to_year_id = $2 AND student_id IN (SELECT student_id FROM input WHERE action = 'auto')
             )
             INSERT INTO student.rollover_exception (tenant_id, to_year_id, student_id, action, recorded_by)
             SELECT $1, $2, i.student_id, i.action, $5 FROM input i JOIN student.enrollment e ON e.student_id = i.student_id
-            WHERE i.action <> 'promote' AND e.academic_year_id = $6 AND e.ended_on IS NULL
+            WHERE i.action <> 'auto' AND e.academic_year_id = $6 AND e.ended_on IS NULL
             ON CONFLICT (tenant_id, to_year_id, student_id) DO UPDATE SET action = EXCLUDED.action, recorded_by = EXCLUDED.recorded_by, recorded_at = now()
             """))
         {
@@ -121,20 +132,20 @@ internal static class RolloverEndpoints
             cmd.Parameters.AddWithValue(items.Select(i => i.Action!).ToArray());
             cmd.Parameters.AddWithValue(user.ProfileId!.Value);
             cmd.Parameters.AddWithValue(years!.From.Id);
-            if (await cmd.ExecuteNonQueryAsync(ct) != items.Count(i => i.Action != "promote"))
+            if (await cmd.ExecuteNonQueryAsync(ct) != items.Count(i => i.Action != "auto"))
             {
                 return ApiProblems.Conflict("student_not_enrolled", "A student is not enrolled in the current year.");
             }
         }
 
-        var preview = await DescribeAsync(tx, years!, ct);
+        var preview = await DescribeAsync(tx, years!, FromResults(user, published), ct);
         await tx.CommitAsync(ct);
         return Results.Ok(preview);
     }
 
     // ---------------------------------------------------------------- الاعتماد
 
-    private static async Task<IResult> ApproveAsync(Guid toYearId, ApproveRolloverRequest request, TenantDataSource db, HttpContext http)
+    private static async Task<IResult> ApproveAsync(Guid toYearId, ApproveRolloverRequest request, TenantDataSource db, IPublishedResults published, HttpContext http)
     {
         if (request.Counts is not { } seen)
         {
@@ -167,11 +178,16 @@ internal static class RolloverEndpoints
             }
         }
 
-        var (decisions, _, _, _) = await PlanAsync(tx, years, forUpdate: true, ct);
+        var (decisions, _, _, _) = await PlanAsync(tx, years, FromResults(user, published), forUpdate: true, ct);
         var counts = Count(decisions);
         if (counts != seen)
         {
             return ApiProblems.Conflict("rollover_changed", "Students changed since you reviewed; review again.");
+        }
+
+        if (counts.Undecided > 0)
+        {
+            return ApiProblems.Conflict("rollover_undecided", "Some students' results do not settle where they go; decide for each of them first.");
         }
 
         var versions = await WriteAsync(tx, years, decisions, user.ProfileId!.Value, ct);
@@ -284,6 +300,9 @@ internal static class RolloverEndpoints
 
     // ---------------------------------------------------------------- مشترك
 
+    /// <summary>الأساسية لا نتائج فيها: انتقالها كما كان، وكل طالب للصف التالي.</summary>
+    private static IPublishedResults? FromResults(CurrentUser user, IPublishedResults published) => user.HasFeature("sis.results") ? published : null;
+
     /// <summary>العام المفتوح إلى العام المطلوب، وهو مخطط ويبدأ بعده.</summary>
     private static async Task<(Years? Years, IResult? Refused)> YearsAsync(TenantTransaction tx, Guid toYearId, CancellationToken ct)
     {
@@ -317,7 +336,7 @@ internal static class RolloverEndpoints
         DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)) < years.From.EndsOn.AddDays(-ApprovableDaysBeforeEnd) ? ["year_not_ending"] : [];
 
     private static async Task<(List<RolloverDecision> Decisions, List<GradeOption> Grades, List<SectionOption> Current, List<SectionOption> Next)> PlanAsync(
-        TenantTransaction tx, Years years, bool forUpdate, CancellationToken ct)
+        TenantTransaction tx, Years years, IPublishedResults? published, bool forUpdate, CancellationToken ct)
     {
         if (forUpdate)
         {
@@ -330,6 +349,9 @@ internal static class RolloverEndpoints
             await locked.ExecuteNonQueryAsync(ct);
         }
 
+        var verdicts = published is null ? null : await published.VerdictsAsync(tx, years.From.Id, ct);
+        RolloverVerdict? VerdictOf(Guid student, Guid grade) => verdicts is null || !verdicts.Grades.Contains(grade) ? null
+            : verdicts.Students.TryGetValue(student, out var v) && v.Outcome != "in_progress" ? new RolloverVerdict(v.Outcome, v.FailedSubjects) : new RolloverVerdict("no_result", 0);
         var students = new List<RolloverStudent>();
         await using (var cmd = tx.CreateCommand("""
             WITH here AS MATERIALIZED (
@@ -348,7 +370,7 @@ internal static class RolloverEndpoints
             while (await reader.ReadAsync(ct))
             {
                 students.Add(new RolloverStudent(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), LocalizedText.FromJson(reader.GetString(3)), reader.GetString(4),
-                    reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetGuid(6), reader.IsDBNull(7) ? null : reader.GetString(7)));
+                    reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetGuid(6), reader.IsDBNull(7) ? null : reader.GetString(7), VerdictOf(reader.GetGuid(0), reader.GetGuid(5))));
             }
         }
 
@@ -360,11 +382,11 @@ internal static class RolloverEndpoints
 
     private static RolloverCounts Count(IReadOnlyCollection<RolloverDecision> decisions) => new(
         decisions.Count(d => d.Action == "promote"), decisions.Count(d => d.Action == "repeat"),
-        decisions.Count(d => d.Action == "graduate"), decisions.Count(d => d.Action == "leave"));
+        decisions.Count(d => d.Action == "graduate"), decisions.Count(d => d.Action == "leave"), decisions.Count(d => d.Action == "undecided"));
 
-    private static async Task<RolloverPreview> DescribeAsync(TenantTransaction tx, Years years, CancellationToken ct)
+    private static async Task<RolloverPreview> DescribeAsync(TenantTransaction tx, Years years, IPublishedResults? published, CancellationToken ct)
     {
-        var (decisions, grades, _, next) = await PlanAsync(tx, years, forUpdate: false, ct);
+        var (decisions, grades, _, next) = await PlanAsync(tx, years, published, forUpdate: false, ct);
         var from = decisions.ToLookup(d => d.Student.GradeId);
         var into = decisions.Where(d => d.Grade is not null).ToLookup(d => d.Grade!.Id);
         var inSection = decisions.Where(d => d.Section is not null).CountBy(d => d.Section!.Id).ToDictionary();
@@ -373,7 +395,7 @@ internal static class RolloverEndpoints
         return new RolloverPreview(years.From, years.To, Blockers(years), years.From.EndsOn.AddDays(-ApprovableDaysBeforeEnd), Count(decisions),
             placed, decisions.Count(d => d.Grade is not null) - placed,
             [.. ordered.Select((g, i) => (Grade: g, Next: ordered.ElementAtOrDefault(i + 1), Here: from[g.Id].ToList())).Where(g => g.Here.Count > 0)
-                .Select(g => Count(g.Here) is var c ? new RolloverGrade(Brief(g.Grade)!, Brief(g.Next), g.Here.Count, c.Promoted, c.Repeated, c.Graduated, c.Leaving) : null!)],
+                .Select(g => Count(g.Here) is var c ? new RolloverGrade(Brief(g.Grade)!, Brief(g.Next), g.Here.Count, c.Promoted, c.Repeated, c.Graduated, c.Leaving, c.Undecided, g.Here.Any(d => d.Student.Verdict is not null)) : null!)],
             [.. ordered.Where(g => into[g.Id].Any()).Select(g => new RolloverTarget(Brief(g)!, into[g.Id].Count(), into[g.Id].Count(d => d.Section is null),
                 [.. next.Where(s => s.GradeId == g.Id).Select(s => new RolloverSection(s.Id, s.Code, s.Gender, s.Capacity, inSection.GetValueOrDefault(s.Id)))]))]);
     }

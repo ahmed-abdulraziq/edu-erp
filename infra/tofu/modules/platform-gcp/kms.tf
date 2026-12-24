@@ -8,7 +8,7 @@ resource "google_kms_key_ring" "main" {
 }
 
 resource "google_kms_crypto_key" "keys" {
-  for_each        = toset(["database", "backups", "secrets", "kubernetes"])
+  for_each        = toset(["database", "backups", "files", "secrets", "kubernetes"])
   name            = each.value
   key_ring        = google_kms_key_ring.main.id
   purpose         = "ENCRYPT_DECRYPT"
@@ -28,6 +28,12 @@ resource "google_kms_crypto_key_iam_member" "database" {
 
 resource "google_kms_crypto_key_iam_member" "backups" {
   crypto_key_id = google_kms_crypto_key.keys["backups"].id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:${data.google_storage_project_service_account.gcs.email_address}"
+}
+
+resource "google_kms_crypto_key_iam_member" "files" {
+  crypto_key_id = google_kms_crypto_key.keys["files"].id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
   member        = "serviceAccount:${data.google_storage_project_service_account.gcs.email_address}"
 }

@@ -10,6 +10,9 @@ internal static class ProjectReferenceRules
 {
     private const string Platform = "EduErp.Platform";
 
+    /// <summary>المنصة ومكتباتها التقنية (Pdf وFiles): بلا منطق أعمال، ولا تعرف خدمة.</summary>
+    private static bool IsPlatform(string reference) => reference == Platform || reference.StartsWith(Platform + ".", StringComparison.Ordinal);
+
     public static IReadOnlyList<string> References(string csprojXml) =>
         XDocument.Parse(csprojXml)
             .Descendants("ProjectReference")
@@ -19,7 +22,7 @@ internal static class ProjectReferenceRules
     /// <summary>project مثل EduErp.Core.Identity، وservice هي Core أو Sis.</summary>
     public static IEnumerable<string> ModuleViolations(string project, string service, string csprojXml) =>
         References(csprojXml)
-            .Where(r => r != Platform && r != $"EduErp.{service}.Contracts")
+            .Where(r => !IsPlatform(r) && r != $"EduErp.{service}.Contracts")
             .Select(r => $"{project} -> {r}");
 
     public static IEnumerable<string> ContractsViolations(string project, string csprojXml) =>

@@ -44,6 +44,9 @@ public sealed class ApiHost : IAsyncLifetime
     /// <summary>واجهة إدارة الوسيط، لقراءة أعداد الرسائل في الطوابير.</summary>
     public HttpClient BrokerAdmin { get; } = new() { BaseAddress = new Uri($"http://{BrokerHost}:15672/api/") };
 
+    /// <summary>مخزن ملفات إدارة الطلاب في هذا التشغيل.</summary>
+    public string FilesDirectory { get; } = Path.Combine(Path.GetTempPath(), $"edu-files-{Guid.NewGuid():N}");
+
     /// <summary>بديل Firebase للإشعارات الفورية.</summary>
     public PushStub Push { get; } = new();
 
@@ -112,8 +115,13 @@ public sealed class ApiHost : IAsyncLifetime
                 Fast(s);
                 s.AddEventSubscriber<FlakySubscriber>();
                 s.AddEventSubscriber<BrokenSubscriber>();
+                s.AddTransient<IStartupFilter, ClientIpFilter>();
             });
             b.UseSetting("Auth:Issuer", Issuer);
+            b.UseSetting("Files:Directory", FilesDirectory);
+            b.UseSetting("Files:JobsInterval", "01:00:00");
+            b.UseSetting("Files:Scanner:Kind", "test-signature");
+            b.UseSetting("Documents:VerifyPageUrl", "http://portal.test/verify/");
             b.UseSetting("EInvoice:Environment", "stub");
             b.UseSetting("EInvoice:PollInterval", "01:00:00"); // الاختبارات تشغّل الإصدار والرفع بنفسها
             b.UseSetting("Fees:JobsInterval", "01:00:00");
@@ -194,6 +202,11 @@ public sealed class ApiHost : IAsyncLifetime
         BrokerAdmin.Dispose();
         Mailpit.Dispose();
         Push.Dispose();
+        if (Directory.Exists(FilesDirectory))
+        {
+            Directory.Delete(FilesDirectory, recursive: true);
+        }
+
         await _sisDb!.DisposeAsync();
         await _coreDb!.DisposeAsync();
     }

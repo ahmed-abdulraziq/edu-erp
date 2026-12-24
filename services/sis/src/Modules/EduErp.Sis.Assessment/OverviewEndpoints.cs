@@ -56,7 +56,7 @@ internal static class OverviewEndpoints
             WHERE s.academic_year_id = $1 AND g.grade_order > 0 AND ($3::uuid[] IS NULL OR s.campus_unit_id = ANY($3)) AND ($5::uuid IS NULL OR s.id = $5)
               AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM academic.teaching_assignment a WHERE a.tenant_id = s.tenant_id AND a.section_id = s.id AND a.teacher_profile_id = $4 AND a.subject_id IS NOT NULL))
             ORDER BY g.grade_order, s.code
-            """, term.YearId, term.AsOf, Data.Null(reach.Campuses), Data.Null(reach.Teacher), Data.Null(only), term.Id)
+            """, term.YearId, term.AsOf, Sql.Null(reach.Campuses), Sql.Null(reach.Teacher), Sql.Null(only), term.Id)
             .ListAsync(r => (Id: r.GetGuid(0), Code: r.GetString(1), GradeId: r.GetGuid(2), Grade: r.Text(3), Students: r.GetInt32(4), Conduct: r.GetInt32(5),
                 Retakes: (r.GetInt32(6), r.GetInt32(7), r.GetInt32(8), r.GetInt32(9)), HasAverage: r.GetBoolean(10), Gender: r.GetString(11)), ct);
         var ids = sections.Select(s => s.Id).ToArray();
@@ -80,7 +80,7 @@ internal static class OverviewEndpoints
             LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM assessment.score c WHERE e.status = 'open' AND c.tenant_id = s.tenant_id AND c.sheet_id = e.id) ec ON true
             WHERE $3::uuid IS NULL OR t.teacher_profile_id = $3
             ORDER BY p.position
-            """, ids, term.Id, Data.Null(reach.Teacher)).ListAsync(r => (Section: r.GetGuid(0), NoPeriods: r.GetBoolean(7), Counts: (Mid: r.GetInt32(8), End: r.GetInt32(9)),
+            """, ids, term.Id, Sql.Null(reach.Teacher)).ListAsync(r => (Section: r.GetGuid(0), NoPeriods: r.GetBoolean(7), Counts: (Mid: r.GetInt32(8), End: r.GetInt32(9)),
                 Row: (Plan: r.GetGuid(1), Subject: r.GetGuid(2), Name: r.Text(3), Model: r.GetString(4), Teacher: r.Value<Guid>(5), TeacherName: r.IsDBNull(6) ? null : r.Text(6)),
                 Mid: (Status: r.Str(10), Returned: r.GetBoolean(11), At: r.Value<DateTimeOffset>(12), Entered: r.GetInt32(13)),
                 End: (Status: r.Str(14), Returned: r.GetBoolean(15), At: r.Value<DateTimeOffset>(16), Entered: r.GetInt32(17))), ct)).ToLookup(x => x.Section);

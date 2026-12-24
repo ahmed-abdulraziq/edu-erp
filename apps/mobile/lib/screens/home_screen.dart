@@ -8,6 +8,7 @@ import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/money.dart';
 import 'attendance_screen.dart';
+import 'documents_screen.dart';
 import 'invoices_screen.dart';
 import 'notifications_screen.dart';
 import 'results_screen.dart';
@@ -149,6 +150,7 @@ class _Home extends StatelessWidget {
               student: child,
               today: showsToday ? marks[child.id] : null,
               result: data.results[child.id],
+              documents: me.features.contains('sis.documents'),
             ),
           ],
         if (data.latest.isNotEmpty) ...[
@@ -228,11 +230,12 @@ class _DueCard extends StatelessWidget {
 }
 
 class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.index, required this.student, this.today, this.result});
+  const _ChildCard({required this.index, required this.student, this.today, this.result, this.documents = false});
   final int index;
   final sis.StudentItem student;
   final sis.ChildToday? today;
   final sis.PublishedResult? result;
+  final bool documents;
 
   // ألوان الصور الرمزية بالتناوب كما في لوحة الشاشات
   static const _avatars = [
@@ -297,18 +300,33 @@ class _ChildCard extends StatelessWidget {
           ),
       ],
     );
-    if (result == null) return EduCard(child: row);
+    if (result == null && !documents) return EduCard(child: row);
+    final link = TextButton.styleFrom(alignment: AlignmentDirectional.centerStart, padding: EdgeInsets.zero);
     return EduCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           row,
           const Divider(height: EduSpace.lg, color: EduColors.divider),
-          TextButton(
-            key: Key('results-${student.id}'),
-            style: TextButton.styleFrom(alignment: AlignmentDirectional.centerStart, padding: EdgeInsets.zero),
-            onPressed: () => openResults(context, student.id),
-            child: Text('${l.guardianNavResults}: ${resultTitle(l, result!.result)}'),
+          Row(
+            children: [
+              if (result != null)
+                Expanded(
+                  child: TextButton(
+                    key: Key('results-${student.id}'),
+                    style: link,
+                    onPressed: () => openResults(context, student.id),
+                    child: Text('${l.guardianNavResults}: ${resultTitle(l, result!.result)}'),
+                  ),
+                ),
+              if (documents)
+                TextButton(
+                  key: Key('documents-${student.id}'),
+                  style: link,
+                  onPressed: () => openDocuments(context, student.id),
+                  child: Text(l.guardianNavDocuments),
+                ),
+            ],
           ),
         ],
       ),

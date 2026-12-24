@@ -8,4 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Npgsql" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Platform/EduErp.Platform.Files/EduErp.Platform.Files.csproj" />
+  </ItemGroup>
 </Project>

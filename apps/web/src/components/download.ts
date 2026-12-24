@@ -20,3 +20,16 @@ export async function openFile(load: Promise<Blob>, name: string) {
     throw e;
   }
 }
+
+/** يفتح ملفًا برابطه المؤقت من الخادم في تبويب جديد. المسار من الأصل نفسه خلف /api/sis. */
+export async function openLink(load: Promise<{ path: string }>) {
+  const tab = window.open('', '_blank');
+  try {
+    const url = `/api/sis/${(await load).path}`;
+    if (tab) tab.location.href = url;
+    else window.location.assign(url);
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}

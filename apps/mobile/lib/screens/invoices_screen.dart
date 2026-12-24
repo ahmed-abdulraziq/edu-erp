@@ -252,7 +252,7 @@ class _InvoiceState extends State<_Invoice> {
 
   Future<void> _openPdf() async {
     setState(() => _busy = true);
-    await openDocument(context, (s) => sis.GuardianApi(s).createMyInvoiceLink(_data.invoice.id));
+    await openDocument(context, (s) async => (await sis.GuardianApi(s).createMyInvoiceLink(_data.invoice.id))?.path);
     if (mounted) setState(() => _busy = false);
   }
 

@@ -3,15 +3,19 @@ using EduErp.Sis.Students.Import;
 
 namespace EduErp.Sis.Students.Rollover;
 
-/// <summary>طالب في العام الحالي، وما استُثني منه إن وُجد.</summary>
+/// <summary>طالب في العام الحالي، وما قررته المدرسة له إن قررت. وVerdict حكم نتيجته، حيث يُحكم صفه من النتائج.</summary>
 internal sealed record RolloverStudent(
-    Guid Id, Guid EnrollmentId, string Number, LocalizedText Name, string Gender, Guid GradeId, Guid? SectionId, string? Exception);
+    Guid Id, Guid EnrollmentId, string Number, LocalizedText Name, string Gender, Guid GradeId, Guid? SectionId, string? Exception, RolloverVerdict? Verdict = null);
 
-/// <summary>ما يصير إليه: promote أو repeat (وصفه وشعبته الجديدان)، أو graduate أو leave.</summary>
+/// <summary>Reason: passed أو promoted (ينتقل ومعه مواد) أو repeat أو retake أو carry أو no_result.</summary>
+internal sealed record RolloverVerdict(string Reason, int FailedSubjects);
+
+/// <summary>ما يصير إليه: promote أو repeat (وصفه وشعبته الجديدان)، أو graduate أو leave، أو undecided: نتيجته لا تحسمه والمدرسة لم تقرر.</summary>
 internal sealed record RolloverDecision(RolloverStudent Student, string Action, GradeOption? Grade, SectionOption? Section);
 
 /// <summary>
-/// خطة الانتقال: كل طالب للصف التالي، وطالب آخر صف يتخرج، إلا المستثنى (يعيد أو لا يعود). الشعبة تبقى مجموعة واحدة:
+/// خطة الانتقال: قرار المدرسة أولًا، ثم نتيجة الطالب حيث يُحكم صفه منها، وإلا فللصف التالي ويتخرج طالب آخر صف. من لم تُحسم نتيجته ينتظر قرار المدرسة،
+/// ومن بقيت عليه مواد في آخر صف لا يتخرج وحده (4-41). الشعبة تبقى مجموعة واحدة:
 /// 5A إلى 6A (الشعبة نفسها ترتيبًا بين شعب جنسها وفرعها)، ومن لا مكان له فيها فإلى أوسع شعبة تناسبه، وإلا بلا شعبة.
 /// حساب خالص بلا قاعدة بيانات: المراجعة والاعتماد يحسبانه نفسه.
 /// </summary>
@@ -50,12 +54,28 @@ internal static class RolloverPlan
             return section;
         }
 
+        string Decide(RolloverStudent s)
+        {
+            var last = nextGrade[s.GradeId] is null;
+            return s.Exception switch
+            {
+                "repeat" or "leave" => s.Exception,
+                "promote" => last ? "graduate" : "promote",
+                _ => s.Verdict?.Reason switch
+                {
+                    null or "passed" => last ? "graduate" : "promote",
+                    "promoted" when !last => "promote",
+                    "repeat" => "repeat",
+                    _ => "undecided",
+                },
+            };
+        }
+
         // المترفعون أولًا فتبقى الشعب كما كانت، ثم المعيدون فيما بقي
         var decisions = new List<RolloverDecision>(students.Count);
-        foreach (var student in students.OrderBy(s => s.Exception == "repeat").ThenBy(s => s.Name.Ar, StringComparer.Ordinal).ThenBy(s => s.Number, StringComparer.Ordinal))
+        foreach (var (student, action) in students.Select(s => (Student: s, Action: Decide(s))).OrderBy(s => s.Action == "repeat").ThenBy(s => s.Student.Name.Ar, StringComparer.Ordinal).ThenBy(s => s.Student.Number, StringComparer.Ordinal))
         {
-            var target = student.Exception switch { "leave" => null, "repeat" => gradeOf[student.GradeId], _ => nextGrade[student.GradeId] };
-            var action = student.Exception ?? (target is null ? "graduate" : "promote");
+            var target = action switch { "promote" => nextGrade[student.GradeId], "repeat" => gradeOf[student.GradeId], _ => null };
             decisions.Add(new RolloverDecision(student, action, target, target is null ? null : Place(student, target)));
         }
 

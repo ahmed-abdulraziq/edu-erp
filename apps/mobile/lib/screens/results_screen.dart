@@ -5,7 +5,9 @@ import '../l10n/app_localizations.dart';
 import '../state/scope.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/documents.dart';
 import '../widgets/money.dart';
+import 'documents_screen.dart';
 
 /// نتائج ابن منشورة، أو null لمدرسة بلا وحدة النتائج (403).
 Future<sis.StudentResults?> loadResults(sis.ApiClient api, String child) async {
@@ -79,22 +81,25 @@ class _ResultsScreenState extends State<ResultsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l.guardianNavResults)),
       body: SafeArea(
-        child: LoadView<(sis.StudentItem?, List<sis.PublishedResult>)>(
+        child: LoadView<(sis.StudentItem?, sis.StudentResults?, bool)>(
           refreshOnResume: true,
           refreshOn: scope.notices.arrived,
           load: () => scope.session.authed((_, s) async {
             final results = await Future.wait<Object?>([
               sis.GuardianApi(s).listMyChildren(),
               loadResults(s, widget.child),
+              loadDocuments(s, widget.child),
             ]);
             final children = results[0] as List<sis.StudentItem>? ?? const [];
             return (
               children.where((c) => c.id == widget.child).firstOrNull,
-              (results[1] as sis.StudentResults?)?.results ?? const <sis.PublishedResult>[],
+              results[1] as sis.StudentResults?,
+              results[2] != null,
             );
           }),
           builder: (context, data) {
-            final (child, results) = data;
+            final (child, all, documents) = data;
+            final results = all?.results ?? const <sis.PublishedResult>[];
             final shown = results.where((r) => r.releaseId == _release).firstOrNull ?? results.firstOrNull;
             return ListView(
               padding: const EdgeInsets.all(EduSpace.lg),
@@ -133,12 +138,64 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     ),
                     const SizedBox(height: EduSpace.lg),
                   ],
+                  if (all!.cumulative?.value != null || all.volunteer != null) ...[
+                    _Cumulative(all),
+                    const SizedBox(height: EduSpace.md),
+                  ],
                   _Result(shown),
+                  if (documents) ...[
+                    const SizedBox(height: EduSpace.lg),
+                    OutlinedButton.icon(
+                      key: const Key('result-pdf'),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      onPressed: () => openDocument(
+                        context,
+                        (s) async => (await sis.GuardianApi(s).openResultNotice(widget.child, shown.releaseId))?.path,
+                      ),
+                      label: Text(l.guardianResultsPdf),
+                    ),
+                  ],
                 ],
               ],
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// الثانوي وحده: المعدل التراكمي، وساعات التطوع خارجه.
+class _Cumulative extends StatelessWidget {
+  const _Cumulative(this.results);
+  final sis.StudentResults results;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final (average, volunteer) = (results.cumulative, results.volunteer);
+    const muted = TextStyle(fontSize: EduFont.sm, color: EduColors.textMuted, height: 1.7);
+    return EduCard(
+      child: Column(
+        key: const Key('cumulative'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (average?.value != null) ...[
+            MergeSemantics(
+              child: Row(
+                children: [
+                  Expanded(child: Text(l.guardianResultsCumulative)),
+                  Text(
+                    _number(average!.value!),
+                    style: const TextStyle(fontSize: EduFont.h2, fontWeight: EduFont.bold),
+                  ),
+                ],
+              ),
+            ),
+            if (!average.complete) Text(l.guardianResultsCumulativeSoFar, style: muted),
+          ],
+          if (volunteer != null) Text(l.guardianResultsVolunteer(_number(volunteer.hours)), style: muted),
+        ],
       ),
     );
   }
@@ -305,14 +362,15 @@ class _Subject extends StatelessWidget {
                   children: [for (final p in line.parts) Text(part(p), style: small)],
                 ),
                 if (line.note != null) Text(line.note!, style: small),
-                if (line.yearMark != null && line.terms.length > 1)
+                if ((line.yearMark != null || line.status == 'failed') && line.terms.length > 1)
                   Text(
                     [
                       for (final t in line.terms) '${_term(l, t.termCode)}: ${t.mark == null ? '—' : ltr('${t.mark}')}',
-                      l.resultYearMark(ltr('${line.yearMark}')),
+                      if (line.yearMark != null) l.resultYearMark(ltr('${line.yearMark}')),
                     ].join(' · '),
                     style: small,
                   ),
+                if (line.status == 'failed') Text(l.resultNotPassed, style: small.copyWith(color: EduColors.danger)),
                 if (result.hasAverage && !line.inAverage && line.level == null) Text(l.resultExcluded, style: small),
                 for (final r in line.retakes)
                   Text(

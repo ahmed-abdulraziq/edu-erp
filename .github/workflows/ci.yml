@@ -62,6 +62,11 @@ jobs:
       - name: Test (architecture, tenant isolation, both APIs, events over RabbitMQ, AsyncAPI contract)
         run: dotnet test --solution edu-erp.slnx -c Release --no-build
 
+      - name: File store and malware scanner as deployed (S3 API, ClamAV), and the restore check
+        env:
+          CONFIG: Release
+        run: ./scripts/file-store-check.sh
+
       - name: Cache the ZATCA Fatoora SDK (pinned version and checksum)
         uses: actions/cache@v4
         with:

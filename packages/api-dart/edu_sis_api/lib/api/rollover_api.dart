@@ -88,10 +88,13 @@ class RolloverApi {
   ///
   /// * [String] toYearId (required):
   ///
-  /// * [String] gradeId (required):
+  /// * [String] gradeId:
+  ///
+  /// * [bool] undecided:
   Future<Response> listRolloverStudentsWithHttpInfo(
-    String toYearId,
-    String gradeId, {
+    String toYearId, {
+    String? gradeId,
+    bool? undecided,
     Future<void>? abortTrigger,
   }) async {
     // ignore: prefer_const_declarations
@@ -105,7 +108,12 @@ class RolloverApi {
     final headerParams = <String, String>{};
     final formParams = <String, String>{};
 
-    queryParams.addAll(_queryParams('', 'grade_id', gradeId));
+    if (gradeId != null) {
+      queryParams.addAll(_queryParams('', 'grade_id', gradeId));
+    }
+    if (undecided != null) {
+      queryParams.addAll(_queryParams('', 'undecided', undecided));
+    }
 
     const contentTypes = <String>[];
 
@@ -125,15 +133,19 @@ class RolloverApi {
   ///
   /// * [String] toYearId (required):
   ///
-  /// * [String] gradeId (required):
+  /// * [String] gradeId:
+  ///
+  /// * [bool] undecided:
   Future<List<RolloverStudentItem>?> listRolloverStudents(
-    String toYearId,
-    String gradeId, {
+    String toYearId, {
+    String? gradeId,
+    bool? undecided,
     Future<void>? abortTrigger,
   }) async {
     final response = await listRolloverStudentsWithHttpInfo(
       toYearId,
-      gradeId,
+      gradeId: gradeId,
+      undecided: undecided,
       abortTrigger: abortTrigger,
     );
     if (response.statusCode >= HttpStatus.badRequest) {

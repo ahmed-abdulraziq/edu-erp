@@ -1,3 +1,4 @@
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,7 @@ public static class AssessmentModule
 
     public static IServiceCollection AddAssessmentModule(this IServiceCollection services)
     {
+        services.AddSingleton<IPublishedResults, AcademicRecords>();
         services.AddSingleton<ResultNotices>();
         services.AddHostedService(sp => sp.GetRequiredService<ResultNotices>());
         return services;
@@ -34,6 +36,8 @@ public static class AssessmentModule
         RetakeEndpoints.Map(endpoints);
         PublishEndpoints.Map(endpoints);
         StudentResultEndpoints.Map(endpoints);
+        AcademicRecordEndpoints.Map(endpoints);
+        NoorExport.Map(endpoints);
         return endpoints;
     }
 }

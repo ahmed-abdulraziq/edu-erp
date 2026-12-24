@@ -24,6 +24,10 @@ output "monthly_backup_bucket" {
   value = google_storage_bucket.monthly_backups.name
 }
 
+output "files_bucket" {
+  value = google_storage_bucket.files.name
+}
+
 output "external_secrets_service_account" {
   value = google_service_account.external_secrets.email
 }

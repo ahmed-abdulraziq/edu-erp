@@ -3,7 +3,7 @@ using Npgsql;
 namespace EduErp.TenantRestore;
 
 /// <summary>
-/// المستندات المالية الصادرة لا تُمحى: فاتورة أو إشعار دائن أو إيصال أو مستند فاتورة صدر بعد لحظة الاستعادة
+/// المستندات الصادرة لا تُمحى: فاتورة أو إشعار دائن أو إيصال أو مستند فاتورة أو شهادة صدرت بعد لحظة الاستعادة
 /// يعني أن الاستعادة ستمحو مستندًا رآه ولي الأمر أو أُبلغت به الهيئة، وتعيد استعمال رقمه.
 /// فتُرفض الاستعادة كلها، ويُعالج الأمر يدويًا (استعادة جداول بعينها، أو تصحيح بمستند دائن).
 /// </summary>
@@ -14,6 +14,8 @@ internal static class FinancialGuard
         ("fees.invoice", "SELECT id::text FROM fees.invoice WHERE tenant_id = $1 AND status = 'issued'"),
         ("fees.credit_note", "SELECT id::text FROM fees.credit_note WHERE tenant_id = $1"),
         ("fees.payment", "SELECT id::text FROM fees.payment WHERE tenant_id = $1 AND receipt_number IS NOT NULL"),
+        // شهادة بيد ولي الأمر ورمزها يُمسح: محوها يجعل وثيقة صحيحة تبدو مزورة، ويعيد استعمال رقمها
+        ("documents.document", "SELECT id::text FROM documents.document WHERE tenant_id = $1"),
         ("einvoice.zatca_document", "SELECT icv::text FROM einvoice.zatca_document WHERE tenant_id = $1"),
     ];
 
@@ -28,7 +30,8 @@ internal static class FinancialGuard
                 continue;
             }
 
-            var before = await KeysAsync(source, keys, tenant);
+            // جدول أضيف بعد اللحظة: كل ما فيه صدر بعدها
+            var before = await ExistsAsync(source, table) ? await KeysAsync(source, keys, tenant) : [];
             var now = await KeysAsync(target, keys, tenant);
             now.ExceptWith(before);
             if (now.Count > 0)

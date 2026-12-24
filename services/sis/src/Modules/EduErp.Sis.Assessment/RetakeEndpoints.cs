@@ -53,7 +53,7 @@ internal static class RetakeEndpoints
             WHERE ($1::uuid IS NULL OR k.release_term_id = $1) AND ($2::text IS NULL OR k.round = $2) AND ($3::uuid[] IS NULL OR k.id = ANY($3)) AND ($4::uuid[] IS NULL OR x.campus_unit_id = ANY($4))
               AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM academic.teaching_assignment a WHERE a.tenant_id = k.tenant_id AND a.section_id = k.section_id AND a.subject_id = p.subject_id AND a.teacher_profile_id = $6))
             ORDER BY g.grade_order, x.code, p.position, s.legal_name->>'ar', s.student_number, t.starts_on
-            """, Data.Null(term), Data.Null(round), Data.Null(only), Data.Null(reach.Campuses), user.ProfileId!.Value, Data.Null(reach.Teacher)).ListAsync(r =>
+            """, Sql.Null(term), Sql.Null(round), Sql.Null(only), Sql.Null(reach.Campuses), user.ProfileId!.Value, Sql.Null(reach.Teacher)).ListAsync(r =>
             {
                 var (score, absent) = (r.Value<decimal>(13), r.GetBoolean(14));
                 return new RetakeItem(r.GetGuid(0), r.GetGuid(1), r.Text(2), r.GetString(3), r.GetGuid(4), r.GetString(5), r.Text(6), r.Text(7), r.GetString(8), r.GetString(9), r.GetString(10), r.GetInt16(11), r.GetDecimal(12),
@@ -90,7 +90,7 @@ internal static class RetakeEndpoints
             UPDATE assessment.retake k SET score = m.score, is_absent = m.absent, status = CASE WHEN m.score IS NULL AND NOT m.absent THEN 'open' ELSE 'entered' END,
                    entered_by = $1, entered_at = now(), return_note = CASE WHEN m.score IS NULL AND NOT m.absent THEN return_note END
             FROM unnest($2::uuid[], $3::numeric[], $4::boolean[]) AS m (id, score, absent) WHERE k.id = m.id
-            """, user.ProfileId!.Value, marks.Select(m => m.RetakeId).ToArray(), Data.Numbers(marks.Select(m => m.Score)), marks.Select(m => m.IsAbsent).ToArray()).RunAsync(ct);
+            """, user.ProfileId!.Value, marks.Select(m => m.RetakeId).ToArray(), Sql.Numbers(marks.Select(m => m.Score)), marks.Select(m => m.IsAbsent).ToArray()).RunAsync(ct);
         var saved = await ReadAsync(tx, user, null, null, ids, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(saved);
@@ -170,7 +170,7 @@ internal static class RetakeEndpoints
 
         static string Value(decimal? score, bool absent) => JsonSerializer.Serialize(new { score, absence = absent ? "absent" : null });
         await tx.Command("INSERT INTO assessment.correction (id, tenant_id, retake_id, student_id, old_value, new_value, reason, after_publish, corrected_by) VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8)",
-            Guid.CreateVersion7(), tx.Tenant.Value, retakeId, row.StudentId, Data.Json(Value(row.Score, row.IsAbsent)), Data.Json(Value(request.Score, false)), reason, user.ProfileId!.Value).RunAsync(ct);
+            Guid.CreateVersion7(), tx.Tenant.Value, retakeId, row.StudentId, Sql.Json(Value(row.Score, row.IsAbsent)), Sql.Json(Value(request.Score, false)), reason, user.ProfileId!.Value).RunAsync(ct);
         var plan = (await tx.Command("UPDATE assessment.retake SET score = $2, is_absent = false WHERE id = $1 RETURNING plan_id", retakeId, request.Score).ListAsync(r => r.GetGuid(0), ct))[0];
         await AuditTrail.RecordAsync(tx, user, "admin", "results.correct_published", "retake", retakeId.ToString(), cancellationToken: ct);
         if (await SheetEndpoints.ScopeAsync(tx, user, row.SectionId, plan, "end", ct) is { } scope)

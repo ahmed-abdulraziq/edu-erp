@@ -11,6 +11,8 @@ import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
 import { can, useMe } from './StaffShell';
 import { AttendanceSummary, StudentAttendanceTab, useStudentAttendance } from './StudentAttendanceTab';
+import { canSeeDocuments } from './documents/shared';
+import { StudentDocumentsTab } from './documents/StudentDocumentsTab';
 import { StudentFeesTab } from './StudentFeesTab';
 import { StudentResultsTab } from './StudentResultsTab';
 import { canSeeAll } from './results/shared';
@@ -227,6 +229,7 @@ export function StudentProfilePage() {
                 </Tabs.Tab>
                 {seesAttendance && <Tabs.Tab value="attendance">{t('student.profile.attendance')}</Tabs.Tab>}
                 {canSeeAll(me) && <Tabs.Tab value="results">{t('student.results')}</Tabs.Tab>}
+                {canSeeDocuments(me) && <Tabs.Tab value="documents">{t('student.documents')}</Tabs.Tab>}
                 {can(me, 'sis.fees', 'sis.fees.read') && <Tabs.Tab value="fees">{t('student.profile.fees')}</Tabs.Tab>}
                 <Tabs.Tab value="history">{t('student.profile.history')}</Tabs.Tab>
               </Tabs.List>
@@ -340,7 +343,11 @@ export function StudentProfilePage() {
               </Tabs.Panel>
 
               <Tabs.Panel value="results">
-                <StudentResultsTab studentId={p.id} />
+                <StudentResultsTab studentId={p.id} secondary={(e?.grade.order ?? 0) >= 10} />
+              </Tabs.Panel>
+
+              <Tabs.Panel value="documents">
+                <StudentDocumentsTab student={{ id: p.id, name: p.legal_name }} />
               </Tabs.Panel>
 
               <Tabs.Panel value="fees">

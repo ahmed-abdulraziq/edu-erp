@@ -22,7 +22,7 @@ internal static class SheetFiles
 
     private static readonly Dictionary<string, string> Absences = new() { ["absent"] = "absent", ["a"] = "absent", ["غ"] = "absent", ["غائب"] = "absent", ["غائبه"] = "absent", ["excused"] = "excused", ["e"] = "excused", ["ع"] = "excused", ["معذور"] = "excused", ["معذوره"] = "excused", ["بعذر"] = "excused" };
 
-    private static readonly (string Code, string Ar, string En)[] LevelNames =
+    public static readonly (string Code, string Ar, string En)[] LevelNames =
         [("distinguished", "متفوق", "Distinguished"), ("advanced", "متقدم", "Advanced"), ("proficient", "متمكن", "Proficient"), ("not_met", "غير مجتاز", "Not met")];
 
     public static void Map(IEndpointRouteBuilder endpoints)

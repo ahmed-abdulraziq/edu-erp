@@ -52,7 +52,7 @@ class _Receipt extends StatelessWidget {
       button: true,
       hint: l.guardianReceiptsOpen(ltr(p.receiptNumber)),
       child: EduCard(
-        onTap: () => openDocument(context, (s) => sis.GuardianApi(s).createMyReceiptLink(p.id)),
+        onTap: () => openDocument(context, (s) async => (await sis.GuardianApi(s).createMyReceiptLink(p.id))?.path),
         child: Row(
           children: [
             Expanded(

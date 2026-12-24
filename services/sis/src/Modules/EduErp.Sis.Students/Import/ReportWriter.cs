@@ -11,12 +11,29 @@ internal static class ReportWriter
         using var workbook = new XLWorkbook { RightToLeft = rightToLeft };
         foreach (var sheet in sheets)
         {
-            Write(workbook.AddWorksheet(sheet.Name), sheet);
+            Write(workbook.AddWorksheet(Name(sheet.Name, workbook)), sheet);
         }
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    /// <summary>اسم الورقة في Excel: 31 حرفًا بلا رموز ممنوعة ولا تكرار. اسم مادة تكتبه المدرسة قد يخالفها.</summary>
+    private static string Name(string wanted, XLWorkbook workbook)
+    {
+        var clean = string.Concat(wanted.Select(c => c is ':' or '\\' or '/' or '?' or '*' or '[' or ']' ? '-' : c)).Trim('\'', ' ');
+        clean = clean.Length == 0 ? "-" : clean[..Math.Min(31, clean.Length)];
+        for (var (name, n) = (clean, 2); ; n++)
+        {
+            if (!workbook.Worksheets.Contains(name))
+            {
+                return name;
+            }
+
+            var tail = $" {n}";
+            name = clean[..Math.Min(31 - tail.Length, clean.Length)] + tail;
+        }
     }
 
     private static void Write(IXLWorksheet page, ReportSheet sheet)

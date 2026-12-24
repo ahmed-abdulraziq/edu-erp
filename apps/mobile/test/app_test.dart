@@ -26,6 +26,10 @@ class FakeServer {
   /// null: المدرسة بلا وحدة النتائج.
   List<Map<String, Object?>>? results = [];
   String? today;
+  Map<String, Object?>? cumulative;
+
+  /// null: المدرسة بلا وحدة الوثائق.
+  Map<String, Object?>? documents;
 
   late final client = MockClient((request) async {
     requests.add(request);
@@ -52,7 +56,7 @@ class FakeServer {
           'school_name': {'ar': 'مدرسة المثال', 'en': 'Example School'},
         },
         'permissions': <String>[],
-        'features': <String>[],
+        'features': <String>[if (documents != null) 'sis.documents'],
       });
     }
     if (path == '/api/core/me/devices' || path == '/api/core/me/devices/forget') return http.Response('', 204);
@@ -140,7 +144,30 @@ class FakeServer {
     }
     if (path == '/api/sis/my/children/s1/results') {
       if (results == null) return _json({'code': 'feature_not_entitled'}, 403);
-      return _json({'student_id': 's1', 'gender': 'female', 'results': results});
+      return _json({
+        'student_id': 's1',
+        'gender': 'female',
+        'results': results,
+        'cumulative': cumulative,
+        'volunteer': null,
+      });
+    }
+    if (path == '/api/sis/my/children/s1/documents') {
+      if (documents == null) return _json({'code': 'feature_not_entitled'}, 403);
+      return _json(documents!);
+    }
+    if (path == '/api/sis/my/children/s1/document-requests') {
+      final body = jsonDecode(request.body) as Map<String, Object?>;
+      final row = _request('r1', body['kind']! as String, 'open', to: body['addressed_to'] as String?);
+      (documents!['requests']! as List).add(row);
+      return _json(row, 201);
+    }
+    if (path == '/api/sis/my/document-requests/r1/cancel') {
+      (documents!['requests']! as List).clear();
+      return http.Response('', 204);
+    }
+    if (path == '/api/sis/my/documents/d1/link' || path == '/api/sis/my/children/s1/results/r-end/notice') {
+      return _json({'path': 'files/token', 'expires_at': '2099-09-01T00:05:00Z'});
     }
     if (path == '/api/sis/my/invoices') {
       if (!fees) return _json({'code': 'feature_not_entitled'}, 403);
@@ -581,6 +608,7 @@ void main() {
   testWidgets('a published result opens from the home page and from its notice', (tester) async {
     final (server, _) = await start(tester);
     server.results = [_result('end', average: 93.75), _result('mid')];
+    server.cumulative = {'value': 88.25, 'complete': false, 'years': <Object>[]};
     server.notify('n1', 'results.term', 'نتيجة سارة', 'نُشرت نتيجة سارة. افتح التطبيق لعرضها.', {'student_id': 's1'});
     await signIn(tester);
     await tester.tap(find.byKey(const Key('results-s1')));
@@ -589,8 +617,13 @@ void main() {
       find.descendant(of: find.byKey(const Key('average-card')), matching: find.textContaining('93.75')),
       findsOneWidget,
     );
+    expect(
+      find.descendant(of: find.byKey(const Key('cumulative')), matching: find.textContaining('88.25')),
+      findsOneWidget,
+    );
     expect(find.text('ب'), findsOneWidget); // 85 في الرياضيات
     expect(find.textContaining('نظام نور'), findsOneWidget);
+    expect(find.byKey(const Key('result-pdf')), findsNothing); // مدرسة بلا وحدة الوثائق
 
     await tester.tap(find.byKey(const Key('release-mid-T1')));
     await tester.pumpAndSettle();
@@ -602,6 +635,46 @@ void main() {
     await tester.tap(find.text('نتيجة سارة'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('average-card')), findsOneWidget);
+  });
+
+  testWidgets('the guardian opens a document, requests another and cancels it', (tester) async {
+    final launcher = FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    final (server, _) = await start(tester);
+    server.documents = _documents();
+    await signIn(tester);
+    await tester.tap(find.byKey(const Key('documents-s1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2027-000411'), findsOneWidget);
+    expect(find.text('ينقص الملف'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-d1')));
+    await tester.pumpAndSettle();
+    expect(launcher.opened.last, endsWith('/api/sis/files/token'));
+
+    await tester.dragUntilVisible(find.byKey(const Key('request-send')), find.byType(ListView), const Offset(0, -200));
+    await tester.tap(find.byKey(const Key('kind-conduct')));
+    await tester.enterText(find.byKey(const Key('request-to')), 'السفارة');
+    await tester.tap(find.byKey(const Key('request-send')));
+    await tester.pumpAndSettle();
+    final sent = server.requests.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/document-requests'));
+    expect(jsonDecode(sent.body), {'kind': 'conduct', 'addressed_to': 'السفارة', 'note': null});
+    await tester.dragUntilVisible(find.byKey(const Key('cancel-r1')), find.byType(ListView), const Offset(0, 200));
+    expect(find.text('قيد التجهيز'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cancel-r1')));
+    await tester.pumpAndSettle();
+    expect(find.text('قيد التجهيز'), findsNothing);
+  });
+
+  testWidgets('a subject still owed from the first term says so, though the last mark passed', (tester) async {
+    final (server, _) = await start(tester, locale: 'en');
+    server.results = [
+      _result('end', average: 70, status: 'failed', terms: [41, 85]),
+    ];
+    await signIn(tester);
+    await tester.tap(find.byKey(const Key('results-s1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Not passed'), findsOneWidget);
+    expect(find.textContaining('\u206641\u2069'), findsOneWidget);
   });
 
   testWidgets('no results published, or no results module: nothing to open', (tester) async {
@@ -632,7 +705,49 @@ void main() {
   });
 }
 
-Map<String, Object?> _result(String kind, {double? average}) => {
+Map<String, Object?> _request(String id, String kind, String status, {String? to, String? reason}) => {
+  'id': id,
+  'student_id': 's1',
+  'student_name': {'ar': 'سارة', 'en': 'Sarah'},
+  'student_number': 'S-0001',
+  'guardian': null,
+  'kind': kind,
+  'addressed_to': to,
+  'note': null,
+  'status': status,
+  'created_at': '2026-12-24T06:12:00Z',
+  'document_id': null,
+  'decline_reason': reason,
+};
+
+Map<String, Object?> _documents() => {
+  'documents': [
+    {
+      'id': 'd1',
+      'number': '2027-000411',
+      'kind': 'enrollment',
+      'result_kind': null,
+      'student_id': 's1',
+      'student_name': {'ar': 'سارة', 'en': 'Sarah'},
+      'student_number': 'S-0001',
+      'issued_at': '2026-12-24T06:12:00Z',
+      'by_guardian': false,
+      'status': 'valid',
+      'revoke_reason': null,
+      'visible_to_guardian': true,
+      'addressed_to': null,
+    },
+  ],
+  'results': <Object>[],
+  'requests': <Object>[_request('r0', 'statement', 'declined', reason: 'ينقص الملف')],
+};
+
+Map<String, Object?> _result(
+  String kind, {
+  double? average,
+  String status = 'in_progress',
+  List<int> terms = const [],
+}) => {
   'release_id': 'r-$kind',
   'academic_year': '2026-2027',
   'term': {'id': 't1', 'code': 'T1', 'starts_on': '2026-08-23', 'ends_on': '2027-01-10'},
@@ -677,10 +792,20 @@ Map<String, Object?> _result(String kind, {double? average}) => {
         'grade': kind == 'mid' ? null : 'B',
         'level': null,
         'note': null,
-        'terms': <Object>[],
+        'terms': [
+          for (final (i, mark) in terms.indexed)
+            {
+              'term_id': 't${i + 1}',
+              'term_code': 'T${i + 1}',
+              'mark': mark,
+              'grade': 'B',
+              'absence': null,
+              'first_mark': null,
+            },
+        ],
         'year_mark': null,
         'year_grade': null,
-        'status': 'in_progress',
+        'status': status,
         'retakes': <Object>[],
       },
     ],

@@ -20,7 +20,7 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
         if (issued.Count > 0)
         {
             throw new RestoreRefusedException(
-                "Financial documents were issued after the restore point and would be erased: " +
+                "Documents (financial, or certificates) were issued after the restore point and would be erased: " +
                 string.Join(", ", issued.Select(kv => $"{kv.Key}={kv.Value}")) + ".");
         }
 

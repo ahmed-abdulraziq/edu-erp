@@ -62,6 +62,10 @@ locals {
         FieldEncryption__CurrentVersion = "1"
         FieldEncryption__Keys__1        = random_bytes.field_key.base64
       })
+      "edu-erp-sis-files" = jsonencode({
+        Files__AccessKey = google_storage_hmac_key.files.access_id
+        Files__SecretKey = google_storage_hmac_key.files.secret
+      })
     },
     { for name, _ in local.token_keys : "edu-erp-core-token-${name}" => jsonencode({
       certificate = tls_self_signed_cert.token[name].cert_pem

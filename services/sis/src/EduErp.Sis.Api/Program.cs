@@ -8,8 +8,10 @@ using EduErp.Platform.Telemetry;
 using EduErp.Sis.Academic;
 using EduErp.Sis.Assessment;
 using EduErp.Sis.Attendance;
+using EduErp.Sis.Documents;
 using EduErp.Sis.EInvoice;
 using EduErp.Sis.Fees;
+using EduErp.Sis.Files;
 using EduErp.Sis.Reference;
 using EduErp.Sis.Students;
 
@@ -31,6 +33,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddEduErpOpenApi("edu-erp sis: app API", "إدارة الطلاب، لبوابة الموظفين وتطبيق ولي الأمر.");
 builder.Services.AddEduErpResourceServer(builder.Configuration, EduAudiences.Sis);
 
+builder.Services.AddPublicLimits();
 builder.Services
     .AddTenantDataSource(connectionString)
     .AddMessaging(o =>
@@ -43,6 +46,8 @@ builder.Services
     .AddStudentsModule(builder.Configuration)
     .AddAttendanceModule()
     .AddAssessmentModule()
+    .AddFilesModule(builder.Configuration)
+    .AddDocumentsModule(builder.Configuration)
     .AddFeesModule(builder.Configuration)
     .AddEInvoiceModule(builder.Configuration);
 
@@ -52,6 +57,7 @@ app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseTenantTelemetry();
+app.UseRateLimiter();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapGet("/health/ready", async (TenantDataSource db, CancellationToken ct) =>
@@ -69,6 +75,8 @@ app.MapAcademicEndpoints();
 app.MapStudentsEndpoints();
 app.MapAttendanceEndpoints();
 app.MapAssessmentEndpoints();
+app.MapFilesEndpoints();
+app.MapDocumentsEndpoints();
 app.MapFeesEndpoints();
 app.MapEInvoiceEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))

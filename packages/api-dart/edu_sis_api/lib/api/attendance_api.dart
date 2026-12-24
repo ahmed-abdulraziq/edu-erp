@@ -16,6 +16,85 @@ class AttendanceApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'GET /attendance/sections/{sectionId}/terms/{termId}/noor' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] sectionId (required):
+  ///
+  /// * [String] termId (required):
+  ///
+  /// * [String] locale:
+  Future<Response> exportNoorAttendanceWithHttpInfo(
+    String sectionId,
+    String termId, {
+    String? locale,
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/attendance/sections/{sectionId}/terms/{termId}/noor'
+        .replaceAll('{sectionId}', sectionId)
+        .replaceAll('{termId}', termId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (locale != null) {
+      queryParams.addAll(_queryParams('', 'locale', locale));
+    }
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] sectionId (required):
+  ///
+  /// * [String] termId (required):
+  ///
+  /// * [String] locale:
+  Future<MultipartFile?> exportNoorAttendance(
+    String sectionId,
+    String termId, {
+    String? locale,
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await exportNoorAttendanceWithHttpInfo(
+      sectionId,
+      termId,
+      locale: locale,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MultipartFile',
+      ) as MultipartFile;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /attendance/settings' operation and returns the [Response].
   Future<Response> getAttendanceSettingsWithHttpInfo({
     Future<void>? abortTrigger,

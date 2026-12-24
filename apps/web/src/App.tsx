@@ -3,6 +3,7 @@ import { RequireSession } from './components/common';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AcceptInvitationPage, ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordPages';
 import { PayPage } from './pages/public/PayPage';
+import { VerifyPage } from './pages/public/VerifyPage';
 import { CreateSchoolPage } from './pages/ops/CreateSchoolPage';
 import { OpsShell } from './pages/ops/OpsShell';
 import { SchoolsPage } from './pages/ops/SchoolsPage';
@@ -13,6 +14,8 @@ import { AttendanceSheetPage } from './pages/staff/AttendanceSheetPage';
 import { ImportReviewPage, ImportStartPage } from './pages/staff/ImportPage';
 import { CollectPage } from './pages/staff/CollectPage';
 import { FeeSetupPage } from './pages/staff/FeeSetupPage';
+import { DocumentSettingsPage } from './pages/staff/documents/DocumentSettingsPage';
+import { DocumentsPage } from './pages/staff/documents/DocumentsPage';
 import { HomePage } from './pages/staff/HomePage';
 import { InvoicePage } from './pages/staff/InvoicePage';
 import { InvoicesPage } from './pages/staff/InvoicesPage';
@@ -43,6 +46,7 @@ export function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
       <Route path="/pay/:token" element={<PayPage />} />
+      <Route path="/verify/:code?" element={<VerifyPage />} />
       <Route path="/ops/login" element={<LoginPage app="ops" />} />
       <Route
         path="/ops"
@@ -81,6 +85,8 @@ export function App() {
         <Route path="results/sheets/:sectionId/:planId/:part" element={<GradeSheetPage />} />
         <Route path="results/sections/:sectionId/:termId/:kind" element={<SectionResultsPage />} />
         <Route path="results/conduct/:sectionId/:termId" element={<ConductPage />} />
+        <Route path="documents" element={<DocumentsPage />} />
+        <Route path="documents/settings" element={<DocumentSettingsPage />} />
         <Route path="collect" element={<CollectPage />} />
         <Route path="reports/:report?" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />

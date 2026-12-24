@@ -7,15 +7,15 @@ import '../state/errors.dart';
 import '../state/scope.dart';
 
 /// يفتح ملف PDF في المتصفح أو قارئ الجهاز. الرابط مؤقت (5 دقائق) وبلا رمز الدخول.
-Future<void> openDocument(BuildContext context, Future<sis.DocumentLink?> Function(sis.ApiClient api) link) async {
+Future<void> openDocument(BuildContext context, Future<String?> Function(sis.ApiClient api) link) async {
   final l = AppLocalizations.of(context);
   final scope = AppScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
   String? error;
   try {
-    final document = await scope.session.authed((_, s) => link(s));
+    final path = await scope.session.authed((_, s) => link(s));
     final opened = await launchUrl(
-      Uri.parse('${scope.settings.server}/api/sis/${document!.path}'),
+      Uri.parse('${scope.settings.server}/api/sis/${path!}'),
       mode: LaunchMode.externalApplication,
     );
     if (!opened) error = l.guardianFeesPdfFailed;

@@ -95,6 +95,8 @@ public sealed class Flows(ApiHost host)
     public static Task<HttpResponseMessage> GetAsync(HttpClient client, string url, Session? session = null) =>
         SendAsync(client, HttpMethod.Get, url, session);
 
+    public static Task<HttpResponseMessage> DeleteAsync(HttpClient client, string url, Session? session = null) => SendAsync(client, HttpMethod.Delete, url, session);
+
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, Session? session, HttpContent? content = null)
     {
         using var request = new HttpRequestMessage(method, url) { Content = content };

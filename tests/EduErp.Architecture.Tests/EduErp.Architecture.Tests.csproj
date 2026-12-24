@@ -25,6 +25,8 @@
     <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Assessment/EduErp.Sis.Assessment.csproj" />
     <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Attendance/EduErp.Sis.Attendance.csproj" />
     <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Fees/EduErp.Sis.Fees.csproj" />
+    <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Documents/EduErp.Sis.Documents.csproj" />
+    <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Files/EduErp.Sis.Files.csproj" />
     <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.EInvoice/EduErp.Sis.EInvoice.csproj" />
   </ItemGroup>
 </Project>

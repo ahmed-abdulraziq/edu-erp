@@ -1,0 +1,38 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EduErp.Platform.Api;
+
+/// <summary>
+/// حدود النقاط العامة (بلا دخول)، لكل نسخة من الخدمة. المفتاح عنوان العميل الحقيقي كما يعطيه الوكيل الموثوق، فلا يوقف مسيء غيره.
+/// </summary>
+public static class PublicLimits
+{
+    /// <summary>فتح ملف برابط مؤقت: 120 في الدقيقة لكل عنوان (مدرسة كاملة قد تخرج من عنوان واحد).</summary>
+    public const string Files = "public.files";
+
+    /// <summary>صفحة التحقق: 30 في الدقيقة لكل عنوان.</summary>
+    public const string Verify = "public.verify";
+
+    /// <summary>مطابقة ما على الورقة: 30 في الدقيقة لكل عنوان. وحد التخمين لكل وثيقة في قاعدة البيانات، لا هنا.</summary>
+    public const string Check = "public.check";
+
+    public static IServiceCollection AddPublicLimits(this IServiceCollection services) => services.AddRateLimiter(o =>
+    {
+        o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        o.OnRejected = async (context, _) => await Results.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many requests",
+            extensions: new Dictionary<string, object?> { ["code"] = "too_many_attempts" }).ExecuteAsync(context.HttpContext);
+        o.AddPolicy(Files, http => Window(Address(http), 120, TimeSpan.FromMinutes(1)));
+        o.AddPolicy(Verify, http => Window(Address(http), 30, TimeSpan.FromMinutes(1)));
+        o.AddPolicy(Check, http => Window(Address(http), 30, TimeSpan.FromMinutes(1)));
+    });
+
+    private static string Address(HttpContext http) => http.Connection.RemoteIpAddress is not { } ip ? "unknown"
+        // عنوان IPv6 لمشترك واحد شبكة كاملة: الحد على أول 64 بتًا
+        : ip is { AddressFamily: System.Net.Sockets.AddressFamily.InterNetworkV6, IsIPv4MappedToIPv6: false } ? Convert.ToHexString(ip.GetAddressBytes().AsSpan(0, 8)) : ip.MapToIPv4().ToString();
+
+    private static RateLimitPartition<string> Window(string key, int permits, TimeSpan window) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 });
+}

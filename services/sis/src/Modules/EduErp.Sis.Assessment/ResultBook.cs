@@ -1,37 +1,8 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using EduErp.Platform;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 
 namespace EduErp.Sis.Assessment;
-
-/// <summary>Code: tasks أو tests أو final في نتيجة الفصل، وفارغ لخانة في أعمال الفصل (اسمها في Name).</summary>
-internal sealed record ResultPart(string? Code, LocalizedText? Name, decimal? Score, decimal Max, string? Absence);
-
-/// <summary>درجة فصل من فصول العام. Mark بعد الدور الثاني إن أعاد فيه، وFirstMark درجته قبله إن تغيّرت.</summary>
-internal sealed record ResultTerm(Guid TermId, string TermCode, int? Mark, string? Grade, string? Absence, int? FirstMark);
-
-internal sealed record ResultRetake(Guid TermId, string TermCode, string Reason, int OutOf, decimal Kept);
-
-/// <summary>Status: in_progress أو passed أو retake أو failed أو level. Mark وGrade درجة هذا الفصل، وYearMark درجة العام في آخر فصوله.</summary>
-internal sealed record ResultLine(
-    Guid SubjectId, LocalizedText Subject, string Model, bool InAverage, IReadOnlyList<ResultPart> Parts, string? Absence, int? Mark, string? Grade, string? Level, string? Note,
-    IReadOnlyList<ResultTerm> Terms, int? YearMark, string? YearGrade, string Status, IReadOnlyList<ResultRetake> Retakes);
-
-/// <summary>
-/// نتيجة طالب كما تُنشر. Kind: mid أعمال الفصل، أو end نتيجة الفصل، أو second الدور الثاني، أو carry التعثر.
-/// YearComplete: الفصل آخر العام، ففيها درجة العام والحكم. Average فارغ إن لم تكتمل مادة أو لم تُدخل حصصها.
-/// </summary>
-internal sealed record ResultDetail(
-    string Kind, string TermCode, LocalizedText Grade, string Section, bool YearComplete, string Basis, int PassMark, string Outcome, bool HasAverage, decimal? Average, decimal? YearAverage,
-    int? Attendance, int AbsentDays, int? Conduct, string? ConductNote, IReadOnlyList<ResultLine> Subjects)
-{
-    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-
-    public string ToJson() => JsonSerializer.Serialize(this, Options);
-
-    public static ResultDetail Parse(string json) => JsonSerializer.Deserialize<ResultDetail>(json, Options)!;
-}
 
 /// <summary>المواظبة والسلوك في فصل. ConductSaved: رصدها الوكيل، وإلا 80 الإيجابي وحدها.</summary>
 internal sealed record Discipline(int AbsentDays, int Positive, int Distinguished, string? Note, bool ConductSaved)
@@ -69,13 +40,13 @@ internal sealed class ResultBook
         var items = (await tx.Command("""
             SELECT i.plan_id, i.id, i.part, i.component, i.name::text, i.max_score FROM assessment.item i JOIN assessment.plan p ON p.tenant_id = i.tenant_id AND p.id = i.plan_id
             WHERE p.term_id = ANY($1) AND ($2::uuid IS NULL OR p.grade_id = $2) AND ($3::uuid IS NULL OR p.id = $3) ORDER BY i.plan_id, i.part = 'end', i.position, i.id
-            """, terms, Data.Null(grade), Data.Null(only))
+            """, terms, Sql.Null(grade), Sql.Null(only))
             .ListAsync(r => (Plan: r.GetGuid(0), Item: new PlanItem(r.GetGuid(1), r.GetString(2), r.GetString(3), r.Text(4), r.Value<decimal>(5))), ct)).ToLookup(x => x.Plan, x => x.Item);
         return await tx.Command("""
             SELECT p.id, p.term_id, p.subject_id, s.name::text, p.position, p.model, p.tasks_max, p.tests_max, p.final_max, p.weekly_periods, p.in_average, p.is_extended
             FROM assessment.plan p JOIN academic.subject s ON s.tenant_id = p.tenant_id AND s.id = p.subject_id JOIN academic.term t ON t.tenant_id = p.tenant_id AND t.id = p.term_id
             WHERE p.term_id = ANY($1) AND ($2::uuid IS NULL OR p.grade_id = $2) AND ($3::uuid IS NULL OR p.id = $3) ORDER BY t.starts_on, p.position, p.id
-            """, terms, Data.Null(grade), Data.Null(only))
+            """, terms, Sql.Null(grade), Sql.Null(only))
             .ListAsync(r => new SubjectPlan(r.GetGuid(0), r.GetGuid(1), r.GetGuid(2), r.Text(3), r.GetInt16(4), r.GetString(5), r.GetInt16(6), r.GetInt16(7), r.GetInt16(8),
                 r.Value<short>(9), r.GetBoolean(10), r.GetBoolean(11), [.. items[r.GetGuid(0)]]), ct);
     }

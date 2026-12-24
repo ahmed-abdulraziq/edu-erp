@@ -233,7 +233,7 @@ internal static class TemplateEndpoints
             if (locked.Contains(s.SubjectId))
             {
                 await tx.Command("UPDATE assessment.plan SET weekly_periods = $4, in_average = $5, is_extended = $6, position = $7 WHERE term_id = $1 AND grade_id = $2 AND subject_id = $3",
-                    termId, gradeId, s.SubjectId, Data.Null(s.WeeklyPeriods), s.InAverage, s.IsExtended, (short)i).RunAsync(ct);
+                    termId, gradeId, s.SubjectId, Sql.Null(s.WeeklyPeriods), s.InAverage, s.IsExtended, (short)i).RunAsync(ct);
             }
             else
             {
@@ -317,10 +317,10 @@ internal static class TemplateEndpoints
         await tx.Command("""
             INSERT INTO assessment.plan (id, tenant_id, term_id, grade_id, subject_id, position, model, tasks_max, tests_max, final_max, weekly_periods, in_average, is_extended)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-            """, id, tx.Tenant.Value, term, grade, s.SubjectId, (short)position, s.Model!, (short)s.TasksMax, (short)s.TestsMax, (short)s.FinalMax, Data.Null(s.WeeklyPeriods), s.InAverage, s.IsExtended).RunAsync(ct);
+            """, id, tx.Tenant.Value, term, grade, s.SubjectId, (short)position, s.Model!, (short)s.TasksMax, (short)s.TestsMax, (short)s.FinalMax, Sql.Null(s.WeeklyPeriods), s.InAverage, s.IsExtended).RunAsync(ct);
         await tx.Command("""
             INSERT INTO assessment.item (tenant_id, plan_id, part, component, position, name, max_score)
             SELECT $1, $2, part, component, position - 1, name::jsonb, max FROM unnest($3::text[], $4::text[], $5::text[], $6::numeric[]) WITH ORDINALITY AS t (part, component, name, max, position)
-            """, tx.Tenant.Value, id, items.Select(i => i.Part).ToArray(), items.Select(i => i.Component).ToArray(), items.Select(i => i.Name.ToJson()).ToArray(), Data.Numbers(items.Select(i => i.Max))).RunAsync(ct);
+            """, tx.Tenant.Value, id, items.Select(i => i.Part).ToArray(), items.Select(i => i.Component).ToArray(), items.Select(i => i.Name.ToJson()).ToArray(), Sql.Numbers(items.Select(i => i.Max))).RunAsync(ct);
     }
 }

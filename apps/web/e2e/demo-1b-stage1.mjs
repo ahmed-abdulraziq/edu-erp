@@ -13,14 +13,14 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, field, guardianApp, HEADERS, messagesTo, OPERATOR, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, field, guardianApp, HEADERS, leave, messagesTo, OPERATOR, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1b-stage1');
 const SECTION = COLUMN.grade + 1;
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
 const plus = (days) => new Date(Date.parse(today) + days * 86_400_000).toISOString().slice(0, 10);
-const TERMS = [{ code: 'T1', starts_on: plus(-120), ends_on: plus(-15) }, { code: 'T2', starts_on: plus(-14), ends_on: plus(150) }];
+const TERMS = [{ code: 'T1', starts_on: plus(-120), ends_on: plus(-15) }, { code: 'T2', starts_on: plus(-14), ends_on: plus(80) }];
 const percentile = (times, p) => [...times].sort((a, b) => a - b)[Math.ceil(times.length * p) - 1];
 // حصص الأسبوع: مثال لمدرسة العرض، لا خطة الوزارة
 const PERIODS = { QUR: 4, ISL: 3, ARA: 6, MAT: 6, SCI: 4, ENG: 4, SOC: 3, DIG: 2, ART: 1, PE: 2, LIF: 1, CRT: 2, PHY: 4, CHE: 4, BIO: 4, ENV: 2, TEC: 3 };
@@ -519,6 +519,9 @@ async function main() {
       `${percentile(times[kind], 0.95).toFixed(0)} و${percentile(times[kind], 0.99).toFixed(0)} م.ث في ${times[kind].length.toLocaleString('en')} طلب`);
   }
   console.log(`  · نشر شعبة: p95 ${percentile(times.publish, 0.95).toFixed(0)} م.ث في ${times.publish.length} نشر`);
+
+  // عام كامل منشور: يكمل منه عرض المرحلة 2 (الوثائق والانتقال)
+  leave('results-school', { tenant: school.tenant_id, suffix, reem: { id: me.id, ...reem } });
 
   // ------------------------------------------------------------- 6. الأساسية
   console.log('6) مدرسة على الخطة الأساسية');

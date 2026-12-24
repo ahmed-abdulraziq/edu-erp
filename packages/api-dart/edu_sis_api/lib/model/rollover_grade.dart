@@ -20,6 +20,8 @@ class RolloverGrade {
     required this.repeated,
     required this.graduated,
     required this.leaving,
+    required this.undecided,
+    required this.fromResults,
   });
 
   GradeBrief grade;
@@ -36,6 +38,10 @@ class RolloverGrade {
 
   int leaving;
 
+  int undecided;
+
+  bool fromResults;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -46,7 +52,9 @@ class RolloverGrade {
           other.promoted == promoted &&
           other.repeated == repeated &&
           other.graduated == graduated &&
-          other.leaving == leaving;
+          other.leaving == leaving &&
+          other.undecided == undecided &&
+          other.fromResults == fromResults;
 
   @override
   int get hashCode =>
@@ -57,11 +65,13 @@ class RolloverGrade {
       (promoted.hashCode) +
       (repeated.hashCode) +
       (graduated.hashCode) +
-      (leaving.hashCode);
+      (leaving.hashCode) +
+      (undecided.hashCode) +
+      (fromResults.hashCode);
 
   @override
   String toString() =>
-      'RolloverGrade[grade=$grade, nextGrade=$nextGrade, students=$students, promoted=$promoted, repeated=$repeated, graduated=$graduated, leaving=$leaving]';
+      'RolloverGrade[grade=$grade, nextGrade=$nextGrade, students=$students, promoted=$promoted, repeated=$repeated, graduated=$graduated, leaving=$leaving, undecided=$undecided, fromResults=$fromResults]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -76,6 +86,8 @@ class RolloverGrade {
     json[r'repeated'] = this.repeated;
     json[r'graduated'] = this.graduated;
     json[r'leaving'] = this.leaving;
+    json[r'undecided'] = this.undecided;
+    json[r'from_results'] = this.fromResults;
     return json;
   }
 
@@ -116,6 +128,14 @@ class RolloverGrade {
             'Required key "RolloverGrade[leaving]" is missing from JSON.');
         assert(json[r'leaving'] != null,
             'Required key "RolloverGrade[leaving]" has a null value in JSON.');
+        assert(json.containsKey(r'undecided'),
+            'Required key "RolloverGrade[undecided]" is missing from JSON.');
+        assert(json[r'undecided'] != null,
+            'Required key "RolloverGrade[undecided]" has a null value in JSON.');
+        assert(json.containsKey(r'from_results'),
+            'Required key "RolloverGrade[from_results]" is missing from JSON.');
+        assert(json[r'from_results'] != null,
+            'Required key "RolloverGrade[from_results]" has a null value in JSON.');
         return true;
       }());
 
@@ -127,6 +147,8 @@ class RolloverGrade {
         repeated: mapValueOfType<int>(json, r'repeated')!,
         graduated: mapValueOfType<int>(json, r'graduated')!,
         leaving: mapValueOfType<int>(json, r'leaving')!,
+        undecided: mapValueOfType<int>(json, r'undecided')!,
+        fromResults: mapValueOfType<bool>(json, r'from_results')!,
       );
     }
     return null;
@@ -190,5 +212,7 @@ class RolloverGrade {
     'repeated',
     'graduated',
     'leaving',
+    'undecided',
+    'from_results',
   };
 }

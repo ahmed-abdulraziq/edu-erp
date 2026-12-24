@@ -41,6 +41,9 @@ function totp(secret, at = Date.now()) {
   return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
+/** ما يتركه عرض لعرض بعده: مدرسة جاهزة بحساباتها. */
+export const leave = (key, value) => ((state[key] = value), saveState());
+export const left = (key) => state[key];
 const saveState = () => writeFileSync(STATE, JSON.stringify(state));
 
 // الرمز نفسه لا يُقبل مرتين، ولو بين تشغيلين متتاليين: الخطوة المستعملة تُحفظ مع السر
@@ -105,14 +108,21 @@ export async function acceptAndSignIn(page, email, password, prefix) {
   await page.getByLabel(/^تأكيد كلمة المرور/).fill(password);
   await page.getByRole('button', { name: 'تعيين كلمة المرور' }).click();
   await page.getByText('حسابك جاهز').waitFor();
+  await signIn(page, email, password, prefix);
+}
+
+/** الدخول بكلمة المرور ورمز تطبيق المصادقة، وتفعيله إن كانت أول مرة. */
+export async function signIn(page, email, password, prefix) {
   await page.goto(`${WEB}/login`);
   await page.getByLabel(/البريد أو رقم الجوال/).fill(email);
   await page.getByLabel(/^كلمة المرور/).fill(password);
   await page.getByRole('button', { name: 'دخول' }).click();
-  const enroll = page.getByTestId('totp-secret');
-  await enroll.waitFor();
-  state[email] = (await enroll.textContent()).trim();
-  saveState();
+  if (!state[email]) {
+    const enroll = page.getByTestId('totp-secret');
+    await enroll.waitFor();
+    state[email] = (await enroll.textContent()).trim();
+    saveState();
+  }
   await page.getByLabel(/^(الرقم|Digit) 1$/).click();
   await page.keyboard.type(await freshTotp(state[email]));
   await page.getByTestId('school-name').waitFor();
@@ -215,9 +225,11 @@ export async function guardianApp(browser, options, phone, onPage) {
   await field.click();
   await page.waitForTimeout(500);
   await page.keyboard.type(phone, { delay: 30 });
+  const codes = async () => (await messagesTo(phone)).filter((m) => m.parameters?.code);
+  const before = (await codes()).length; // رمز دخول سابق للجوال نفسه لا يصلح
   await page.getByRole('button', { name: 'إرسال الرمز' }).click();
   await page.getByText('أدخل رمز التحقق').waitFor();
-  const code = await wait(async () => (await messagesTo(phone)).find((m) => m.parameters?.code)?.parameters.code, 15);
+  const code = await wait(async () => ((await codes()).length > before ? (await codes())[0].parameters.code : undefined), 15);
   await page.getByLabel(/^رمز التحقق/).fill(code);
   await page.getByRole('button', { name: 'تأكيد والدخول' }).click();
   await page.getByRole('tab', { name: /الفواتير/ }).waitFor({ timeout: 20000 });

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -12,162 +11,8 @@ using RabbitMQ.Client;
 namespace EduErp.Api.Tests;
 
 /// <summary>التقييم والنتائج من الطرف إلى الطرف: القالب، والرصد، والمراجعة، والنشر، وما يراه ولي الأمر ومتى، والتصحيح، والدور الثاني.</summary>
-public sealed class ResultTests(ApiHost host)
+public sealed class ResultTests(ApiHost host) : ResultsTestBase(host)
 {
-    private readonly Flows _api = new(host);
-
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت الرياض
-
-    private static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-    private sealed record Child(Guid Id, string Phone, string Number);
-
-    /// <summary>الصف الرابع بمادتين: الرياضيات ختامي، والاجتماعيات تكويني. فصل واحد مضى وفصل جارٍ.</summary>
-    private sealed record Setup(School School, Session Principal, Session Deputy, Session MathTeacher, Session OtherTeacher, Guid Section, Guid Grade, Guid Term1, Guid Term2, Dictionary<string, Guid> Subjects);
-
-    private Task<JsonElement> GetAsync(string url, Session session, HttpStatusCode status = HttpStatusCode.OK) => ReadAsync(Flows.GetAsync(_api.Sis, url, session), status);
-
-    private Task<JsonElement> PostAsync(string url, object body, Session session, HttpStatusCode status = HttpStatusCode.OK) => ReadAsync(Flows.PostAsync(_api.Sis, url, body, session), status);
-
-    private Task<JsonElement> PutAsync(string url, object body, Session session, HttpStatusCode status = HttpStatusCode.OK) => ReadAsync(Flows.PutAsync(_api.Sis, url, body, session), status);
-
-    private static async Task<JsonElement> ReadAsync(Task<HttpResponseMessage> response, HttpStatusCode status = HttpStatusCode.OK) => await Flows.ReadAsync(await response, status);
-
-    private static string Code(JsonElement problem) => problem.GetProperty("code").GetString()!;
-
-    private async Task<Setup> SetupAsync(string grade = "G4", string[]? subjects = null, bool lastTermOnly = false)
-    {
-        var school = await _api.CreateSchoolAsync();
-        var (_, principal) = await _api.SchoolAdminAsync(school);
-        var structure = await PostAsync("/academic/structure/template", new { }, principal);
-        var grades = structure.GetProperty("stages").EnumerateArray().SelectMany(s => s.GetProperty("grades").EnumerateArray()).ToDictionary(g => g.GetProperty("code").GetString()!, g => g.GetProperty("id").GetGuid());
-        var start = Today.AddDays(-120);
-        var year = (await PostAsync("/academic/years", new
-        {
-            code = $"{start.Year}-{start.Year + 1}",
-            starts_on = Day(start),
-            ends_on = Day(Today.AddDays(100)),
-            terms = lastTermOnly
-                ? new[] { new { code = "T1", starts_on = Day(start), ends_on = Day(Today.AddDays(90)) } }
-                : [new { code = "T1", starts_on = Day(start), ends_on = Day(Today.AddDays(-31)) }, new { code = "T2", starts_on = Day(Today.AddDays(-30)), ends_on = Day(Today.AddDays(90)) }],
-        }, principal, HttpStatusCode.Created)).GetProperty("id").GetGuid();
-        await PostAsync($"/academic/years/{year}/status", new { status = "open" }, principal);
-        var section = (await PostAsync("/academic/sections", new { grade_id = grades[grade], code = "A", capacity = 40, gender = "girls" }, principal, HttpStatusCode.Created)).GetProperty("id").GetGuid();
-        var (deputy, math, other) = (await _api.StaffAsync(principal, "deputy"), await _api.StaffAsync(principal, "teacher", kind: "teacher"), await _api.StaffAsync(principal, "teacher", kind: "teacher"));
-        await RegistrationTests.EventuallyAsync(() => GetAsync("/academic/teachers", principal), t => t.GetArrayLength() == 2);
-        var ids = (await GetAsync("/academic/subjects", principal)).EnumerateArray().ToDictionary(s => s.GetProperty("code").GetString()!, s => s.GetProperty("id").GetGuid());
-        subjects ??= ["MAT", "SOC"];
-        await PutAsync($"/academic/sections/{section}/assignments", new
-        {
-            assignments = subjects.Select((s, i) => new { subject_id = ids[s], teacher_profile_id = Guid.Parse((i == 0 ? math : other).Claim("pid")!), is_homeroom = false }).ToArray(),
-        }, principal);
-
-        // قالب الوزارة، ثم تبقى مادتان بحصصهما
-        var applied = await PostAsync("/assessment/template/apply", new { }, principal);
-        Assert.Equal(12, applied.GetProperty("grades").GetInt32());
-        var terms = (await GetAsync("/assessment/overview", principal)).GetProperty("terms").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()).ToList();
-        foreach (var term in terms)
-        {
-            var template = await GetAsync($"/assessment/template/{term}/{grades[grade]}", principal);
-            await PutAsync($"/assessment/template/{term}/{grades[grade]}", Template(template, [.. subjects.Select(s => ids[s])]), principal);
-        }
-
-        return new Setup(school, principal, deputy, math, other, section, grades[grade], terms[0], terms[^1], ids);
-    }
-
-    /// <summary>القالب كما قُرئ بمواد بعينها، وحصص 5 لكل مادة.</summary>
-    private static object Template(JsonElement template, Guid[] keep, Action<Dictionary<string, object?>>? change = null)
-    {
-        var rules = template.GetProperty("rules");
-        return new
-        {
-            pass_mark = rules.GetProperty("pass_mark").GetInt32(),
-            final_min_percent = rules.GetProperty("final_min_percent").GetInt32(),
-            attendance_periods = rules.GetProperty("attendance_periods").GetInt32(),
-            conduct_periods = rules.GetProperty("conduct_periods").GetInt32(),
-            subjects = template.GetProperty("subjects").EnumerateArray().Where(s => keep.Contains(s.GetProperty("subject_id").GetGuid())).Select(s =>
-            {
-                var row = s.EnumerateObject().ToDictionary(p => p.Name, p => (object?)p.Value);
-                row["weekly_periods"] = 5;
-                change?.Invoke(row);
-                return row;
-            }).ToArray(),
-        };
-    }
-
-    private async Task<Child> StudentAsync(Setup s, string name, DateOnly? enrolledOn = null)
-    {
-        var phone = Flows.UniquePhone();
-        var created = await PostAsync("/students", new
-        {
-            legal_name = new { ar = name, en = "Student" },
-            birth_date = "2016-03-14",
-            gender = "female",
-            nationality = "SA",
-            id_type = "national_id",
-            id_number = RegistrationTests.ValidId(),
-            grade_id = s.Grade,
-            section_id = s.Section,
-            enrolled_on = Day(enrolledOn ?? Today.AddDays(-110)),
-            guardians = new[] { new { name = new { ar = "عبدالله القحطاني" }, phone, relationship = "father", is_financially_responsible = true, is_authorized_pickup = true, is_primary_contact = true } },
-        }, s.Principal, HttpStatusCode.Created);
-        return new Child(created.GetProperty("id").GetGuid(), phone, created.GetProperty("student_number").GetString()!);
-    }
-
-    private async Task<string> SheetAsync(Setup s, Guid term, string subject, string part)
-    {
-        var overview = await GetAsync($"/assessment/overview?term_id={term}", s.Principal);
-        var plan = overview.GetProperty("sections").EnumerateArray().Single().GetProperty("subjects").EnumerateArray().Single(x => x.GetProperty("subject_id").GetGuid() == s.Subjects[subject]);
-        return $"/assessment/sheets/{s.Section}/{plan.GetProperty("plan_id").GetGuid()}/{part}";
-    }
-
-    /// <summary>«18+غ+36» بترتيب خانات الجزء لكل طالب.</summary>
-    private static object[] Marks(JsonElement sheet, string part, params (Child Child, string Marks)[] rows)
-    {
-        var items = sheet.GetProperty("items").EnumerateArray().Where(i => i.GetProperty("part").GetString() == part).Select(i => i.GetProperty("item_id").GetGuid()).ToList();
-        return [.. rows.SelectMany(r => r.Marks.Split('+').Zip(items).Where(x => x.First != "").Select(x => (object)new
-        {
-            student_id = r.Child.Id,
-            item_id = x.Second,
-            score = decimal.TryParse(x.First, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v) ? v : (decimal?)null,
-            absence = x.First == "غ" ? "absent" : x.First == "ع" ? "excused" : null,
-            level = x.First.Length > 3 && char.IsLetter(x.First[0]) ? x.First : null,
-        }))];
-    }
-
-    private async Task<JsonElement> EnterAsync(Setup s, Session teacher, string url, params (Child Child, string Marks)[] rows)
-    {
-        var sheet = await GetAsync(url, teacher);
-        return await PutAsync(url, new { version = sheet.GetProperty("version").GetInt32(), marks = Marks(sheet, url[^3..], rows) }, teacher);
-    }
-
-    /// <summary>رصد ورفع واعتماد في خطوة.</summary>
-    private async Task ApprovedAsync(Setup s, Guid term, string subject, string part, params (Child Child, string Marks)[] rows)
-    {
-        var (url, teacher) = (await SheetAsync(s, term, subject, part), subject is "MAT" ? s.MathTeacher : s.OtherTeacher);
-        var version = (await EnterAsync(s, teacher, url, rows)).GetProperty("version").GetInt32();
-        await PostAsync(url + "/submit", new { version }, teacher);
-        await PostAsync(url + "/approve", new { version }, s.Deputy);
-    }
-
-    private Task<JsonElement> PublishAsync(Setup s, Guid term, string kind, Session? who = null, HttpStatusCode status = HttpStatusCode.OK) =>
-        PostAsync($"/assessment/sections/{s.Section}/terms/{term}/publish", new { kind }, who ?? s.Principal, status);
-
-    private async Task<Session> FatherAsync(Setup s, Child child) => (await _api.GuardianAsync(s.School, child.Phone)).Session;
-
-    private Task<List<string>> NoticesAsync(Setup s) => host.CoreDb.QueryAsync(
-        $"SELECT template_code || ':' || channel || ' ' || (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(payload) k) FROM notify.message WHERE tenant_id = '{s.School.TenantId}' AND template_code LIKE 'results.%' ORDER BY created_at, channel::text", r => r.GetString(0));
-
-    private static async Task UntilAsync(Func<Task<bool>> done, string what)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (!await done())
-        {
-            Assert.True(DateTime.UtcNow < deadline, what);
-            await Task.Delay(50);
-        }
-    }
-
     [Fact]
     public async Task A_term_from_entry_to_the_guardian_who_sees_nothing_before_publishing()
     {
@@ -216,7 +61,7 @@ public sealed class ResultTests(ApiHost host)
         await GetAsync("/assessment/overview", father, HttpStatusCode.Forbidden);
 
         // الحدث مرة لكل نشر، بعقده
-        var releases = await host.SisDb.ScalarAsync($"SELECT count(*) FROM assessment.release WHERE tenant_id = '{s.School.TenantId}'");
+        var releases = await Host.SisDb.ScalarAsync($"SELECT count(*) FROM assessment.release WHERE tenant_id = '{s.School.TenantId}'");
         Assert.Equal(2L, releases);
     }
 
@@ -240,16 +85,16 @@ public sealed class ResultTests(ApiHost host)
         Assert.False((await GetAsync(math, s.Deputy)).GetProperty("can_edit").GetBoolean());
 
         // مدرسة أخرى لا ترى شيئًا
-        var other = await _api.CreateSchoolAsync();
-        var (_, stranger) = await _api.SchoolAdminAsync(other);
+        var other = await Api.CreateSchoolAsync();
+        var (_, stranger) = await Api.SchoolAdminAsync(other);
         await GetAsync(math, stranger, HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task The_basic_plan_has_no_results()
     {
-        var school = await _api.CreateSchoolAsync("sis-essentials");
-        var (_, principal) = await _api.SchoolAdminAsync(school);
+        var school = await Api.CreateSchoolAsync("sis-essentials");
+        var (_, principal) = await Api.SchoolAdminAsync(school);
         await GetAsync("/assessment/overview", principal, HttpStatusCode.Forbidden);
         await PostAsync("/assessment/template/apply", new { }, principal, HttpStatusCode.Forbidden);
     }
@@ -311,7 +156,7 @@ public sealed class ResultTests(ApiHost host)
         await PostAsync(fixes, Fix(reem, 14, "خطأ في الجمع"), s.Deputy); // قبل النشر: الاثنان بسبب
 
         // والقاعدة نفسها ترفض تغييرًا بلا سطر تصحيح
-        var direct = await Assert.ThrowsAsync<PostgresException>(() => host.SisDb.ExecuteAsync($"UPDATE assessment.score SET score = 1 WHERE student_id = '{reem.Id}' AND item_id = '{item}'"));
+        var direct = await Assert.ThrowsAsync<PostgresException>(() => Host.SisDb.ExecuteAsync($"UPDATE assessment.score SET score = 1 WHERE student_id = '{reem.Id}' AND item_id = '{item}'"));
         Assert.Equal("score_approved", direct.ConstraintName);
 
         await ApprovedAsync(s, s.Term1, "SOC", "mid", (reem, "20+30"), (sara, "20+30"));
@@ -320,7 +165,7 @@ public sealed class ResultTests(ApiHost host)
         Assert.Equal("only_raise", Code(await PostAsync(fixes, Fix(reem, 13, "خطأ في الجمع"), s.Principal, HttpStatusCode.Conflict)));
         await PostAsync(fixes, Fix(reem, 18, "ورقة لم تُصحح"), s.Principal);
 
-        await UntilAsync(() => Task.FromResult(NotificationsModule.LastMessageTo(host.Core.Services, reem.Phone)?.Template == "results.corrected"), "The correction notice did not arrive.");
+        await UntilAsync(() => Task.FromResult(NotificationsModule.LastMessageTo(Host.Core.Services, reem.Phone)?.Template == "results.corrected"), "The correction notice did not arrive.");
         var father = await FatherAsync(s, reem);
         var shown = Assert.Single((await GetAsync($"/my/children/{reem.Id}/results", father)).GetProperty("results").EnumerateArray());
         Assert.Equal((true, 18m), (shown.GetProperty("corrected").GetBoolean(), shown.GetProperty("result").GetProperty("subjects")[0].GetProperty("parts")[0].GetProperty("score").GetDecimal()));
@@ -418,7 +263,9 @@ public sealed class ResultTests(ApiHost host)
         await TermAsync(s.Term2, ("15+10", "15+10+20"), ("10+8", "10+8+15"), ("20+18", "20+18+36"), ("10+8", "10+8+15"));
         var carries = (await GetAsync($"/assessment/retakes?term_id={s.Term2}&round=carry", s.Principal)).EnumerateArray().Select(r => (r.GetProperty("student_id").GetGuid(), r.GetProperty("term_code").GetString())).ToList();
         Assert.Equal([(reem.Id, "T1")], carries); // سارة تنتظر دورها الثاني
-        Assert.Equal("promoted", (await LatestAsync("end"))[reem.Id].GetProperty("outcome").GetString()); // نجحت في مادتين من ثلاث
+        var reemEnd = (await LatestAsync("end"))[reem.Id];
+        Assert.Equal("promoted", reemEnd.GetProperty("outcome").GetString()); // نجحت في مادتين من ثلاث
+        Assert.Equal([("passed", 60), ("failed", 94)], reemEnd.GetProperty("subjects").EnumerateArray().Select(x => (x.GetProperty("status").GetString()!, x.GetProperty("mark").GetInt32()))); // نجحت في الفيزياء الآن، وبقي فصلها الأول
         Assert.Equal("result_first", Code(await PublishAsync(s, s.Term2, "carry", status: HttpStatusCode.Conflict)).Replace("retakes_pending", "result_first", StringComparison.Ordinal));
         await SecondAsync(s.Term2, "second", 0, 25);
         Assert.Equal("repeat", (await LatestAsync("second"))[sara.Id].GetProperty("outcome").GetString());
@@ -426,6 +273,7 @@ public sealed class ResultTests(ApiHost host)
         await SecondAsync(s.Term2, "carry", 50, 55);
         var final = await LatestAsync("carry");
         Assert.Equal((2, "passed", "passed"), (final.Count, final[reem.Id].GetProperty("outcome").GetString(), final[sara.Id].GetProperty("outcome").GetString())); // والحكم على العام كله
+        Assert.All(final[reem.Id].GetProperty("subjects").EnumerateArray(), x => Assert.Equal("passed", x.GetProperty("status").GetString()));
         Assert.Equal([50, 94], final[reem.Id].GetProperty("subjects")[1].GetProperty("terms").EnumerateArray().Select(t => t.GetProperty("mark").GetInt32()));
     }
 
@@ -451,7 +299,7 @@ public sealed class ResultTests(ApiHost host)
         var (reem, sara) = (await StudentAsync(s, "ريم القحطاني"), await StudentAsync(s, "سارة الشهري"));
         var url = await SheetAsync(s, s.Term2, "MAT", "mid");
         await EnterAsync(s, s.MathTeacher, url, (reem, "19+16.5"));
-        var file = await Flows.GetAsync(_api.Sis, url + "/excel?locale=ar", s.MathTeacher);
+        var file = await Flows.GetAsync(Api.Sis, url + "/excel?locale=ar", s.MathTeacher);
         Assert.Equal(HttpStatusCode.OK, file.StatusCode);
         var bytes = await file.Content.ReadAsByteArrayAsync();
         var back = await UploadAsync(url, bytes, s.MathTeacher);
@@ -498,7 +346,7 @@ public sealed class ResultTests(ApiHost host)
         Assert.True(clock.ElapsedMilliseconds < 2000, $"{clock.ElapsedMilliseconds} ms"); // فتح الكشف وحفظه ورفعه معًا
 
         await PostAsync(url + "/approve", new { version = 1 }, s.Deputy);
-        await using var connection = await new ConnectionFactory { Uri = new Uri(host.BrokerUri) }.CreateConnectionAsync();
+        await using var connection = await new ConnectionFactory { Uri = new Uri(Host.BrokerUri) }.CreateConnectionAsync();
         await using var channel = await connection.CreateChannelAsync();
         var queue = (await channel.QueueDeclareAsync()).QueueName;
         await channel.QueueBindAsync(queue, "sis.events", Contract.Messages["ResultsPublished"].Address);
@@ -525,6 +373,6 @@ public sealed class ResultTests(ApiHost host)
         content.Add(part, "file", "sheet.xlsx");
         using var request = new HttpRequestMessage(HttpMethod.Post, url + "/excel") { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", who.AccessToken);
-        return await Flows.ReadAsync(await _api.Sis.SendAsync(request), HttpStatusCode.OK);
+        return await Flows.ReadAsync(await Api.Sis.SendAsync(request), HttpStatusCode.OK);
     }
 }

@@ -16,6 +16,8 @@ class StudentResults {
     required this.studentId,
     required this.gender,
     this.results = const [],
+    required this.cumulative,
+    required this.volunteer,
   });
 
   String studentId;
@@ -24,28 +26,48 @@ class StudentResults {
 
   List<PublishedResult> results;
 
+  CumulativeAverage? cumulative;
+
+  VolunteerTotal? volunteer;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is StudentResults &&
           other.studentId == studentId &&
           other.gender == gender &&
-          _deepEquality.equals(other.results, results);
+          _deepEquality.equals(other.results, results) &&
+          other.cumulative == cumulative &&
+          other.volunteer == volunteer;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (studentId.hashCode) + (gender.hashCode) + (results.hashCode);
+      (studentId.hashCode) +
+      (gender.hashCode) +
+      (results.hashCode) +
+      (cumulative == null ? 0 : cumulative!.hashCode) +
+      (volunteer == null ? 0 : volunteer!.hashCode);
 
   @override
   String toString() =>
-      'StudentResults[studentId=$studentId, gender=$gender, results=$results]';
+      'StudentResults[studentId=$studentId, gender=$gender, results=$results, cumulative=$cumulative, volunteer=$volunteer]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'student_id'] = this.studentId;
     json[r'gender'] = this.gender;
     json[r'results'] = this.results;
+    if (this.cumulative != null) {
+      json[r'cumulative'] = this.cumulative;
+    } else {
+      json[r'cumulative'] = null;
+    }
+    if (this.volunteer != null) {
+      json[r'volunteer'] = this.volunteer;
+    } else {
+      json[r'volunteer'] = null;
+    }
     return json;
   }
 
@@ -72,6 +94,10 @@ class StudentResults {
             'Required key "StudentResults[results]" is missing from JSON.');
         assert(json[r'results'] != null,
             'Required key "StudentResults[results]" has a null value in JSON.');
+        assert(json.containsKey(r'cumulative'),
+            'Required key "StudentResults[cumulative]" is missing from JSON.');
+        assert(json.containsKey(r'volunteer'),
+            'Required key "StudentResults[volunteer]" is missing from JSON.');
         return true;
       }());
 
@@ -79,6 +105,8 @@ class StudentResults {
         studentId: mapValueOfType<String>(json, r'student_id')!,
         gender: mapValueOfType<String>(json, r'gender')!,
         results: PublishedResult.listFromJson(json[r'results']),
+        cumulative: CumulativeAverage.fromJson(json[r'cumulative']),
+        volunteer: VolunteerTotal.fromJson(json[r'volunteer']),
       );
     }
     return null;
@@ -138,5 +166,7 @@ class StudentResults {
     'student_id',
     'gender',
     'results',
+    'cumulative',
+    'volunteer',
   };
 }

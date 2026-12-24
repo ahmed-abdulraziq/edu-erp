@@ -22,14 +22,18 @@
     <Project Path="services/sis/src/Modules/EduErp.Sis.Academic/EduErp.Sis.Academic.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Assessment/EduErp.Sis.Assessment.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Attendance/EduErp.Sis.Attendance.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Documents/EduErp.Sis.Documents.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.EInvoice/EduErp.Sis.EInvoice.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Fees/EduErp.Sis.Fees.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Files/EduErp.Sis.Files.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Reference/EduErp.Sis.Reference.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Students/EduErp.Sis.Students.csproj" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Platform/">
     <Project Path="src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+    <Project Path="src/Platform/EduErp.Platform.Files/EduErp.Platform.Files.csproj" />
+    <Project Path="src/Platform/EduErp.Platform.Pdf/EduErp.Platform.Pdf.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EduErp.Api.Tests/EduErp.Api.Tests.csproj" />

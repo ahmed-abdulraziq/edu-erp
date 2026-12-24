@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- مخزن بايتات مشفّرة قبل وصولها إليه: مجلد محلي، أو أي مخزن بواجهة S3. يستعمله تطبيق إدارة الطلاب وأداة الاستعادة -->
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+</Project>

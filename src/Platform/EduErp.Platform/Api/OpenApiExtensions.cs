@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
@@ -22,6 +24,14 @@ public static class OpenApiExtensions
         services.AddOpenApi("v1", o =>
         {
             o.OpenApiVersion = OpenApiSpecVersion.OpenApi3_0; // مولّد Dart يدعم 3.0 أتم من 3.1
+            // نوعان باسم واحد في وحدتين يصيران مخططًا واحدًا فيختلط العقد: يُرفض بدل أن يمر صامتًا
+            var names = new ConcurrentDictionary<string, Type>();
+            o.CreateSchemaReferenceId = info =>
+            {
+                var type = Nullable.GetUnderlyingType(info.Type) ?? info.Type;
+                var id = OpenApiOptions.CreateDefaultSchemaReferenceId(info);
+                return id is null || names.GetOrAdd(id, type) == type ? id : throw new InvalidOperationException($"{type} and {names[id]} share the schema name {id}. Rename one.");
+            };
             o.ShouldInclude = d => d.RelativePath is { } path && !Excluded.Any(e => path.StartsWith(e, StringComparison.Ordinal));
             o.AddDocumentTransformer((document, _, _) =>
             {

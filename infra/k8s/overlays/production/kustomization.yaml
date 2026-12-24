@@ -47,6 +47,8 @@ configMapGenerator:
     behavior: merge
     literals:   # المدارس تسجّل برمزها من بوابة فاتورة
       - EInvoice__Environment=production
+      - Files__Bucket=edu-erp-production-edu-erp-files
+      - Documents__VerifyPageUrl=https://portal.edu-erp.invalid/verify/
   - name: core-api
     behavior: merge
     literals:

@@ -57,7 +57,8 @@ def check(doc, problems, source):
         tagged = "@sha256:" in image or (":" in image.rsplit("/", 1)[-1])
         if "/" not in image or not tagged or image.endswith(":latest"):
             problems.append(f"{cname}: image '{image}' must come from a registry with a version tag or digest")
-        if kind in {"Deployment", "StatefulSet"} and "readinessProbe" not in container:
+        # حاوية التهيئة تعمل مرة وتنتهي، وKubernetes لا يقبل لها فحص جاهزية
+        if kind in {"Deployment", "StatefulSet"} and container in spec.get("containers", []) and "readinessProbe" not in container:
             problems.append(f"{cname}: readinessProbe is required")
 
 

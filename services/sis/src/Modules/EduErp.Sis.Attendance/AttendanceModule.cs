@@ -27,6 +27,7 @@ public static class AttendanceModule
         TeacherReminders.Map(endpoints);
         AttendanceReports.Map(endpoints);
         StudentAttendanceEndpoints.Map(endpoints);
+        NoorExport.Map(endpoints);
         return endpoints;
     }
 }

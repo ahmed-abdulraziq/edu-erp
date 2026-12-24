@@ -49,6 +49,7 @@ spec:
           envFrom:
             - configMapRef: { name: sis-api }
             - secretRef: { name: sis-field-keys }
+            - secretRef: { name: sis-files }   # Files__AccessKey وFiles__SecretKey لدلو الملفات وحده
           volumeMounts:
             - { name: db-ca, mountPath: /etc/edu-erp/db-ca, readOnly: true }
             - { name: tmp, mountPath: /tmp }

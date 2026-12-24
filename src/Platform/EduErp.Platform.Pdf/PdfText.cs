@@ -2,10 +2,10 @@ using HarfBuzzSharp;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 
-namespace EduErp.Sis.Fees.Documents;
+namespace EduErp.Platform.Pdf;
 
 /// <summary>خط المستند بوزنيه، مضمّن في الخدمة: الحاوية بلا خطوط.</summary>
-internal sealed class PdfFonts : IDisposable
+public sealed class PdfFonts : IDisposable
 {
     public PdfFonts()
     {
@@ -35,7 +35,7 @@ internal sealed class PdfFonts : IDisposable
 /// سطر نص مشكّل: العربية بحروفها الموصولة، والأرقام واللاتينية داخلها باتجاهها. تقسيم الاتجاه هنا مبسط (مستويان)،
 /// وهو كافٍ لأسماء وأرقام ومبالغ في سطر واحد.
 /// </summary>
-internal sealed class PdfText(PdfFonts fonts) : IDisposable
+public sealed class PdfText(PdfFonts fonts) : IDisposable
 {
     private readonly SKShaper _regular = new(fonts.Regular);
     private readonly SKShaper _bold = new(fonts.Bold);

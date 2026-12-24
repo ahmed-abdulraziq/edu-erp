@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EduErp.Platform.Files;
 using EduErp.TenantRestore;
 using Npgsql;
 
@@ -8,13 +9,16 @@ using Npgsql;
 //       بصمة كل جدول للمستأجر (العدد وmd5 المحتوى) بصيغة JSON، للمقارنة قبل وبعد.
 //   restore --source <conn> --target <conn> --tenant <uuid> [--dry-run]
 //       المصدر: نسخة مستعادة إلى اللحظة المطلوبة (قراءة فقط). الهدف: القاعدة الحية.
-//   كلاهما: [--exclude schema.table]... جداول إضافية لا تُستعاد.
+//   files --db <conn> --tenant <uuid>
+//       كل ملف للمستأجر موجود في المخزن كما كُتب. المخزن من متغيرات البيئة نفسها التي تقرأها الخدمة:
+//       Files__Directory، أو Files__Endpoint وFiles__Bucket وFiles__Region وFiles__AccessKey وFiles__SecretKey.
+//   snapshot وrestore: [--exclude schema.table]... جداول إضافية لا تُستعاد.
 //
-// رموز الخروج: 0 نجاح، 2 استعمال خاطئ، 3 رُفضت الاستعادة (مستندات مالية صدرت بعد اللحظة)، 4 فشل التحقق (لم يتغير شيء).
+// رموز الخروج: 0 نجاح، 2 استعمال خاطئ، 3 رُفضت الاستعادة (مستندات صدرت بعد اللحظة)، 4 فشل التحقق (لم يتغير شيء، أو ملف ناقص أو متغير).
 var options = Parse(args);
 if (options is null)
 {
-    await Console.Error.WriteLineAsync("usage: edu-tenant-restore snapshot --db <conn> --tenant <uuid> | restore --source <conn> --target <conn> --tenant <uuid> [--dry-run] [--exclude schema.table]...");
+    await Console.Error.WriteLineAsync("usage: edu-tenant-restore snapshot --db <conn> --tenant <uuid> | restore --source <conn> --target <conn> --tenant <uuid> [--dry-run] [--exclude schema.table]... | files --db <conn> --tenant <uuid>");
     return 2;
 }
 
@@ -33,6 +37,25 @@ try
 
         Console.WriteLine(JsonSerializer.Serialize(fingerprint, Output.Indented));
         return 0;
+    }
+
+    if (options.Command == "files")
+    {
+        static string? Setting(string name) => Environment.GetEnvironmentVariable("Files__" + name) is { Length: > 0 } value ? value : null;
+        var store = BlobStores.Create(new BlobStoreOptions
+        {
+            Directory = Setting("Directory"),
+            Endpoint = Setting("Endpoint") is { } endpoint ? new Uri(endpoint) : null,
+            Bucket = Setting("Bucket"),
+            Region = Setting("Region"),
+            AccessKey = Setting("AccessKey"),
+            SecretKey = Setting("SecretKey"),
+        });
+        await using var db = new NpgsqlConnection(options.Db);
+        await db.OpenAsync();
+        var result = await FileCheck.RunAsync(db, store, options.Tenant);
+        Console.WriteLine(JsonSerializer.Serialize(new { files = result.Files, bytes = result.Bytes, missing = result.Missing, changed = result.Changed }, Output.Indented));
+        return result.Passed ? 0 : 4;
     }
 
     await using var source = new NpgsqlConnection(options.Source);
@@ -55,7 +78,7 @@ catch (VerificationFailedException e)
 
 static Options? Parse(string[] args)
 {
-    if (args.Length == 0 || args[0] is not ("snapshot" or "restore"))
+    if (args.Length == 0 || args[0] is not ("snapshot" or "restore" or "files"))
     {
         return null;
     }
@@ -86,7 +109,7 @@ static Options? Parse(string[] args)
         return null;
     }
 
-    var ok = args[0] == "snapshot" ? values.ContainsKey("--db") : values.ContainsKey("--source") && values.ContainsKey("--target");
+    var ok = args[0] is "snapshot" or "files" ? values.ContainsKey("--db") : values.ContainsKey("--source") && values.ContainsKey("--target");
     return ok ? new Options(args[0], values.GetValueOrDefault("--db"), values.GetValueOrDefault("--source"), values.GetValueOrDefault("--target"), tenant, excluded, dryRun) : null;
 }
 

@@ -1,5 +1,21 @@
 {
   "@@locale": "ar",
+  "docKindResultNotice": "إشعار نتيجة",
+  "docKindTranscript": "سجل أكاديمي",
+  "docKindEnrollment": "شهادة قيد",
+  "docKindConduct": "شهادة حسن سيرة وسلوك",
+  "docKindStatement": "إفادة",
+  "docStatusValid": "سارية",
+  "docStatusRevoked": "مُلغاة",
+  "docStatusSuperseded": "حلّت محلها أحدث",
+  "errorFileInfected": "رُفض الملف: فيه برنامج ضار.",
+  "errorFileEmpty": "الملف فارغ.",
+  "errorScannerUnavailable": "تعذّر فحص الملف الآن. حاول بعد قليل.",
+  "errorLinkExpired": "انتهت مدة رابط الملف. افتحه مرة أخرى.",
+  "errorRequestOpen": "لديك طلب قائم لهذه الوثيقة.",
+  "errorRequestClosed": "أُجيب هذا الطلب أو أُلغي. حدّث الصفحة.",
+  "errorNoResult": "لا نتيجة منشورة لهذه الوثيقة بعد.",
+  "errorNoEnrollment": "لا قيد للطالب في المدرسة لتُثبته الوثيقة.",
   "letterA": "أ",
   "letterAp": "أ+",
   "letterB": "ب",
@@ -39,6 +55,7 @@
   "resultConduct": "السلوك",
   "resultAttendance": "المواظبة",
   "resultAbsentDays": "أيام الغياب بلا عذر",
+  "resultNotPassed": "لم تُجتز",
   "resultYearMark": "درجة العام {mark}",
   "@resultYearMark": {
     "placeholders": {
@@ -142,6 +159,7 @@
   "errorGeneric": "تعذّر إتمام الطلب. حاول مرة أخرى.",
   "errorNetwork": "تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مرة أخرى.",
   "errorInvalidCredentials": "بيانات الدخول غير صحيحة.",
+  "errorDocumentChecksSpent": "قورنت هذه الوثيقة مرات كثيرة اليوم. حاول غدًا، أو اختر ملف PDF الأصلي.",
   "errorTooManyAttempts": "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
   "errorInvalidCode": "الرمز غير صحيح أو انتهت صلاحيته.",
   "errorInvalidMfaToken": "انتهت مهلة الدخول. ابدأ من جديد.",
@@ -168,6 +186,56 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianResultsCumulative": "المعدل التراكمي",
+  "guardianResultsCumulativeSoFar": "حتى الآن، ولم تكتمل السنوات",
+  "guardianResultsVolunteer": "العمل التطوعي: {hours} من 40 ساعة",
+  "@guardianResultsVolunteer": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianNavDocuments": "الوثائق",
+  "guardianDocsOf": "وثائق {name}",
+  "@guardianDocsOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDocsReady": "الجاهزة",
+  "guardianDocsEmpty": "لا وثائق بعد. اطلب ما تحتاجه من هنا.",
+  "guardianDocsOpen": "فتح",
+  "guardianDocsTo": "موجهة إلى {to}",
+  "@guardianDocsTo": {
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDocsRequests": "طلباتك",
+  "guardianDocsRequestedOn": "طُلبت {date}",
+  "@guardianDocsRequestedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDocsStatusOpen": "قيد التجهيز",
+  "guardianDocsStatusDeclined": "تعذّر إصدارها",
+  "guardianDocsCancel": "إلغاء الطلب",
+  "guardianDocsNew": "طلب وثيقة",
+  "guardianDocsAddressedTo": "موجهة إلى (اختياري)",
+  "guardianDocsAnyone": "إلى من يهمه الأمر",
+  "guardianDocsNote": "ماذا تريد أن تقول الإفادة؟",
+  "guardianDocsSend": "إرسال الطلب",
+  "guardianDocsSent": "وصل طلبك إلى المدرسة. يصلك إشعار حين تجهز.",
+  "guardianDocsNotice": "الوثائق",
+  "guardianResultsPdf": "تنزيل الإشعار PDF",
   "guardianNavResults": "النتائج",
   "guardianResultsEmpty": "لا نتائج منشورة بعد. تظهر هنا حين تنشرها المدرسة، ويصلك إشعار.",
   "guardianResultsOf": "{kind} · {term}",

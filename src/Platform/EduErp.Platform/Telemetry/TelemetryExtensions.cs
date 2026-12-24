@@ -40,8 +40,9 @@ public static class TelemetryExtensions
                     o.Filter = http => !http.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal);
                     o.EnrichWithHttpResponse = (activity, response) =>
                     {
-                        // رابط يحمل إذنه في مساره (/pay/{token} و/documents/{token}): يُحفظ قالبه لا قيمته
-                        if (response.HttpContext.Request.RouteValues.ContainsKey("token") && response.HttpContext.GetEndpoint() is RouteEndpoint route)
+                        // رابط يحمل إذنه في مساره (/pay/{token} و/files/{token} و/verify/{code}): يُحفظ قالبه لا قيمته
+                        var values = response.HttpContext.Request.RouteValues;
+                        if ((values.ContainsKey("token") || values.ContainsKey("code")) && response.HttpContext.GetEndpoint() is RouteEndpoint route)
                         {
                             activity.SetTag("url.path", route.RoutePattern.RawText);
                         }

@@ -5,6 +5,7 @@ using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -201,7 +202,7 @@ internal static class PublishEndpoints
     private static Task<int> InsertResultsAsync(TenantTransaction tx, Guid release, int version, IReadOnlyList<(Guid Student, ResultDetail Detail)> rows, CancellationToken ct) => tx.Command("""
         INSERT INTO assessment.result (tenant_id, release_id, student_id, version, outcome, average, detail)
         SELECT $1, $2, student, $3, outcome, average, detail::jsonb FROM unnest($4::uuid[], $5::text[], $6::numeric[], $7::text[]) AS t (student, outcome, average, detail)
-        """, tx.Tenant.Value, release, (short)version, rows.Select(r => r.Student).ToArray(), rows.Select(r => r.Detail.Outcome).ToArray(), Data.Numbers(rows.Select(r => r.Detail.Average)),
+        """, tx.Tenant.Value, release, (short)version, rows.Select(r => r.Student).ToArray(), rows.Select(r => r.Detail.Outcome).ToArray(), Sql.Numbers(rows.Select(r => r.Detail.Average)),
         rows.Select(r => r.Detail.ToJson()).ToArray()).RunAsync(ct);
 
     /// <summary>من أكمل في نتيجة الفصل له دور ثانٍ.</summary>

@@ -17,6 +17,7 @@ class RolloverCounts {
     required this.repeated,
     required this.graduated,
     required this.leaving,
+    required this.undecided,
   });
 
   int promoted;
@@ -27,6 +28,8 @@ class RolloverCounts {
 
   int leaving;
 
+  int undecided;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -34,7 +37,8 @@ class RolloverCounts {
           other.promoted == promoted &&
           other.repeated == repeated &&
           other.graduated == graduated &&
-          other.leaving == leaving;
+          other.leaving == leaving &&
+          other.undecided == undecided;
 
   @override
   int get hashCode =>
@@ -42,11 +46,12 @@ class RolloverCounts {
       (promoted.hashCode) +
       (repeated.hashCode) +
       (graduated.hashCode) +
-      (leaving.hashCode);
+      (leaving.hashCode) +
+      (undecided.hashCode);
 
   @override
   String toString() =>
-      'RolloverCounts[promoted=$promoted, repeated=$repeated, graduated=$graduated, leaving=$leaving]';
+      'RolloverCounts[promoted=$promoted, repeated=$repeated, graduated=$graduated, leaving=$leaving, undecided=$undecided]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -54,6 +59,7 @@ class RolloverCounts {
     json[r'repeated'] = this.repeated;
     json[r'graduated'] = this.graduated;
     json[r'leaving'] = this.leaving;
+    json[r'undecided'] = this.undecided;
     return json;
   }
 
@@ -84,6 +90,10 @@ class RolloverCounts {
             'Required key "RolloverCounts[leaving]" is missing from JSON.');
         assert(json[r'leaving'] != null,
             'Required key "RolloverCounts[leaving]" has a null value in JSON.');
+        assert(json.containsKey(r'undecided'),
+            'Required key "RolloverCounts[undecided]" is missing from JSON.');
+        assert(json[r'undecided'] != null,
+            'Required key "RolloverCounts[undecided]" has a null value in JSON.');
         return true;
       }());
 
@@ -92,6 +102,7 @@ class RolloverCounts {
         repeated: mapValueOfType<int>(json, r'repeated')!,
         graduated: mapValueOfType<int>(json, r'graduated')!,
         leaving: mapValueOfType<int>(json, r'leaving')!,
+        undecided: mapValueOfType<int>(json, r'undecided')!,
       );
     }
     return null;
@@ -152,5 +163,6 @@ class RolloverCounts {
     'repeated',
     'graduated',
     'leaving',
+    'undecided',
   };
 }

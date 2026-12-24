@@ -1,8 +1,8 @@
 using System.Globalization;
 using EduErp.Platform;
+using EduErp.Platform.Pdf;
 using EduErp.Sis.Contracts;
 using EduErp.Sis.Fees.Billing;
-using QRCoder;
 using SkiaSharp;
 
 namespace EduErp.Sis.Fees.Documents;
@@ -253,30 +253,8 @@ internal sealed partial class FeeDocument : IDisposable
 
         if (model.Qr is not null)
         {
-            Qr(canvas, model.Qr, Right - 128, top, 128);
+            PdfQr.Draw(canvas, model.Qr, Right - 128, top, 128);
         }
-    }
-
-    private static void Qr(SKCanvas canvas, string payload, float x, float y, float size)
-    {
-        using var data = QRCodeGenerator.GenerateQrCode(payload, QRCodeGenerator.ECCLevel.M);
-        var matrix = data.ModuleMatrix;
-        var module = size / matrix.Count;
-        using var path = new SKPathBuilder();
-        for (var row = 0; row < matrix.Count; row++)
-        {
-            for (var column = 0; column < matrix.Count; column++)
-            {
-                if (matrix[row][column])
-                {
-                    path.AddRect(new SKRect(x + (column * module), y + (row * module), x + ((column + 1) * module), y + ((row + 1) * module)));
-                }
-            }
-        }
-
-        using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = false };
-        using var built = path.Detach();
-        canvas.DrawPath(built, paint);
     }
 
     private void Footer(SKCanvas canvas, DocumentModel model, int page, int pages)

@@ -8,6 +8,7 @@ labels:
 resources:
   - core-api.yaml
   - sis-api.yaml
+  - clamav.yaml
   - web.yaml
   - guardian.yaml
   - otel-collector.yaml
@@ -32,6 +33,11 @@ configMapGenerator:
       - ASPNETCORE_ENVIRONMENT=Production
       - Auth__Issuer=http://core-api:8080/
       - Core__BaseUrl=http://core-api:8080/
+      # الدلو والمخزن في مكوّن المزوّد. والفاحص داخل العنقود: لا ملف طالب يخرج إلى خدمة فحص خارجية
+      - Files__Scanner__Kind=clamav
+      - Files__Scanner__Host=clamav
+      # تُطبع على الوثائق في رمز QR: تغييرها بعد الإصدار يكسر ما طُبع. تحددها كل بيئة
+      - Documents__VerifyPageUrl=https://portal.edu-erp.invalid/verify/
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
   - name: otel-collector
     literals:
@@ -45,5 +51,6 @@ images:
   - { name: edu-erp/web }
   - { name: edu-erp/guardian }
   - { name: edu-erp/otel-collector }
+  - { name: clamav/clamav, newName: docker.io/clamav/clamav, newTag: "1.5.5" }
   - { name: edu-erp/migrate-core }
   - { name: edu-erp/migrate-sis }

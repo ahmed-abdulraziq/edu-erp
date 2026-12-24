@@ -72,7 +72,7 @@ internal static class SheetEndpoints
             FROM academic.section s JOIN academic.grade g ON g.tenant_id = s.tenant_id AND g.id = s.grade_id
             JOIN assessment.plan p ON p.tenant_id = s.tenant_id AND p.grade_id = s.grade_id JOIN academic.term t ON t.tenant_id = p.tenant_id AND t.id = p.term_id AND t.academic_year_id = s.academic_year_id
             WHERE s.id = $1 AND p.id = $2 AND ($4::uuid[] IS NULL OR s.campus_unit_id = ANY($4))
-            """, sectionId, planId, user.ProfileId!.Value, Data.Null(reach.Campuses))
+            """, sectionId, planId, user.ProfileId!.Value, Sql.Null(reach.Campuses))
             .ListAsync(r => (Code: r.GetString(0), Grade: r.GetGuid(1), Name: r.Text(2), Term: r.GetGuid(3), Teaches: r.GetBoolean(4), Year: r.GetGuid(5), Gender: r.GetString(6)), ct);
         if (found.Count == 0 || (reach.Teacher is not null && !found[0].Teaches) || await ResultBook.RulesAsync(tx, found[0].Year, found[0].Grade, ct) is not { } rules)
         {
@@ -250,8 +250,8 @@ internal static class SheetEndpoints
             SELECT $1, item, student, $2, score, absence, level, note FROM unnest($3::uuid[], $4::uuid[], $5::numeric[], $6::text[], $7::text[], $8::text[]) AS t (item, student, score, absence, level, note)
             ON CONFLICT (tenant_id, student_id, item_id) DO UPDATE SET sheet_id = EXCLUDED.sheet_id, score = EXCLUDED.score, absence = EXCLUDED.absence, level = EXCLUDED.level, note = EXCLUDED.note
             WHERE (score.sheet_id, score.score, score.absence, score.level, score.note) IS DISTINCT FROM (EXCLUDED.sheet_id, EXCLUDED.score, EXCLUDED.absence, EXCLUDED.level, EXCLUDED.note)
-            """, tx.Tenant.Value, head.Id, wanted.Select(m => m.ItemId).ToArray(), wanted.Select(m => m.StudentId).ToArray(), Data.Numbers(wanted.Select(m => m.Score)),
-            Data.Texts(wanted.Select(m => m.Absence)), Data.Texts(wanted.Select(m => m.Level)), Data.Texts(wanted.Select(m => Clean(m.Note)))).RunAsync(ct);
+            """, tx.Tenant.Value, head.Id, wanted.Select(m => m.ItemId).ToArray(), wanted.Select(m => m.StudentId).ToArray(), Sql.Numbers(wanted.Select(m => m.Score)),
+            Sql.Texts(wanted.Select(m => m.Absence)), Sql.Texts(wanted.Select(m => m.Level)), Sql.Texts(wanted.Select(m => Clean(m.Note)))).RunAsync(ct);
         await tx.Command("UPDATE assessment.sheet SET version = version + 1, saved_by = $2, saved_at = now() WHERE id = $1", head.Id, user.ProfileId!.Value).RunAsync(ct);
         var sheet = await ReadAsync(tx, scope, part, user, ct);
         await tx.CommitAsync(ct);

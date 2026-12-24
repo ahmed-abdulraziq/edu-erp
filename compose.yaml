@@ -102,17 +102,30 @@ services:
       # مفتاح تطوير فقط؛ في الإنتاج من خزنة الأسرار
       FieldEncryption__CurrentVersion: "1"
       FieldEncryption__Keys__1: ZGV2LW9ubHktZmllbGQta2V5LXZlcnNpb24tMS0tLS0=
+      # الملفات في وحدة تخزين محلية وبفاحص يعرف توقيع الاختبار وحده؛ في الإنتاج مخزن S3 وClamAV (infra/k8s/base)
+      Files__Directory: /files
+      Files__Scanner__Kind: test-signature
+      Documents__VerifyPageUrl: http://localhost:8080/verify/
       EInvoice__Environment: stub   # محوّل وهمي داخلي؛ لا يُرسل شيء إلى الهيئة
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
     ports: ["8082:8080"]
+    volumes: ["files:/files"]
     depends_on:
+      files-owner:
+        condition: service_completed_successfully
       migrate-sis:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       core-api:
         condition: service_started
+
+  # وحدة التخزين تبدأ ملكًا لـ root، والخدمة تعمل بمستخدم app (1654)
+  files-owner:
+    image: postgres:16-alpine
+    entrypoint: ["chown", "1654:1654", "/files"]
+    volumes: ["files:/files"]
 
   # بوابة الموظفين (/) ولوحة التشغيل (/ops): http://localhost:8080
   web:
@@ -131,3 +144,4 @@ services:
 
 volumes:
   pgdata:
+  files:

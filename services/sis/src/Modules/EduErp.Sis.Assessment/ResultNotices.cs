@@ -40,7 +40,7 @@ internal sealed partial class ResultNotices(TenantDataSource db, IProfileNotifie
         FROM assessment.result r JOIN LATERAL (SELECT l.guardian_profile_id FROM student.guardian_link l WHERE l.tenant_id = r.tenant_id AND l.student_id = r.student_id AND l.valid_to IS NULL
                                                ORDER BY l.is_primary_contact DESC, l.valid_from, l.id LIMIT 1) g ON true
         WHERE r.release_id = $1 AND r.version = $2 AND ($4::uuid IS NULL OR r.student_id = $4) ON CONFLICT DO NOTHING
-        """, release, (short)version, template, Data.Null(only)).RunAsync(ct);
+        """, release, (short)version, template, Sql.Null(only)).RunAsync(ct);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

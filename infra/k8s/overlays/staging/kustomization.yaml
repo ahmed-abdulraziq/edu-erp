@@ -47,6 +47,8 @@ configMapGenerator:
     behavior: merge
     literals:   # بيئة المحاكاة لدى الهيئة: لا أثر ضريبيًا لما يُرفع إليها
       - EInvoice__Environment=simulation
+      - Files__Bucket=edu-erp-staging-edu-erp-files
+      - Documents__VerifyPageUrl=https://portal.staging.edu-erp.invalid/verify/
   - name: core-api
     behavior: merge
     literals:

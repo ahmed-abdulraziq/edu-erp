@@ -1,6 +1,7 @@
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -10,21 +11,21 @@ namespace EduErp.Sis.Assessment;
 /// <summary>Corrected: عُدّلت بالزيادة بعد نشرها. PublishedAt آخر نسخة.</summary>
 internal sealed record PublishedResult(Guid ReleaseId, string AcademicYear, TermRef Term, DateTimeOffset PublishedAt, bool Corrected, ResultDetail Result);
 
-/// <summary>النتائج المنشورة وحدها، الأحدث أولًا. ما لم يُنشر لا يظهر منه شيء، ولا يُقال إن هناك ما ينتظر.</summary>
-internal sealed record StudentResults(Guid StudentId, string Gender, IReadOnlyList<PublishedResult> Results);
+/// <summary>النتائج المنشورة وحدها، الأحدث أولًا. ما لم يُنشر لا يظهر منه شيء، ولا يُقال إن هناك ما ينتظر. والتراكمي والتطوع للثانوي وحده.</summary>
+internal sealed record StudentResults(Guid StudentId, string Gender, IReadOnlyList<PublishedResult> Results, CumulativeAverage? Cumulative, VolunteerTotal? Volunteer);
 
 /// <summary>نتائج الطالب الواحد: للإدارة من ملفه، ولولي أمره في التطبيق.</summary>
 internal static class StudentResultEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/students/{studentId:guid}/results", (Guid studentId, TenantDataSource db, HttpContext http, CancellationToken ct) => ReadAsync(studentId, guardian: false, db, http, ct))
+        endpoints.MapGet("/students/{studentId:guid}/results", (Guid studentId, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct) => ReadAsync(studentId, guardian: false, db, published, http, ct))
             .Returns<StudentResults>("getStudentResults", "Results").RequireFeature(AssessmentModule.Feature).RequirePermission(AssessmentModule.ReadAll);
-        endpoints.MapGet("/my/children/{studentId:guid}/results", (Guid studentId, TenantDataSource db, HttpContext http, CancellationToken ct) => ReadAsync(studentId, guardian: true, db, http, ct))
+        endpoints.MapGet("/my/children/{studentId:guid}/results", (Guid studentId, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct) => ReadAsync(studentId, guardian: true, db, published, http, ct))
             .Returns<StudentResults>("getMyChildResults", "Guardian").RequireFeature("sis.parent_app").RequireFeature(AssessmentModule.Feature).RequirePermission("sis.child.read");
     }
 
-    private static async Task<IResult> ReadAsync(Guid studentId, bool guardian, TenantDataSource db, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> ReadAsync(Guid studentId, bool guardian, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct)
     {
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
@@ -34,7 +35,7 @@ internal static class StudentResultEndpoints
                                                AND g.valid_from <= (now() AT TIME ZONE 'Asia/Riyadh')::date AND (g.valid_to IS NULL OR g.valid_to > (now() AT TIME ZONE 'Asia/Riyadh')::date)))
               AND ($3::uuid[] IS NULL OR EXISTS (SELECT 1 FROM student.enrollment e JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id
                                                  WHERE e.tenant_id = s.tenant_id AND e.student_id = s.id AND p.campus_unit_id = ANY($3)))
-            """, studentId, Data.Null(guardian ? user.ProfileId : null), Data.Null(guardian ? null : Reach.Of(user).Campuses)).ListAsync(r => r.GetString(0), ct);
+            """, studentId, Sql.Null(guardian ? user.ProfileId : null), Sql.Null(guardian ? null : Reach.Of(user).Campuses)).ListAsync(r => r.GetString(0), ct);
         if (gender.Count == 0)
         {
             return ApiProblems.NotFound();
@@ -48,6 +49,7 @@ internal static class StudentResultEndpoints
             ORDER BY released_at DESC
             """, studentId).ListAsync(r => new PublishedResult(r.GetGuid(0), r.GetString(1), new TermRef(r.GetGuid(2), r.GetString(3), r.GetFieldValue<DateOnly>(4), r.GetFieldValue<DateOnly>(5)),
                 r.GetFieldValue<DateTimeOffset>(6), r.GetBoolean(7), ResultDetail.Parse(r.GetString(8))), ct);
-        return Results.Ok(new StudentResults(studentId, gender[0], results));
+        var record = await published.RecordAsync(tx, studentId, ct);
+        return Results.Ok(new StudentResults(studentId, gender[0], results, record.Cumulative, record.Volunteer));
     }
 }

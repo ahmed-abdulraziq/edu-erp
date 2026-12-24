@@ -7,7 +7,8 @@
 #   4) نسخة مؤقتة من النسخة الكاملة + WAL حتى T (Point-in-Time Recovery).
 #   5) أداة edu-tenant-restore تنقل صفوف المدرسة المتضررة من المؤقتة إلى الحية في معاملة واحدة.
 #   6) التحقق: كل جدول للمدرسة المستعادة يطابق بصمته عند T، وبصمة الأخرى كما كانت قبل الاستعادة (بنشاطها بعد T).
-#   7) وإصدار مستند مالي بعد T يجعل الأداة ترفض الاستعادة.
+#   7) وملفات المدرسة (شهاداتها) في مخزنها المستقل: كل صف استُعيد يجد ملفه كما كُتب، وملف ناقص أو متغير يُكتشف.
+#   8) وإصدار مستند مالي أو شهادة بعد T يجعل الأداة ترفض الاستعادة.
 #
 # يحتاج docker وdotnet. يكتب الأدلة في artifacts/restore-drill/ ويخرج بغير صفر عند أي اختلاف.
 set -euo pipefail
@@ -76,6 +77,17 @@ for f in tests/scenarios/core/0*.sql; do psql_primary -d edu_core < "$f" >> "$OU
 # سجل صحي مشفر (بايتات عشوائية في موضع النص المشفر) لطالب في المدرسة المتضررة
 psql_primary -d edu_sis -c "INSERT INTO student.health_record (tenant_id, student_id, allergies_enc, key_version, updated_by)
   VALUES ('$SIS_DAMAGED', 'd0000000-0000-0000-0000-000000000001', decode(md5(random()::text), 'hex'), 1, gen_random_uuid())"
+# ثلاثة ملفات للمدرسة: محتواها في المخزن (مجلد هنا، ودلو S3 في scripts/file-store-check.sh)، وصفوفها في القاعدة
+STORE="$OUT/files"; rm -rf artifacts/restore-drill/files
+put_file() { # المستأجر، والمعرّف
+  local path="$STORE/${1//-/}/${2//-/}"
+  mkdir -p "$(dirname "$path")"
+  head -c 5000 /dev/urandom > "$path"
+  local sha; sha=$(sha256sum "$path" | cut -d' ' -f1)
+  psql_primary -d edu_sis -c "INSERT INTO files.file (id, tenant_id, purpose, name, content_type, size_bytes, sha256, stored_sha256, wrapped_key, key_version)
+    VALUES ('$2', '$1', 'document', 'شهادة قيد.pdf', 'application/pdf', 5000, '\x$sha', '\x$sha', '\x00', 1)"
+}
+for n in 1 2 3; do put_file "$SIS_DAMAGED" "f0000000-0000-0000-0000-00000000000$n"; done
 sleep 1
 T=$(psql_primary -d postgres -tAc "SELECT now()")
 sleep 1
@@ -87,6 +99,7 @@ step "3) After T: a mistake hits one school, the other keeps working"
 psql_primary -d edu_sis <<SQL
 DELETE FROM student.health_record WHERE tenant_id = '$SIS_DAMAGED';
 DELETE FROM academic.teaching_assignment WHERE tenant_id = '$SIS_DAMAGED';
+UPDATE files.file SET deleted_at = now() WHERE tenant_id = '$SIS_DAMAGED';
 UPDATE student.student SET legal_name = '{"ar":"خطأ"}' WHERE tenant_id = '$SIS_DAMAGED';
 INSERT INTO academic.stage (tenant_id, code, name) VALUES ('$SIS_OTHER', 'INT', '{"ar":"متوسط"}');
 INSERT INTO student.student (tenant_id, profile_id, person_id, student_number, legal_name, birth_date, gender, nationality, id_type, id_number)
@@ -140,7 +153,28 @@ rows=$(python3 -c "import json,sys; print(sum(int(v.split(':')[0]) for v in json
 tables=$(python3 -c "import json,sys; print(sum(1 for v in json.load(open(sys.argv[1])).values() if not v.startswith('0:')))" "$OUT/sis-damaged-restored.json")
 echo "   sis: $rows rows in $tables non-empty tables restored"
 
-step "7) A financial document issued after T blocks the restore"
+step "7) The restored school's files: every row finds its file as it was stored"
+expect() { # رمز الخروج المتوقع، والوصف، والأمر
+  local want=$1 what=$2; shift 2
+  set +e; "$@" > "$OUT/last.log" 2>&1; local code=$?; set -e
+  if [ "$code" = "$want" ]; then echo "   OK    $what (exit $code)"; else echo "   FAIL  $what: expected exit $want, got $code"; cat "$OUT/last.log"; fail=1; fi
+}
+files() { env Files__Directory="$STORE" "$TOOL" files --db "$(conn "$PRIMARY_PORT" edu_sis)" --tenant "$SIS_DAMAGED"; }
+expect 0 "three files, all as stored" files
+open=$(psql_primary -d edu_sis -tAc "SELECT count(*) FROM files.file WHERE tenant_id = '$SIS_DAMAGED' AND deleted_at IS NULL")
+if [ "$open" = 3 ]; then echo "   OK    the files closed by mistake are open again"; else echo "   FAIL  $open of 3 files are open"; fail=1; fi
+one="$STORE/${SIS_DAMAGED//-/}/f0000000000000000000000000000001"
+mv "$one" "$one.away"; expect 4 "a missing file is reported" files; mv "$one.away" "$one"
+cp "$one" "$OUT/one"; printf x >> "$one"; expect 4 "a changed file is reported" files; mv "$OUT/one" "$one"
+
+step "8) A certificate, or a financial document, issued after T blocks the restore"
+restore_sis() { "$TOOL" restore --source "$(conn "$SCRATCH_PORT" edu_sis)" --target "$(conn "$PRIMARY_PORT" edu_sis)" --tenant "$SIS_DAMAGED"; }
+psql_primary -d edu_sis -c "INSERT INTO documents.document (id, tenant_id, number, kind, student_id, snapshot, checks, verify_code, file_id, sha256, visible_to_guardian)
+  VALUES ('f1000000-0000-0000-0000-000000000001', '$SIS_DAMAGED', 'DOC-2027-000001', 'enrollment', 'd0000000-0000-0000-0000-000000000001', '{}', '{}',
+          '00000000000000000000', 'f0000000-0000-0000-0000-000000000001', sha256('x'), true)"
+expect 3 "refused after a certificate, nothing changed" restore_sis
+grep -q "documents.document=1" "$OUT/last.log" || { echo "   FAIL  the refusal does not name the certificate"; fail=1; }
+psql_primary -d edu_sis -c "DELETE FROM documents.document WHERE id = 'f1000000-0000-0000-0000-000000000001'"
 psql_primary -d edu_sis <<SQL
 BEGIN;
 INSERT INTO fees.credit_note (id, tenant_id, number, invoice_id, subtotal, reason_code, issued_by) VALUES
@@ -150,15 +184,11 @@ INSERT INTO fees.credit_note_line (tenant_id, credit_note_id, invoice_line_id, a
 SELECT tenant_id, 'a8000000-0000-0000-0000-0000000000d1', id, 500, 0 FROM fees.invoice_line WHERE invoice_id = 'a4000000-0000-0000-0000-000000000002';
 COMMIT;
 SQL
-set +e
-"$TOOL" restore --source "$(conn "$SCRATCH_PORT" edu_sis)" --target "$(conn "$PRIMARY_PORT" edu_sis)" --tenant "$SIS_DAMAGED"
-code=$?
-set -e
-if [ "$code" = 3 ]; then echo "   OK    refused (exit 3), nothing changed"; else echo "   FAIL  expected exit 3, got $code"; fail=1; fi
+expect 3 "refused after a credit note, nothing changed" restore_sis
 
 cat > "$OUT/summary.json" <<JSON
 {"restore_point": "$T", "pitr_seconds": $(( (recovered - started) / 1000 )), "tenant_copy_seconds": $(( (finished - recovered) / 1000 )),
- "sis_rows_restored": $rows, "passed": $([ $fail = 0 ] && echo true || echo false)}
+ "sis_rows_restored": $rows, "files_checked": 3, "passed": $([ $fail = 0 ] && echo true || echo false)}
 JSON
 echo
 cat "$OUT/summary.json"

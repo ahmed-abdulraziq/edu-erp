@@ -87,9 +87,14 @@ function SubjectRow({ line, result }: { line: Line; result: Result }) {
           {parts}
         </Text>
         {line.note && <Text fz="sm">{line.note}</Text>}
-        {line.year_mark != null && line.terms.length > 1 && (
+        {(line.year_mark != null || line.status === 'failed') && line.terms.length > 1 && (
           <Text fz="sm">
-            {line.terms.map((x) => `${termName(x.term_code)}: ${x.mark ?? '—'}`).join(' · ')} · {t('result.yearMark', { mark: String(line.year_mark) })}
+            {[...line.terms.map((x) => `${termName(x.term_code)}: ${x.mark ?? '—'}`), line.year_mark != null && t('result.yearMark', { mark: String(line.year_mark) })].filter(Boolean).join(' · ')}
+          </Text>
+        )}
+        {line.status === 'failed' && (
+          <Text fz="sm" c={tokens.color.danger}>
+            {t('result.notPassed')}
           </Text>
         )}
         {line.retakes.map((r) => (

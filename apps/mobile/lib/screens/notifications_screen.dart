@@ -11,6 +11,7 @@ import '../state/scope.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/money.dart';
+import 'documents_screen.dart';
 import 'invoices_screen.dart';
 import 'receipts_screen.dart';
 import 'results_screen.dart';
@@ -27,6 +28,7 @@ String noticeWhen(AppLocalizations l, core.InboxItem item, Locale locale) {
     'attendance' => l.guardianNoticesAttendance,
     'fees' => l.guardianNoticesFees,
     'results' => l.guardianResultsNotice,
+    'documents' => l.guardianDocsNotice,
     _ => l.guardianNoticesSchool,
   };
   return '$when · $category';
@@ -38,6 +40,7 @@ VoidCallback? noticeTarget(BuildContext context, core.InboxItem item) {
   if (item.refs.containsKey('payment_id')) return () => openReceipts(context);
   if (invoice != null) return () => openInvoice(context, invoice);
   final child = item.refs['student_id'];
+  if (item.category == 'documents' && child != null) return () => openDocuments(context, child);
   if (item.category == 'results' && child != null) return () => openResults(context, child);
   if (item.category == 'attendance') return () => Shell.open(context, Shell.attendance);
   return null;

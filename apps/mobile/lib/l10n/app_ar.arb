@@ -186,6 +186,39 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianMethodSadad": "سداد",
+  "guardianSadadGet": "ادفع بسداد",
+  "guardianSadadTitle": "رقم السداد",
+  "guardianSadadCopy": "نسخ الرقم",
+  "guardianSadadCopied": "نُسخ رقم السداد",
+  "guardianSadadBiller": "المفوتر",
+  "guardianSadadAmount": "المبلغ",
+  "guardianSadadUntil": "صالح حتى",
+  "guardianSadadHow": "افتح «سداد الفواتير» في تطبيق بنكك، واختر المفوتر، وأدخل الرقم. يصلك سند القبض بعد دقائق من الدفع.",
+  "guardianReceiptsRefunded": "رُد لك منها {amount} ر.س في {date} · السند {number}",
+  "@guardianReceiptsRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianReceiptsRefunding": "جارٍ رد {amount} ر.س إلى بطاقتك",
+  "@guardianReceiptsRefunding": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianErrorSadad": "سداد غير متاح الآن. ادفع بالبطاقة أو في المدرسة.",
+  "guardianErrorSadadMinimum": "سداد لا يقبل أقل من 100 ريال. ادفع بالبطاقة أو في المدرسة.",
   "guardianNavPreferences": "الإشعارات",
   "guardianPrefsOpen": "ما يصلك من إشعارات",
   "guardianPrefsIntro": "اختر ما يصلك وكيف. ما أوقفته يبقى في صندوق الإشعارات بلا تنبيه.",

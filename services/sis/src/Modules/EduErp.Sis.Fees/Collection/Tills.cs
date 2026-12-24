@@ -14,10 +14,10 @@ namespace EduErp.Sis.Fees.Collection;
 
 internal sealed record MethodTotal(string Method, int Receipts, decimal Amount);
 
-/// <summary>خزينة موظف من فتحها إلى إقفالها. النقد المتوقع: عهدة الفتح مع النقد المحصّل. العدد والأرقام للإيصالات كلها.</summary>
+/// <summary>خزينة موظف من فتحها إلى إقفالها. النقد المتوقع: عهدة الفتح والنقد المحصّل، ناقصًا ما رُد نقدًا. العدد والأرقام للإيصالات كلها.</summary>
 internal sealed record Till(
     Guid Id, int Number, Guid CashierId, LocalizedText? Cashier, DateTimeOffset OpenedAt, decimal OpeningFloat, IReadOnlyList<MethodTotal> Methods,
-    decimal Total, int Receipts, string? FirstReceipt, string? LastReceipt, decimal ExpectedCash,
+    decimal Total, int Receipts, string? FirstReceipt, string? LastReceipt, int Refunds, decimal RefundedCash, decimal ExpectedCash,
     DateTimeOffset? ClosedAt, decimal? CountedCash, decimal? Difference, string? CloseNote);
 
 /// <summary>فارغ: لا خزينة مفتوحة لهذا الموظف.</summary>
@@ -46,6 +46,17 @@ internal static class Tills
         await using var cmd = tx.CreateCommand("SELECT id FROM fees.cash_session WHERE cashier_profile_id = $1 AND closed_at IS NULL");
         cmd.Parameters.AddWithValue(cashier);
         return await cmd.ExecuteScalarAsync(ct) is Guid id ? id : null;
+    }
+
+    /// <summary>النقد في الخزينة الآن كما تقوله سنداتها.</summary>
+    public static async Task<decimal> CashInAsync(TenantTransaction tx, Guid till, CancellationToken ct)
+    {
+        await using var cmd = tx.CreateCommand("""
+            SELECT opening_float + coalesce((SELECT sum(amount) FROM fees.payment WHERE cash_session_id = $1 AND method = 'cash' AND status = 'succeeded'), 0)
+                                 - coalesce((SELECT sum(amount) FROM fees.refund WHERE cash_session_id = $1), 0) FROM fees.cash_session WHERE id = $1
+            """);
+        cmd.Parameters.AddWithValue(till);
+        return (decimal)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
     private static async Task<IResult> CurrentAsync(TenantDataSource db, HttpContext http, CancellationToken ct)
@@ -160,7 +171,7 @@ internal static class Tills
             WITH tills AS MATERIALIZED (
                 SELECT * FROM fees.cash_session WHERE $1::uuid IS NULL OR id = $1 ORDER BY closed_at IS NOT NULL, opened_at DESC LIMIT $2)
             SELECT t.id, t.till_number, t.cashier_profile_id, pe.display_name::text, t.opened_at, t.opening_float, t.closed_at, t.counted_amount, t.difference, t.close_note,
-                   coalesce(m.methods, '{}'), coalesce(m.counts, '{}'), coalesce(m.amounts, '{}'), m.first, m.last
+                   coalesce(m.methods, '{}'), coalesce(m.counts, '{}'), coalesce(m.amounts, '{}'), m.first, m.last, coalesce(f.n, 0), coalesce(f.amount, 0)
             FROM tills t
             LEFT JOIN ref.profile pr ON pr.tenant_id = t.tenant_id AND pr.profile_id = t.cashier_profile_id
             LEFT JOIN ref.person pe ON pe.person_id = pr.person_id
@@ -169,6 +180,7 @@ internal static class Tills
                 FROM (SELECT p.method, count(*)::int AS n, sum(p.amount) AS amount, min(p.receipt_number) AS first, max(p.receipt_number) AS last
                       FROM fees.payment p WHERE p.tenant_id = t.tenant_id AND p.cash_session_id = t.id AND p.status = 'succeeded' GROUP BY p.method) g
             ) m ON true
+            LEFT JOIN LATERAL (SELECT count(*)::int AS n, sum(r.amount) AS amount FROM fees.refund r WHERE r.tenant_id = t.tenant_id AND r.cash_session_id = t.id) f ON true
             ORDER BY t.closed_at IS NOT NULL, t.opened_at DESC
             """);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)id ?? DBNull.Value);
@@ -183,7 +195,8 @@ internal static class Tills
             var opening = reader.GetDecimal(5);
             tills.Add(new Till(reader.GetGuid(0), reader.GetInt16(1), reader.GetGuid(2), await reader.IsDBNullAsync(3, ct) ? null : LocalizedText.FromJson(reader.GetString(3)),
                 reader.GetFieldValue<DateTimeOffset>(4), opening, totals, amounts.Sum(), counts.Sum(),
-                await reader.IsDBNullAsync(13, ct) ? null : reader.GetString(13), await reader.IsDBNullAsync(14, ct) ? null : reader.GetString(14), opening + totals[0].Amount,
+                await reader.IsDBNullAsync(13, ct) ? null : reader.GetString(13), await reader.IsDBNullAsync(14, ct) ? null : reader.GetString(14), reader.GetInt32(15), reader.GetDecimal(16),
+                opening + totals[0].Amount - reader.GetDecimal(16),
                 await reader.IsDBNullAsync(6, ct) ? null : reader.GetFieldValue<DateTimeOffset>(6), await reader.IsDBNullAsync(7, ct) ? null : reader.GetDecimal(7),
                 await reader.IsDBNullAsync(8, ct) ? null : reader.GetDecimal(8), await reader.IsDBNullAsync(9, ct) ? null : reader.GetString(9)));
         }

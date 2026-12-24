@@ -42,14 +42,15 @@ if [ -z "$JAVA" ] && command -v java >/dev/null; then
 fi
 if [ -n "$JAVA" ]; then
   sdk_in=$EDU_ZATCA_SDK; work_in=$work
-  fatoora() { (cd "$work" && JAVA_TOOL_OPTIONS= SDK_CONFIG="$work/config.json" "$JAVA" -Djdk.module.illegalAccess=deny -Djdk.sunec.disableNative=false \
+  # بتوقيت السعودية: بعد منتصف ليلها تاريخ الفاتورة يوم جديد، وUTC ما زال على أمسه، فترفضها الأداة «من المستقبل»
+  fatoora() { (cd "$work" && JAVA_TOOL_OPTIONS= SDK_CONFIG="$work/config.json" "$JAVA" -Duser.timezone=Asia/Riyadh -Djdk.module.illegalAccess=deny -Djdk.sunec.disableNative=false \
     -jar "$sdk_in/Apps/zatca-einvoicing-sdk-$SDK_VERSION.jar" --globalVersion "$SDK_VERSION" "$@"); }
 else
   # بلا شبكة وللقراءة فقط؛ -h localhost لأن الأداة تسأل عن اسم الجهاز
   sdk_in=/sdk; work_in=/work
   fatoora() { docker run --rm --network none -h localhost --read-only --tmpfs /tmp -u "$(id -u):$(id -g)" -v "$EDU_ZATCA_SDK:/sdk:ro" -v "$work:/work" \
     -w /work -e SDK_CONFIG=/work/config.json -e JAVA_TOOL_OPTIONS= "${EDU_ZATCA_JAVA_IMAGE:-eclipse-temurin:11-jre}" \
-    java -Djdk.module.illegalAccess=deny -Djdk.sunec.disableNative=false -jar "/sdk/Apps/zatca-einvoicing-sdk-$SDK_VERSION.jar" --globalVersion "$SDK_VERSION" "$@"; }
+    java -Duser.timezone=Asia/Riyadh -Djdk.module.illegalAccess=deny -Djdk.sunec.disableNative=false -jar "/sdk/Apps/zatca-einvoicing-sdk-$SDK_VERSION.jar" --globalVersion "$SDK_VERSION" "$@"; }
 fi
 
 # الأداة تقارن مُصدِر الشهادة ورقمها بالشهادة في إعدادها (شهادة وحدة التوقيع)، وPIH بملف: للأول تجزئة «0» (أو pih.txt)،

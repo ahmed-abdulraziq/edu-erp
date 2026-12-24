@@ -72,5 +72,21 @@ internal static class FeeEvents
             unallocated_amount = Money(unallocated),
         });
 
+    /// <summary>إصدار السجل يزيد واحدًا مع كل رد من الدفعة، بعد إصدارها الأول.</summary>
+    public static OutboxEvent PaymentRefunded(
+        Guid refundId, string number, Guid paymentId, string receiptNumber, Guid guardianId, int ordinal, DateTimeOffset refundedAt, string currency, decimal amount, string way) =>
+        new("fee-payment", "FeePaymentRefunded", 1, "FeePayment", paymentId.ToString(), 1 + ordinal, new
+        {
+            refund_id = refundId,
+            number,
+            payment_id = paymentId,
+            receipt_number = receiptNumber,
+            guardian_profile_id = guardianId,
+            refunded_at = refundedAt,
+            currency,
+            amount = Money(amount),
+            way,
+        });
+
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 }

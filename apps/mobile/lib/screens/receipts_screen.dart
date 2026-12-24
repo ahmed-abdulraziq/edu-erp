@@ -67,6 +67,17 @@ class _Receipt extends StatelessWidget {
                   if (p.invoices.isNotEmpty)
                     Text(l.guardianReceiptsFor(p.invoices.map((i) => ltr(i.invoiceNumber)).join(' · ')), style: small),
                   if (p.credit > 0) Text(l.guardianReceiptsCredit(money(p.credit)), style: small),
+                  for (final r in p.refunds.where((r) => r.status != 'failed'))
+                    Text(
+                      r.status == 'pending'
+                          ? l.guardianReceiptsRefunding(money(r.amount))
+                          : l.guardianReceiptsRefunded(
+                              money(r.amount),
+                              longDate(r.at.toLocal(), locale, weekday: false),
+                              ltr(r.number),
+                            ),
+                      style: const TextStyle(fontSize: EduFont.xs, color: EduColors.textNav),
+                    ),
                 ],
               ),
             ),

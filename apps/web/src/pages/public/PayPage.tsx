@@ -1,10 +1,11 @@
-import { Alert, Box, Button, Center, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { Alert, Box, Button, Center, Group, Loader, Paper, Radio, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 import { publicSis, unwrap, type SisModel } from '../../api/client';
 import { ErrorAlert, Logo } from '../../components/common';
 import { LanguageSwitch, useLocale } from '../../components/locale';
+import { billerOf, SadadNumber } from '../../components/SadadNumber';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { money } from '../staff/money';
@@ -26,6 +27,7 @@ export function PayPage() {
   const [error, setError] = useState<unknown>();
   const [asked, setAsked] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<'now' | 'sadad'>();
   const path = { params: { path: { token } } };
 
   // عاد من البوابة: نسأل الخادم فيسألها، حتى تُسجَّل الدفعة أو تنقضي دقيقة
@@ -48,6 +50,29 @@ export function PayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, back, back && page && page.outstanding > 0 && page.waiting && asked < askTimes ? asked : 'settled']);
 
+  // عاد من تطبيق بنكه: نقرأ الصفحة ثانية، فقد وصل إشعار سداد
+  useEffect(() => {
+    const again = () => {
+      if (!document.hidden) publicSis.GET('/pay/{token}', path).then(({ data }) => data && setPage(data), () => undefined);
+    };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const sadad = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const bill = await unwrap(publicSis.POST('/pay/{token}/sadad', path));
+      setPage((p) => p && { ...p, sadad: bill });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const pay = async () => {
     setBusy(true);
     setError(undefined);
@@ -68,6 +93,7 @@ export function PayPage() {
     </Group>
   );
   const paid = page?.outstanding === 0;
+  const way = page?.can_pay_sadad && (chosen === 'sadad' || !page.can_pay_online) ? 'sadad' : page?.can_pay_online ? 'now' : null;
   const waiting = back && !!page?.waiting && !paid && asked < askTimes;
   return (
     <Box mih="100vh" p="md">
@@ -135,19 +161,55 @@ export function PayPage() {
                 </Alert>
               )}
               <ErrorAlert error={error} />
-              {!paid &&
-                (page.can_pay_online ? (
-                  <>
-                    <Button size="lg" loading={busy} variant={waiting ? 'default' : 'filled'} onClick={pay}>
-                      {t('pay.now', { amount: money(page.outstanding) })}
-                    </Button>
-                    <Text fz="sm" c="dimmed" ta="center">
-                      {t('pay.methods')} {t('pay.direct')}.
-                    </Text>
-                  </>
-                ) : (
-                  <Text c="dimmed">{t('pay.offline')}</Text>
-                ))}
+              {!paid && page.can_pay_online && page.can_pay_sadad && (
+                <Radio.Group aria-label={t('pay.way')} value={way} onChange={(v) => (setError(undefined), setChosen(v as 'now' | 'sadad'))}>
+                  <SimpleGrid cols={2} spacing="sm">
+                    {(['now', 'sadad'] as const).map((w) => (
+                      <Radio.Card key={w} value={w} radius="md" p="sm" aria-label={t(w === 'now' ? 'pay.way.now' : 'method.sadad')} style={way === w ? { border: `2px solid ${tokens.color.primary}`, background: tokens.color.surfaceMuted } : undefined}>
+                        <Text fw={600}>{t(w === 'now' ? 'pay.way.now' : 'method.sadad')}</Text>
+                        <Text fz="xs" c="dimmed">
+                          {t(w === 'now' ? 'pay.way.nowHint' : 'pay.way.sadadHint')}
+                        </Text>
+                      </Radio.Card>
+                    ))}
+                  </SimpleGrid>
+                </Radio.Group>
+              )}
+              {!paid && way === 'sadad' && (page.sadad ? (
+                <>
+                  <SadadNumber bill={page.sadad} />
+                  <div>
+                    <Title order={2} fz={tokens.font.size.h3}>
+                      {t('sadad.how')}
+                    </Title>
+                    <ol style={{ margin: 0, paddingInlineStart: 20, lineHeight: 2, fontSize: 14 }}>
+                      <li>{t('sadad.step1')}</li>
+                      <li>{billerOf(page.sadad) ? t('sadad.step2', { biller: billerOf(page.sadad) }) : t('sadad.step2.any')}</li>
+                      <li>{t('sadad.step3')}</li>
+                    </ol>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Text fz="sm" c="dimmed">
+                    {t('sadad.intro')}
+                  </Text>
+                  <Button size="lg" loading={busy} onClick={sadad}>
+                    {t('sadad.get')}
+                  </Button>
+                </>
+              ))}
+              {!paid && way === 'now' && (
+                <>
+                  <Button size="lg" loading={busy} variant={waiting ? 'default' : 'filled'} onClick={pay}>
+                    {t('pay.now', { amount: money(page.outstanding) })}
+                  </Button>
+                  <Text fz="sm" c="dimmed" ta="center">
+                    {t('pay.methods')} {t('pay.direct')}.
+                  </Text>
+                </>
+              )}
+              {!paid && !way && <Text c="dimmed">{t('pay.offline')}</Text>}
             </Stack>
           )}
         </Paper>

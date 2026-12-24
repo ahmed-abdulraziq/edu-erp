@@ -44,7 +44,11 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
 
         // خطة صدر منها قسط لا يتغير قسطها الصادر، والمبلغ الجديد يسري على القادم وحده
         Assert.Equal("installment_already_issued", await RefusedAsync(await SaveSetupAsync(s, true, x => PlanOf(x, "termly")["installments"]![0]!["due_on"] = "2026-09-20")));
-        await Flows.ReadAsync(await SaveSetupAsync(s, true, x => GradeOf(x, s.Grades["G5"])["amounts"]![0]!["amount"] = 14000), HttpStatusCode.OK);
+        await Flows.ReadAsync(await SaveSetupAsync(s, true, x =>
+        {
+            GradeOf(x, s.Grades["G5"])["amounts"]![0]!["amount"] = 14000;
+            x["confirm_raise"] = true;
+        }), HttpStatusCode.OK);
         Assert.Equal(4800 + 575, Num(await OnlyInvoiceAsync(s), "total"));
         Assert.Equal((14000 * 0.3m), Num(await PreviewAsync(s, Second), "total"));
         Assert.Equal("fee_item_in_use", await RefusedAsync(await SaveSetupAsync(s, true, x =>

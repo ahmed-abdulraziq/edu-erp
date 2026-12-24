@@ -22,6 +22,8 @@ class CashReport {
     required this.onlineTotal,
     this.tills = const [],
     this.payments = const [],
+    required this.refunded,
+    this.refunds = const [],
   });
 
   DateTime date;
@@ -42,6 +44,10 @@ class CashReport {
 
   List<CashReceipt> payments;
 
+  double refunded;
+
+  List<CashRefund> refunds;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -54,7 +60,9 @@ class CashReport {
           other.total == total &&
           other.onlineTotal == onlineTotal &&
           _deepEquality.equals(other.tills, tills) &&
-          _deepEquality.equals(other.payments, payments);
+          _deepEquality.equals(other.payments, payments) &&
+          other.refunded == refunded &&
+          _deepEquality.equals(other.refunds, refunds);
 
   @override
   int get hashCode =>
@@ -67,11 +75,13 @@ class CashReport {
       (total.hashCode) +
       (onlineTotal.hashCode) +
       (tills.hashCode) +
-      (payments.hashCode);
+      (payments.hashCode) +
+      (refunded.hashCode) +
+      (refunds.hashCode);
 
   @override
   String toString() =>
-      'CashReport[date=$date, hijri=$hijri, currency=$currency, methods=$methods, receipts=$receipts, total=$total, onlineTotal=$onlineTotal, tills=$tills, payments=$payments]';
+      'CashReport[date=$date, hijri=$hijri, currency=$currency, methods=$methods, receipts=$receipts, total=$total, onlineTotal=$onlineTotal, tills=$tills, payments=$payments, refunded=$refunded, refunds=$refunds]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -84,6 +94,8 @@ class CashReport {
     json[r'online_total'] = this.onlineTotal;
     json[r'tills'] = this.tills;
     json[r'payments'] = this.payments;
+    json[r'refunded'] = this.refunded;
+    json[r'refunds'] = this.refunds;
     return json;
   }
 
@@ -134,6 +146,14 @@ class CashReport {
             'Required key "CashReport[payments]" is missing from JSON.');
         assert(json[r'payments'] != null,
             'Required key "CashReport[payments]" has a null value in JSON.');
+        assert(json.containsKey(r'refunded'),
+            'Required key "CashReport[refunded]" is missing from JSON.');
+        assert(json[r'refunded'] != null,
+            'Required key "CashReport[refunded]" has a null value in JSON.');
+        assert(json.containsKey(r'refunds'),
+            'Required key "CashReport[refunds]" is missing from JSON.');
+        assert(json[r'refunds'] != null,
+            'Required key "CashReport[refunds]" has a null value in JSON.');
         return true;
       }());
 
@@ -147,6 +167,8 @@ class CashReport {
         onlineTotal: mapValueOfType<double>(json, r'online_total')!,
         tills: CashTill.listFromJson(json[r'tills']),
         payments: CashReceipt.listFromJson(json[r'payments']),
+        refunded: mapValueOfType<double>(json, r'refunded')!,
+        refunds: CashRefund.listFromJson(json[r'refunds']),
       );
     }
     return null;
@@ -212,5 +234,7 @@ class CashReport {
     'online_total',
     'tills',
     'payments',
+    'refunded',
+    'refunds',
   };
 }

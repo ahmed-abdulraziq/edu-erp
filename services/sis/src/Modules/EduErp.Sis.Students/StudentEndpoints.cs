@@ -419,7 +419,7 @@ internal static class StudentEndpoints
             errors["legal_name"] = ["The full name in Arabic or English, at most 200 characters."];
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت السعودية
         if (birthDate is not { } b || b > today.AddYears(-2) || b < today.AddYears(-25))
         {
             errors["birth_date"] = ["A school-age birth date."];

@@ -56,7 +56,9 @@ internal static class StatementReports
                 UNION ALL SELECT c.issued_at, (c.issued_at AT TIME ZONE z.zone)::date, 2, 'credit_note', c.number, i.installment_seq, i.is_opening_balance, i.is_final, NULL, 0, c.total
                 FROM fees.credit_note c JOIN mine i ON i.id = c.invoice_id, z
                 UNION ALL SELECT p.received_at, (p.received_at AT TIME ZONE z.zone)::date, 3, 'payment', p.receipt_number, 0, false, false, p.method, 0, p.amount FROM paid p, z
-                UNION ALL SELECT r.recorded_at, r.refunded_on, 4, 'refund', p.receipt_number, 0, false, false, NULL, r.amount, 0 FROM fees.credit_refund r JOIN paid p ON p.id = r.payment_id
+                UNION ALL SELECT r.recorded_at, r.refunded_on, 4, 'refund', coalesce(f.number, p.receipt_number), 0, false, false, NULL, r.amount, 0
+                FROM fees.credit_refund r JOIN paid p ON p.id = r.payment_id LEFT JOIN fees.refund f ON f.tenant_id = r.tenant_id AND f.id = r.refund_id
+                WHERE f.status IS DISTINCT FROM 'failed' -- رد رفضته البوابة وعكسه لا يظهران
             )
             SELECT day, kind, number, installment_seq, is_opening_balance, is_final, method, charge, paid FROM moves WHERE $2::date IS NULL OR day <= $2 ORDER BY day, at, rank, number
             """);

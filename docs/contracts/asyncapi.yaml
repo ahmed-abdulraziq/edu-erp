@@ -387,6 +387,21 @@ channels:
           autoDelete: false
           vhost: /
         bindingVersion: 0.3.0
+  feePaymentRefunded:
+    address: fee-payment.FeePaymentRefunded.v1
+    messages:
+      FeePaymentRefunded:
+        $ref: '#/components/messages/FeePaymentRefunded'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
   attendanceRecorded:
     address: attendance.AttendanceRecorded.v1
     messages:
@@ -608,6 +623,13 @@ operations:
       $ref: '#/channels/feePaymentReceived'
     messages:
     - $ref: '#/channels/feePaymentReceived/messages/FeePaymentReceived'
+  publishFeePaymentRefunded:
+    action: send
+    summary: sis ينشر FeePaymentRefunded
+    channel:
+      $ref: '#/channels/feePaymentRefunded'
+    messages:
+    - $ref: '#/channels/feePaymentRefunded/messages/FeePaymentRefunded'
   publishAttendanceRecorded:
     action: send
     summary: sis ينشر AttendanceRecorded
@@ -2798,6 +2820,94 @@ components:
             - invoice_id: 00000000-0000-7000-8000-00000000e001
               amount: '8100.00'
             unallocated_amount: '400.00'
+    FeePaymentRefunded:
+      name: FeePaymentRefunded
+      title: FeePaymentRefunded
+      summary: رُد مبلغ من دفعة إلى ولي الأمر وصدر سند صرفه. الرد إلى البطاقة يُنشر بعد تأكيد البوابة.
+      x-phase: '1'
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: FeePaymentRefunded
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: FeePayment
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - refund_id
+              - number
+              - payment_id
+              - receipt_number
+              - guardian_profile_id
+              - refunded_at
+              - currency
+              - amount
+              - way
+              properties:
+                refund_id:
+                  $ref: '#/components/schemas/Uuid'
+                number:
+                  type: string
+                  minLength: 1
+                payment_id:
+                  $ref: '#/components/schemas/Uuid'
+                receipt_number:
+                  type: string
+                  minLength: 1
+                guardian_profile_id:
+                  $ref: '#/components/schemas/Uuid'
+                refunded_at:
+                  type: string
+                  format: date-time
+                currency:
+                  $ref: '#/components/schemas/Currency'
+                amount:
+                  $ref: '#/components/schemas/Decimal'
+                way:
+                  type: string
+                  enum:
+                  - gateway
+                  - cash
+                  - bank_transfer
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f58
+          event_type: FeePaymentRefunded
+          schema_version: 1
+          producer: sis
+          occurred_at: '2027-09-10T09:20:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: FeePayment
+            id: 00000000-0000-7000-8000-00000000e201
+            version: 2
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0002
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            refund_id: 00000000-0000-7000-8000-00000000e301
+            number: RF-2027-000014
+            payment_id: 00000000-0000-7000-8000-00000000e201
+            receipt_number: RC-2027-001102
+            guardian_profile_id: 00000000-0000-7000-8000-0000000003f1
+            refunded_at: '2027-09-10T09:20:00Z'
+            currency: SAR
+            amount: '400.00'
+            way: gateway
     AttendanceRecorded:
       name: AttendanceRecorded
       title: AttendanceRecorded

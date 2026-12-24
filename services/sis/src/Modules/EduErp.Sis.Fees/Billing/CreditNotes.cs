@@ -34,6 +34,9 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
 
     public static string ReasonText(string code) => Reasons.GetValueOrDefault(code, "انسحاب الطالب");
 
+    /// <summary>السبب كما يُكتب على المستند.</summary>
+    public static string ReasonLine(string code, string? note) => string.IsNullOrWhiteSpace(note) ? ReasonText(code) : $"{ReasonText(code)}: {note.Trim()}";
+
     private sealed record Line(Guid Id, Guid StudentId, Guid ItemId, decimal Net, string TaxCode, decimal TaxRate, decimal Tax, decimal Credited, decimal CreditedTax);
 
     public async Task<Guid> IssueAsync(TenantTransaction tx, Guid invoiceId, CreditNoteRequest request, CurrentUser user, CancellationToken ct)
@@ -116,11 +119,10 @@ internal sealed class CreditNotes(IEInvoicing eInvoicing, InvoiceIssuer issuer)
 
         if (!opening)
         {
-            var reason = ReasonText(request.ReasonCode!);
             await eInvoicing.RegisterAsync(tx, [new TaxDocument(id, noteNumber, now, currency, snapshot.Guardian.Ar ?? snapshot.Guardian.En,
                 [.. credited.Select(c => new TaxDocumentLine(snapshot.LineName(c.Line.ItemId, c.Line.StudentId), c.Amount, 0, c.Line.TaxCode, c.Line.TaxRate, c.Tax,
                     snapshot.CitizenId(c.Line.StudentId, c.Line.TaxCode)))],
-                new CorrectedInvoice(number, issuedAt), request.Note is { Length: > 0 } note ? $"{reason}: {note}" : reason)], ct);
+                new CorrectedInvoice(number, issuedAt), ReasonLine(request.ReasonCode!, request.Note))], ct);
         }
 
         // فاتورة مدفوعة: ما زاد عن صافيها يعود رصيدًا لولي الأمر، ثم يُخصم من فواتيره المفتوحة إن وُجدت

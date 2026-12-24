@@ -18,6 +18,8 @@ class Difference {
     required this.expected,
     required this.actual,
     required this.detail,
+    this.guardianId,
+    this.guardian,
   });
 
   String kind;
@@ -30,6 +32,10 @@ class Difference {
 
   String? detail;
 
+  String? guardianId;
+
+  LocalizedText? guardian;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -38,7 +44,9 @@ class Difference {
           other.subject == subject &&
           other.expected == expected &&
           other.actual == actual &&
-          other.detail == detail;
+          other.detail == detail &&
+          other.guardianId == guardianId &&
+          other.guardian == guardian;
 
   @override
   int get hashCode =>
@@ -47,11 +55,13 @@ class Difference {
       (subject.hashCode) +
       (expected == null ? 0 : expected!.hashCode) +
       (actual == null ? 0 : actual!.hashCode) +
-      (detail == null ? 0 : detail!.hashCode);
+      (detail == null ? 0 : detail!.hashCode) +
+      (guardianId == null ? 0 : guardianId!.hashCode) +
+      (guardian == null ? 0 : guardian!.hashCode);
 
   @override
   String toString() =>
-      'Difference[kind=$kind, subject=$subject, expected=$expected, actual=$actual, detail=$detail]';
+      'Difference[kind=$kind, subject=$subject, expected=$expected, actual=$actual, detail=$detail, guardianId=$guardianId, guardian=$guardian]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -71,6 +81,16 @@ class Difference {
       json[r'detail'] = this.detail;
     } else {
       json[r'detail'] = null;
+    }
+    if (this.guardianId != null) {
+      json[r'guardian_id'] = this.guardianId;
+    } else {
+      json[r'guardian_id'] = null;
+    }
+    if (this.guardian != null) {
+      json[r'guardian'] = this.guardian;
+    } else {
+      json[r'guardian'] = null;
     }
     return json;
   }
@@ -109,6 +129,8 @@ class Difference {
         expected: mapValueOfType<double>(json, r'expected'),
         actual: mapValueOfType<double>(json, r'actual'),
         detail: mapValueOfType<String>(json, r'detail'),
+        guardianId: mapValueOfType<String>(json, r'guardian_id'),
+        guardian: LocalizedText.fromJson(json[r'guardian']),
       );
     }
     return null;

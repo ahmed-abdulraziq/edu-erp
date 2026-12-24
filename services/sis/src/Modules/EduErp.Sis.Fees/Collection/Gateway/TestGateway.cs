@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -43,7 +45,33 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
         public string Status => Payments.Any(p => p.Status == "paid") ? "paid" : ExpiresAt < DateTimeOffset.UtcNow ? "expired" : "initiated";
     }
 
+    private sealed class Bill
+    {
+        public required string Key { get; init; }
+
+        public required string Number { get; init; }
+
+        public required string Description { get; init; }
+
+        public required DateOnly ExpiresOn { get; init; }
+
+        public required MoyasarGateway.Payment Payment { get; set; }
+    }
+
     private readonly ConcurrentDictionary<string, Page> _pages = new();
+    private readonly ConcurrentDictionary<string, Bill> _bills = new();
+    private readonly ConcurrentDictionary<string, (string Id, Uri Url, string Code, bool Verified)> _hooks = new();
+    private readonly ConcurrentQueue<string> _refundFaults = new();
+
+    /// <summary>للاختبار: الرد التالي يتعثر. lost: يحدث ولا يصل ردّه. down: لا يحدث. refused: ترفضه البوابة.</summary>
+    public void FailNextRefund(string how) => _refundFaults.Enqueue(how);
+
+    /// <summary>للاختبار: رقم السداد انتهت مدته عند البوابة.</summary>
+    public void ExpireSadad(string number)
+    {
+        var bill = _bills.Values.First(b => b.Number == number);
+        bill.Payment = bill.Payment with { Status = "expired", UpdatedAt = DateTimeOffset.UtcNow };
+    }
 
     /// <summary>للاختبار: صفحة لا يُرسل إشعارها، فتبقى دفعتها للسؤال الدوري أو المطابقة.</summary>
     public void Mute(string page) => _pages[page].Muted = true;
@@ -58,6 +86,14 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
         api.MapGet("/v1/invoices/{id}", (HttpContext http, string id, TestGateway gateway) => KeyOf(http) is { } key
             ? gateway._pages.TryGetValue(id, out var page) && page.Key == key ? Results.Json(Invoice(http, page)) : Results.NotFound() : Results.Unauthorized());
         api.MapGet("/v1/payments", (HttpContext http, TestGateway gateway) => gateway.List(http));
+        api.MapPost("/v1/payments", (HttpContext http, [FromBody] MoyasarGateway.NewPayment body, TestGateway gateway) => gateway.CreateBill(http, body));
+        api.MapGet("/v1/payments/{id}", (HttpContext http, string id, TestGateway gateway) => KeyOf(http) is { } key
+            ? gateway.Find(key, id) is { } payment ? Results.Json(payment) : Results.NotFound() : Results.Unauthorized());
+        api.MapPost("/v1/payments/{id}/refund", (HttpContext http, string id, [FromBody] MoyasarGateway.Refund body, TestGateway gateway) => gateway.Refund(http, id, body.Amount));
+        api.MapPost("/v1/webhooks", (HttpContext http, [FromBody] MoyasarGateway.NewHook body, TestGateway gateway) => gateway.AddHook(http, body));
+        api.MapPost("/v1/webhooks/{id}/verify", (HttpContext http, string id, [FromBody] MoyasarGateway.HookCode body, TestGateway gateway) => gateway.VerifyHook(http, id, body.Code));
+        api.MapGet("/bank", (string? number, TestGateway gateway) => gateway.Bank(number));
+        api.MapPost("/bank", async ([FromForm] string number, TestGateway gateway, CancellationToken ct) => await gateway.PayBillAsync(number, ct)).DisableAntiforgery();
         api.MapGet("/pay/{id}", (string id, TestGateway gateway) => gateway.Show(id));
         api.MapPost("/pay/{id}", async (string id, [FromForm] string method, [FromForm] string outcome, TestGateway gateway, CancellationToken ct) => await gateway.PayAsync(id, method, outcome, ct)).DisableAntiforgery();
     }
@@ -112,10 +148,11 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
         }
 
         static DateTimeOffset? Time(string? value) => value is { Length: > 0 } ? DateTimeOffset.Parse(value, CultureInfo.InvariantCulture) : null;
-        var (from, to) = (Time(http.Request.Query["created[gt]"]), Time(http.Request.Query["created[lt]"]));
+        var (from, to) = (Time(http.Request.Query["updated[gt]"]), Time(http.Request.Query["updated[lt]"]));
         var number = int.Parse(http.Request.Query["page"].FirstOrDefault() ?? "1", CultureInfo.InvariantCulture);
         const int size = 40;
-        var all = _pages.Values.Where(p => p.Key == key).SelectMany(p => p.Payments).Where(p => (from is null || p.CreatedAt > from) && (to is null || p.CreatedAt < to))
+        var all = _pages.Values.Where(p => p.Key == key).SelectMany(p => p.Payments).Concat(_bills.Values.Where(b => b.Key == key).Select(b => b.Payment))
+            .Where(p => (p.UpdatedAt ?? p.CreatedAt) is var at && (from is null || at > from) && (to is null || at < to))
             .OrderByDescending(p => p.CreatedAt).ToList();
         return Results.Json(new MoyasarGateway.PaymentList([.. all.Skip((number - 1) * size).Take(size)], new MoyasarGateway.Meta(number, number * size < all.Count ? number + 1 : null)));
     }
@@ -182,6 +219,179 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
         }
 
         return Results.Redirect(page.SuccessUrl.ToString());
+    }
+
+    // ---------------------------------------------------------------- سداد والرد والإشعارات
+
+    private static IResult Refused(string type, string message) => Results.BadRequest(new { type, message });
+
+    private MoyasarGateway.Payment? Find(string key, string id) =>
+        _pages.Values.Where(p => p.Key == key).SelectMany(p => p.Payments).FirstOrDefault(p => p.Id == id) ?? _bills.Values.FirstOrDefault(b => b.Key == key && b.Payment.Id == id)?.Payment;
+
+    private IResult CreateBill(HttpContext http, MoyasarGateway.NewPayment body)
+    {
+        if (KeyOf(http) is not { } key)
+        {
+            return Results.Unauthorized();
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        if (body.Amount < 10_000 || body.Source.Type != "sadadbill" || !DateOnly.TryParse(body.Source.ExpiredAt, CultureInfo.InvariantCulture, out var last) || last < today || last > today.AddDays(29))
+        {
+            return Refused("invalid_request_error", "Validation Failed");
+        }
+
+        if (_bills.ContainsKey(body.GivenId))
+        {
+            return Refused("used_given_id", "The given id was used.");
+        }
+
+        var number = $"{RandomNumberGenerator.GetInt32(1000, 10000)}{RandomNumberGenerator.GetInt32(0, 10000):0000}{RandomNumberGenerator.GetInt32(0, 10000):0000}";
+        var now = DateTimeOffset.UtcNow;
+        var bill = new Bill
+        {
+            Key = key,
+            Number = number,
+            Description = body.Description,
+            ExpiresOn = last,
+            Payment = new MoyasarGateway.Payment(body.GivenId, "initiated", body.Amount, 0, body.Currency, null, now,
+                new MoyasarGateway.Source("sadadbill", null, number, "001", "sandbox-اختبار", body.Source.ExpiredAt), now),
+        };
+        _bills[body.GivenId] = bill;
+        return Results.Json(bill.Payment, statusCode: StatusCodes.Status201Created);
+    }
+
+    private IResult Refund(HttpContext http, string id, long amount)
+    {
+        if (KeyOf(http) is not { } key)
+        {
+            return Results.Unauthorized();
+        }
+
+        var fault = _refundFaults.TryDequeue(out var how) ? how : null;
+        if (fault == "down")
+        {
+            return Results.StatusCode(StatusCodes.Status502BadGateway);
+        }
+
+        foreach (var page in _pages.Values.Where(p => p.Key == key))
+        {
+            lock (page)
+            {
+                var at = page.Payments.FindIndex(p => p.Id == id);
+                if (at < 0)
+                {
+                    continue;
+                }
+
+                var payment = page.Payments[at];
+                if (fault == "refused" || payment.Status != "paid" || amount <= 0 || amount > payment.Amount)
+                {
+                    return Refused("invalid_request_error", "The payment cannot be refunded.");
+                }
+
+                page.Payments[at] = payment with { Status = "refunded", Refunded = amount, UpdatedAt = DateTimeOffset.UtcNow };
+                return fault == "lost" ? Results.StatusCode(StatusCodes.Status504GatewayTimeout) : Results.Json(page.Payments[at]);
+            }
+        }
+
+        return _bills.ContainsKey(id) ? Refused("unsupported_operation", "SADAD payments cannot be refunded.") : Results.NotFound();
+    }
+
+    /// <summary>كميسر: الإشعار غير مؤكد حتى نعيد إليها الرمز الذي أرسلته إلى عنوانه.</summary>
+    private IResult AddHook(HttpContext http, MoyasarGateway.NewHook body)
+    {
+        if (KeyOf(http) is not { } key)
+        {
+            return Results.Unauthorized();
+        }
+
+        var hook = (Id: Guid.NewGuid().ToString(), body.Url, Code: RandomNumberGenerator.GetHexString(8), Verified: false);
+        _hooks[key] = hook;
+        _ = Task.Run(async () => await NotifyAsync(hook.Url, "webhook_verification", new { webhook_id = hook.Id, verification_code = hook.Code }, CancellationToken.None));
+        return Results.Json(new MoyasarGateway.Hook(hook.Id, false), statusCode: StatusCodes.Status201Created);
+    }
+
+    private IResult VerifyHook(HttpContext http, string id, string code)
+    {
+        if (KeyOf(http) is not { } key || !_hooks.TryGetValue(key, out var hook) || hook.Id != id || hook.Code != code)
+        {
+            return Refused("invalid_request_error", "Wrong code.");
+        }
+
+        _hooks[key] = hook with { Verified = true };
+        return Results.Json(new MoyasarGateway.Hook(id, true));
+    }
+
+    private async Task NotifyAsync(Uri url, string type, object data, CancellationToken ct)
+    {
+        try
+        {
+            using var _ = await clients.CreateClient(MoyasarGateway.ClientName).PostAsJsonAsync(url, new { id = Guid.NewGuid(), type, live = false, data }, ct);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            LogNotNotified(logger, type, e.Message);
+        }
+    }
+
+    /// <summary>شاشة البنك في التجربة: ولي الأمر يدفع رقم سداد كما يدفعه من تطبيق بنكه.</summary>
+    private IResult Bank(string? number)
+    {
+        var bill = _bills.Values.FirstOrDefault(b => b.Number == number);
+        var state = bill is null ? number is null ? "" : "لا فاتورة بهذا الرقم." : bill.Payment.Status == "paid" ? "سُددت هذه الفاتورة." : bill.Payment.Status == "expired" ? "انتهت مدة هذا الرقم." : "";
+        var details = bill is null ? "" : $"""
+            <p>المفوتر: {WebUtility.HtmlEncode(bill.Payment.Source!.ProviderName)} · {bill.Payment.Source.BillerCode}</p><p>{WebUtility.HtmlEncode(bill.Description)}</p>
+            <div class="a"><bdi>{(bill.Payment.Amount / 100m).ToString("#,##0.00", CultureInfo.InvariantCulture)} {bill.Payment.Currency}</bdi></div>
+            """;
+        var action = bill is { Payment.Status: "initiated" }
+            ? $"""<form method="post"><input type="hidden" name="number" value="{bill.Number}"><button>سدّد</button></form>"""
+            : """<form method="get"><label>رقم السداد <input name="number" inputmode="numeric" autocomplete="off"></label><button>ابحث</button></form>""";
+        return Results.Content($$"""
+            <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>بنك تجريبي</title>
+            <style>body{font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif;background:#f4f4f5;margin:0;padding:24px;color:#18181b}main{max-width:420px;margin:0 auto;background:#fff;
+            border:1px solid #e4e4e7;border-radius:12px;padding:24px}h1{font-size:18px}p{margin:4px 0;color:#52525b}.a{font-size:28px;font-weight:600;margin:16px 0}input{font:inherit;padding:10px;width:90%}
+            button{width:100%;min-height:44px;border-radius:8px;border:0;background:#18181b;color:#fff;font:inherit;margin-top:12px}.n{background:#fef3c7;border-radius:8px;padding:8px 12px;color:#713f12}</style></head>
+            <body><main><p class="n">بنك تجريبي للتطوير: لا مال فيه.</p><h1>سداد الفواتير</h1>{{details}}<p role="status">{{state}}</p>{{action}}</main></body></html>
+            """, "text/html; charset=utf-8");
+    }
+
+    private async Task<IResult> PayBillAsync(string number, CancellationToken ct)
+    {
+        if (_bills.Values.FirstOrDefault(b => b.Number == number) is not { } bill)
+        {
+            return Results.NotFound();
+        }
+
+        PayBill(bill);
+        if (_hooks.TryGetValue(bill.Key, out var hook) && hook.Verified)
+        {
+            await NotifyAsync(hook.Url, "payment_paid", bill.Payment, ct);
+        }
+
+        return Results.Redirect($"{Path}/bank?number={number}");
+    }
+
+    private static void PayBill(Bill bill)
+    {
+        lock (bill)
+        {
+            if (bill.Payment.Status == "initiated")
+            {
+                bill.Payment = bill.Payment with { Status = "paid", UpdatedAt = DateTimeOffset.UtcNow };
+            }
+        }
+    }
+
+    /// <summary>للاختبار: دُفع الرقم في البنك وضاع إشعاره.</summary>
+    public void PaySilently(string number) => PayBill(_bills.Values.First(b => b.Number == number));
+
+    /// <summary>للاختبار: مال رُد من لوحة البوابة مباشرة، بلا علمنا.</summary>
+    public void RefundElsewhere(string paymentId, long amount)
+    {
+        var page = _pages.Values.First(p => p.Payments.Any(x => x.Id == paymentId));
+        var at = page.Payments.FindIndex(p => p.Id == paymentId);
+        page.Payments[at] = page.Payments[at] with { Status = "refunded", Refunded = amount, UpdatedAt = DateTimeOffset.UtcNow };
     }
 
     /// <summary>للاختبار: دفعة في حساب المدرسة لا نعرفها.</summary>

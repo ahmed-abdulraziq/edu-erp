@@ -2101,22 +2101,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/fees/accounts/{guardianId}/refunds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["recordCreditRefund"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/fees/payments": {
         parameters: {
             query?: never;
@@ -2143,6 +2127,102 @@ export interface paths {
         get: operations["downloadReceiptPdf"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/accounts/{guardianId}/refundable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRefundable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/payments/{paymentId}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refundPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRefunds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/refunds/{refundId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadRefundPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/documents/{documentId}/rejection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentRejection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/documents/{documentId}/resubmit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resubmitDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2181,6 +2261,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pay/{token}/sadad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getLinkSadadNumber"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pay/{token}/refresh": {
         parameters: {
             query?: never;
@@ -2191,6 +2287,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["refreshPayPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/my/invoices/{invoiceId}/sadad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getMySadadNumber"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/invoices/{invoiceId}/sadad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getSadadNumber"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2222,6 +2350,22 @@ export interface paths {
         };
         get: operations["getPaymentGateway"];
         put: operations["connectPaymentGateway"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/gateway/sadad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["switchSadad"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2271,6 +2415,22 @@ export interface paths {
         get: operations["getReconciliation"];
         put?: never;
         post: operations["runReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fees/reconciliation/gateway-payments/{reference}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordGatewayPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3666,6 +3826,22 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        CashRefund: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: date-time */
+            refunded_at: string;
+            guardian: components["schemas"]["LocalizedText"];
+            receipt_number: string;
+            way: string;
+            /** Format: int32 */
+            till: number | null;
+            paid_by: (null) | components["schemas"]["LocalizedText"];
+            reference: string | null;
+            /** Format: double */
+            amount: number;
+        };
         CashReport: {
             /** Format: date */
             date: string;
@@ -3680,6 +3856,9 @@ export interface components {
             online_total: number;
             tills: components["schemas"]["CashTill"][];
             payments: components["schemas"]["CashReceipt"][];
+            /** Format: double */
+            refunded: number;
+            refunds: components["schemas"]["CashRefund"][];
         };
         CashTill: {
             /** Format: int32 */
@@ -3697,6 +3876,8 @@ export interface components {
             day_amount: number;
             /** Format: double */
             day_cash: number;
+            /** Format: double */
+            day_refunded: number;
             /** Format: double */
             expected_cash: number | null;
             /** Format: double */
@@ -4007,6 +4188,9 @@ export interface components {
             /** Format: double */
             actual: number | null;
             detail: string | null;
+            /** Format: uuid */
+            guardian_id?: string | null;
+            guardian?: (null) | components["schemas"]["LocalizedText"];
         };
         DiscountType: {
             code: string;
@@ -4032,6 +4216,15 @@ export interface components {
             absent: number;
             top_heavy: boolean;
         };
+        DocumentField: {
+            field: string;
+            /** Format: uuid */
+            student_id: string | null;
+            student: (null) | components["schemas"]["LocalizedText"];
+            sent: string | null;
+            now: string | null;
+            changed?: boolean;
+        };
         DocumentLink: {
             path: string;
             /** Format: date-time */
@@ -4045,6 +4238,29 @@ export interface components {
             page: number;
             /** Format: int32 */
             page_size: number;
+        };
+        DocumentRejection: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            number: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string;
+            /** Format: uuid */
+            guardian_id: string;
+            guardian: components["schemas"]["LocalizedText"];
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: double */
+            total: number;
+            currency: string;
+            /** Format: date-time */
+            rejected_at: string | null;
+            errors: string[];
+            fields: components["schemas"]["DocumentField"][];
+            attempts: components["schemas"]["TaxDocumentAttempt"][];
+            problem: string | null;
         };
         DocumentRequestRow: {
             /** Format: uuid */
@@ -4195,6 +4411,8 @@ export interface components {
             grades: components["schemas"]["GradeFees"][] | null;
             discount_types: components["schemas"]["DiscountType"][] | null;
             plans: components["schemas"]["InstallmentPlan"][] | null;
+            /** @default false */
+            confirm_raise: boolean;
         };
         FileLink: {
             path: string;
@@ -4210,12 +4428,39 @@ export interface components {
             /** Format: double */
             total: number;
         };
+        GatewayDay: {
+            /** Format: date */
+            day: string;
+            /** Format: int32 */
+            their_payments: number;
+            /** Format: double */
+            their_amount: number;
+            /** Format: int32 */
+            our_payments: number;
+            /** Format: double */
+            our_amount: number;
+            /** Format: int32 */
+            sadad_payments: number;
+            /** Format: int32 */
+            their_refunds: number;
+            /** Format: double */
+            their_refunded: number;
+            /** Format: int32 */
+            our_refunds: number;
+            /** Format: double */
+            our_refunded: number;
+            /** Format: date-time */
+            checked_at: string;
+            matches?: boolean;
+        };
         GatewayStatus: {
             connected: boolean;
             gateway: string | null;
             key_hint: string | null;
             /** Format: date-time */
             connected_at: string | null;
+            sadad_enabled: boolean;
+            notified: boolean;
         };
         GradeBrief: {
             /** Format: uuid */
@@ -5089,6 +5334,8 @@ export interface components {
             school: (null) | components["schemas"]["LocalizedText"];
             qr: string | null;
             can_pay_online: boolean;
+            can_pay_sadad: boolean;
+            sadad: (null) | components["schemas"]["SadadBill"];
         };
         MyInvoices: {
             currency: string | null;
@@ -5120,9 +5367,19 @@ export interface components {
             invoices: components["schemas"]["PaymentAllocation"][];
             /** Format: double */
             credit: number;
+            refunds: components["schemas"]["MyRefund"][];
         };
         MyPayments: {
             items: components["schemas"]["MyPayment"][];
+        };
+        MyRefund: {
+            number: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            amount: number;
+            way: string;
+            status: string;
         };
         MyStep: {
             kind: string;
@@ -5137,6 +5394,15 @@ export interface components {
             kind: string | null;
             addressed_to: string | null;
             note: string | null;
+        };
+        NewRefundRequest: {
+            /** Format: uuid */
+            request_id: string | null;
+            /** Format: double */
+            amount: number | null;
+            way: string | null;
+            reason: string | null;
+            reference: string | null;
         };
         NextInstallment: {
             /** Format: int32 */
@@ -5314,6 +5580,8 @@ export interface components {
             can_pay_online: boolean;
             waiting: boolean;
             payments: components["schemas"]["InvoicePayment"][];
+            can_pay_sadad: boolean;
+            sadad: (null) | components["schemas"]["SadadBill"];
         };
         PersonBrief: {
             /** Format: uuid */
@@ -5526,6 +5794,13 @@ export interface components {
         };
         ReconciliationStatus: {
             last: (null) | components["schemas"]["ReconciliationRun"];
+            days: components["schemas"]["GatewayDay"][];
+        };
+        RecordFoundRequest: {
+            /** Format: uuid */
+            guardian_id: string | null;
+            /** Format: uuid */
+            invoice_id: string | null;
         };
         RecordMark: {
             term_code: string;
@@ -5568,14 +5843,65 @@ export interface components {
             /** Format: double */
             average: number | null;
         };
-        RefundRequest: {
+        Refundable: {
             /** Format: uuid */
-            request_id: string | null;
+            guardian_id: string;
+            guardian: components["schemas"]["LocalizedText"];
+            currency: string;
             /** Format: double */
-            amount: number | null;
-            /** Format: date */
-            refunded_on: string | null;
-            note: string | null;
+            credit: number;
+            /** Format: double */
+            till_cash: number | null;
+            payments: components["schemas"]["RefundablePayment"][];
+        };
+        RefundablePayment: {
+            /** Format: uuid */
+            payment_id: string;
+            receipt_number: string;
+            /** Format: date-time */
+            received_at: string;
+            method: string;
+            /** Format: int32 */
+            till: number | null;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            available: number;
+            ways: string[];
+        };
+        RefundItem: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: date-time */
+            requested_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** Format: uuid */
+            guardian_id: string;
+            guardian: components["schemas"]["LocalizedText"];
+            /** Format: uuid */
+            payment_id: string;
+            receipt_number: string;
+            payment_method: string;
+            /** Format: double */
+            amount: number;
+            currency: string;
+            way: string;
+            status: string;
+            reason: string;
+            reference: string | null;
+            /** Format: int32 */
+            till: number | null;
+            requested_by: (null) | components["schemas"]["LocalizedText"];
+            error: string | null;
+        };
+        RefundPage: {
+            items: components["schemas"]["RefundItem"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: double */
+            total_amount: number;
         };
         RegisterRequest: {
             /** Format: int32 */
@@ -5852,6 +6178,20 @@ export interface components {
             attendance_periods: number;
             /** Format: int32 */
             conduct_periods: number;
+        };
+        SadadBill: {
+            number: string;
+            biller_code: string | null;
+            biller_name: string | null;
+            /** Format: double */
+            amount: number;
+            currency: string;
+            /** Format: date */
+            expires_on: string;
+            expires_on_hijri: components["schemas"]["LocalizedText"];
+        };
+        SadadSwitch: {
+            enabled: boolean;
         };
         SameChild: {
             /** Format: uuid */
@@ -6480,6 +6820,18 @@ export interface components {
             /** Format: date */
             ends_on: string;
         };
+        TaxDocumentAttempt: {
+            /** Format: int64 */
+            counter: number;
+            /** Format: uuid */
+            uuid: string;
+            status: string;
+            /** Format: date-time */
+            signed_at: string;
+            /** Format: date-time */
+            submitted_at: string | null;
+            error: string | null;
+        };
         TeacherReminderResult: {
             /** Format: int32 */
             reminded: number;
@@ -6606,6 +6958,10 @@ export interface components {
             receipts: number;
             first_receipt: string | null;
             last_receipt: string | null;
+            /** Format: int32 */
+            refunds: number;
+            /** Format: double */
+            refunded_cash: number;
             /** Format: double */
             expected_cash: number;
             /** Format: date-time */
@@ -6763,6 +7119,7 @@ export type BatchRow = components['schemas']['BatchRow'];
 export type BlockedStudent = components['schemas']['BlockedStudent'];
 export type CanceledInstallment = components['schemas']['CanceledInstallment'];
 export type CashReceipt = components['schemas']['CashReceipt'];
+export type CashRefund = components['schemas']['CashRefund'];
 export type CashReport = components['schemas']['CashReport'];
 export type CashTill = components['schemas']['CashTill'];
 export type CheckoutLink = components['schemas']['CheckoutLink'];
@@ -6801,8 +7158,10 @@ export type DeclineRequest = components['schemas']['DeclineRequest'];
 export type Difference = components['schemas']['Difference'];
 export type DiscountType = components['schemas']['DiscountType'];
 export type Distribution = components['schemas']['Distribution'];
+export type DocumentField = components['schemas']['DocumentField'];
 export type DocumentLink = components['schemas']['DocumentLink'];
 export type DocumentPage = components['schemas']['DocumentPage'];
+export type DocumentRejection = components['schemas']['DocumentRejection'];
 export type DocumentRequestRow = components['schemas']['DocumentRequestRow'];
 export type DocumentRow = components['schemas']['DocumentRow'];
 export type DocumentSettings = components['schemas']['DocumentSettings'];
@@ -6818,6 +7177,7 @@ export type FeeSetup = components['schemas']['FeeSetup'];
 export type FeeSetupUpdate = components['schemas']['FeeSetupUpdate'];
 export type FileLink = components['schemas']['FileLink'];
 export type FirstInvoice = components['schemas']['FirstInvoice'];
+export type GatewayDay = components['schemas']['GatewayDay'];
 export type GatewayStatus = components['schemas']['GatewayStatus'];
 export type GradeBrief = components['schemas']['GradeBrief'];
 export type GradeCount = components['schemas']['GradeCount'];
@@ -6896,9 +7256,11 @@ export type MyInvoices = components['schemas']['MyInvoices'];
 export type MyMeeting = components['schemas']['MyMeeting'];
 export type MyPayment = components['schemas']['MyPayment'];
 export type MyPayments = components['schemas']['MyPayments'];
+export type MyRefund = components['schemas']['MyRefund'];
 export type MyStep = components['schemas']['MyStep'];
 export type MyTill = components['schemas']['MyTill'];
 export type NewDocumentRequest = components['schemas']['NewDocumentRequest'];
+export type NewRefundRequest = components['schemas']['NewRefundRequest'];
 export type NextInstallment = components['schemas']['NextInstallment'];
 export type OpenGrade = components['schemas']['OpenGrade'];
 export type OpeningBalanceFile = components['schemas']['OpeningBalanceFile'];
@@ -6942,11 +7304,15 @@ export type QuotePlan = components['schemas']['QuotePlan'];
 export type ReasonRequest = components['schemas']['ReasonRequest'];
 export type ReconciliationRun = components['schemas']['ReconciliationRun'];
 export type ReconciliationStatus = components['schemas']['ReconciliationStatus'];
+export type RecordFoundRequest = components['schemas']['RecordFoundRequest'];
 export type RecordMark = components['schemas']['RecordMark'];
 export type RecordPaymentRequest = components['schemas']['RecordPaymentRequest'];
 export type RecordSubject = components['schemas']['RecordSubject'];
 export type RecordYear = components['schemas']['RecordYear'];
-export type RefundRequest = components['schemas']['RefundRequest'];
+export type Refundable = components['schemas']['Refundable'];
+export type RefundablePayment = components['schemas']['RefundablePayment'];
+export type RefundItem = components['schemas']['RefundItem'];
+export type RefundPage = components['schemas']['RefundPage'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type RegistrationPreview = components['schemas']['RegistrationPreview'];
 export type RemindTeachersRequest = components['schemas']['RemindTeachersRequest'];
@@ -6973,6 +7339,8 @@ export type RolloverStudentItem = components['schemas']['RolloverStudentItem'];
 export type RolloverTarget = components['schemas']['RolloverTarget'];
 export type RolloverYear = components['schemas']['RolloverYear'];
 export type RulesView = components['schemas']['RulesView'];
+export type SadadBill = components['schemas']['SadadBill'];
+export type SadadSwitch = components['schemas']['SadadSwitch'];
 export type SameChild = components['schemas']['SameChild'];
 export type SaveAttendanceRequest = components['schemas']['SaveAttendanceRequest'];
 export type SaveConductRequest = components['schemas']['SaveConductRequest'];
@@ -7034,6 +7402,7 @@ export type SubjectItem = components['schemas']['SubjectItem'];
 export type SubjectRequest = components['schemas']['SubjectRequest'];
 export type SubmitRequest = components['schemas']['SubmitRequest'];
 export type SuggestedHoliday = components['schemas']['SuggestedHoliday'];
+export type TaxDocumentAttempt = components['schemas']['TaxDocumentAttempt'];
 export type TeacherReminderResult = components['schemas']['TeacherReminderResult'];
 export type TemplateGrade = components['schemas']['TemplateGrade'];
 export type TemplateItem = components['schemas']['TemplateItem'];
@@ -18570,86 +18939,6 @@ export interface operations {
             };
         };
     };
-    recordCreditRefund: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                guardianId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefundRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GuardianAccount"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     listPayments: {
         parameters: {
             query?: {
@@ -18840,6 +19129,425 @@ export interface operations {
             };
         };
     };
+    getRefundable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refundable"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    refundPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listRefunds: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                guardian_id?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadRefundPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["IFormFile"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getDocumentRejection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRejection"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    resubmitDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceReporting"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     getPayPage: {
         parameters: {
             query?: never;
@@ -18992,6 +19700,82 @@ export interface operations {
             };
         };
     };
+    getLinkSadadNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SadadBill"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     refreshPayPage: {
         parameters: {
             query?: never;
@@ -19010,6 +19794,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getMySadadNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SadadBill"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSadadNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SadadBill"];
                 };
             };
             /** @description Bad Request */
@@ -19228,6 +20164,84 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConnectGatewayRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    switchSadad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SadadSwitch"];
             };
         };
         responses: {
@@ -19538,7 +20552,87 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReconciliationRun"];
+                    "application/json": components["schemas"]["ReconciliationStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    recordGatewayPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordFoundRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationStatus"];
                 };
             };
             /** @description Bad Request */

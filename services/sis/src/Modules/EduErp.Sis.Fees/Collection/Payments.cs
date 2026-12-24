@@ -12,7 +12,7 @@ internal sealed record PaymentSource(Guid? CashSessionId, Guid? RequestId, strin
 {
     public static PaymentSource Till(Guid session, Guid request, string? reference) => new(session, request, reference, null, null, null);
 
-    public static PaymentSource Online(string gateway, string gatewayRef, Guid checkout) => new(null, null, null, gateway, gatewayRef, checkout);
+    public static PaymentSource Online(string gateway, string gatewayRef, Guid? checkout) => new(null, null, null, gateway, gatewayRef, checkout);
 }
 
 internal sealed record NewPayment(Guid GuardianId, decimal Amount, string Method, Guid? InvoiceId, PaymentSource Source);
@@ -242,7 +242,7 @@ internal static class Payments
     }
 
     /// <summary>سنة الترقيم: سنة بداية العام المفتوح، وبين عامين آخر عام.</summary>
-    private static async Task<int> ReceiptYearAsync(TenantTransaction tx, CancellationToken ct)
+    public static async Task<int> ReceiptYearAsync(TenantTransaction tx, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("SELECT left(code, 4)::int FROM academic.academic_year WHERE status <> 'planned' ORDER BY status = 'open' DESC, starts_on DESC LIMIT 1");
         return await cmd.ExecuteScalarAsync(ct) is int year ? year : InvoiceIssuer.Now().Year;

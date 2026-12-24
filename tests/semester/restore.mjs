@@ -64,7 +64,7 @@ export async function drill({ pg, sis, say, check, same, until, each, big, small
   const seconds = ((performance.now() - started) / 1000).toFixed(0);
   same('كل جدول كما كان عند النقطة', [different(before.sis, snapshot('edu_sis', big.id)), different(before.core, snapshot('edu_core', big.id))], [[], []]);
   same('المدرسة الأخرى لم تُمس، وعملها بعد النقطة باقٍ', [different(other.sis, snapshot('edu_sis', small.id)), different(other.core, snapshot('edu_core', small.id))], [[], []]);
-  const run = await big.admin.call('POST', '/fees/reconciliation');
+  const run = (await big.admin.call('POST', '/fees/reconciliation')).last;
   same('المطابقة بعد الاستعادة', [run.difference_count, Math.round(run.outstanding * 100)], [0, big.ledger.totals().outstanding]);
   await each(big.ledger.guardians.values(), (g) => big.compareGuardian(g.phone));
   drill.point = point;

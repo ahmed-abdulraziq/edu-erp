@@ -20,6 +20,7 @@ class FeeSetupUpdate {
     this.grades = const [],
     this.discountTypes = const [],
     this.plans = const [],
+    this.confirmRaise = false,
   });
 
   int version;
@@ -36,6 +37,8 @@ class FeeSetupUpdate {
 
   List<InstallmentPlan>? plans;
 
+  bool confirmRaise;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -46,7 +49,8 @@ class FeeSetupUpdate {
           _deepEquality.equals(other.items, items) &&
           _deepEquality.equals(other.grades, grades) &&
           _deepEquality.equals(other.discountTypes, discountTypes) &&
-          _deepEquality.equals(other.plans, plans);
+          _deepEquality.equals(other.plans, plans) &&
+          other.confirmRaise == confirmRaise;
 
   @override
   int get hashCode =>
@@ -57,11 +61,12 @@ class FeeSetupUpdate {
       (items == null ? 0 : items!.hashCode) +
       (grades == null ? 0 : grades!.hashCode) +
       (discountTypes == null ? 0 : discountTypes!.hashCode) +
-      (plans == null ? 0 : plans!.hashCode);
+      (plans == null ? 0 : plans!.hashCode) +
+      (confirmRaise.hashCode);
 
   @override
   String toString() =>
-      'FeeSetupUpdate[version=$version, approve=$approve, options=$options, items=$items, grades=$grades, discountTypes=$discountTypes, plans=$plans]';
+      'FeeSetupUpdate[version=$version, approve=$approve, options=$options, items=$items, grades=$grades, discountTypes=$discountTypes, plans=$plans, confirmRaise=$confirmRaise]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -92,6 +97,7 @@ class FeeSetupUpdate {
     } else {
       json[r'plans'] = null;
     }
+    json[r'confirm_raise'] = this.confirmRaise;
     return json;
   }
 
@@ -135,6 +141,7 @@ class FeeSetupUpdate {
         grades: GradeFees.listFromJson(json[r'grades']),
         discountTypes: DiscountType.listFromJson(json[r'discount_types']),
         plans: InstallmentPlan.listFromJson(json[r'plans']),
+        confirmRaise: mapValueOfType<bool>(json, r'confirm_raise') ?? false,
       );
     }
     return null;

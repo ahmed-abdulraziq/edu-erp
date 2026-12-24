@@ -18,6 +18,8 @@ class MyInvoiceDetail {
     required this.school,
     required this.qr,
     required this.canPayOnline,
+    required this.canPaySadad,
+    required this.sadad,
   });
 
   InvoiceDetail invoice;
@@ -30,6 +32,10 @@ class MyInvoiceDetail {
 
   bool canPayOnline;
 
+  bool canPaySadad;
+
+  SadadBill? sadad;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -38,7 +44,9 @@ class MyInvoiceDetail {
           other.dueOnHijri == dueOnHijri &&
           other.school == school &&
           other.qr == qr &&
-          other.canPayOnline == canPayOnline;
+          other.canPayOnline == canPayOnline &&
+          other.canPaySadad == canPaySadad &&
+          other.sadad == sadad;
 
   @override
   int get hashCode =>
@@ -47,11 +55,13 @@ class MyInvoiceDetail {
       (dueOnHijri.hashCode) +
       (school == null ? 0 : school!.hashCode) +
       (qr == null ? 0 : qr!.hashCode) +
-      (canPayOnline.hashCode);
+      (canPayOnline.hashCode) +
+      (canPaySadad.hashCode) +
+      (sadad == null ? 0 : sadad!.hashCode);
 
   @override
   String toString() =>
-      'MyInvoiceDetail[invoice=$invoice, dueOnHijri=$dueOnHijri, school=$school, qr=$qr, canPayOnline=$canPayOnline]';
+      'MyInvoiceDetail[invoice=$invoice, dueOnHijri=$dueOnHijri, school=$school, qr=$qr, canPayOnline=$canPayOnline, canPaySadad=$canPaySadad, sadad=$sadad]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -68,6 +78,12 @@ class MyInvoiceDetail {
       json[r'qr'] = null;
     }
     json[r'can_pay_online'] = this.canPayOnline;
+    json[r'can_pay_sadad'] = this.canPaySadad;
+    if (this.sadad != null) {
+      json[r'sadad'] = this.sadad;
+    } else {
+      json[r'sadad'] = null;
+    }
     return json;
   }
 
@@ -98,6 +114,12 @@ class MyInvoiceDetail {
             'Required key "MyInvoiceDetail[can_pay_online]" is missing from JSON.');
         assert(json[r'can_pay_online'] != null,
             'Required key "MyInvoiceDetail[can_pay_online]" has a null value in JSON.');
+        assert(json.containsKey(r'can_pay_sadad'),
+            'Required key "MyInvoiceDetail[can_pay_sadad]" is missing from JSON.');
+        assert(json[r'can_pay_sadad'] != null,
+            'Required key "MyInvoiceDetail[can_pay_sadad]" has a null value in JSON.');
+        assert(json.containsKey(r'sadad'),
+            'Required key "MyInvoiceDetail[sadad]" is missing from JSON.');
         return true;
       }());
 
@@ -107,6 +129,8 @@ class MyInvoiceDetail {
         school: LocalizedText.fromJson(json[r'school']),
         qr: mapValueOfType<String>(json, r'qr'),
         canPayOnline: mapValueOfType<bool>(json, r'can_pay_online')!,
+        canPaySadad: mapValueOfType<bool>(json, r'can_pay_sadad')!,
+        sadad: SadadBill.fromJson(json[r'sadad']),
       );
     }
     return null;
@@ -168,5 +192,7 @@ class MyInvoiceDetail {
     'school',
     'qr',
     'can_pay_online',
+    'can_pay_sadad',
+    'sadad',
   };
 }

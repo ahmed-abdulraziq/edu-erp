@@ -43,6 +43,7 @@ internal static class FeeSetupEndpoints
 
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        var open = false;
         await using (var cmd = tx.CreateCommand("SELECT status FROM academic.academic_year WHERE id = $1"))
         {
             cmd.Parameters.AddWithValue(yearId);
@@ -50,14 +51,22 @@ internal static class FeeSetupEndpoints
             {
                 case null: return ApiProblems.NotFound();
                 case "closed": return ApiProblems.Conflict("year_closed", "The academic year is closed.");
+                case "open": open = true; break;
             }
+        }
+
+        var raised = open && await FeeSetupStore.RaisesAsync(tx, yearId, request, ct);
+        if (raised && !request.ConfirmRaise)
+        {
+            // قرار وزير التعليم (7/11/1446هـ): لا تُرفع الرسوم أثناء العام. تنبيه يؤكَّد لا منع: قد يكون تصحيح خطأ في الإدخال
+            return ApiProblems.Conflict("fees_raised_midyear", "Fees may not be raised during the school year.");
         }
 
         try
         {
             await FeeSetupStore.SaveAsync(tx, yearId, request, ct);
             var saved = await FeeSetupStore.ReadAsync(tx, yearId, ct);
-            await AuditTrail.RecordAsync(tx, user, "admin", request.Approve ? "fees.setup.approve" : "fees.setup.update", "academic_year", yearId.ToString(), cancellationToken: ct);
+            await AuditTrail.RecordAsync(tx, user, "admin", raised ? "fees.setup.raise" : request.Approve ? "fees.setup.approve" : "fees.setup.update", "academic_year", yearId.ToString(), cancellationToken: ct);
             await tx.CommitAsync(ct);
             return Results.Ok(saved);
         }

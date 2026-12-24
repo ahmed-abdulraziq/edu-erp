@@ -28,9 +28,10 @@ internal sealed record FeeSetup(
     Guid YearId, string YearCode, string YearStatus, int Version, string Status, int IssuedInvoices, string Currency, FeeOptions Options,
     IReadOnlyList<FeeItem> Items, IReadOnlyList<GradeFees> Grades, IReadOnlyList<DiscountType> DiscountTypes, IReadOnlyList<InstallmentPlan> Plans);
 
+/// <summary>ConfirmRaise: رأى التنبيه إلى أن رفع الرسوم أثناء العام ممنوع بقرار الوزير، وأكد.</summary>
 internal sealed record FeeSetupUpdate(
     int Version, bool Approve, FeeOptions? Options, IReadOnlyList<FeeItem>? Items, IReadOnlyList<GradeFees>? Grades,
-    IReadOnlyList<DiscountType>? DiscountTypes, IReadOnlyList<InstallmentPlan>? Plans);
+    IReadOnlyList<DiscountType>? DiscountTypes, IReadOnlyList<InstallmentPlan>? Plans, bool ConfirmRaise = false);
 
 /// <summary>
 /// القالب الافتراضي لعام بلا إعداد: بنود المرحلة الأولى وفئاتها (قرار 22 ديسمبر 2026: الدراسية تعليم، وما عداها 15%)،

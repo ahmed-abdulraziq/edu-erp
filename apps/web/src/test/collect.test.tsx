@@ -41,7 +41,7 @@ describe('allocation', () => {
 const till = (over: object = {}) => ({
   id: 'x', number: 1, cashier_id: 'pr', cashier: t('فهد'), opened_at: '2026-12-23T04:10:00Z', opening_float: 200,
   methods: [{ method: 'cash', receipts: 0, amount: 0 }, { method: 'mada', receipts: 0, amount: 0 }, { method: 'bank_transfer', receipts: 0, amount: 0 }],
-  total: 0, receipts: 0, first_receipt: null, last_receipt: null, expected_cash: 200, closed_at: null, counted_cash: null, difference: null, close_note: null, ...over,
+  total: 0, receipts: 0, first_receipt: null, last_receipt: null, refunds: 0, refunded_cash: 0, expected_cash: 200, closed_at: null, counted_cash: null, difference: null, close_note: null, ...over,
 });
 const payment = {
   id: 'pay', receipt_number: 'RC-2027-000874', received_at: '2026-12-23T06:12:00Z', guardian_id: 'g', guardian: t('عبدالله القحطاني'), amount: 9000, currency: 'SAR', method: 'mada', till: 1, recorded_by: t('فهد'), reference: null,
@@ -113,8 +113,8 @@ describe('collection', () => {
       'GET /api/sis/fees/tills': () => json([]),
       'GET /api/sis/fees/reconciliation': () => json({ last: {
         id: 'r', local_day: '2026-12-23', trigger: 'daily', started_at: '2026-12-22T23:00:00Z', finished_at: '2026-12-22T23:00:02Z', guardians: 1, documents: 2, gateway_payments: 1, outstanding: 0, credit: 0, difference_count: 1,
-        differences: [{ kind: 'guardian_balance', subject: 'عبدالله', expected: 100, actual: 90, detail: null }],
-      } }),
+        differences: [{ kind: 'guardian_balance', subject: 'عبدالله', expected: 100, actual: 90, detail: null, guardian_id: null, guardian: null }],
+      }, days: [] }),
     });
     at('/collect?tab=tills', 'collect', <CollectPage />);
     expect(await screen.findByTestId('recon-state')).toHaveTextContent('فروق: 1');

@@ -2,7 +2,7 @@
 //   1. المدرسة وفواتير القسط الأول (كما عُرضت في المرحلة 3، وهنا من الواجهة البرمجية).
 //   2. موظف التحصيل: يفتح خزينته، ويسجل دفعة نقدية جزئية ودفعة شبكة، و20 دفعة متزامنة، ثم يقفل بمطابقة النقد.
 //   3. ولي الأمر: رابط الرسالة ← صفحة الدفع ← البوابة ← الإيصال. وإشعار مكرر يُتجاهل. ثم التطبيق.
-//   4. انسحاب بالتناسب: معاينة، وإشعار دائن آلي، ورصيد دائن، وتسجيل رده.
+//   4. انسحاب بالتناسب: معاينة، وإشعار دائن آلي، ورصيد دائن، ورده بتحويل.
 //   5. المطابقة اليومية: بلا فرق، ثم فرق مزروع يُكتشف وينبّه، ثم بلا فرق.
 // اللقطات في artifacts/1a-stage4/. البوابة هنا تجريبية داخل إدارة الطلاب، تتكلم واجهة ميسر.
 //
@@ -243,13 +243,13 @@ async function main() {
   await shot(guardian, '17-guardian-invoice-ar', false);
 
   onFailure = () => shot(admin, 'failed', false);
-  // الرد يدوي خارج النظام، ويُسجل بعد تسليمه
-  await admin.goto(`${WEB}/collect?guardian=${leaverGuardian}`);
-  await admin.getByRole('button', { name: 'تسجيل رد الرصيد' }).click();
-  const refund = admin.getByRole('dialog');
-  await refund.getByLabel(/^كيف سُلّم/).fill('تحويل بنكي، سند صرف 118');
+  // يُرد بتحويل من حساب المدرسة، ويُسجَّل رقمه في سند الصرف
+  await admin.goto(`${WEB}/collect/refund/${leaverGuardian}`);
+  await admin.getByRole('radio', { name: 'تحويل بنكي' }).click();
+  await admin.getByLabel('رقم التحويل').fill('TR-118');
+  await admin.getByLabel('السبب').fill('انسحاب');
   await shot(admin, '18-refund-ar', false);
-  await refund.getByRole('button', { name: 'تسجيل رد الرصيد' }).click();
+  await admin.getByRole('button', { name: /^رد / }).click();
   await wait(async () => (await api('GET', `/fees/accounts/${leaverGuardian}`)).credit === 0, 10);
   check('سُجّل رد الرصيد فلا يُخصم مرة أخرى', (await api('GET', `/fees/accounts/${leaverGuardian}`)).credit === 0);
 

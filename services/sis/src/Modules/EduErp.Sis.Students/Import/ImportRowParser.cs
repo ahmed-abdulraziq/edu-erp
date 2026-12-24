@@ -249,7 +249,7 @@ internal sealed partial class ImportRowParser
         }
 
         var (date, hijri) = parsed;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت السعودية
         if (date > today.AddYears(-2) || date < today.AddYears(-25))
         {
             row.Error(ImportFields.BirthDate, "not_school_age", T($"تاريخ الميلاد {Iso(date)} ليس لعمر المدرسة", $"The birth date {Iso(date)} is not of school age"), T("صحّح التاريخ", "Correct the date"));

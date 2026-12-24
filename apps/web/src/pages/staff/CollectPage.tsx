@@ -14,6 +14,7 @@ import { daysFromNow, money, parseMoney, round2, timeOf } from './money';
 import { Reconciliation } from './Reconciliation';
 import { printReceipt, useMethodText } from './methods';
 import { PayerSearch } from './PayerSearch';
+import { RefundList } from './RefundList';
 import { can, useMe } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
@@ -22,7 +23,6 @@ type Payment = SisModel<'PaymentItem'>;
 type Till = SisModel<'Till'>;
 
 const methods = ['cash', 'mada', 'bank_transfer'] as const;
-const riyadhToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
 
 export function CollectPage() {
   const { t } = useTranslation();
@@ -44,6 +44,7 @@ export function CollectPage() {
         <Tabs.List mb="lg">
           {collects && <Tabs.Tab value="pay">{t('collect.tab.pay')}</Tabs.Tab>}
           <Tabs.Tab value="payments">{t('collect.tab.payments')}</Tabs.Tab>
+          <Tabs.Tab value="refunds">{t('collect.tab.refunds')}</Tabs.Tab>
           <Tabs.Tab value="tills">{t('collect.tab.tills')}</Tabs.Tab>
         </Tabs.List>
         {collects && (
@@ -53,6 +54,9 @@ export function CollectPage() {
         )}
         <Tabs.Panel value="payments">
           <Payments />
+        </Tabs.Panel>
+        <Tabs.Panel value="refunds">
+          <RefundList />
         </Tabs.Panel>
         <Tabs.Panel value="tills">
           <Stack gap="lg">
@@ -102,23 +106,10 @@ function Collect({ till, onTill }: { till: Till | null; onTill: () => void }) {
 
 function AccountPanel({ guardianId, canPay, onPaid, onCancel }: { guardianId: string; canPay: boolean; onPaid: (p: Payment) => void; onCancel: () => void }) {
   const loaded = useLoad(() => unwrap(staffApi.sis.GET('/fees/accounts/{guardianId}', { params: { path: { guardianId } } })), [guardianId]);
-  const [refunded, setRefunded] = useState<Account>();
-  return (
-    <LoadState loaded={loaded}>
-      {(first) => (
-        <AccountView
-          account={refunded ?? first}
-          canPay={canPay}
-          onRefunded={setRefunded}
-          onPaid={(p) => (setRefunded(undefined), loaded.reload(), onPaid(p))}
-          onCancel={onCancel}
-        />
-      )}
-    </LoadState>
-  );
+  return <LoadState loaded={loaded}>{(account) => <AccountView account={account} canPay={canPay} onPaid={(p) => (loaded.reload(), onPaid(p))} onCancel={onCancel} />}</LoadState>;
 }
 
-function AccountView({ account, canPay, onPaid, onRefunded, onCancel }: { account: Account; canPay: boolean; onPaid: (p: Payment) => void; onRefunded: (a: Account) => void; onCancel: () => void }) {
+function AccountView({ account, canPay, onPaid, onCancel }: { account: Account; canPay: boolean; onPaid: (p: Payment) => void; onCancel: () => void }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const me = useMe();
@@ -158,7 +149,11 @@ function AccountView({ account, canPay, onPaid, onRefunded, onCancel }: { accoun
             <Text fz={22} fw={700} data-testid="credit">
               {money(account.credit)}
             </Text>
-            {account.credit > 0 && can(me, 'sis.fees', 'sis.fees.issue') && <Refund account={account} onDone={onRefunded} />}
+            {account.credit > 0 && can(me, 'sis.fees', 'sis.fees.issue') && (
+              <Button component={Link} to={`/collect/refund/${account.guardian_id}`} variant="subtle" size="compact-sm">
+                {t('refund.open')}
+              </Button>
+            )}
           </div>
         </Group>
       </Card>
@@ -237,6 +232,11 @@ function AccountView({ account, canPay, onPaid, onRefunded, onCancel }: { accoun
                   <Table.Td>{formatDate(p.received_at, locale)}</Table.Td>
                   <Table.Td ta="end" fw={600}>
                     {money(p.amount)}
+                    {p.refunded > 0 && (
+                      <Text fz="xs" fw={400} c="dimmed">
+                        {t('refund.partOf', { amount: money(p.refunded) })}
+                      </Text>
+                    )}
                   </Table.Td>
                   <Table.Td ta="end">
                     <Button variant="subtle" size="compact-sm" onClick={() => printReceipt(p)}>
@@ -447,6 +447,7 @@ function TillCard({ till, onClosed }: { till: Till; onClosed: () => void }) {
         {till.methods.map((m) => (
           <div key={m.method}>{row(t('till.line', { method: t(m.method === 'mada' ? 'method.mada.till' : `method.${m.method}`), count: String(m.receipts) }), t('money.sar', { amount: money(m.amount) }))}</div>
         ))}
+        {till.refunds > 0 && row(t('till.refunds', { count: String(till.refunds) }), t('money.sar', { amount: money(-till.refunded_cash) }))}
         {row(t('money.total'), t('money.sar', { amount: money(till.total) }), true)}
         <Text fz="xs" c="dimmed">
           {till.first_receipt ? t('till.range', { from: isolate(till.first_receipt), to: isolate(till.last_receipt ?? '') }) : t('till.none')}
@@ -461,6 +462,7 @@ function TillCard({ till, onClosed }: { till: Till; onClosed: () => void }) {
             {row(t('till.expected'), t('money.sar', { amount: money(till.expected_cash) }))}
             <Text fz="sm" c="dimmed">
               {t('till.expectedNote', { float: money(till.opening_float), cash: money(cash) })}
+              {till.refunded_cash > 0 && ` · ${t('till.expectedRefunds', { amount: money(till.refunded_cash) })}`}
             </Text>
           </div>
           <TextInput label={t('till.counted')} inputMode="decimal" dir="ltr" data-autofocus value={text} onChange={(e) => setText(e.currentTarget.value)} />
@@ -477,53 +479,6 @@ function TillCard({ till, onClosed }: { till: Till; onClosed: () => void }) {
         </Stack>
       </Modal>
     </Card>
-  );
-}
-
-function Refund({ account, onDone }: { account: Account; onDone: (a: Account) => void }) {
-  const { t } = useTranslation();
-  const [opened, { open, close }] = useDisclosure();
-  const [text, setText] = useState(String(account.credit));
-  const [date, setDate] = useState(riyadhToday);
-  const [note, setNote] = useState('');
-  const [requestId] = useState(() => crypto.randomUUID());
-  const [error, setError] = useState<unknown>();
-  const [busy, setBusy] = useState(false);
-  const amount = parseMoney(text);
-  const save = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      onDone(
-        await unwrap(
-          staffApi.sis.POST('/fees/accounts/{guardianId}/refunds', { params: { path: { guardianId: account.guardian_id } }, body: { request_id: requestId, amount, refunded_on: date, note: note.trim() } }),
-        ),
-      );
-      close();
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      <Button variant="subtle" size="compact-sm" onClick={open}>
-        {t('refund.action')}
-      </Button>
-      <Modal opened={opened} onClose={close} title={t('refund.action')}>
-        <Stack>
-          <Text c="dimmed">{t('refund.hint')}</Text>
-          <TextInput label={t('collect.amount')} inputMode="decimal" dir="ltr" value={text} onChange={(e) => setText(e.currentTarget.value)} />
-          <TextInput type="date" dir="ltr" label={t('refund.date')} max={riyadhToday()} value={date} onChange={(e) => setDate(e.currentTarget.value)} />
-          <Textarea label={t('refund.note')} maxLength={500} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-          <ErrorAlert error={error} />
-          <Button loading={busy} disabled={!amount || amount > account.credit || !date || !note.trim()} onClick={save}>
-            {t('refund.action')}
-          </Button>
-        </Stack>
-      </Modal>
-    </>
   );
 }
 
@@ -592,6 +547,11 @@ function Payments() {
                           </Table.Td>
                           <Table.Td ta="end" fw={600}>
                             {money(p.amount)}
+                            {p.refunded > 0 && (
+                              <Text fz="xs" fw={400} c="dimmed">
+                                {t('refund.partOf', { amount: money(p.refunded) })}
+                              </Text>
+                            )}
                           </Table.Td>
                           <Table.Td>
                             {formatDate(p.received_at, locale)} {isolate(timeOf(p.received_at))}

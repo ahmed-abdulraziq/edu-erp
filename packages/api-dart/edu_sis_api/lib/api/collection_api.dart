@@ -194,6 +194,66 @@ class CollectionApi {
     return null;
   }
 
+  /// Performs an HTTP 'GET /fees/refunds/{refundId}/pdf' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] refundId (required):
+  Future<Response> downloadRefundPdfWithHttpInfo(
+    String refundId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/fees/refunds/{refundId}/pdf'.replaceAll('{refundId}', refundId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] refundId (required):
+  Future<MultipartFile?> downloadRefundPdf(
+    String refundId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await downloadRefundPdfWithHttpInfo(
+      refundId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MultipartFile',
+      ) as MultipartFile;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /fees/summary' operation and returns the [Response].
   Future<Response> getCollectionSummaryWithHttpInfo({
     Future<void>? abortTrigger,
@@ -454,6 +514,126 @@ class CollectionApi {
     return null;
   }
 
+  /// Performs an HTTP 'GET /fees/accounts/{guardianId}/refundable' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] guardianId (required):
+  Future<Response> getRefundableWithHttpInfo(
+    String guardianId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/fees/accounts/{guardianId}/refundable'
+        .replaceAll('{guardianId}', guardianId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] guardianId (required):
+  Future<Refundable?> getRefundable(
+    String guardianId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getRefundableWithHttpInfo(
+      guardianId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'Refundable',
+      ) as Refundable;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /fees/invoices/{invoiceId}/sadad' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] invoiceId (required):
+  Future<Response> getSadadNumberWithHttpInfo(
+    String invoiceId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/fees/invoices/{invoiceId}/sadad'
+        .replaceAll('{invoiceId}', invoiceId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] invoiceId (required):
+  Future<SadadBill?> getSadadNumber(
+    String invoiceId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getSadadNumberWithHttpInfo(
+      invoiceId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'SadadBill',
+      ) as SadadBill;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /fees/payments' operation and returns the [Response].
   /// Parameters:
   ///
@@ -563,6 +743,109 @@ class CollectionApi {
         await _decodeBodyBytes(response),
         'PaymentPage',
       ) as PaymentPage;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /fees/refunds' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] q:
+  ///
+  /// * [String] status:
+  ///
+  /// * [String] guardianId:
+  ///
+  /// * [int] page:
+  ///
+  /// * [int] pageSize:
+  Future<Response> listRefundsWithHttpInfo({
+    String? q,
+    String? status,
+    String? guardianId,
+    int? page,
+    int? pageSize,
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/fees/refunds';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (q != null) {
+      queryParams.addAll(_queryParams('', 'q', q));
+    }
+    if (status != null) {
+      queryParams.addAll(_queryParams('', 'status', status));
+    }
+    if (guardianId != null) {
+      queryParams.addAll(_queryParams('', 'guardian_id', guardianId));
+    }
+    if (page != null) {
+      queryParams.addAll(_queryParams('', 'page', page));
+    }
+    if (pageSize != null) {
+      queryParams.addAll(_queryParams('', 'page_size', pageSize));
+    }
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] q:
+  ///
+  /// * [String] status:
+  ///
+  /// * [String] guardianId:
+  ///
+  /// * [int] page:
+  ///
+  /// * [int] pageSize:
+  Future<RefundPage?> listRefunds({
+    String? q,
+    String? status,
+    String? guardianId,
+    int? page,
+    int? pageSize,
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await listRefundsWithHttpInfo(
+      q: q,
+      status: status,
+      guardianId: guardianId,
+      page: page,
+      pageSize: pageSize,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'RefundPage',
+      ) as RefundPage;
     }
     return null;
   }
@@ -758,23 +1041,23 @@ class CollectionApi {
     return null;
   }
 
-  /// Performs an HTTP 'POST /fees/accounts/{guardianId}/refunds' operation and returns the [Response].
+  /// Performs an HTTP 'POST /fees/reconciliation/gateway-payments/{reference}/record' operation and returns the [Response].
   /// Parameters:
   ///
-  /// * [String] guardianId (required):
+  /// * [String] reference (required):
   ///
-  /// * [RefundRequest] refundRequest (required):
-  Future<Response> recordCreditRefundWithHttpInfo(
-    String guardianId,
-    RefundRequest refundRequest, {
+  /// * [RecordFoundRequest] recordFoundRequest (required):
+  Future<Response> recordGatewayPaymentWithHttpInfo(
+    String reference,
+    RecordFoundRequest recordFoundRequest, {
     Future<void>? abortTrigger,
   }) async {
     // ignore: prefer_const_declarations
-    final path = r'/fees/accounts/{guardianId}/refunds'
-        .replaceAll('{guardianId}', guardianId);
+    final path = r'/fees/reconciliation/gateway-payments/{reference}/record'
+        .replaceAll('{reference}', reference);
 
     // ignore: prefer_final_locals
-    Object? postBody = refundRequest;
+    Object? postBody = recordFoundRequest;
 
     final queryParams = <QueryParam>[];
     final headerParams = <String, String>{};
@@ -796,17 +1079,17 @@ class CollectionApi {
 
   /// Parameters:
   ///
-  /// * [String] guardianId (required):
+  /// * [String] reference (required):
   ///
-  /// * [RefundRequest] refundRequest (required):
-  Future<GuardianAccount?> recordCreditRefund(
-    String guardianId,
-    RefundRequest refundRequest, {
+  /// * [RecordFoundRequest] recordFoundRequest (required):
+  Future<ReconciliationStatus?> recordGatewayPayment(
+    String reference,
+    RecordFoundRequest recordFoundRequest, {
     Future<void>? abortTrigger,
   }) async {
-    final response = await recordCreditRefundWithHttpInfo(
-      guardianId,
-      refundRequest,
+    final response = await recordGatewayPaymentWithHttpInfo(
+      reference,
+      recordFoundRequest,
       abortTrigger: abortTrigger,
     );
     if (response.statusCode >= HttpStatus.badRequest) {
@@ -819,8 +1102,8 @@ class CollectionApi {
         response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(
         await _decodeBodyBytes(response),
-        'GuardianAccount',
-      ) as GuardianAccount;
+        'ReconciliationStatus',
+      ) as ReconciliationStatus;
     }
     return null;
   }
@@ -884,6 +1167,73 @@ class CollectionApi {
     return null;
   }
 
+  /// Performs an HTTP 'POST /fees/payments/{paymentId}/refunds' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] paymentId (required):
+  ///
+  /// * [NewRefundRequest] newRefundRequest (required):
+  Future<Response> refundPaymentWithHttpInfo(
+    String paymentId,
+    NewRefundRequest newRefundRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/fees/payments/{paymentId}/refunds'
+        .replaceAll('{paymentId}', paymentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = newRefundRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] paymentId (required):
+  ///
+  /// * [NewRefundRequest] newRefundRequest (required):
+  Future<RefundItem?> refundPayment(
+    String paymentId,
+    NewRefundRequest newRefundRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await refundPaymentWithHttpInfo(
+      paymentId,
+      newRefundRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'RefundItem',
+      ) as RefundItem;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /fees/reconciliation' operation and returns the [Response].
   Future<Response> runReconciliationWithHttpInfo({
     Future<void>? abortTrigger,
@@ -912,7 +1262,7 @@ class CollectionApi {
     );
   }
 
-  Future<ReconciliationRun?> runReconciliation({
+  Future<ReconciliationStatus?> runReconciliation({
     Future<void>? abortTrigger,
   }) async {
     final response = await runReconciliationWithHttpInfo(
@@ -928,8 +1278,8 @@ class CollectionApi {
         response.statusCode != HttpStatus.noContent) {
       return await apiClient.deserializeAsync(
         await _decodeBodyBytes(response),
-        'ReconciliationRun',
-      ) as ReconciliationRun;
+        'ReconciliationStatus',
+      ) as ReconciliationStatus;
     }
     return null;
   }
@@ -994,6 +1344,65 @@ class CollectionApi {
               responseBody, 'List<AccountListItem>') as List)
           .cast<AccountListItem>()
           .toList(growable: false);
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'PUT /fees/gateway/sadad' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [SadadSwitch] sadadSwitch (required):
+  Future<Response> switchSadadWithHttpInfo(
+    SadadSwitch sadadSwitch, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/fees/gateway/sadad';
+
+    // ignore: prefer_final_locals
+    Object? postBody = sadadSwitch;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [SadadSwitch] sadadSwitch (required):
+  Future<GatewayStatus?> switchSadad(
+    SadadSwitch sadadSwitch, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await switchSadadWithHttpInfo(
+      sadadSwitch,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'GatewayStatus',
+      ) as GatewayStatus;
     }
     return null;
   }

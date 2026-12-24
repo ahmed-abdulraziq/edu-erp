@@ -177,7 +177,7 @@ public sealed class ReportTests(ApiHost host) : FeeTestBase(host)
         Assert.Equal((4333.33m, 3333.33m, 3833.33m, -3.33m), (Num(till, "day_amount"), Num(till, "day_cash"), Num(till, "expected_cash"), Num(till, "difference")));
         using (var book = await WorkbookAsync("/reports/cash/excel", s.Admin))
         {
-            Assert.Equal((2, 4333.33m), (book.Worksheets.Count, Last(book.Worksheet(1)).Cell(7).GetValue<decimal>()));
+            Assert.Equal((3, 4333.33m), (book.Worksheets.Count, Last(book.Worksheet(1)).Cell(7).GetValue<decimal>()));
         }
 
         Assert.Equal(0, (await GetAsync($"/reports/cash?date={Today.AddDays(-1):yyyy-MM-dd}", s.Admin)).GetProperty("receipts").GetInt32());

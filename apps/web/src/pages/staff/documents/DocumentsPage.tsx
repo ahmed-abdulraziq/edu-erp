@@ -8,6 +8,7 @@ import { ErrorAlert, LoadState, useLoad } from '../../../components/common';
 import { openLink } from '../../../components/download';
 import { useLocale } from '../../../components/locale';
 import { localized } from '../../../i18n';
+import { schoolToday } from '../attendance';
 import { timeOf } from '../money';
 import { useSectionName, useTermName } from '../results/shared';
 import { useMe } from '../StaffShell';
@@ -248,7 +249,7 @@ function Batches() {
   const sections = grades.find((g) => g.id === gradeId)?.sections ?? [];
   const terms = years.data?.find((y) => y.status === 'open')?.terms ?? [];
   const notice = kind === 'mid' || kind === 'end';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = schoolToday();
   const term = termId ?? (terms.filter((x) => x.starts_on <= today).at(-1) ?? terms[0])?.id;
   const start = async () => {
     setBusy(true);

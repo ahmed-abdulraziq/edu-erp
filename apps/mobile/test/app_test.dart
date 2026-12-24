@@ -7,6 +7,7 @@ import 'package:edu_guardian/state/notices.dart';
 import 'package:edu_guardian/state/push.dart';
 import 'package:edu_guardian/state/session.dart';
 import 'package:edu_guardian/state/settings.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -124,7 +125,23 @@ class FakeServer {
             'invoices': [
               {'invoice_id': 'i1', 'invoice_number': 'FEE-2099-000001', 'amount': 13376.5},
             ],
-            'credit': 623.5,
+            'credit': 123.5,
+            'refunds': [
+              {
+                'number': 'RF-2099-000001',
+                'at': '2099-09-05T06:00:00Z',
+                'amount': 500,
+                'way': 'gateway',
+                'status': 'succeeded',
+              },
+              {
+                'number': 'RF-2099-000002',
+                'at': '2099-09-06T06:00:00Z',
+                'amount': 77,
+                'way': 'gateway',
+                'status': 'failed',
+              },
+            ],
           },
         ],
       });
@@ -224,6 +241,8 @@ class FakeServer {
         'due_on_hijri': _hijri,
         'qr': base64Encode(List.filled(380, 7)),
         'can_pay_online': true,
+        'can_pay_sadad': !paid,
+        'sadad': null,
         'invoice': {
           ..._item..remove('due_on_hijri'),
           'year_code': '2099-2100',
@@ -277,6 +296,17 @@ class FakeServer {
     }
     if (path == '/api/sis/my/invoices/i1/link') {
       return _json({'path': 'documents/tok', 'expires_at': '2099-09-01T00:05:00Z'});
+    }
+    if (path == '/api/sis/my/invoices/i1/sadad') {
+      return _json({
+        'number': '472858584297',
+        'biller_code': '901',
+        'biller_name': 'رسوم',
+        'amount': 13376.5,
+        'currency': 'SAR',
+        'expires_on': '2099-10-01',
+        'expires_on_hijri': _hijri,
+      });
     }
     if (path == '/api/sis/my/invoices/i1/checkout') return _json({'url': 'https://gateway.test/i/1'});
     return http.Response('', 404);
@@ -518,6 +548,33 @@ void main() {
     expect(find.byKey(const Key('pay')), findsNothing);
   });
 
+  testWidgets('the guardian gets a SADAD number, copies it, and sees the payment after the bank app', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    final (server, _) = await start(tester, refreshToken: 'refresh');
+    await tester.tap(find.text('عرض الفاتورة والدفع'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('sadad')));
+    await tester.tap(find.byKey(const Key('sadad')));
+    await tester.pumpAndSettle();
+    expect(find.text('4728 5858 4297'), findsOneWidget);
+    expect(find.textContaining('901'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('sadad-copy')));
+    await tester.tap(find.byKey(const Key('sadad-copy')));
+    await tester.pumpAndSettle();
+    expect(copied, '472858584297'); // متصلًا كما يطلبه البنك
+
+    server.paid = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('تم الدفع. تجد الإيصال في الإيصالات.'), findsOneWidget);
+    expect(find.byKey(const Key('sadad-number')), findsNothing);
+  });
+
   testWidgets('the guardian sees the absence today and the days of the term', (tester) async {
     final (server, _) = await start(tester, refreshToken: 'refresh');
     expect(find.text('أبنائي اليوم'), findsOneWidget);
@@ -719,6 +776,8 @@ void main() {
     expect(find.textContaining('3 September 2099 · mada'), findsOneWidget);
     expect(find.textContaining('FEE-2099-000001'), findsOneWidget);
     expect(find.textContaining('Kept as your credit'), findsOneWidget);
+    expect(find.textContaining('refunded to you on 5 September 2099'), findsOneWidget);
+    expect(find.textContaining('RF-2099-000002'), findsNothing); // رفضته البوابة وعاد رصيدًا
     await tester.tap(find.textContaining('RC-2099-000009'));
     await tester.pumpAndSettle();
     expect(launcher.opened, ['http://demo.test/api/sis/documents/receipt']);

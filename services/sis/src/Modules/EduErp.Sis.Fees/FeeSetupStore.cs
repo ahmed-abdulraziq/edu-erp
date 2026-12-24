@@ -72,6 +72,29 @@ internal static class FeeSetupStore
         await SavePlansAsync(tx, yearId, update.Plans!, ct);
     }
 
+    /// <summary>هل يزيد هذا الحفظ مبلغًا معتمدًا، أو يضيف بندًا إلى صف له رسوم معتمدة؟ قراءة قبل الحفظ.</summary>
+    public static async Task<bool> RaisesAsync(TenantTransaction tx, Guid yearId, FeeSetupUpdate update, CancellationToken ct)
+    {
+        var current = new Dictionary<Guid, Dictionary<string, decimal>>();
+        await using var cmd = tx.CreateCommand("""
+            SELECT f.grade_id, i.code, l.amount FROM fees.fee_structure f JOIN fees.fee_structure_line l ON l.tenant_id = f.tenant_id AND l.fee_structure_id = f.id
+            JOIN fees.fee_item i ON i.tenant_id = l.tenant_id AND i.id = l.fee_item_id WHERE f.academic_year_id = $1 AND f.status = 'approved'
+            """);
+        cmd.Parameters.AddWithValue(yearId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            if (!current.TryGetValue(reader.GetGuid(0), out var grade))
+            {
+                current[reader.GetGuid(0)] = grade = new(StringComparer.Ordinal);
+            }
+
+            grade[reader.GetString(1)] = reader.GetDecimal(2);
+        }
+
+        return update.Grades!.Any(g => current.TryGetValue(g.GradeId, out var old) && (g.Amounts ?? []).Any(a => a.Amount > old.GetValueOrDefault(a.ItemCode)));
+    }
+
     // ---------------------------------------------------------------- القراءة
 
     public static async Task<(int Version, string Currency, FeeOptions Options)> ReadOptionsAsync(TenantTransaction tx, CancellationToken ct)

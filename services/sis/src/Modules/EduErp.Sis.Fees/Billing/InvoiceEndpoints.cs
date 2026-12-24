@@ -57,7 +57,7 @@ internal static class InvoiceEndpoints
                            i.total - coalesce(c.credited, 0) - coalesce(p.paid, 0) AS outstanding, z.status AS reporting, i.is_final
                     FROM fees.invoice i
                     LEFT JOIN credits c ON c.invoice_id = i.id LEFT JOIN paid p ON p.invoice_id = i.id
-                    LEFT JOIN einvoice.zatca_document z ON z.tenant_id = i.tenant_id AND z.invoice_id = i.id
+                    LEFT JOIN einvoice.zatca_document z ON z.tenant_id = i.tenant_id AND z.invoice_id = i.id AND z.superseded_at IS NULL
                     WHERE i.status = 'issued' AND ($2::uuid IS NULL OR i.academic_year_id = $2) AND ($3::uuid IS NULL OR i.issue_run_id = $3)
                       AND ($1::text IS NULL OR i.number ILIKE '%' || $1 || '%' OR (i.snapshot->'guardian')::text ILIKE '%' || $1 || '%'
                            OR jsonb_path_query_array(i.snapshot, '$.students[*].name')::text ILIKE '%' || $1 || '%'
@@ -197,7 +197,7 @@ internal static class InvoiceEndpoints
     public static async Task<DocumentModel?> CreditModelAsync(TenantTransaction tx, IEInvoicing eInvoicing, Guid creditNoteId, CancellationToken ct, Guid? onlyGuardian = null)
     {
         if ((await InvoiceReader.CreditNotesAsync(tx, eInvoicing, null, null, ct, creditNoteId)).SingleOrDefault() is not { } note
-            || await InvoiceReader.ReadAsync(tx, eInvoicing, note.InvoiceId, ct, onlyGuardian) is not var (invoice, snapshot, _))
+            || await InvoiceReader.ReadAsync(tx, eInvoicing, note.InvoiceId, ct, onlyGuardian) is not var (invoice, _, _))
         {
             return null;
         }
@@ -214,8 +214,7 @@ internal static class InvoiceEndpoints
         }
 
         var qr = (await eInvoicing.GetStatusesAsync(tx, [creditNoteId], ct)).GetValueOrDefault(creditNoteId)?.QrPayload;
-        var full = DocumentModel.From(invoice, snapshot, qr);
-        var reason = CreditNotes.ReasonText(note.ReasonCode);
+        var full = DocumentModel.From(invoice, await DocumentCorrections.NoteSnapshotAsync(tx, creditNoteId, ct), qr);
         return full with
         {
             Kind = DocumentModel.CreditNote,
@@ -223,7 +222,7 @@ internal static class InvoiceEndpoints
             IssuedAt = note.IssuedAt,
             DueOn = null,
             CorrectedNumber = invoice.Number,
-            Reason = note.Note is null ? reason : $"{reason}: {note.Note}",
+            Reason = CreditNotes.ReasonLine(note.ReasonCode, note.Note),
             Lines = [.. invoice.Lines.Zip(full.Lines).Where(l => amounts.ContainsKey(l.First.Id))
                 .Select(l => l.Second with { Amount = amounts[l.First.Id].Amount, Discount = 0, Tax = amounts[l.First.Id].Tax })],
         };

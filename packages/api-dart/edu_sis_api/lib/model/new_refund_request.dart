@@ -10,43 +10,48 @@
 
 part of openapi.api;
 
-class RefundRequest {
-  /// Returns a new [RefundRequest] instance.
-  RefundRequest({
+class NewRefundRequest {
+  /// Returns a new [NewRefundRequest] instance.
+  NewRefundRequest({
     required this.requestId,
     required this.amount,
-    required this.refundedOn,
-    required this.note,
+    required this.way,
+    required this.reason,
+    required this.reference,
   });
 
   String? requestId;
 
   double? amount;
 
-  DateTime? refundedOn;
+  String? way;
 
-  String? note;
+  String? reason;
+
+  String? reference;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is RefundRequest &&
+      other is NewRefundRequest &&
           other.requestId == requestId &&
           other.amount == amount &&
-          other.refundedOn == refundedOn &&
-          other.note == note;
+          other.way == way &&
+          other.reason == reason &&
+          other.reference == reference;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (requestId == null ? 0 : requestId!.hashCode) +
       (amount == null ? 0 : amount!.hashCode) +
-      (refundedOn == null ? 0 : refundedOn!.hashCode) +
-      (note == null ? 0 : note!.hashCode);
+      (way == null ? 0 : way!.hashCode) +
+      (reason == null ? 0 : reason!.hashCode) +
+      (reference == null ? 0 : reference!.hashCode);
 
   @override
   String toString() =>
-      'RefundRequest[requestId=$requestId, amount=$amount, refundedOn=$refundedOn, note=$note]';
+      'NewRefundRequest[requestId=$requestId, amount=$amount, way=$way, reason=$reason, reference=$reference]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -60,23 +65,28 @@ class RefundRequest {
     } else {
       json[r'amount'] = null;
     }
-    if (this.refundedOn != null) {
-      json[r'refunded_on'] = _dateFormatter.format(this.refundedOn!);
+    if (this.way != null) {
+      json[r'way'] = this.way;
     } else {
-      json[r'refunded_on'] = null;
+      json[r'way'] = null;
     }
-    if (this.note != null) {
-      json[r'note'] = this.note;
+    if (this.reason != null) {
+      json[r'reason'] = this.reason;
     } else {
-      json[r'note'] = null;
+      json[r'reason'] = null;
+    }
+    if (this.reference != null) {
+      json[r'reference'] = this.reference;
+    } else {
+      json[r'reference'] = null;
     }
     return json;
   }
 
-  /// Returns a new [RefundRequest] instance and imports its values from
+  /// Returns a new [NewRefundRequest] instance and imports its values from
   /// [value] if it's a [Map], null otherwise.
   // ignore: prefer_constructors_over_static_methods
-  static RefundRequest? fromJson(dynamic value) {
+  static NewRefundRequest? fromJson(dynamic value) {
     if (value is Map) {
       final json = value.cast<String, dynamic>();
 
@@ -85,34 +95,37 @@ class RefundRequest {
       // Note 2: this code is stripped in release mode!
       assert(() {
         assert(json.containsKey(r'request_id'),
-            'Required key "RefundRequest[request_id]" is missing from JSON.');
+            'Required key "NewRefundRequest[request_id]" is missing from JSON.');
         assert(json.containsKey(r'amount'),
-            'Required key "RefundRequest[amount]" is missing from JSON.');
-        assert(json.containsKey(r'refunded_on'),
-            'Required key "RefundRequest[refunded_on]" is missing from JSON.');
-        assert(json.containsKey(r'note'),
-            'Required key "RefundRequest[note]" is missing from JSON.');
+            'Required key "NewRefundRequest[amount]" is missing from JSON.');
+        assert(json.containsKey(r'way'),
+            'Required key "NewRefundRequest[way]" is missing from JSON.');
+        assert(json.containsKey(r'reason'),
+            'Required key "NewRefundRequest[reason]" is missing from JSON.');
+        assert(json.containsKey(r'reference'),
+            'Required key "NewRefundRequest[reference]" is missing from JSON.');
         return true;
       }());
 
-      return RefundRequest(
+      return NewRefundRequest(
         requestId: mapValueOfType<String>(json, r'request_id'),
         amount: mapValueOfType<double>(json, r'amount'),
-        refundedOn: mapDateTime(json, r'refunded_on', r''),
-        note: mapValueOfType<String>(json, r'note'),
+        way: mapValueOfType<String>(json, r'way'),
+        reason: mapValueOfType<String>(json, r'reason'),
+        reference: mapValueOfType<String>(json, r'reference'),
       );
     }
     return null;
   }
 
-  static List<RefundRequest> listFromJson(
+  static List<NewRefundRequest> listFromJson(
     dynamic json, {
     bool growable = false,
   }) {
-    final result = <RefundRequest>[];
+    final result = <NewRefundRequest>[];
     if (json is List && json.isNotEmpty) {
       for (final row in json) {
-        final value = RefundRequest.fromJson(row);
+        final value = NewRefundRequest.fromJson(row);
         if (value != null) {
           result.add(value);
         }
@@ -121,12 +134,12 @@ class RefundRequest {
     return result.toList(growable: growable);
   }
 
-  static Map<String, RefundRequest> mapFromJson(dynamic json) {
-    final map = <String, RefundRequest>{};
+  static Map<String, NewRefundRequest> mapFromJson(dynamic json) {
+    final map = <String, NewRefundRequest>{};
     if (json is Map && json.isNotEmpty) {
       json = json.cast<String, dynamic>(); // ignore: parameter_assignments
       for (final entry in json.entries) {
-        final value = RefundRequest.fromJson(entry.value);
+        final value = NewRefundRequest.fromJson(entry.value);
         if (value != null) {
           map[entry.key] = value;
         }
@@ -135,17 +148,17 @@ class RefundRequest {
     return map;
   }
 
-  // maps a json object with a list of RefundRequest-objects as value to a dart map
-  static Map<String, List<RefundRequest>> mapListFromJson(
+  // maps a json object with a list of NewRefundRequest-objects as value to a dart map
+  static Map<String, List<NewRefundRequest>> mapListFromJson(
     dynamic json, {
     bool growable = false,
   }) {
-    final map = <String, List<RefundRequest>>{};
+    final map = <String, List<NewRefundRequest>>{};
     if (json is Map && json.isNotEmpty) {
       // ignore: parameter_assignments
       json = json.cast<String, dynamic>();
       for (final entry in json.entries) {
-        map[entry.key] = RefundRequest.listFromJson(
+        map[entry.key] = NewRefundRequest.listFromJson(
           entry.value,
           growable: growable,
         );
@@ -158,7 +171,8 @@ class RefundRequest {
   static const requiredKeys = <String>{
     'request_id',
     'amount',
-    'refunded_on',
-    'note',
+    'way',
+    'reason',
+    'reference',
   };
 }

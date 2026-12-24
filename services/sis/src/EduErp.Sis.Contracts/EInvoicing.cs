@@ -22,6 +22,9 @@ public sealed record TaxDocument(
 /// <summary>حالة المستند لدى الهيئة: pending ثم reported، أو rejected بأسبابه.</summary>
 public sealed record TaxDocumentStatus(Guid Uuid, long Counter, string Status, string QrPayload, DateTimeOffset? SubmittedAt, string? Error);
 
+/// <summary>إرسال واحد للمستند، بعدّاده في السلسلة. المرفوض الذي صُحح يبقى هنا بسببه.</summary>
+public sealed record TaxDocumentAttempt(long Counter, Guid Uuid, string Status, DateTimeOffset SignedAt, DateTimeOffset? SubmittedAt, string? Error);
+
 public sealed record SellerDetails(
     string RegistrationName, string VatNumber, string CommercialRegistration, string Street, string BuildingNumber, string District, string City, string PostalZone);
 
@@ -42,5 +45,12 @@ public interface IEInvoicing
     /// <summary>يوقّع المستندات بترتيبها ويضيفها للسلسلة، ويعيد حالة كل منها.</summary>
     Task<IReadOnlyDictionary<Guid, TaxDocumentStatus>> RegisterAsync(TenantTransaction tx, IReadOnlyList<TaxDocument> documents, CancellationToken cancellationToken);
 
+    /// <summary>مستند رفضته الهيئة ببيانات مصححة: مستند جديد في آخر السلسلة، والمرفوض يبقى في مكانه. المستدعي يقفل المدرسة أولًا.</summary>
+    Task<TaxDocumentStatus> ResubmitAsync(TenantTransaction tx, TaxDocument document, CancellationToken cancellationToken);
+
+    /// <summary>كل ما أُرسل للمستند، الأحدث أولًا.</summary>
+    Task<IReadOnlyList<TaxDocumentAttempt>> GetAttemptsAsync(TenantTransaction tx, Guid documentId, CancellationToken cancellationToken);
+
+    /// <summary>حالة المستند الساري، لا ما رُفض وصُحح.</summary>
     Task<IReadOnlyDictionary<Guid, TaxDocumentStatus>> GetStatusesAsync(TenantTransaction tx, IReadOnlyCollection<Guid> documentIds, CancellationToken cancellationToken);
 }

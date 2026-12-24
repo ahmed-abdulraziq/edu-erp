@@ -173,7 +173,7 @@ internal static class PlacementEndpoints
             return refused;
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت السعودية
         StudentEvents.Placement placement;
         if (validFrom >= today)
         {

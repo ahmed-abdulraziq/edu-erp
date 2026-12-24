@@ -83,7 +83,7 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
                 }
 
                 (yearId, yearCode) = (reader.GetGuid(0), reader.GetString(1));
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت السعودية
                 var starts = reader.GetFieldValue<DateOnly>(2);
                 enrolledOn = request.EnrolledOn ?? (today > starts ? today : starts);
             }

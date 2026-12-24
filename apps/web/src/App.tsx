@@ -34,6 +34,8 @@ import { ResultsPage } from './pages/staff/results/ResultsPage';
 import { RetakesPage } from './pages/staff/results/RetakesPage';
 import { SectionResultsPage } from './pages/staff/results/SectionResultsPage';
 import { TemplatePage } from './pages/staff/results/TemplatePage';
+import { RefundPage } from './pages/staff/RefundPage';
+import { RejectedDocumentPage } from './pages/staff/RejectedDocumentPage';
 import { ReportsPage } from './pages/staff/reports/ReportsPage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
@@ -123,10 +125,12 @@ export function App() {
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="documents/settings" element={<DocumentSettingsPage />} />
         <Route path="collect" element={<CollectPage />} />
+        <Route path="collect/refund/:guardianId" element={<RefundPage />} />
         <Route path="reports/:report?" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="fees" element={<FeeSetupPage />} />
         <Route path="invoices" element={<InvoicesPage />} />
+        <Route path="invoices/rejected/:documentId" element={<RejectedDocumentPage />} />
         <Route path="invoices/:invoiceId" element={<InvoicePage />} />
       </Route>
       <Route path="*" element={<LoginPage app="staff" />} />

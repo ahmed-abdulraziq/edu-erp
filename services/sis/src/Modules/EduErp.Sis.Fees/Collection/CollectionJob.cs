@@ -6,10 +6,10 @@ using Microsoft.Extensions.Logging;
 namespace EduErp.Sis.Fees.Collection;
 
 /// <summary>
-/// حلقتان: ما ينتظره ولي الأمر (رسائله، ودفعاته التي لم يصل إشعارها) كل نصف دقيقة، والمهام اليومية (التذكير والمطابقة) مع
+/// حلقتان: ما ينتظره ولي الأمر (رسائله، ودفعاته التي لم يصل إشعارها، وما رُد إلى بطاقته ولم يصل جوابه) كل نصف دقيقة، والمهام اليومية (التذكير والمطابقة) مع
 /// مهام الرسوم الأخرى. القاعدة تقول ما حان وقته، فإعادة التشغيل لا تُضيّع يومًا.
 /// </summary>
-internal sealed partial class CollectionJob(MessageJob messages, Checkouts checkouts, Reconciliation reconciliation, IConfiguration configuration, ILogger<CollectionJob> logger) : BackgroundService
+internal sealed partial class CollectionJob(MessageJob messages, Checkouts checkouts, Refunds refunds, Reconciliation reconciliation, IConfiguration configuration, ILogger<CollectionJob> logger) : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -17,6 +17,7 @@ internal sealed partial class CollectionJob(MessageJob messages, Checkouts check
         return Task.WhenAll(
             LoopAsync("messages", Min(daily, TimeSpan.FromSeconds(30)), messages.SendWaitingAsync, stoppingToken),
             LoopAsync("checkouts", Min(daily, TimeSpan.FromSeconds(30)), checkouts.CheckWaitingAsync, stoppingToken),
+            LoopAsync("refunds", Min(daily, TimeSpan.FromSeconds(30)), refunds.SettleWaitingAsync, stoppingToken),
             LoopAsync("reminders", daily, messages.RemindAsync, stoppingToken),
             LoopAsync("reconciliation", daily, reconciliation.RunDueAsync, stoppingToken));
     }

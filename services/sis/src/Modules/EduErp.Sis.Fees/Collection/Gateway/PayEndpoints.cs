@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Audit;
@@ -14,11 +15,15 @@ namespace EduErp.Sis.Fees.Collection.Gateway;
 /// <summary>ما يراه من يفتح رابط الرسالة بلا دخول: ملخص يكفي للدفع، بلا هوية ولا جوال، والطالب باسمه الأول.</summary>
 internal sealed record PayPage(
     LocalizedText School, string Number, int InstallmentSeq, bool IsOpeningBalance, bool IsFinal, DateOnly DueOn, LocalizedText DueOnHijri, IReadOnlyList<LocalizedText> Students,
-    string Currency, decimal Total, decimal Credited, decimal Paid, decimal Outstanding, bool CanPayOnline, bool Waiting, IReadOnlyList<InvoicePayment> Payments);
+    string Currency, decimal Total, decimal Credited, decimal Paid, decimal Outstanding, bool CanPayOnline, bool Waiting, IReadOnlyList<InvoicePayment> Payments,
+    bool CanPaySadad, SadadBill? Sadad);
 
 internal sealed record CheckoutLink(Uri Url);
 
-internal sealed record GatewayStatus(bool Connected, string? Gateway, string? KeyHint, DateTimeOffset? ConnectedAt);
+/// <summary>Notified: ميسر تخبرنا بكل دفعة. وبدونها نسألها نحن، فتتأخر دفعة سداد نحو نصف ساعة.</summary>
+internal sealed record GatewayStatus(bool Connected, string? Gateway, string? KeyHint, DateTimeOffset? ConnectedAt, bool SadadEnabled, bool Notified);
+
+internal sealed record SadadSwitch(bool Enabled);
 
 internal sealed record ConnectGatewayRequest(string? SecretKey);
 
@@ -31,11 +36,18 @@ internal static class PayEndpoints
     {
         endpoints.MapGet("/pay/{token}", PageAsync).Returns<PayPage>("getPayPage", "Pay").AllowAnonymous();
         endpoints.MapPost("/pay/{token}/checkout", LinkCheckoutAsync).Returns<CheckoutLink>("startLinkCheckout", "Pay").AllowAnonymous();
+        endpoints.MapPost("/pay/{token}/sadad", LinkSadadAsync).Returns<SadadBill>("getLinkSadadNumber", "Pay").AllowAnonymous();
         endpoints.MapPost("/pay/{token}/refresh", RefreshAsync).Returns<PayPage>("refreshPayPage", "Pay").AllowAnonymous();
         endpoints.MapPost("/pay/notifications/{checkoutId:guid}", NotifiedAsync).ExcludeFromDescription().AllowAnonymous();
+        endpoints.MapPost("/pay/gateway/{hookId:guid}", HookAsync).ExcludeFromDescription().AllowAnonymous();
+        endpoints.MapPost("/my/invoices/{invoiceId:guid}/sadad", MySadadAsync).Returns<SadadBill>("getMySadadNumber", "Guardian")
+            .RequireFeature(Feature).RequirePermission("sis.fees.pay_own");
+        endpoints.MapPost("/fees/invoices/{invoiceId:guid}/sadad", SchoolSadadAsync).Returns<SadadBill>("getSadadNumber", "Collection")
+            .RequireFeature(Feature).RequirePermission("sis.fees.collect");
         endpoints.MapPost("/my/invoices/{invoiceId:guid}/checkout", MyCheckoutAsync).Returns<CheckoutLink>("startMyCheckout", "Guardian")
             .RequireFeature(Feature).RequirePermission("sis.fees.pay_own");
         endpoints.MapGet("/fees/gateway", StatusAsync).Returns<GatewayStatus>("getPaymentGateway", "Collection").RequireFeature(Feature).RequirePermission("sis.fees.manage");
+        endpoints.MapPut("/fees/gateway/sadad", SwitchSadadAsync).Returns<GatewayStatus>("switchSadad", "Collection").RequireFeature(Feature).RequirePermission("sis.fees.manage");
         endpoints.MapPut("/fees/gateway", ConnectAsync).Returns<GatewayStatus>("connectPaymentGateway", "Collection").RequireFeature(Feature).RequirePermission("sis.fees.manage");
     }
 
@@ -66,6 +78,51 @@ internal static class PayEndpoints
         catch (GatewayException e)
         {
             return e.Code == "not_found" ? ApiProblems.NotFound() : ApiProblems.Conflict(e.Code, e.Message);
+        }
+    }
+
+    private static async Task<IResult> LinkSadadAsync(string token, TenantDataSource db, Checkouts checkouts, HttpContext http, CancellationToken ct)
+    {
+        Private(http);
+        return await TargetAsync(db, token, ct) is var (tenant, invoice) ? await SadadAsync(checkouts, tenant, invoice, null, ct) : ApiProblems.NotFound("link_unknown");
+    }
+
+    private static Task<IResult> MySadadAsync(Guid invoiceId, Checkouts checkouts, HttpContext http, CancellationToken ct)
+    {
+        var user = CurrentUser.From(http.User);
+        return SadadAsync(checkouts, user.RequireTenant(), invoiceId, user.ProfileId, ct);
+    }
+
+    /// <summary>المحصّل يعطي ولي الأمر رقمه.</summary>
+    private static Task<IResult> SchoolSadadAsync(Guid invoiceId, Checkouts checkouts, HttpContext http, CancellationToken ct) =>
+        SadadAsync(checkouts, CurrentUser.From(http.User).RequireTenant(), invoiceId, null, ct);
+
+    private static async Task<IResult> SadadAsync(Checkouts checkouts, TenantId tenant, Guid invoice, Guid? guardian, CancellationToken ct)
+    {
+        try
+        {
+            return Results.Ok(await checkouts.StartSadadAsync(tenant, invoice, guardian, ct));
+        }
+        catch (GatewayException e)
+        {
+            return e.Code == "not_found" ? ApiProblems.NotFound() : ApiProblems.Conflict(e.Code, e.Message);
+        }
+    }
+
+    /// <summary>إشعار حساب المدرسة عند ميسر: {id, type, data}. نأخذ منه المعرّفات ونجلب الباقي بأنفسنا.</summary>
+    private static async Task<IResult> HookAsync(Guid hookId, JsonElement body, Checkouts checkouts, CancellationToken ct)
+    {
+        static string? Text(JsonElement e, string name) =>
+            e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number && v.ToString() is { Length: <= 200 } text ? text : null;
+        var data = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("data", out var d) ? d : default;
+        try
+        {
+            return await checkouts.HookAsync(hookId, Text(body, "type") ?? "", Text(data, "id"), Text(data, "invoice_id"), Text(data, "webhook_id"), Text(data, "verification_code"), ct)
+                ? Results.Ok(new { received = true }) : ApiProblems.NotFound();
+        }
+        catch (GatewayException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); // تعيده البوابة، ونسأل نحن أيضًا
         }
     }
 
@@ -142,9 +199,11 @@ internal static class PayEndpoints
 
         await using var tx = await db.BeginAsync(tenant, ct);
         var payments = await InvoiceReader.PaymentsAsync(tx, invoice, ct);
+        PayPage page;
         await using (var cmd = tx.CreateCommand("""
             SELECT o.name::text, i.number, i.installment_seq, i.is_opening_balance, i.due_on, i.snapshot::text, i.currency, i.total, b.credited, b.paid, b.outstanding,
-                   EXISTS (SELECT 1 FROM fees.gateway_account), EXISTS (SELECT 1 FROM fees.checkout c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id AND c.status = 'open'), i.is_final
+                   EXISTS (SELECT 1 FROM fees.gateway_account), EXISTS (SELECT 1 FROM fees.checkout c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id AND c.status = 'open' AND c.kind = 'page'), i.is_final,
+                   coalesce((SELECT sadad_enabled FROM fees.gateway_account), false)
             FROM fees.invoice i JOIN fees.v_invoice_balance b ON b.tenant_id = i.tenant_id AND b.invoice_id = i.id JOIN ref.organization o ON o.tenant_id = i.tenant_id
             WHERE i.id = $1
             """))
@@ -153,10 +212,12 @@ internal static class PayEndpoints
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
             var due = reader.GetFieldValue<DateOnly>(4);
-            return new PayPage(LocalizedText.FromJson(reader.GetString(0)), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetBoolean(13), due, DualDate.HijriLocalized(due),
+            page = new PayPage(LocalizedText.FromJson(reader.GetString(0)), reader.GetString(1), reader.GetInt16(2), reader.GetBoolean(3), reader.GetBoolean(13), due, DualDate.HijriLocalized(due),
                 [.. InvoiceSnapshot.FromJson(reader.GetString(5)).Students.Select(s => First(s.Name))], reader.GetString(6), reader.GetDecimal(7), reader.GetDecimal(8), reader.GetDecimal(9),
-                reader.GetDecimal(10), reader.GetBoolean(11), reader.GetBoolean(12), payments);
+                reader.GetDecimal(10), reader.GetBoolean(11), reader.GetBoolean(12), payments, reader.GetBoolean(14) && reader.GetDecimal(10) >= MoyasarGateway.SadadMinimum, null);
         }
+
+        return page with { Sadad = page.CanPaySadad ? await Checkouts.SadadAsync(tx, invoice, page.Outstanding, ct) : null };
     }
 
     private static LocalizedText First(LocalizedText name) => new(name.Ar?.Split(' ')[0], name.En?.Split(' ')[0]);
@@ -169,10 +230,11 @@ internal static class PayEndpoints
 
     private static async Task<GatewayStatus> ReadStatusAsync(TenantTransaction tx, CancellationToken ct)
     {
-        await using var cmd = tx.CreateCommand("SELECT gateway, key_hint, connected_at FROM fees.gateway_account");
+        await using var cmd = tx.CreateCommand("SELECT gateway, key_hint, connected_at, sadad_enabled, hook_active FROM fees.gateway_account");
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         return await reader.ReadAsync(ct)
-            ? new GatewayStatus(true, reader.GetString(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)) : new GatewayStatus(false, null, null, null);
+            ? new GatewayStatus(true, reader.GetString(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2), reader.GetBoolean(3), reader.GetBoolean(4))
+            : new GatewayStatus(false, null, null, null, false, false);
     }
 
     private static async Task<IResult> ConnectAsync(ConnectGatewayRequest request, TenantDataSource db, IPaymentGateway gateway, Checkouts checkouts, HttpContext http, CancellationToken ct)
@@ -195,6 +257,25 @@ internal static class PayEndpoints
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         await checkouts.SaveKeyAsync(tx, key, user.ProfileId!.Value, ct);
         await AuditTrail.RecordAsync(tx, user, "billing", "fees.gateway.connect", "gateway_account", tx.Tenant.Value.ToString(), cancellationToken: ct);
+        await tx.CommitAsync(ct);
+        await checkouts.AddHookAsync(user.RequireTenant(), ct); // بعد الحفظ: تأكيدها يصل إلى حساب محفوظ
+        return await StatusAsync(db, http, ct);
+    }
+
+    private static async Task<IResult> SwitchSadadAsync(SadadSwitch request, TenantDataSource db, HttpContext http, CancellationToken ct)
+    {
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        await using (var cmd = tx.CreateCommand("UPDATE fees.gateway_account SET sadad_enabled = $1"))
+        {
+            cmd.Parameters.AddWithValue(request.Enabled);
+            if (await cmd.ExecuteNonQueryAsync(ct) == 0)
+            {
+                return ApiProblems.Conflict("gateway_not_connected", "Connect the school's gateway account first.");
+            }
+        }
+
+        await AuditTrail.RecordAsync(tx, user, "billing", request.Enabled ? "fees.sadad.enable" : "fees.sadad.disable", "gateway_account", tx.Tenant.Value.ToString(), cancellationToken: ct);
         var status = await ReadStatusAsync(tx, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(status);

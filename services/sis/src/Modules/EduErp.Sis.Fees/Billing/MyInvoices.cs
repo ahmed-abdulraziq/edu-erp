@@ -7,6 +7,7 @@ using EduErp.Platform.Data;
 using EduErp.Platform.Security;
 using EduErp.Sis.Contracts;
 using EduErp.Sis.Fees.Collection;
+using EduErp.Sis.Fees.Collection.Gateway;
 using EduErp.Sis.Fees.Documents;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -23,13 +24,17 @@ internal sealed record MyInvoice(
 internal sealed record MyInvoices(string? Currency, decimal Outstanding, decimal Credit, DateOnly? NextDueOn, LocalizedText? NextDueOnHijri, IReadOnlyList<MyInvoice> Items);
 
 /// <summary>Qr: محتوى رمز فاتورة كما في المستند، ليعرضه التطبيق. CanPayOnline: للمدرسة بوابة دفع متصلة.</summary>
-internal sealed record MyInvoiceDetail(InvoiceDetail Invoice, LocalizedText DueOnHijri, LocalizedText? School, string? Qr, bool CanPayOnline);
+internal sealed record MyInvoiceDetail(InvoiceDetail Invoice, LocalizedText DueOnHijri, LocalizedText? School, string? Qr, bool CanPayOnline, bool CanPaySadad, SadadBill? Sadad);
 
 /// <summary>رابط قصير العمر يفتحه متصفح الجوال أو قارئ PDF، وهما لا يحملان رمز الدخول. المسار على عنوان هذه الخدمة.</summary>
 internal sealed record DocumentLink(string Path, DateTimeOffset ExpiresAt);
 
 /// <summary>دفعة في التطبيق. Credit ما بقي منها رصيدًا له بعد ما سُدد به من فواتير وما رُد.</summary>
-internal sealed record MyPayment(Guid Id, string ReceiptNumber, DateTimeOffset ReceivedAt, decimal Amount, string Currency, string Method, IReadOnlyList<PaymentAllocation> Invoices, decimal Credit);
+internal sealed record MyPayment(Guid Id, string ReceiptNumber, DateTimeOffset ReceivedAt, decimal Amount, string Currency, string Method, IReadOnlyList<PaymentAllocation> Invoices, decimal Credit,
+    IReadOnlyList<MyRefund> Refunds);
+
+/// <summary>مبلغ رُد إليه. pending: في طريقه إلى بطاقته.</summary>
+internal sealed record MyRefund(string Number, DateTimeOffset At, decimal Amount, string Way, string Status);
 
 internal sealed record MyPayments(IReadOnlyList<MyPayment> Items);
 
@@ -97,14 +102,20 @@ internal static class MyInvoiceEndpoints
             return ApiProblems.NotFound();
         }
 
-        await using var gateway = tx.CreateCommand("SELECT EXISTS (SELECT 1 FROM fees.gateway_account)");
-        var online = (bool)(await gateway.ExecuteScalarAsync(ct))!;
+        bool online, sadad;
+        await using (var gateway = tx.CreateCommand("SELECT count(*) > 0, coalesce(bool_or(sadad_enabled), false) FROM fees.gateway_account"))
+        await using (var reader = await gateway.ExecuteReaderAsync(ct))
+        {
+            await reader.ReadAsync(ct);
+            (online, sadad) = (reader.GetBoolean(0), reader.GetBoolean(1) && invoice.Outstanding >= MoyasarGateway.SadadMinimum);
+        }
 
         // سبب الرفض عند الهيئة شأن المدرسة، لا ولي الأمر
         InvoiceReporting? Clean(InvoiceReporting? r) => r is null ? null : r with { Error = null };
         return Results.Ok(new MyInvoiceDetail(
             invoice with { Reporting = Clean(invoice.Reporting), CreditNotes = [.. invoice.CreditNotes.Select(n => n with { Reporting = Clean(n.Reporting) })] },
-            DualDate.HijriLocalized(invoice.DueOn), snapshot.Seller is { } seller ? new LocalizedText(seller.RegistrationName, null) : null, qr, online));
+            DualDate.HijriLocalized(invoice.DueOn), snapshot.Seller is { } seller ? new LocalizedText(seller.RegistrationName, null) : null, qr, online, sadad,
+            sadad ? await Checkouts.SadadAsync(tx, invoiceId, invoice.Outstanding, ct) : null));
     }
 
     private static async Task<IResult> LinkAsync(Guid invoiceId, TenantDataSource db, FieldCipher cipher, HttpContext http, CancellationToken ct)
@@ -122,7 +133,9 @@ internal static class MyInvoiceEndpoints
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         var payments = await CollectEndpoints.ReadPaymentsAsync(tx, new(GuardianId: user.ProfileId!.Value, Limit: 100), ct);
-        return Results.Ok(new MyPayments([.. payments.Select(p => new MyPayment(p.Id, p.ReceiptNumber, p.ReceivedAt, p.Amount, p.Currency, p.Method, p.Allocations, p.Unallocated))]));
+        var refunds = (await Refunds.ReadAsync(tx, new(GuardianId: user.ProfileId!.Value, Limit: 200), ct)).Items.Where(r => r.Status != "failed").ToLookup(r => r.PaymentId);
+        return Results.Ok(new MyPayments([.. payments.Select(p => new MyPayment(p.Id, p.ReceiptNumber, p.ReceivedAt, p.Amount, p.Currency, p.Method, p.Allocations, p.Unallocated,
+            [.. refunds[p.Id].Select(r => new MyRefund(r.Number, r.FinishedAt ?? r.RequestedAt, r.Amount, r.Way, r.Status))]))]));
     }
 
     private static async Task<IResult> ReceiptLinkAsync(Guid paymentId, TenantDataSource db, FieldCipher cipher, HttpContext http, CancellationToken ct)

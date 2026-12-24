@@ -57,10 +57,11 @@ export function StatusBadge({ status, prefix = 'status' }: { status: string; pre
   );
 }
 
-/** تاريخ ISO (yyyy-mm-dd) بالميلادي، بأرقام لاتينية. */
+/** تاريخ ISO بالميلادي، بأرقام لاتينية. اليوم كما هو، واللحظة بيومها في السعودية: بعد منتصف ليلها يوم جديد وإن بقي UTC على أمسه. */
 export function formatDate(iso: string | null | undefined, locale: 'ar' | 'en'): string {
   if (!iso) return '—';
-  const date = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  const day = iso.length > 10 ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date(iso)) : iso;
+  const date = new Date(`${day}T00:00:00`);
   return new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar-SA' : 'en-GB'}-u-ca-gregory-nu-latn`, { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 

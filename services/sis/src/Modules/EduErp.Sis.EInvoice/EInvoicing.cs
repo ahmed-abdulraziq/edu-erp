@@ -90,7 +90,7 @@ internal sealed class EInvoicing(SigningUnits units, IOptions<EInvoiceOptions> o
     {
         await using var cmd = tx.CreateCommand("""
             SELECT coalesce(invoice_id, credit_note_id), uuid, icv, status, qr_payload, submitted_at, last_error FROM einvoice.zatca_document
-            WHERE invoice_id = ANY($1) OR credit_note_id = ANY($1)
+            WHERE superseded_at IS NULL AND (invoice_id = ANY($1) OR credit_note_id = ANY($1))
             """);
         cmd.Parameters.AddWithValue(documentIds.ToArray());
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
@@ -103,6 +103,37 @@ internal sealed class EInvoicing(SigningUnits units, IOptions<EInvoiceOptions> o
         }
 
         return statuses;
+    }
+
+    public async Task<TaxDocumentStatus> ResubmitAsync(TenantTransaction tx, TaxDocument document, CancellationToken cancellationToken)
+    {
+        await using (var cmd = tx.CreateCommand("UPDATE einvoice.zatca_document SET superseded_at = now() WHERE (invoice_id = $1 OR credit_note_id = $1) AND superseded_at IS NULL AND status = 'rejected'"))
+        {
+            cmd.Parameters.AddWithValue(document.DocumentId);
+            if (await cmd.ExecuteNonQueryAsync(cancellationToken) != 1)
+            {
+                throw new InvalidOperationException($"Document {document.Number} is not rejected.");
+            }
+        }
+
+        return (await RegisterAsync(tx, [document], cancellationToken))[document.DocumentId];
+    }
+
+    public async Task<IReadOnlyList<TaxDocumentAttempt>> GetAttemptsAsync(TenantTransaction tx, Guid documentId, CancellationToken cancellationToken)
+    {
+        await using var cmd = tx.CreateCommand("""
+            SELECT icv, uuid, status, created_at, submitted_at, last_error FROM einvoice.zatca_document WHERE invoice_id = $1 OR credit_note_id = $1 ORDER BY icv DESC
+            """);
+        cmd.Parameters.AddWithValue(documentId);
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        var attempts = new List<TaxDocumentAttempt>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            attempts.Add(new TaxDocumentAttempt(reader.GetInt64(0), reader.GetGuid(1), reader.GetString(2), reader.GetFieldValue<DateTimeOffset>(3),
+                await reader.IsDBNullAsync(4, cancellationToken) ? null : reader.GetFieldValue<DateTimeOffset>(4), await reader.IsDBNullAsync(5, cancellationToken) ? null : reader.GetString(5)));
+        }
+
+        return attempts;
     }
 
     public static async Task<SellerDetails?> ReadSellerAsync(TenantTransaction tx, CancellationToken ct)

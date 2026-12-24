@@ -19,5 +19,8 @@ internal sealed class PaymentOptions
 
     public Uri PayPage(string token) => new(PayPageUrl, token);
 
+    /// <summary>إشعارات حساب المدرسة كله، ومنها أرقام سداد.</summary>
+    public Uri Hook(Guid hook) => new(PublicApiUrl, $"pay/gateway/{hook}");
+
     public Uri Notifications(Guid checkout) => new(PublicApiUrl, $"pay/notifications/{checkout}");
 }

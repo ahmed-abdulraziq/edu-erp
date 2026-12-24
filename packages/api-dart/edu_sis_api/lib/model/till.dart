@@ -24,6 +24,8 @@ class Till {
     required this.receipts,
     required this.firstReceipt,
     required this.lastReceipt,
+    required this.refunds,
+    required this.refundedCash,
     required this.expectedCash,
     required this.closedAt,
     required this.countedCash,
@@ -53,6 +55,10 @@ class Till {
 
   String? lastReceipt;
 
+  int refunds;
+
+  double refundedCash;
+
   double expectedCash;
 
   DateTime? closedAt;
@@ -78,6 +84,8 @@ class Till {
           other.receipts == receipts &&
           other.firstReceipt == firstReceipt &&
           other.lastReceipt == lastReceipt &&
+          other.refunds == refunds &&
+          other.refundedCash == refundedCash &&
           other.expectedCash == expectedCash &&
           other.closedAt == closedAt &&
           other.countedCash == countedCash &&
@@ -98,6 +106,8 @@ class Till {
       (receipts.hashCode) +
       (firstReceipt == null ? 0 : firstReceipt!.hashCode) +
       (lastReceipt == null ? 0 : lastReceipt!.hashCode) +
+      (refunds.hashCode) +
+      (refundedCash.hashCode) +
       (expectedCash.hashCode) +
       (closedAt == null ? 0 : closedAt!.hashCode) +
       (countedCash == null ? 0 : countedCash!.hashCode) +
@@ -106,7 +116,7 @@ class Till {
 
   @override
   String toString() =>
-      'Till[id=$id, number=$number, cashierId=$cashierId, cashier=$cashier, openedAt=$openedAt, openingFloat=$openingFloat, methods=$methods, total=$total, receipts=$receipts, firstReceipt=$firstReceipt, lastReceipt=$lastReceipt, expectedCash=$expectedCash, closedAt=$closedAt, countedCash=$countedCash, difference=$difference, closeNote=$closeNote]';
+      'Till[id=$id, number=$number, cashierId=$cashierId, cashier=$cashier, openedAt=$openedAt, openingFloat=$openingFloat, methods=$methods, total=$total, receipts=$receipts, firstReceipt=$firstReceipt, lastReceipt=$lastReceipt, refunds=$refunds, refundedCash=$refundedCash, expectedCash=$expectedCash, closedAt=$closedAt, countedCash=$countedCash, difference=$difference, closeNote=$closeNote]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -133,6 +143,8 @@ class Till {
     } else {
       json[r'last_receipt'] = null;
     }
+    json[r'refunds'] = this.refunds;
+    json[r'refunded_cash'] = this.refundedCash;
     json[r'expected_cash'] = this.expectedCash;
     if (this.closedAt != null) {
       json[r'closed_at'] = this.closedAt!.toUtc().toIso8601String();
@@ -206,6 +218,14 @@ class Till {
             'Required key "Till[first_receipt]" is missing from JSON.');
         assert(json.containsKey(r'last_receipt'),
             'Required key "Till[last_receipt]" is missing from JSON.');
+        assert(json.containsKey(r'refunds'),
+            'Required key "Till[refunds]" is missing from JSON.');
+        assert(json[r'refunds'] != null,
+            'Required key "Till[refunds]" has a null value in JSON.');
+        assert(json.containsKey(r'refunded_cash'),
+            'Required key "Till[refunded_cash]" is missing from JSON.');
+        assert(json[r'refunded_cash'] != null,
+            'Required key "Till[refunded_cash]" has a null value in JSON.');
         assert(json.containsKey(r'expected_cash'),
             'Required key "Till[expected_cash]" is missing from JSON.');
         assert(json[r'expected_cash'] != null,
@@ -233,6 +253,8 @@ class Till {
         receipts: mapValueOfType<int>(json, r'receipts')!,
         firstReceipt: mapValueOfType<String>(json, r'first_receipt'),
         lastReceipt: mapValueOfType<String>(json, r'last_receipt'),
+        refunds: mapValueOfType<int>(json, r'refunds')!,
+        refundedCash: mapValueOfType<double>(json, r'refunded_cash')!,
         expectedCash: mapValueOfType<double>(json, r'expected_cash')!,
         closedAt: mapDateTime(json, r'closed_at', r''),
         countedCash: mapValueOfType<double>(json, r'counted_cash'),
@@ -305,6 +327,8 @@ class Till {
     'receipts',
     'first_receipt',
     'last_receipt',
+    'refunds',
+    'refunded_cash',
     'expected_cash',
     'closed_at',
     'counted_cash',

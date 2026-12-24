@@ -14,22 +14,27 @@ class ReconciliationStatus {
   /// Returns a new [ReconciliationStatus] instance.
   ReconciliationStatus({
     required this.last,
+    this.days = const [],
   });
 
   ReconciliationRun? last;
 
+  List<GatewayDay> days;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ReconciliationStatus && other.last == last;
+      other is ReconciliationStatus &&
+          other.last == last &&
+          _deepEquality.equals(other.days, days);
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (last == null ? 0 : last!.hashCode);
+      (last == null ? 0 : last!.hashCode) + (days.hashCode);
 
   @override
-  String toString() => 'ReconciliationStatus[last=$last]';
+  String toString() => 'ReconciliationStatus[last=$last, days=$days]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -38,6 +43,7 @@ class ReconciliationStatus {
     } else {
       json[r'last'] = null;
     }
+    json[r'days'] = this.days;
     return json;
   }
 
@@ -54,11 +60,16 @@ class ReconciliationStatus {
       assert(() {
         assert(json.containsKey(r'last'),
             'Required key "ReconciliationStatus[last]" is missing from JSON.');
+        assert(json.containsKey(r'days'),
+            'Required key "ReconciliationStatus[days]" is missing from JSON.');
+        assert(json[r'days'] != null,
+            'Required key "ReconciliationStatus[days]" has a null value in JSON.');
         return true;
       }());
 
       return ReconciliationStatus(
         last: ReconciliationRun.fromJson(json[r'last']),
+        days: GatewayDay.listFromJson(json[r'days']),
       );
     }
     return null;
@@ -116,5 +127,6 @@ class ReconciliationStatus {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'last',
+    'days',
   };
 }

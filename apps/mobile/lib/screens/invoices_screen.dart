@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:edu_sis_api/api.dart' as sis;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -36,6 +37,7 @@ String methodText(AppLocalizations l, String method) => switch (method) {
   'cash' => l.guardianMethodCash,
   'mada' => l.guardianMethodMada,
   'bank_transfer' => l.guardianMethodTransfer,
+  'sadad' => l.guardianMethodSadad,
   'apple_pay' => 'Apple Pay',
   _ => l.guardianMethodCard,
 };
@@ -176,6 +178,7 @@ class _InvoiceState extends State<_Invoice> {
   int _asksLeft = 0;
   bool _busy = false;
   String? _error;
+  sis.SadadBill? _bill;
 
   @override
   void initState() {
@@ -222,11 +225,36 @@ class _InvoiceState extends State<_Invoice> {
     }
   }
 
-  /// عاد إلى التطبيق بعد صفحة الدفع: نسأل حتى تُسجَّل الدفعة أو تنقضي دقيقة.
+  /// الرقم صدر أو كان صادرًا: الطلب المكرر يعيد الرقم نفسه ما دام صالحًا.
+  Future<void> _sadad() async {
+    final l = AppLocalizations.of(context);
+    final session = AppScope.of(context).session;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    sis.SadadBill? bill;
+    String? error;
+    try {
+      bill = await session.authed((_, s) => sis.GuardianApi(s).getMySadadNumber(_data.invoice.id));
+    } catch (e) {
+      error = errorText(l, e);
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _bill = bill;
+        _error = error;
+      });
+    }
+  }
+
+  /// عاد إلى التطبيق بعد صفحة الدفع: نسأل حتى تُسجَّل الدفعة أو تنقضي دقيقة. وبعد تطبيق البنك نسأل مرة:
+  /// قد يكون فتحه لغير الدفع.
   void _returned() {
-    if (!_away) return;
+    if (!_away && (_bill ?? _data.sadad) == null) return;
+    setState(() => _asksLeft = _away ? _askTimes : 1);
     _away = false;
-    setState(() => _asksLeft = _askTimes);
     _ask();
   }
 
@@ -242,6 +270,7 @@ class _InvoiceState extends State<_Invoice> {
     setState(() {
       final recorded = next != null && next.invoice.outstanding < _data.invoice.outstanding;
       _data = next ?? _data;
+      if (next != null) _bill = null; // ما عند الخادم هو الصحيح: المتبقي قد تغيّر
       _asksLeft = recorded ? 0 : _asksLeft - 1;
       _paidNow = _paidNow || recorded;
     });
@@ -275,7 +304,7 @@ class _InvoiceState extends State<_Invoice> {
           ),
         ),
         Text(
-          l.guardianFeesNumberIssued(ltr(i.number), longDate(i.issuedAt.toLocal(), locale, weekday: false)),
+          l.guardianFeesNumberIssued(longDate(i.issuedAt.toLocal(), locale, weekday: false), ltr(i.number)),
           style: small,
         ),
         const SizedBox(height: EduSpace.lg),
@@ -333,6 +362,13 @@ class _InvoiceState extends State<_Invoice> {
           Text(l.guardianFeesPayDirect, style: small, textAlign: TextAlign.center),
           const SizedBox(height: EduSpace.lg),
         ],
+        if (i.outstanding > 0 && _data.canPaySadad) ...[
+          if (_bill ?? _data.sadad case final bill?)
+            _Sadad(bill)
+          else
+            OutlinedButton(key: const Key('sadad'), onPressed: _busy ? null : _sadad, child: Text(l.guardianSadadGet)),
+          const SizedBox(height: EduSpace.lg),
+        ],
         OutlinedButton(key: const Key('open-pdf'), onPressed: _busy ? null : _openPdf, child: Text(l.guardianFeesPdf)),
         if (_error != null) ...[const SizedBox(height: EduSpace.md), ErrorBanner(_error!)],
         const SizedBox(height: EduSpace.lg),
@@ -378,17 +414,90 @@ class _InvoiceState extends State<_Invoice> {
       ),
     );
   }
+}
 
-  Widget _row(String label, String value, {FontWeight? weight, double size = EduFont.body, Color? color}) {
-    final style = TextStyle(fontSize: size, fontWeight: weight, color: color);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+Widget _row(String label, String value, {FontWeight? weight, double size = EduFont.body, Color? color}) {
+  final style = TextStyle(fontSize: size, fontWeight: weight, color: color);
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: Text(label, style: style)),
+        const SizedBox(width: EduSpace.md),
+        Text(value, style: style),
+      ],
+    ),
+  );
+}
+
+/// كالسطر، لقيمة قد تطول (تاريخان أو اسم المفوتر): تلتف هي لا عنوانها.
+Widget _detail(String label, String value) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 3),
+  child: Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(color: EduColors.textMuted)),
+      const SizedBox(width: EduSpace.md),
+      Expanded(
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: const TextStyle(fontWeight: EduFont.semibold),
+        ),
+      ),
+    ],
+  ),
+);
+
+/// رقم السداد مجموعات من أربعة ليُقرأ، ويُنسخ متصلًا كما يطلبه البنك.
+class _Sadad extends StatelessWidget {
+  const _Sadad(this.bill);
+  final sis.SadadBill bill;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+    final biller = [bill.billerName, bill.billerCode].whereType<String>().map(ltr).join(' · ');
+    final until = longDate(bill.expiresOn, locale, weekday: false);
+    final shown = bill.number.replaceAllMapped(RegExp(r'(\d{4})(?=\d)'), (m) => '${m[1]} ');
+    return EduCard(
+      padding: const EdgeInsets.all(EduSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: Text(label, style: style)),
-          const SizedBox(width: EduSpace.md),
-          Text(value, style: style),
+          Text(
+            l.guardianSadadTitle,
+            style: const TextStyle(fontSize: EduFont.h3, fontWeight: EduFont.bold),
+          ),
+          const SizedBox(height: EduSpace.sm),
+          Text(
+            shown,
+            key: const Key('sadad-number'),
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(fontSize: 26, fontWeight: EduFont.bold, letterSpacing: 1),
+          ),
+          const SizedBox(height: EduSpace.sm),
+          FilledButton.tonal(
+            key: const Key('sadad-copy'),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              await Clipboard.setData(ClipboardData(text: bill.number));
+              messenger.showSnackBar(SnackBar(content: Text(l.guardianSadadCopied)));
+            },
+            child: Text(l.guardianSadadCopy),
+          ),
+          const SizedBox(height: EduSpace.sm),
+          if (biller.isNotEmpty) _detail(l.guardianSadadBiller, biller),
+          _detail(l.guardianSadadAmount, l.guardianFeesSar(money(bill.amount))),
+          _detail(l.guardianSadadUntil, '$until · ${localizedSisText(bill.expiresOnHijri, locale)}'),
+          const SizedBox(height: EduSpace.sm),
+          Text(
+            l.guardianSadadHow,
+            style: const TextStyle(fontSize: EduFont.xs, color: EduColors.textMuted, height: 1.7),
+          ),
         ],
       ),
     );

@@ -39,9 +39,7 @@ internal sealed record PaymentPage(IReadOnlyList<PaymentItem> Items, int Total, 
 
 internal sealed record RecordPaymentRequest(Guid? RequestId, Guid? GuardianId, decimal? Amount, string? Method, Guid? InvoiceId, string? Reference);
 
-internal sealed record RefundRequest(Guid? RequestId, decimal? Amount, DateOnly? RefundedOn, string? Note);
-
-/// <summary>شاشة التحصيل: البحث، وحساب ولي الأمر، وتسجيل الدفعة، والإيصال، ورد الرصيد المسلَّم خارج النظام.</summary>
+/// <summary>شاشة التحصيل: البحث، وحساب ولي الأمر، وتسجيل الدفعة، والإيصال.</summary>
 internal static class CollectEndpoints
 {
     private const string Feature = "sis.fees";
@@ -51,8 +49,6 @@ internal static class CollectEndpoints
     {
         endpoints.MapGet("/fees/accounts", SearchAsync).Returns<IReadOnlyList<AccountListItem>>("searchFeeAccounts", "Collection").RequireFeature(Feature).RequirePermission("sis.fees.read");
         endpoints.MapGet("/fees/accounts/{guardianId:guid}", AccountAsync).Returns<GuardianAccount>("getFeeAccount", "Collection").RequireFeature(Feature).RequirePermission("sis.fees.read");
-        endpoints.MapPost("/fees/accounts/{guardianId:guid}/refunds", RefundAsync).Returns<GuardianAccount>("recordCreditRefund", "Collection")
-            .RequireFeature(Feature).RequirePermission("sis.fees.issue");
         endpoints.MapPost("/fees/payments", RecordAsync).Returns<PaymentItem>("recordPayment", "Collection", StatusCodes.Status201Created)
             .RequireFeature(Feature).RequirePermission("sis.fees.collect");
         endpoints.MapGet("/fees/payments", ListAsync).Returns<PaymentPage>("listPayments", "Collection").RequireFeature(Feature).RequirePermission("sis.fees.read");
@@ -201,95 +197,6 @@ internal static class CollectEndpoints
         }
     }
 
-    private static async Task<IResult> RefundAsync(Guid guardianId, RefundRequest request, TenantDataSource db, HttpContext http, CancellationToken ct)
-    {
-        var user = CurrentUser.From(http.User);
-        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
-        var today = await InvoiceIssuer.SchoolTodayAsync(tx, InvoiceIssuer.Now(), ct);
-        var errors = new Dictionary<string, string[]>();
-        if (request.RequestId is null || request.RequestId == Guid.Empty)
-        {
-            errors["request_id"] = ["A unique id for this request."];
-        }
-
-        if (request.Amount is not { } amount || amount <= 0 || FeeCalculator.Round(amount) != amount)
-        {
-            errors["amount"] = ["A positive amount in halalas."];
-        }
-
-        if (request.RefundedOn is not { } day || day > today)
-        {
-            errors["refunded_on"] = ["Today or earlier."];
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Note) || request.Note.Length > 500)
-        {
-            errors["note"] = ["How it was handed over, and its voucher number."];
-        }
-
-        if (errors.Count > 0)
-        {
-            return ApiProblems.Invalid(errors);
-        }
-
-        await Payments.LockGuardianAsync(tx, guardianId, ct);
-        await using (var cmd = tx.CreateCommand("SELECT 1 FROM fees.credit_refund WHERE request_id = $1"))
-        {
-            cmd.Parameters.AddWithValue(request.RequestId!.Value);
-            if (await cmd.ExecuteScalarAsync(ct) is not null)
-            {
-                return await ReadAccountAsync(tx, guardianId, ct) is { } same ? Results.Ok(same) : ApiProblems.NotFound();
-            }
-        }
-
-        var free = new List<(Guid Payment, decimal Left)>();
-        await using (var cmd = tx.CreateCommand("""
-            SELECT id, free FROM (
-                SELECT p.id, p.receipt_number, p.amount - coalesce((SELECT sum(a.amount) FROM fees.allocation a WHERE a.payment_id = p.id), 0)
-                                     - coalesce((SELECT sum(r.amount) FROM fees.credit_refund r WHERE r.payment_id = p.id), 0) AS free
-                FROM fees.payment p WHERE p.guardian_profile_id = $1 AND p.status = 'succeeded') f
-            WHERE free > 0 ORDER BY receipt_number
-            """))
-        {
-            cmd.Parameters.AddWithValue(guardianId);
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-            {
-                free.Add((reader.GetGuid(0), reader.GetDecimal(1)));
-            }
-        }
-
-        if (request.Amount > free.Sum(f => f.Left))
-        {
-            return ApiProblems.Conflict("exceeds_credit", "The refund exceeds the guardian's credit balance.", "amount");
-        }
-
-        var left = request.Amount!.Value;
-        foreach (var (payment, available) in free.TakeWhile(_ => left > 0))
-        {
-            var part = Math.Min(left, available);
-            await using var cmd = tx.CreateCommand("""
-                INSERT INTO fees.credit_refund (id, tenant_id, request_id, guardian_profile_id, payment_id, amount, refunded_on, note, recorded_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-                """);
-            cmd.Parameters.AddWithValue(Guid.CreateVersion7());
-            cmd.Parameters.AddWithValue(tx.Tenant.Value);
-            cmd.Parameters.AddWithValue(request.RequestId.Value);
-            cmd.Parameters.AddWithValue(guardianId);
-            cmd.Parameters.AddWithValue(payment);
-            cmd.Parameters.AddWithValue(part);
-            cmd.Parameters.AddWithValue(request.RefundedOn!.Value);
-            cmd.Parameters.AddWithValue(request.Note!.Trim());
-            cmd.Parameters.AddWithValue(user.ProfileId!.Value);
-            await cmd.ExecuteNonQueryAsync(ct);
-            left -= part;
-        }
-
-        await AuditTrail.RecordAsync(tx, user, "billing", "fees.credit.refund", "guardian", guardianId.ToString(), cancellationToken: ct);
-        var account = await ReadAccountAsync(tx, guardianId, ct);
-        await tx.CommitAsync(ct);
-        return Results.Ok(account);
-    }
-
     private static async Task<IResult> ListAsync(
         string? q, [FromQuery(Name = "till_id")] Guid? tillId, [FromQuery(Name = "guardian_id")] Guid? guardianId, string? source, int? page, [FromQuery(Name = "page_size")] int? pageSize,
         TenantDataSource db, HttpContext http, CancellationToken ct)
@@ -335,9 +242,13 @@ internal static class CollectEndpoints
         }
 
         var seller = (await eInvoicing.GetStateAsync(tx, ct)).Seller;
+        return new ReceiptModel(payment, seller, await SchoolAsync(tx, ct));
+    }
+
+    public static async Task<LocalizedText> SchoolAsync(TenantTransaction tx, CancellationToken ct)
+    {
         await using var cmd = tx.CreateCommand("SELECT name::text FROM ref.organization");
-        var school = LocalizedText.FromJson((string)(await cmd.ExecuteScalarAsync(ct))!);
-        return new ReceiptModel(payment, seller, school);
+        return LocalizedText.FromJson((string)(await cmd.ExecuteScalarAsync(ct))!);
     }
 
     private static async Task<bool> IsPayerAsync(TenantTransaction tx, Guid guardian, CancellationToken ct)

@@ -7,7 +7,7 @@ export function money(value: number): string {
 
 export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
-export const timeOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+export const timeOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' }).format(new Date(iso));
 
 /** بعد كم يوم أو قبل كم، بصيغة اللغة وجمعها الصحيح. */
 export function daysFromNow(iso: string, locale: 'ar' | 'en'): { days: number; text: string } {

@@ -114,7 +114,7 @@ internal static class IssueEndpoints
             FROM (SELECT * FROM fees.issue_run WHERE academic_year_id = $1 ORDER BY issued_at DESC LIMIT 50) r
             CROSS JOIN LATERAL (
                 SELECT (count(*) FILTER (WHERE d.status IN ('reported', 'cleared')))::int AS reported, (count(*) FILTER (WHERE d.status = 'rejected'))::int AS rejected
-                FROM fees.invoice i JOIN einvoice.zatca_document d ON d.tenant_id = i.tenant_id AND d.invoice_id = i.id
+                FROM fees.invoice i JOIN einvoice.zatca_document d ON d.tenant_id = i.tenant_id AND d.invoice_id = i.id AND d.superseded_at IS NULL
                 WHERE i.tenant_id = r.tenant_id AND i.issue_run_id = r.id) z
             ORDER BY r.issued_at DESC
             """);

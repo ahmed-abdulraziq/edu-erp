@@ -142,17 +142,23 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         account = await AccountAsync(s, family.Guardian);
         Assert.Equal((0m, 325m), (Num(account, "outstanding"), Num(account, "credit")));
 
-        // الرصيد المسلَّم خارج النظام يُسجَّل، ولا يزيد عليه
-        var url = $"/fees/accounts/{family.Guardian}/refunds";
+        // الرصيد يُرد من الدفعة التي بقي منها، ولا يزيد عليه
+        var refundable = await GetAsync($"/fees/accounts/{family.Guardian}/refundable", s.Admin);
+        Assert.Equal(325m, Num(refundable, "credit"));
+        var receipt = Assert.Single(refundable.GetProperty("payments").EnumerateArray());
+        Assert.Equal(["cash", "bank_transfer"], receipt.GetProperty("ways").EnumerateArray().Select(w => w.GetString()));
+        var url = $"/fees/payments/{receipt.GetProperty("payment_id").GetGuid()}/refunds";
+        object Refund(decimal amount, Guid request) => new { request_id = request, amount, way = "bank_transfer", reason = "رصيد زائد", reference = "TR-1" };
         var request = Guid.NewGuid();
-        Assert.Equal("exceeds_credit", await RefusedAsync(await Flows.PostAsync(Api.Sis, url, new { request_id = Guid.NewGuid(), amount = 326, refunded_on = "2026-12-01", note = "حوالة" }, s.Admin)));
+        Assert.Equal("exceeds_credit", await RefusedAsync(await Flows.PostAsync(Api.Sis, url, Refund(326, Guid.NewGuid()), s.Admin)));
         for (var i = 0; i < 2; i++)
         {
-            account = await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, url, new { request_id = request, amount = 325, refunded_on = "2026-12-01", note = "حوالة" }, s.Admin), HttpStatusCode.OK);
-            Assert.Equal(0, Num(account, "credit"));
+            var refund = await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, url, Refund(325, request), s.Admin), HttpStatusCode.Created);
+            Assert.Equal(("RF-2026-000001", "succeeded"), (refund.GetProperty("number").GetString(), refund.GetProperty("status").GetString()));
+            Assert.Equal(0, Num(await AccountAsync(s, family.Guardian), "credit"));
         }
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.PostAsync(Api.Sis, url, new { request_id = Guid.NewGuid(), amount = 1, refunded_on = "2026-12-01", note = "حوالة" }, cashier)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Flows.PostAsync(Api.Sis, url, Refund(1, Guid.NewGuid()), cashier)).StatusCode);
         await CleanAsync(s);
     }
 
@@ -639,7 +645,7 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         await Host.SisDb.ExecuteAsync($"UPDATE fees.guardian_balance SET billed = billed + 50 WHERE guardian_profile_id = '{family.Guardian}'");
         await Host.SisDb.ExecuteAsync($"UPDATE platform.document_series SET next_number = next_number + 1 WHERE tenant_id = '{tenant}' AND code = 'RC'");
         var before = Interlocked.Read(ref alerts);
-        var run = await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, "/fees/reconciliation", new { }, s.Admin), HttpStatusCode.OK);
+        var run = (await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, "/fees/reconciliation", new { }, s.Admin), HttpStatusCode.OK)).GetProperty("last");
         Assert.Equal(["guardian_balance", "number_gap"], run.GetProperty("differences").EnumerateArray().Select(d => d.GetProperty("kind").GetString()!).Order());
         Assert.Equal("2", run.GetProperty("differences").EnumerateArray().First(d => d.GetProperty("kind").GetString() == "number_gap").GetProperty("detail").GetString());
         Assert.True(Interlocked.Read(ref alerts) >= before + 2);

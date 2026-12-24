@@ -282,7 +282,11 @@ class School {
   async refund() {
     const account = [...this.ledger.guardians.values()].find((g) => g.free > 0);
     if (!account) return;
-    await this.admin.call('POST', `/fees/accounts/${account.id}/refunds`, { request_id: randomUUID(), amount: riyals(account.free), refunded_on: today, note: 'تحويل بنكي' });
+    const { credit, payments } = await this.admin.call('GET', `/fees/accounts/${account.id}/refundable`);
+    same('الرصيد القابل للرد', Math.round(credit * 100), account.free);
+    for (const p of payments) {
+      await this.admin.call('POST', `/fees/payments/${p.payment_id}/refunds`, { request_id: randomUUID(), amount: p.available, way: 'bank_transfer', reason: 'رصيد زائد', reference: 'TR-2027' });
+    }
     say(`${this.name.ar}: رد رصيد ${riyals(account.free)} ر.س`);
     this.ledger.refund(account.phone, account.free);
     await this.compareGuardian(account.phone);
@@ -337,8 +341,8 @@ class School {
     const admin = this.admin;
     say(`إقفال الفصل: ${this.name.ar}`);
     await this.closeTill();
-    const manual = await admin.call('POST', '/fees/reconciliation');
-    same('مطابقة يوم الإقفال', manual.difference_count ?? manual.last?.difference_count, 0);
+    const manual = (await admin.call('POST', '/fees/reconciliation')).last;
+    same('مطابقة يوم الإقفال', manual.difference_count, 0);
 
     // كل ولي أمر: حسابه وكشفه
     await each(ledger.guardians.values(), async (g) => {

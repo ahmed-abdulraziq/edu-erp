@@ -198,6 +198,9 @@ internal sealed class HttpZatcaGateway(IHttpClientFactory factory, Uri baseUri) 
 /// </summary>
 internal sealed class StubGateway(TimeSpan latency = default) : IZatcaGateway
 {
+    /// <summary>هوية وهمية يصح رقم تحققها: ما يكتبه من لا يعرف الهوية بعد.</summary>
+    private const string PlaceholderId = "1000000008";
+
     public Task<ZatcaCredential> RequestComplianceAsync(string csrPem, string otp, CancellationToken ct)
     {
         using var issuerKey = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));
@@ -237,6 +240,11 @@ internal sealed class StubGateway(TimeSpan latency = default) : IZatcaGateway
         if (doc.SelectNodes("//cac:AccountingCustomerParty//cac:PartyIdentification", ns)!.Count > 1)
         {
             return "more-than-one-buyer-id"; // كما ترفضه واجهة الهيئة، وأداتها الرسمية تقبله
+        }
+
+        if (doc.SelectSingleNode("//cac:AccountingCustomerParty//cac:PartyIdentification/cbc:ID[@schemeID='NAT']", ns)?.InnerText == PlaceholderId)
+        {
+            return $"stub-buyer-id: The national id {PlaceholderId} is not a real one."; // ليُجرَّب مسار التصحيح كاملًا
         }
 
         using var certificate = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(doc.SelectSingleNode("//ds:X509Certificate", ns)!.InnerText));

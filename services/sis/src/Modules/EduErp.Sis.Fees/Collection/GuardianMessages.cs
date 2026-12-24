@@ -10,7 +10,7 @@ using NpgsqlTypes;
 
 namespace EduErp.Sis.Fees.Collection;
 
-internal sealed record NewGuardianMessage(Guid GuardianId, string Template, string DedupeKey, Guid? InvoiceId, Guid? PaymentId);
+internal sealed record NewGuardianMessage(Guid GuardianId, string Template, string DedupeKey, Guid? InvoiceId, Guid? PaymentId, Guid? RefundId = null);
 
 /// <summary>
 /// رسائل ولي الأمر: تُكتب مع سببها في معاملته، فلا فاتورة بلا رسالة ولا رسالة عن دفعة أُلغيت. مفتاح التكرار فريد للمدرسة.
@@ -21,14 +21,16 @@ internal static class GuardianMessages
 
     public static NewGuardianMessage Receipt(Guid guardian, Guid payment) => new(guardian, "fees.receipt", $"receipt:{payment:N}", null, payment);
 
+    public static NewGuardianMessage Refund(Guid guardian, Guid payment, Guid refund) => new(guardian, "fees.refund", $"refund:{refund:N}", null, payment, refund);
+
     /// <summary>يعيد عدد ما كُتب: المكرر لا يُكتب ثانية.</summary>
     public static async Task<int> AddAsync(TenantTransaction tx, IReadOnlyList<NewGuardianMessage> messages, CancellationToken ct)
     {
         await LinksAsync(tx, [.. messages.Select(m => m.InvoiceId).OfType<Guid>()], ct);
         await using var cmd = tx.CreateCommand("""
-            INSERT INTO fees.guardian_message (id, tenant_id, guardian_profile_id, template_code, dedupe_key, invoice_id, payment_id)
-            SELECT id, $1, guardian, template, key, invoice, payment
-            FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::uuid[], $7::uuid[]) AS t (id, guardian, template, key, invoice, payment)
+            INSERT INTO fees.guardian_message (id, tenant_id, guardian_profile_id, template_code, dedupe_key, invoice_id, payment_id, refund_id)
+            SELECT id, $1, guardian, template, key, invoice, payment, refund
+            FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::uuid[], $7::uuid[], $8::uuid[]) AS t (id, guardian, template, key, invoice, payment, refund)
             ON CONFLICT (tenant_id, dedupe_key) DO NOTHING
             """);
         cmd.Parameters.AddWithValue(tx.Tenant.Value);
@@ -38,6 +40,7 @@ internal static class GuardianMessages
         cmd.Parameters.AddWithValue(messages.Select(m => m.DedupeKey).ToArray());
         cmd.Parameters.AddWithValue(messages.Select(m => m.InvoiceId).ToArray());
         cmd.Parameters.AddWithValue(messages.Select(m => m.PaymentId).ToArray());
+        cmd.Parameters.AddWithValue(messages.Select(m => m.RefundId).ToArray());
         return await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -188,12 +191,14 @@ internal sealed partial class MessageJob(TenantDataSource db, IProfileNotifier n
                 UPDATE fees.guardian_message m SET attempts = attempts + 1, next_attempt_at = $1 + least(attempts + 1, 12) * interval '5 minutes'
                 FROM next WHERE m.id = next.id RETURNING m.*
             )
-            SELECT c.id, c.guardian_profile_id, c.template_code, c.dedupe_key, c.attempts, o.name::text, i.number, i.due_on, i.total, b.outstanding, l.token, p.receipt_number, p.amount, c.invoice_id, c.payment_id
+            SELECT c.id, c.guardian_profile_id, c.template_code, c.dedupe_key, c.attempts, o.name::text, i.number, i.due_on, i.total, b.outstanding, l.token,
+                   coalesce(f.number, p.receipt_number), coalesce(f.amount, p.amount), c.invoice_id, c.payment_id
             FROM claimed c JOIN ref.organization o ON o.tenant_id = c.tenant_id
             LEFT JOIN fees.invoice i ON i.tenant_id = c.tenant_id AND i.id = c.invoice_id
             LEFT JOIN LATERAL (SELECT outstanding FROM fees.v_invoice_balance v WHERE v.tenant_id = c.tenant_id AND v.invoice_id = c.invoice_id) b ON true
             LEFT JOIN fees.invoice_link l ON l.tenant_id = c.tenant_id AND l.invoice_id = c.invoice_id
             LEFT JOIN fees.payment p ON p.tenant_id = c.tenant_id AND p.id = c.payment_id
+            LEFT JOIN fees.refund f ON f.tenant_id = c.tenant_id AND f.id = c.refund_id
             """);
         cmd.Parameters.AddWithValue(now.ToUniversalTime());
         var claimed = new List<Claimed>();

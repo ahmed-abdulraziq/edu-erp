@@ -14991,112 +14991,6 @@
         ]
       }
     },
-    "/fees/accounts/{guardianId}/refunds": {
-      "post": {
-        "tags": [
-          "Collection"
-        ],
-        "operationId": "recordCreditRefund",
-        "parameters": [
-          {
-            "name": "guardianId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefundRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GuardianAccount"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
     "/fees/payments": {
       "post": {
         "tags": [
@@ -15369,6 +15263,571 @@
         ]
       }
     },
+    "/fees/accounts/{guardianId}/refundable": {
+      "get": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "getRefundable",
+        "parameters": [
+          {
+            "name": "guardianId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refundable"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/payments/{paymentId}/refunds": {
+      "post": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "refundPayment",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRefundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/refunds": {
+      "get": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "listRefunds",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "guardian_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/refunds/{refundId}/pdf": {
+      "get": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "downloadRefundPdf",
+        "parameters": [
+          {
+            "name": "refundId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/IFormFile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/documents/{documentId}/rejection": {
+      "get": {
+        "tags": [
+          "Fees"
+        ],
+        "operationId": "getDocumentRejection",
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentRejection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/documents/{documentId}/resubmit": {
+      "post": {
+        "tags": [
+          "Fees"
+        ],
+        "operationId": "resubmitDocument",
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceReporting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/pay/{token}": {
       "get": {
         "tags": [
@@ -15549,6 +16008,96 @@
         }
       }
     },
+    "/pay/{token}/sadad": {
+      "post": {
+        "tags": [
+          "Pay"
+        ],
+        "operationId": "getLinkSadadNumber",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SadadBill"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/pay/{token}/refresh": {
       "post": {
         "tags": [
@@ -15637,6 +16186,198 @@
             }
           }
         }
+      }
+    },
+    "/my/invoices/{invoiceId}/sadad": {
+      "post": {
+        "tags": [
+          "Guardian"
+        ],
+        "operationId": "getMySadadNumber",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SadadBill"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/invoices/{invoiceId}/sadad": {
+      "post": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "getSadadNumber",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SadadBill"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/my/invoices/{invoiceId}/checkout": {
@@ -15829,6 +16570,101 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConnectGatewayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GatewayStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/gateway/sadad": {
+      "put": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "switchSadad",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SadadSwitch"
               }
             }
           },
@@ -16204,7 +17040,112 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReconciliationRun"
+                  "$ref": "#/components/schemas/ReconciliationStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/reconciliation/gateway-payments/{reference}/record": {
+      "post": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "recordGatewayPayment",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordFoundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationStatus"
                 }
               }
             }
@@ -23917,6 +24858,69 @@
           }
         }
       },
+      "CashRefund": {
+        "required": [
+          "id",
+          "number",
+          "refunded_at",
+          "guardian",
+          "receipt_number",
+          "way",
+          "till",
+          "paid_by",
+          "reference",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "refunded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "guardian": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "receipt_number": {
+            "type": "string"
+          },
+          "way": {
+            "type": "string"
+          },
+          "till": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "paid_by": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "CashReport": {
         "required": [
           "date",
@@ -23927,7 +24931,9 @@
           "total",
           "online_total",
           "tills",
-          "payments"
+          "payments",
+          "refunded",
+          "refunds"
         ],
         "type": "object",
         "properties": {
@@ -23970,6 +24976,16 @@
             "items": {
               "$ref": "#/components/schemas/CashReceipt"
             }
+          },
+          "refunded": {
+            "type": "number",
+            "format": "double"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRefund"
+            }
           }
         }
       },
@@ -23983,6 +24999,7 @@
           "day_receipts",
           "day_amount",
           "day_cash",
+          "day_refunded",
           "expected_cash",
           "counted_cash",
           "difference",
@@ -24029,6 +25046,10 @@
             "format": "double"
           },
           "day_cash": {
+            "type": "number",
+            "format": "double"
+          },
+          "day_refunded": {
             "type": "number",
             "format": "double"
           },
@@ -25179,6 +26200,24 @@
           "detail": {
             "type": "string",
             "nullable": true
+          },
+          "guardian_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "guardian": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
           }
         }
       },
@@ -25269,6 +26308,50 @@
           }
         }
       },
+      "DocumentField": {
+        "required": [
+          "field",
+          "student_id",
+          "student",
+          "sent",
+          "now"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "student": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "sent": {
+            "type": "string",
+            "nullable": true
+          },
+          "now": {
+            "type": "string",
+            "nullable": true
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        }
+      },
       "DocumentLink": {
         "required": [
           "path",
@@ -25311,6 +26394,90 @@
           "page_size": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "DocumentRejection": {
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "invoice_id",
+          "invoice_number",
+          "guardian_id",
+          "guardian",
+          "issued_at",
+          "total",
+          "currency",
+          "rejected_at",
+          "errors",
+          "fields",
+          "attempts",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_number": {
+            "type": "string"
+          },
+          "guardian_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "guardian": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "rejected_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentField"
+            }
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxDocumentAttempt"
+            }
+          },
+          "problem": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -25925,6 +27092,10 @@
               "$ref": "#/components/schemas/InstallmentPlan"
             },
             "nullable": true
+          },
+          "confirm_raise": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -25970,12 +27141,79 @@
           }
         }
       },
+      "GatewayDay": {
+        "required": [
+          "day",
+          "their_payments",
+          "their_amount",
+          "our_payments",
+          "our_amount",
+          "sadad_payments",
+          "their_refunds",
+          "their_refunded",
+          "our_refunds",
+          "our_refunded",
+          "checked_at"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "their_payments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "their_amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "our_payments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "our_amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "sadad_payments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "their_refunds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "their_refunded": {
+            "type": "number",
+            "format": "double"
+          },
+          "our_refunds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "our_refunded": {
+            "type": "number",
+            "format": "double"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "matches": {
+            "type": "boolean"
+          }
+        }
+      },
       "GatewayStatus": {
         "required": [
           "connected",
           "gateway",
           "key_hint",
-          "connected_at"
+          "connected_at",
+          "sadad_enabled",
+          "notified"
         ],
         "type": "object",
         "properties": {
@@ -25994,6 +27232,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "sadad_enabled": {
+            "type": "boolean"
+          },
+          "notified": {
+            "type": "boolean"
           }
         }
       },
@@ -29060,7 +30304,9 @@
           "due_on_hijri",
           "school",
           "qr",
-          "can_pay_online"
+          "can_pay_online",
+          "can_pay_sadad",
+          "sadad"
         ],
         "type": "object",
         "properties": {
@@ -29089,6 +30335,22 @@
           },
           "can_pay_online": {
             "type": "boolean"
+          },
+          "can_pay_sadad": {
+            "type": "boolean"
+          },
+          "sadad": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/SadadBill"
+              }
+            ]
           }
         }
       },
@@ -29170,7 +30432,8 @@
           "currency",
           "method",
           "invoices",
-          "credit"
+          "credit",
+          "refunds"
         ],
         "type": "object",
         "properties": {
@@ -29204,6 +30467,12 @@
           "credit": {
             "type": "number",
             "format": "double"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyRefund"
+            }
           }
         }
       },
@@ -29218,6 +30487,35 @@
             "items": {
               "$ref": "#/components/schemas/MyPayment"
             }
+          }
+        }
+      },
+      "MyRefund": {
+        "required": [
+          "number",
+          "at",
+          "amount",
+          "way",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "way": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
           }
         }
       },
@@ -29280,6 +30578,40 @@
             "nullable": true
           },
           "note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "NewRefundRequest": {
+        "required": [
+          "request_id",
+          "amount",
+          "way",
+          "reason",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "way": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reference": {
             "type": "string",
             "nullable": true
           }
@@ -29830,7 +31162,9 @@
           "outstanding",
           "can_pay_online",
           "waiting",
-          "payments"
+          "payments",
+          "can_pay_sadad",
+          "sadad"
         ],
         "type": "object",
         "properties": {
@@ -29893,6 +31227,22 @@
             "items": {
               "$ref": "#/components/schemas/InvoicePayment"
             }
+          },
+          "can_pay_sadad": {
+            "type": "boolean"
+          },
+          "sadad": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/SadadBill"
+              }
+            ]
           }
         }
       },
@@ -30585,7 +31935,8 @@
       },
       "ReconciliationStatus": {
         "required": [
-          "last"
+          "last",
+          "days"
         ],
         "type": "object",
         "properties": {
@@ -30601,6 +31952,31 @@
                 "$ref": "#/components/schemas/ReconciliationRun"
               }
             ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GatewayDay"
+            }
+          }
+        }
+      },
+      "RecordFoundRequest": {
+        "required": [
+          "guardian_id",
+          "invoice_id"
+        ],
+        "type": "object",
+        "properties": {
+          "guardian_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },
@@ -30762,33 +32138,213 @@
           }
         }
       },
-      "RefundRequest": {
+      "Refundable": {
         "required": [
-          "request_id",
-          "amount",
-          "refunded_on",
-          "note"
+          "guardian_id",
+          "guardian",
+          "currency",
+          "credit",
+          "till_cash",
+          "payments"
         ],
         "type": "object",
         "properties": {
-          "request_id": {
+          "guardian_id": {
             "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "format": "uuid"
           },
-          "amount": {
+          "guardian": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "number",
+            "format": "double"
+          },
+          "till_cash": {
             "type": "number",
             "format": "double",
             "nullable": true
           },
-          "refunded_on": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefundablePayment"
+            }
+          }
+        }
+      },
+      "RefundablePayment": {
+        "required": [
+          "payment_id",
+          "receipt_number",
+          "received_at",
+          "method",
+          "till",
+          "amount",
+          "available",
+          "ways"
+        ],
+        "type": "object",
+        "properties": {
+          "payment_id": {
             "type": "string",
-            "format": "date",
+            "format": "uuid"
+          },
+          "receipt_number": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string"
+          },
+          "till": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           },
-          "note": {
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "available": {
+            "type": "number",
+            "format": "double"
+          },
+          "ways": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RefundItem": {
+        "required": [
+          "id",
+          "number",
+          "requested_at",
+          "finished_at",
+          "guardian_id",
+          "guardian",
+          "payment_id",
+          "receipt_number",
+          "payment_method",
+          "amount",
+          "currency",
+          "way",
+          "status",
+          "reason",
+          "reference",
+          "till",
+          "requested_by",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "guardian_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "guardian": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "payment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt_number": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "way": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
             "type": "string",
             "nullable": true
+          },
+          "till": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "requested_by": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RefundPage": {
+        "required": [
+          "items",
+          "total",
+          "total_amount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefundItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total_amount": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -31792,6 +33348,56 @@
           "conduct_periods": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SadadBill": {
+        "required": [
+          "number",
+          "biller_code",
+          "biller_name",
+          "amount",
+          "currency",
+          "expires_on",
+          "expires_on_hijri"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "biller_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "biller_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expires_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "expires_on_hijri": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        }
+      },
+      "SadadSwitch": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -34129,6 +35735,43 @@
           }
         }
       },
+      "TaxDocumentAttempt": {
+        "required": [
+          "counter",
+          "uuid",
+          "status",
+          "signed_at",
+          "submitted_at",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "counter": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "signed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "TeacherReminderResult": {
         "required": [
           "reminded",
@@ -34490,6 +36133,8 @@
           "receipts",
           "first_receipt",
           "last_receipt",
+          "refunds",
+          "refunded_cash",
           "expected_cash",
           "closed_at",
           "counted_cash",
@@ -34552,6 +36197,14 @@
           "last_receipt": {
             "type": "string",
             "nullable": true
+          },
+          "refunds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refunded_cash": {
+            "type": "number",
+            "format": "double"
           },
           "expected_cash": {
             "type": "number",

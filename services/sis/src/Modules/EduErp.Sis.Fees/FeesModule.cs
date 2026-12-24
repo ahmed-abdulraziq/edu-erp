@@ -27,6 +27,8 @@ public static class FeesModule
         services.AddSingleton<IPaymentGateway, MoyasarGateway>();
         services.AddSingleton<TestGateway>(); // تُربط مساراته في التطوير والاختبار وحدهما
         services.AddSingleton<Checkouts>();
+        services.AddSingleton<Refunds>();
+        services.AddSingleton<DocumentCorrections>();
         services.AddSingleton<MessageJob>();
         services.AddSingleton<Reconciliation>();
         services.AddSingleton<ILeavingFees, LeavingFees>();
@@ -47,6 +49,8 @@ public static class FeesModule
         MyInvoiceEndpoints.Map(endpoints);
         Tills.Map(endpoints);
         CollectEndpoints.Map(endpoints);
+        Refunds.Map(endpoints);
+        DocumentCorrections.Map(endpoints);
         PayEndpoints.Map(endpoints);
         LeavingFees.Map(endpoints);
         SummaryEndpoint.Map(endpoints);

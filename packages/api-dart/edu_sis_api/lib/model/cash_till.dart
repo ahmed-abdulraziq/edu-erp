@@ -21,6 +21,7 @@ class CashTill {
     required this.dayReceipts,
     required this.dayAmount,
     required this.dayCash,
+    required this.dayRefunded,
     required this.expectedCash,
     required this.countedCash,
     required this.difference,
@@ -43,6 +44,8 @@ class CashTill {
 
   double dayCash;
 
+  double dayRefunded;
+
   double? expectedCash;
 
   double? countedCash;
@@ -63,6 +66,7 @@ class CashTill {
           other.dayReceipts == dayReceipts &&
           other.dayAmount == dayAmount &&
           other.dayCash == dayCash &&
+          other.dayRefunded == dayRefunded &&
           other.expectedCash == expectedCash &&
           other.countedCash == countedCash &&
           other.difference == difference &&
@@ -79,6 +83,7 @@ class CashTill {
       (dayReceipts.hashCode) +
       (dayAmount.hashCode) +
       (dayCash.hashCode) +
+      (dayRefunded.hashCode) +
       (expectedCash == null ? 0 : expectedCash!.hashCode) +
       (countedCash == null ? 0 : countedCash!.hashCode) +
       (difference == null ? 0 : difference!.hashCode) +
@@ -86,7 +91,7 @@ class CashTill {
 
   @override
   String toString() =>
-      'CashTill[number=$number, cashier=$cashier, openedAt=$openedAt, closedAt=$closedAt, openingFloat=$openingFloat, dayReceipts=$dayReceipts, dayAmount=$dayAmount, dayCash=$dayCash, expectedCash=$expectedCash, countedCash=$countedCash, difference=$difference, closeNote=$closeNote]';
+      'CashTill[number=$number, cashier=$cashier, openedAt=$openedAt, closedAt=$closedAt, openingFloat=$openingFloat, dayReceipts=$dayReceipts, dayAmount=$dayAmount, dayCash=$dayCash, dayRefunded=$dayRefunded, expectedCash=$expectedCash, countedCash=$countedCash, difference=$difference, closeNote=$closeNote]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -106,6 +111,7 @@ class CashTill {
     json[r'day_receipts'] = this.dayReceipts;
     json[r'day_amount'] = this.dayAmount;
     json[r'day_cash'] = this.dayCash;
+    json[r'day_refunded'] = this.dayRefunded;
     if (this.expectedCash != null) {
       json[r'expected_cash'] = this.expectedCash;
     } else {
@@ -168,6 +174,10 @@ class CashTill {
             'Required key "CashTill[day_cash]" is missing from JSON.');
         assert(json[r'day_cash'] != null,
             'Required key "CashTill[day_cash]" has a null value in JSON.');
+        assert(json.containsKey(r'day_refunded'),
+            'Required key "CashTill[day_refunded]" is missing from JSON.');
+        assert(json[r'day_refunded'] != null,
+            'Required key "CashTill[day_refunded]" has a null value in JSON.');
         assert(json.containsKey(r'expected_cash'),
             'Required key "CashTill[expected_cash]" is missing from JSON.');
         assert(json.containsKey(r'counted_cash'),
@@ -188,6 +198,7 @@ class CashTill {
         dayReceipts: mapValueOfType<int>(json, r'day_receipts')!,
         dayAmount: mapValueOfType<double>(json, r'day_amount')!,
         dayCash: mapValueOfType<double>(json, r'day_cash')!,
+        dayRefunded: mapValueOfType<double>(json, r'day_refunded')!,
         expectedCash: mapValueOfType<double>(json, r'expected_cash'),
         countedCash: mapValueOfType<double>(json, r'counted_cash'),
         difference: mapValueOfType<double>(json, r'difference'),
@@ -256,6 +267,7 @@ class CashTill {
     'day_receipts',
     'day_amount',
     'day_cash',
+    'day_refunded',
     'expected_cash',
     'counted_cash',
     'difference',

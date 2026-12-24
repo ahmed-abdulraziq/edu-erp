@@ -17,6 +17,8 @@ class GatewayStatus {
     required this.gateway,
     required this.keyHint,
     required this.connectedAt,
+    required this.sadadEnabled,
+    required this.notified,
   });
 
   bool connected;
@@ -27,6 +29,10 @@ class GatewayStatus {
 
   DateTime? connectedAt;
 
+  bool sadadEnabled;
+
+  bool notified;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -34,7 +40,9 @@ class GatewayStatus {
           other.connected == connected &&
           other.gateway == gateway &&
           other.keyHint == keyHint &&
-          other.connectedAt == connectedAt;
+          other.connectedAt == connectedAt &&
+          other.sadadEnabled == sadadEnabled &&
+          other.notified == notified;
 
   @override
   int get hashCode =>
@@ -42,11 +50,13 @@ class GatewayStatus {
       (connected.hashCode) +
       (gateway == null ? 0 : gateway!.hashCode) +
       (keyHint == null ? 0 : keyHint!.hashCode) +
-      (connectedAt == null ? 0 : connectedAt!.hashCode);
+      (connectedAt == null ? 0 : connectedAt!.hashCode) +
+      (sadadEnabled.hashCode) +
+      (notified.hashCode);
 
   @override
   String toString() =>
-      'GatewayStatus[connected=$connected, gateway=$gateway, keyHint=$keyHint, connectedAt=$connectedAt]';
+      'GatewayStatus[connected=$connected, gateway=$gateway, keyHint=$keyHint, connectedAt=$connectedAt, sadadEnabled=$sadadEnabled, notified=$notified]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -66,6 +76,8 @@ class GatewayStatus {
     } else {
       json[r'connected_at'] = null;
     }
+    json[r'sadad_enabled'] = this.sadadEnabled;
+    json[r'notified'] = this.notified;
     return json;
   }
 
@@ -90,6 +102,14 @@ class GatewayStatus {
             'Required key "GatewayStatus[key_hint]" is missing from JSON.');
         assert(json.containsKey(r'connected_at'),
             'Required key "GatewayStatus[connected_at]" is missing from JSON.');
+        assert(json.containsKey(r'sadad_enabled'),
+            'Required key "GatewayStatus[sadad_enabled]" is missing from JSON.');
+        assert(json[r'sadad_enabled'] != null,
+            'Required key "GatewayStatus[sadad_enabled]" has a null value in JSON.');
+        assert(json.containsKey(r'notified'),
+            'Required key "GatewayStatus[notified]" is missing from JSON.');
+        assert(json[r'notified'] != null,
+            'Required key "GatewayStatus[notified]" has a null value in JSON.');
         return true;
       }());
 
@@ -98,6 +118,8 @@ class GatewayStatus {
         gateway: mapValueOfType<String>(json, r'gateway'),
         keyHint: mapValueOfType<String>(json, r'key_hint'),
         connectedAt: mapDateTime(json, r'connected_at', r''),
+        sadadEnabled: mapValueOfType<bool>(json, r'sadad_enabled')!,
+        notified: mapValueOfType<bool>(json, r'notified')!,
       );
     }
     return null;
@@ -158,5 +180,7 @@ class GatewayStatus {
     'gateway',
     'key_hint',
     'connected_at',
+    'sadad_enabled',
+    'notified',
   };
 }

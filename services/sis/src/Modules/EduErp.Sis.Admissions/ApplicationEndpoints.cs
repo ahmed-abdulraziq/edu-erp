@@ -168,7 +168,7 @@ internal static class ApplicationEndpoints
     private static async Task<ApplicationDetail> ReadAsync(TenantTransaction tx, Application a, IFileStore files, CancellationToken ct)
     {
         var (year, yearStatus, starts, grade, position, deletes) = (await tx.Command($"""
-            SELECT y.code, y.status, y.starts_on, g.name::text, {Position}, (a.closed_at + least(a.retention_days, (SELECT retention_days FROM admission.settings)) * interval '1 day')::date
+            SELECT y.code, y.status, y.starts_on, g.name::text, {Position}, ((a.closed_at + least(a.retention_days, (SELECT retention_days FROM admission.settings)) * interval '1 day') AT TIME ZONE coalesce((SELECT timezone FROM ref.organization), 'Asia/Riyadh'))::date
             FROM admission.application a JOIN academic.academic_year y ON y.tenant_id = a.tenant_id AND y.id = a.academic_year_id JOIN academic.grade g ON g.tenant_id = a.tenant_id AND g.id = a.grade_id WHERE a.id = $1
             """, a.Id).ListAsync(r => (r.GetString(0), r.GetString(1), r.GetFieldValue<DateOnly>(2), r.Text(3), r.Value<int>(4), r.Value<DateOnly>(5)), ct))[0];
         var uploaded = await ApplyEndpoints.FilesAsync(tx, a.Id, files, ct);

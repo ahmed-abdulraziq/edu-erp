@@ -131,7 +131,7 @@ internal static partial class EInvoiceEndpoints
         string uuid;
         await using (var cmd = tx.CreateCommand("""
             SELECT f.xml_gzip, d.uuid FROM einvoice.zatca_document d JOIN einvoice.document_file f ON f.tenant_id = d.tenant_id AND f.icv = d.icv
-            WHERE d.invoice_id = $1 OR d.credit_note_id = $1
+            WHERE (d.invoice_id = $1 OR d.credit_note_id = $1) AND d.superseded_at IS NULL
             """))
         {
             cmd.Parameters.AddWithValue(documentId);
@@ -158,7 +158,7 @@ internal static partial class EInvoiceEndpoints
                    count(*) FILTER (WHERE status = 'rejected')::int, count(*) FILTER (WHERE status = 'pending' AND created_at < now() - interval '24 hours')::int,
                    count(*) FILTER (WHERE status IN ('reported', 'cleared') AND submitted_at >= (SELECT date_trunc('month', now() AT TIME ZONE z.zone) AT TIME ZONE z.zone FROM z))::int,
                    max(submitted_at) FILTER (WHERE status IN ('reported', 'cleared'))
-            FROM einvoice.zatca_document
+            FROM einvoice.zatca_document WHERE superseded_at IS NULL
             """);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);

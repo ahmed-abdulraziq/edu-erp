@@ -21,6 +21,7 @@ class MyPayment {
     required this.method,
     this.invoices = const [],
     required this.credit,
+    this.refunds = const [],
   });
 
   String id;
@@ -39,6 +40,8 @@ class MyPayment {
 
   double credit;
 
+  List<MyRefund> refunds;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -50,7 +53,8 @@ class MyPayment {
           other.currency == currency &&
           other.method == method &&
           _deepEquality.equals(other.invoices, invoices) &&
-          other.credit == credit;
+          other.credit == credit &&
+          _deepEquality.equals(other.refunds, refunds);
 
   @override
   int get hashCode =>
@@ -62,11 +66,12 @@ class MyPayment {
       (currency.hashCode) +
       (method.hashCode) +
       (invoices.hashCode) +
-      (credit.hashCode);
+      (credit.hashCode) +
+      (refunds.hashCode);
 
   @override
   String toString() =>
-      'MyPayment[id=$id, receiptNumber=$receiptNumber, receivedAt=$receivedAt, amount=$amount, currency=$currency, method=$method, invoices=$invoices, credit=$credit]';
+      'MyPayment[id=$id, receiptNumber=$receiptNumber, receivedAt=$receivedAt, amount=$amount, currency=$currency, method=$method, invoices=$invoices, credit=$credit, refunds=$refunds]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -78,6 +83,7 @@ class MyPayment {
     json[r'method'] = this.method;
     json[r'invoices'] = this.invoices;
     json[r'credit'] = this.credit;
+    json[r'refunds'] = this.refunds;
     return json;
   }
 
@@ -124,6 +130,10 @@ class MyPayment {
             'Required key "MyPayment[credit]" is missing from JSON.');
         assert(json[r'credit'] != null,
             'Required key "MyPayment[credit]" has a null value in JSON.');
+        assert(json.containsKey(r'refunds'),
+            'Required key "MyPayment[refunds]" is missing from JSON.');
+        assert(json[r'refunds'] != null,
+            'Required key "MyPayment[refunds]" has a null value in JSON.');
         return true;
       }());
 
@@ -136,6 +146,7 @@ class MyPayment {
         method: mapValueOfType<String>(json, r'method')!,
         invoices: PaymentAllocation.listFromJson(json[r'invoices']),
         credit: mapValueOfType<double>(json, r'credit')!,
+        refunds: MyRefund.listFromJson(json[r'refunds']),
       );
     }
     return null;
@@ -200,5 +211,6 @@ class MyPayment {
     'method',
     'invoices',
     'credit',
+    'refunds',
   };
 }

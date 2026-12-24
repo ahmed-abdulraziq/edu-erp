@@ -210,8 +210,8 @@ async function main() {
     const gaps = Number(sis(`SELECT count(*) FROM (SELECT tenant_id FROM fees.payment WHERE status = 'succeeded' GROUP BY 1 HAVING count(*) <> max(right(receipt_number, 6)::int)) x`));
     let differences = 0;
     for (const s of schools) {
-      const r = await s.head.call('POST', '/fees/reconciliation');
-      differences += r.difference_count ?? r.last?.difference_count;
+      const r = (await s.head.call('POST', '/fees/reconciliation')).last;
+      differences += r.difference_count;
     }
     results.due = { ...run, payments, receiptGaps: gaps, reconciliationDifferences: differences, messages, settledAfterLoad: settled, outbox: lag(since) };
   }

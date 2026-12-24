@@ -1,6 +1,7 @@
 import { Alert, Badge, Button, Checkbox, Group, Modal, MultiSelect, NumberInput, Paper, Radio, SegmentedControl, Select, SimpleGrid, Stack, Switch, Table, Tabs, Text, TextInput } from '@mantine/core';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
 import { ApiError, staffApi, unwrap, type SisModel } from '../../api/client';
 import { ErrorAlert, LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
@@ -29,10 +30,11 @@ const newCode = (prefix: string, taken: string[]) => {
 export function FeeSetupPage() {
   const { t } = useTranslation();
   const manages = can(useMe(), 'sis.fees', 'sis.fees.manage');
+  const [params] = useSearchParams();
   return (
     <FeeYear>
       {(yearId, picker) => (
-        <Tabs defaultValue="fees" keepMounted={false}>
+        <Tabs defaultValue={params.get('tab') ?? 'fees'} keepMounted={false}>
           <Tabs.List mb="lg">
             <Tabs.Tab value="fees">{t('feeSetup.tab.fees')}</Tabs.Tab>
             <Tabs.Tab value="einvoice">{t('feeSetup.tab.einvoice')}</Tabs.Tab>
@@ -74,19 +76,22 @@ function SetupForm({ setup, justSaved, picker, onSaved }: { setup: FeeSetup; jus
   const [draft, setDraft] = useState(setup);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [raising, setRaising] = useState(false);
   const editable = can(me, 'sis.fees', 'sis.fees.manage') && setup.year_status !== 'closed';
   const dirty = draft !== setup;
   const change = (part: Partial<FeeSetup>) => setDraft({ ...draft, ...part });
   const option = (part: Partial<FeeSetup['options']>) => change({ options: { ...draft.options, ...part } });
 
-  const save = async (approve: boolean) => {
+  const save = async (approve: boolean, confirm_raise = false) => {
     setBusy(true);
+    setRaising(false);
     setError(undefined);
     try {
       const { version, options, items, grades, discount_types, plans } = draft;
-      onSaved(await unwrap(staffApi.sis.PUT('/fees/years/{yearId}/setup', { params: { path: { yearId: setup.year_id } }, body: { version, approve, options, items, grades, discount_types, plans } })));
+      onSaved(await unwrap(staffApi.sis.PUT('/fees/years/{yearId}/setup', { params: { path: { yearId: setup.year_id } }, body: { version, approve, options, items, grades, discount_types, plans, confirm_raise } })));
     } catch (e) {
-      setError(e);
+      if (e instanceof ApiError && e.code === 'fees_raised_midyear') setRaising(true);
+      else setError(e);
     } finally {
       setBusy(false);
     }
@@ -119,6 +124,19 @@ function SetupForm({ setup, justSaved, picker, onSaved }: { setup: FeeSetup; jus
         }
       />
       <ErrorAlert error={error} />
+      <Modal opened={raising} onClose={() => setRaising(false)} title={t('feeSetup.raise.title')}>
+        <Stack>
+          <Text lh={1.8}>{t('feeSetup.raise.text')}</Text>
+          <Group>
+            <Button color="red" onClick={() => save(true, true)}>
+              {t('feeSetup.raise.confirm')}
+            </Button>
+            <Button variant="default" data-autofocus onClick={() => setRaising(false)}>
+              {t('action.cancel')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
       {justSaved && !dirty && (
         <Alert color="teal" variant="light" role="status">
           {t(approved ? 'feeSetup.savedApproved' : 'feeSetup.savedDraft')}

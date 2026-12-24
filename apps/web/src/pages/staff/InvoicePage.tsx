@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { staffApi, unwrap, type SisModel } from '../../api/client';
 import { ErrorAlert, LoadState, useLoad } from '../../components/common';
+import { SadadNumber } from '../../components/SadadNumber';
 import { saveFile } from '../../components/download';
 import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
@@ -17,6 +18,7 @@ type Invoice = SisModel<'InvoiceDetail'>;
 type Line = SisModel<'InvoiceLine'>;
 type CreditNote = SisModel<'CreditNoteItem'>;
 
+const sadadMinimum = 100; // حد ميسر
 const netOf = (l: Line) => round2(l.amount - l.discount);
 const leftOf = (l: Line) => round2(netOf(l) - l.credited_amount);
 /** كما في الخادم: ما يكمل السطر يأخذ بقية ضريبته، فلا تبقى هللة. */
@@ -96,6 +98,7 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
             <Text fz="sm" c="dimmed">
               {t('invoice.dates', { issued: `${formatDate(invoice.issued_at, locale)} ${isolate(timeOf(invoice.issued_at))}`, due: formatDate(invoice.due_on, locale) })}
             </Text>
+            {invoice.outstanding >= sadadMinimum && can(me, 'sis.fees', 'sis.fees.collect') && <Sadad invoiceId={invoice.id} />}
           </Stack>
         </Card>
         <Card p="lg">
@@ -119,6 +122,11 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
                   <Button variant="subtle" size="compact-sm" onClick={() => download(() => unwrap(staffApi.sis.GET('/einvoice/documents/{documentId}/xml', { params: { path: { documentId: invoice.id } }, parseAs: 'blob' })), `${invoice.number}.xml`)}>
                     {t('invoice.xml')}
                   </Button>
+                  {invoice.reporting.status === 'rejected' && (
+                    <Button component={Link} to={`/invoices/rejected/${invoice.id}`} variant="light" color="red" size="compact-sm">
+                      {t('rejected.link')}
+                    </Button>
+                  )}
                 </Group>
               </>
             ) : (
@@ -235,6 +243,11 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
                   <Table.Td fw={600}>{money(-n.total)}</Table.Td>
                   <Table.Td>
                     <ReportBadge status={n.reporting?.status} />
+                    {n.reporting?.status === 'rejected' && (
+                      <Anchor component={Link} to={`/invoices/rejected/${n.id}`} fz="sm" display="block">
+                        {t('rejected.link')}
+                      </Anchor>
+                    )}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -252,6 +265,45 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
           </Table>
         </Card>
       )}
+    </>
+  );
+}
+
+/** رقم سداد يعطيه الموظف لولي الأمر. الطلب المكرر يعيد الرقم نفسه ما دام صالحًا وبالمبلغ المتبقي. */
+function Sadad({ invoiceId }: { invoiceId: string }) {
+  const { t } = useTranslation();
+  const [bill, setBill] = useState<SisModel<'SadadBill'>>();
+  const [error, setError] = useState<unknown>();
+  const [busy, setBusy] = useState(false);
+  const ask = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setBill(await unwrap(staffApi.sis.POST('/fees/invoices/{invoiceId}/sadad', { params: { path: { invoiceId } } })));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Group>
+        <Button variant="light" size="compact-sm" loading={busy} onClick={ask}>
+          {t('sadad.number')}
+        </Button>
+      </Group>
+      <ErrorAlert error={error} />
+      <Modal opened={!!bill} onClose={() => setBill(undefined)} title={t('sadad.number')} size="sm">
+        {bill && (
+          <Stack>
+            <SadadNumber bill={bill} />
+            <Text fz="sm" c="dimmed">
+              {t('sadad.staffHint')}
+            </Text>
+          </Stack>
+        )}
+      </Modal>
     </>
   );
 }

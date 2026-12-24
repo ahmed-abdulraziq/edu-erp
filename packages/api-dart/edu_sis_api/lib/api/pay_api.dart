@@ -15,6 +15,65 @@ class PayApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'POST /pay/{token}/sadad' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] token (required):
+  Future<Response> getLinkSadadNumberWithHttpInfo(
+    String token, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/pay/{token}/sadad'.replaceAll('{token}', token);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] token (required):
+  Future<SadadBill?> getLinkSadadNumber(
+    String token, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getLinkSadadNumberWithHttpInfo(
+      token,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'SadadBill',
+      ) as SadadBill;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /pay/{token}' operation and returns the [Response].
   /// Parameters:
   ///

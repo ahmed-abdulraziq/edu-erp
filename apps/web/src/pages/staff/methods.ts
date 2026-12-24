@@ -13,3 +13,6 @@ export function useMethodText() {
 
 export const printReceipt = (p: Pick<Payment, 'id' | 'receipt_number'>) =>
   openFile(unwrap(staffApi.sis.GET('/fees/payments/{paymentId}/pdf', { params: { path: { paymentId: p.id } }, parseAs: 'blob' })), `${p.receipt_number}.pdf`);
+
+export const printVoucher = (r: { id: string; number: string }) =>
+  openFile(unwrap(staffApi.sis.GET('/fees/refunds/{refundId}/pdf', { params: { path: { refundId: r.id } }, parseAs: 'blob' })), `${r.number}.pdf`);

@@ -443,7 +443,7 @@ internal static class AcademicEndpoints
             }
         }
 
-        foreach (var subject in SaudiTemplate.Subjects)
+        foreach (var subject in SaudiTemplate.Subjects.Where(x => x.Stages.Length == 0 || x.Stages.Intersect(wanted).Any()))
         {
             await using var cmd = tx.CreateCommand("INSERT INTO academic.subject (tenant_id, code, name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING");
             cmd.Parameters.AddWithValue(tx.Tenant.Value);

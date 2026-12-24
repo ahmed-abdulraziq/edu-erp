@@ -12,7 +12,8 @@ internal static class SaudiTemplate
 
     internal sealed record Stage(string Code, LocalizedText Name, IReadOnlyList<Grade> Grades);
 
-    internal sealed record Subject(string Code, LocalizedText Name);
+    /// <summary>Stages فارغة: لكل المراحل.</summary>
+    internal sealed record Subject(string Code, LocalizedText Name, params string[] Stages);
 
     private static readonly string[] Ordinals = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 
@@ -29,6 +30,7 @@ internal static class SaudiTemplate
 
     public static readonly IReadOnlyList<Subject> Subjects =
     [
+        new("QUR", new LocalizedText("القرآن الكريم", "Quran"), "PRI", "INT", "SEC"),
         new("ISL", new LocalizedText("الدراسات الإسلامية", "Islamic Studies")),
         new("ARA", new LocalizedText("لغتي", "Arabic")),
         new("MAT", new LocalizedText("الرياضيات", "Mathematics")),
@@ -38,5 +40,12 @@ internal static class SaudiTemplate
         new("DIG", new LocalizedText("المهارات الرقمية", "Digital Skills")),
         new("ART", new LocalizedText("التربية الفنية", "Art")),
         new("PE", new LocalizedText("التربية البدنية", "Physical Education")),
+        new("LIF", new LocalizedText("المهارات الحياتية والأسرية", "Life Skills"), "PRI", "INT"),
+        new("CRT", new LocalizedText("التفكير الناقد", "Critical Thinking"), "INT", "SEC"),
+        new("PHY", new LocalizedText("الفيزياء", "Physics"), "SEC"),
+        new("CHE", new LocalizedText("الكيمياء", "Chemistry"), "SEC"),
+        new("BIO", new LocalizedText("الأحياء", "Biology"), "SEC"),
+        new("ENV", new LocalizedText("علم البيئة", "Environmental Science"), "SEC"),
+        new("TEC", new LocalizedText("التقنية الرقمية", "Digital Technology"), "SEC"),
     ];
 }

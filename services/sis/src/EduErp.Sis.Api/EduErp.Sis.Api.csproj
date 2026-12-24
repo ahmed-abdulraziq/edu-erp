@@ -4,6 +4,7 @@
     <ProjectReference Include="../Modules/EduErp.Sis.Reference/EduErp.Sis.Reference.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Academic/EduErp.Sis.Academic.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Students/EduErp.Sis.Students.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Assessment/EduErp.Sis.Assessment.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Attendance/EduErp.Sis.Attendance.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Fees/EduErp.Sis.Fees.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.EInvoice/EduErp.Sis.EInvoice.csproj" />

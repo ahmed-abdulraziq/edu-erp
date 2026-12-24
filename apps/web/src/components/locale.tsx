@@ -1,7 +1,7 @@
 import { Button, useDirection } from '@mantine/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { opsApi, staffApi } from '../api/client';
+import { opsApi, staffApi, studentApi } from '../api/client';
 import { sessions } from '../auth/session';
 import { applyLocale, currentLocale, directionOf, type Locale } from '../i18n';
 
@@ -24,7 +24,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((next: Locale) => {
     setState(next);
-    for (const api of [staffApi, opsApi]) {
+    for (const api of [staffApi, opsApi, studentApi]) {
       if (sessions.get(api.app)) void api.core.PUT('/auth/me/locale', { body: { locale: next } }).catch(() => undefined);
     }
   }, []);

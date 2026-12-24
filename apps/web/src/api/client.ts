@@ -124,3 +124,4 @@ export function createApi(app: App) {
 export type Api = ReturnType<typeof createApi>;
 export const staffApi = createApi('staff');
 export const opsApi = createApi('ops');
+export const studentApi = createApi('student');

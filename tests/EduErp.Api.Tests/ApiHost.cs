@@ -123,6 +123,7 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("Files:Scanner:Kind", "test-signature");
             b.UseSetting("Documents:VerifyPageUrl", "http://portal.test/verify/");
             b.UseSetting("Admissions:PageUrl", "http://portal.test/apply/");
+            b.UseSetting("Students:PortalUrl", "http://portal.test/student");
             b.UseSetting("Admissions:RetentionInterval", "01:00:00"); // الاختبارات تشغّله بنفسها
             b.UseSetting("EInvoice:Environment", "stub");
             b.UseSetting("EInvoice:PollInterval", "01:00:00"); // الاختبارات تشغّل الإصدار والرفع بنفسها

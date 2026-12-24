@@ -6,7 +6,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Sis.Contracts;
-using EduErp.Sis.Students.Portal;
 using Microsoft.Extensions.Options;
 
 namespace EduErp.Sis.Students;
@@ -18,6 +17,9 @@ internal sealed class CoreClientOptions
 
     public string? ServiceSecret { get; set; }
 }
+
+/// <summary>اسم دخول الطالب ورمز أول مرة، كما تصدرهما النواة.</summary>
+internal sealed record StudentLogin(string Username, string Code, DateTimeOffset ExpiresAt);
 
 internal sealed record CoreProfile(Guid PersonId, Guid ProfileId);
 
@@ -154,8 +156,8 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
         (await SendAsync<ReadMessages>("notifications/read-status", new { tenant_id = tenant, message_ids = messages }, null, cancellationToken)).Read;
 
     /// <summary>رمز أول دخول للطالب بعد موافقة ولي أمره؛ والجديد يلغي ما قبله وكلمة المرور.</summary>
-    public Task<PortalCode> IssueStudentLoginAsync(Guid tenant, Guid profile, string studentNumber, CancellationToken ct) =>
-        SendAsync<PortalCode>($"tenants/{tenant}/profiles/{profile}/student-login", new { student_number = studentNumber }, null, ct);
+    public Task<StudentLogin> IssueStudentLoginAsync(Guid tenant, Guid profile, string studentNumber, CancellationToken ct) =>
+        SendAsync<StudentLogin>($"tenants/{tenant}/profiles/{profile}/student-login", new { student_number = studentNumber }, null, ct);
 
     public async Task StopStudentLoginAsync(Guid tenant, Guid profile, CancellationToken ct)
     {

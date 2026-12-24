@@ -31,6 +31,17 @@ class FakeServer {
   /// null: المدرسة بلا وحدة الوثائق.
   Map<String, Object?>? documents;
 
+  Map<String, Object?>? holiday;
+  List<Map<String, Object?>> announcements = [];
+
+  /// null: باقة المدرسة بلا بوابة الطالب.
+  Map<String, Object?>? portal;
+  int codes = 0;
+  final preferences = [
+    {'category': 'attendance', 'app': true, 'sms': true, 'app_always': true},
+    {'category': 'messages', 'app': true, 'sms': true, 'app_always': false},
+  ];
+
   late final client = MockClient((request) async {
     requests.add(request);
     final path = request.url.path;
@@ -56,10 +67,36 @@ class FakeServer {
           'school_name': {'ar': 'مدرسة المثال', 'en': 'Example School'},
         },
         'permissions': <String>[],
-        'features': <String>[if (documents != null) 'sis.documents'],
+        'features': <String>[if (documents != null) 'sis.documents', if (portal != null) 'sis.student_portal'],
       });
     }
     if (path == '/api/core/me/devices' || path == '/api/core/me/devices/forget') return http.Response('', 204);
+    if (path == '/api/core/me/notification-preferences') {
+      if (request.method == 'PUT') {
+        final change = jsonDecode(request.body) as Map<String, Object?>;
+        preferences.firstWhere((p) => p['category'] == change['category']).addAll({
+          'app': change['app']!,
+          'sms': change['sms']!,
+        });
+      }
+      return _json({'categories': preferences});
+    }
+    if (path == '/api/sis/my/announcements') return _json(announcements);
+    if (path == '/api/sis/my/children/s1/portal') {
+      if (portal == null) return _json({'code': 'feature_not_entitled'}, 403);
+      if (request.method == 'GET') return _json(portal!);
+      portal!.addAll({'status': 'active', 'username': 'school.s-0001', 'consented_at': '2026-12-24T06:00:00Z'});
+      return _json({
+        'username': 'school.s-0001',
+        'code': 'CODE-000${++codes}',
+        'expires_at': '2026-12-31T06:00:00Z',
+        'page': 'http://portal.test/student',
+      });
+    }
+    if (path == '/api/sis/my/children/s1/portal/stop') {
+      portal!.addAll({'status': 'stopped', 'stopped_at': '2026-12-24T07:00:00Z'});
+      return _json(portal!);
+    }
     if (path == '/api/core/me/notifications/read') {
       for (final n in inbox) {
         n['read'] = true;
@@ -113,7 +150,8 @@ class FakeServer {
       return _json({
         'date': '2026-12-23',
         'hijri': _hijri,
-        'is_school_day': true,
+        'is_school_day': holiday == null,
+        'holiday': holiday,
         'children': [
           {
             'student_id': 's1',
@@ -319,6 +357,8 @@ Future<(FakeServer, Session)> start(
   return (server, session);
 }
 
+Finder _tile(String key) => find.descendant(of: find.byKey(Key(key)), matching: find.byType(CheckboxListTile));
+
 TextDirection directionOf(WidgetTester tester) => Directionality.of(tester.element(find.byType(Scaffold).first));
 
 Future<void> signIn(WidgetTester tester) async {
@@ -508,6 +548,89 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+  });
+
+  testWidgets('a holiday is named, and the announcements of the school are on the first page', (tester) async {
+    final (server, _) = await start(tester);
+    server.holiday = FakeServer._text('إجازة اليوم الوطني');
+    server.announcements = [
+      {
+        'id': 'a1',
+        'title': FakeServer._text('معرض العلوم'),
+        'text': FakeServer._text('الأحد في بهو المدرسة.'),
+        'starts_on': '2026-12-20',
+        'ends_on': '2026-12-31',
+      },
+    ];
+    await signIn(tester);
+    expect(find.text('إجازة اليوم: إجازة اليوم الوطني'), findsOneWidget);
+    expect(find.text('لم يُسجَّل بعد'), findsNothing); // لا حالة تُنتظر في إجازة
+    await tester.scrollUntilVisible(find.text('معرض العلوم'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('الأحد في بهو المدرسة.'), findsOneWidget);
+  });
+
+  testWidgets('the guardian turns school messages off, and cannot turn the absence notice off', (tester) async {
+    final (server, _) = await start(tester, refreshToken: 'refresh');
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-preferences')));
+    await tester.pumpAndSettle();
+    expect(find.text('يبقى دائمًا'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('attendance-app')));
+    await tester.pumpAndSettle();
+    expect(server.paths, isNot(contains('PUT /api/core/me/notification-preferences')));
+
+    await tester.tap(find.byKey(const Key('messages-sms')));
+    await tester.pumpAndSettle();
+    final change = server.requests.singleWhere((r) => r.method == 'PUT' && r.url.path.endsWith('preferences'));
+    expect(jsonDecode(change.body), {'category': 'messages', 'app': true, 'sms': false});
+    expect(tester.widget<CheckboxListTile>(_tile('messages-sms')).value, isFalse);
+    expect(tester.widget<CheckboxListTile>(_tile('messages-app')).value, isTrue);
+  });
+
+  testWidgets('the guardian consents to a portal account, hands over the code, and stops it', (tester) async {
+    final (server, _) = await start(tester);
+    server.portal = {
+      'open': true,
+      'status': 'none',
+      'username': null,
+      'consented_by': null,
+      'consented_at': null,
+      'stopped_at': null,
+      'stopped_by_school': false,
+    };
+    await signIn(tester);
+    await tester.tap(find.byKey(const Key('portal-s1')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.byKey(const Key('portal-create'))).onPressed, isNull); // بلا موافقة لا حساب
+    await tester.tap(find.byKey(const Key('portal-consent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portal-create')));
+    await tester.pumpAndSettle();
+    final consent = server.requests.singleWhere((r) => r.method == 'POST' && r.url.path.endsWith('/portal'));
+    expect(jsonDecode(consent.body), {'consent': true});
+    expect(find.text('CODE-0001'), findsOneWidget);
+    expect(find.text('http://portal.test/student'), findsOneWidget);
+    expect(find.textContaining('31 ديسمبر 2026'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('portal-new-code')));
+    await tester.pumpAndSettle();
+    expect(find.text('CODE-0002'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('portal-stop')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portal-stop-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('CODE-0002'), findsNothing);
+    expect(find.byKey(const Key('portal-create')), findsOneWidget);
+
+    server.portal!['stopped_by_school'] = true; // أوقفته المدرسة: لا يعيده
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portal-s1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أوقفت المدرسة'), findsOneWidget);
+    expect(find.byKey(const Key('portal-create')), findsNothing);
   });
 
   testWidgets('a push reaches the device of whoever signed in, and stops at sign out', (tester) async {

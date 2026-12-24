@@ -12,6 +12,7 @@ import { loadDay, rateOf, TeacherSections } from './AttendancePage';
 import { datesOf } from './dates';
 import { EInvoiceCard } from './EInvoiceCard';
 import './home.css';
+import { AbsenceLimitCard, loadLimits } from './AbsenceLimits';
 import { LateSectionsCard } from './LateSections';
 import { useMethodText } from './methods';
 import { daysFromNow, money, timeOf } from './money';
@@ -62,6 +63,7 @@ export function HomePage() {
   const seesAttendance = can(me, 'sis.attendance', 'sis.attendance.read');
   const attendance = useLoad(() => (seesAttendance ? optional(loadDay()) : Promise.resolve(null)), [me]);
   const today = attendance.data;
+  const limits = useLoad(() => (seesAttendance ? optional(loadLimits()) : Promise.resolve(null)), [me]);
 
   const now = new Date();
   const { gregorian, hijri } = datesOf(now, locale);
@@ -140,7 +142,7 @@ export function HomePage() {
             value={rateOf(today.totals)}
             note={
               !today.is_school_day && today.totals.recorded_sections === 0 ? (
-                t('home.attendanceOff')
+                (today.holiday ? t('attend.holiday', { name: localized(today.holiday, locale) }) : t('home.attendanceOff'))
               ) : (
                 <>
                   {today.totals.recorded_sections === 0
@@ -196,6 +198,7 @@ export function HomePage() {
         </div>
         <div className="home-side">
           {today && today.in_year && today.sections.length > 0 && <LateSectionsCard day={today} onReminded={attendance.reload} />}
+          {limits.data && <AbsenceLimitCard data={limits.data} />}
           {einvoice.data?.seller && <EInvoiceCard status={einvoice.data} />}
         </div>
       </div>

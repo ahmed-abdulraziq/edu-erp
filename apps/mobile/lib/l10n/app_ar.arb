@@ -186,6 +186,98 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianNavPreferences": "الإشعارات",
+  "guardianPrefsOpen": "ما يصلك من إشعارات",
+  "guardianPrefsIntro": "اختر ما يصلك وكيف. ما أوقفته يبقى في صندوق الإشعارات بلا تنبيه.",
+  "guardianPrefsApp": "إشعار التطبيق",
+  "guardianPrefsSms": "رسالة نصية",
+  "guardianPrefsAlways": "يبقى دائمًا",
+  "guardianPrefsAttendance": "الحضور والغياب",
+  "guardianPrefsAttendanceNote": "غياب ابنك أو تأخره",
+  "guardianPrefsFees": "الفواتير والسداد",
+  "guardianPrefsFeesNote": "فاتورة جديدة، وتذكير بموعدها، وسند قبض",
+  "guardianPrefsResults": "النتائج",
+  "guardianPrefsResultsNote": "عند نشر نتيجة",
+  "guardianPrefsDocuments": "الوثائق",
+  "guardianPrefsDocumentsNote": "حين تجهز وثيقة طلبتها",
+  "guardianPrefsMessages": "رسائل المدرسة",
+  "guardianPrefsMessagesNote": "ما ترسله الإدارة لأولياء الأمور",
+  "guardianAnnouncements": "إعلانات المدرسة",
+  "guardianHomeHoliday": "إجازة اليوم: {name}",
+  "@guardianHomeHoliday": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalLink": "بوابة الطالب",
+  "guardianPortalOf": "بوابة {name}",
+  "@guardianPortalOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalCreate": "حساب {name} في بوابة الطالب",
+  "@guardianPortalCreate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalWhat": "يدخل من المتصفح ويرى نتائجه المنشورة وحضوره وإعلانات المدرسة. لا يرى الفواتير ولا بيانات إخوته.",
+  "guardianPortalConsent": "أوافق على إنشاء حساب لابني، ويمكنني إيقافه متى شئت",
+  "guardianPortalCreateButton": "إنشاء الحساب",
+  "guardianPortalClosed": "البوابة غير مفتوحة لصف ابنك الآن. تفتحها المدرسة من الصف الذي تحدده.",
+  "guardianPortalFirst": "أول دخول",
+  "guardianPortalFirstNote": "أعطه هذه البيانات، وهو يختار كلمة مروره. الرمز لمرة واحدة، وينتهي في {date}. لا يظهر هنا مرة أخرى.",
+  "@guardianPortalFirstNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalAddress": "العنوان",
+  "guardianPortalUsername": "اسم الدخول",
+  "guardianPortalCode": "الرمز",
+  "guardianPortalCopy": "نسخ البيانات",
+  "guardianPortalCopied": "نُسخت",
+  "guardianPortalActive": "الحساب نشط",
+  "guardianPortalActiveNote": "وافقت عليه في {date}.",
+  "@guardianPortalActiveNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalForgot": "نسي كلمة مروره؟",
+  "guardianPortalForgotNote": "رمز جديد يوقف كلمة المرور القديمة.",
+  "guardianPortalNewCode": "رمز جديد",
+  "guardianPortalStop": "إيقاف الحساب",
+  "guardianPortalStopAsk": "إيقاف حساب {name}؟",
+  "@guardianPortalStopAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalStopNote": "يخرج من البوابة الآن ولا يستطيع الدخول. تعيده متى شئت برمز جديد.",
+  "guardianPortalStopped": "الحساب متوقف",
+  "guardianPortalStoppedNote": "أُوقف في {date}. لإعادته أنشئه من جديد.",
+  "@guardianPortalStoppedNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalStoppedBySchool": "أوقفت المدرسة هذا الحساب. تواصل معها إن أردت إعادته.",
   "guardianResultsCumulative": "المعدل التراكمي",
   "guardianResultsCumulativeSoFar": "حتى الآن، ولم تكتمل السنوات",
   "guardianResultsVolunteer": "العمل التطوعي: {hours} من 40 ساعة",

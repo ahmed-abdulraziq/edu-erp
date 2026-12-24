@@ -39,10 +39,16 @@ import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
 import { StudentProfilePage } from './pages/staff/StudentProfilePage';
 import { StudentsPage } from './pages/staff/StudentsPage';
+import { CalendarPage } from './pages/staff/CalendarPage';
+import { MessageReportPage } from './pages/staff/messages/MessageReportPage';
+import { MessagesPage } from './pages/staff/messages/MessagesPage';
+import { NewMessagePage } from './pages/staff/messages/NewMessagePage';
+import { StudentLoginPage } from './pages/student/StudentLoginPage';
+import { StudentAttendancePage, StudentHomePage, StudentResultsPage, StudentShell } from './pages/student/StudentPortal';
 
 /**
- * تطبيق واحد بواجهتين: بوابة الموظفين على الجذر، ولوحة التشغيل الداخلية تحت /ops.
- * لكل منهما جلستها وعميلها (staff-portal وops-console)؛ لا تفتح إحداهما الأخرى.
+ * تطبيق واحد بثلاث واجهات: بوابة الموظفين على الجذر، وبوابة الطالب تحت /student، ولوحة التشغيل الداخلية تحت /ops.
+ * لكل منها جلستها وعميلها؛ لا تفتح إحداها الأخرى.
  */
 export function App() {
   return (
@@ -65,6 +71,19 @@ export function App() {
       >
         <Route index element={<SchoolsPage />} />
         <Route path="schools/new" element={<CreateSchoolPage />} />
+      </Route>
+      <Route path="/student/login" element={<StudentLoginPage />} />
+      <Route
+        path="/student"
+        element={
+          <RequireSession app="student">
+            <StudentShell />
+          </RequireSession>
+        }
+      >
+        <Route index element={<StudentHomePage />} />
+        <Route path="attendance" element={<StudentAttendancePage />} />
+        <Route path="results" element={<StudentResultsPage />} />
       </Route>
       <Route
         path="/"
@@ -97,6 +116,10 @@ export function App() {
         <Route path="results/sheets/:sectionId/:planId/:part" element={<GradeSheetPage />} />
         <Route path="results/sections/:sectionId/:termId/:kind" element={<SectionResultsPage />} />
         <Route path="results/conduct/:sectionId/:termId" element={<ConductPage />} />
+        <Route path="messages" element={<MessagesPage />} />
+        <Route path="messages/new" element={<NewMessagePage />} />
+        <Route path="messages/:messageId" element={<MessageReportPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="documents/settings" element={<DocumentSettingsPage />} />
         <Route path="collect" element={<CollectPage />} />

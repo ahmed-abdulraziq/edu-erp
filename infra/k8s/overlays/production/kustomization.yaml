@@ -50,6 +50,7 @@ configMapGenerator:
       - Files__Bucket=edu-erp-production-edu-erp-files
       - Documents__VerifyPageUrl=https://portal.edu-erp.invalid/verify/
       - Admissions__PageUrl=https://portal.edu-erp.invalid/apply/
+      - Students__PortalUrl=https://portal.edu-erp.invalid/student
   - name: core-api
     behavior: merge
     literals:

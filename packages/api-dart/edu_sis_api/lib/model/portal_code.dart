@@ -16,6 +16,7 @@ class PortalCode {
     required this.username,
     required this.code,
     required this.expiresAt,
+    required this.page,
   });
 
   String username;
@@ -24,28 +25,35 @@ class PortalCode {
 
   DateTime expiresAt;
 
+  String page;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is PortalCode &&
           other.username == username &&
           other.code == code &&
-          other.expiresAt == expiresAt;
+          other.expiresAt == expiresAt &&
+          other.page == page;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (username.hashCode) + (code.hashCode) + (expiresAt.hashCode);
+      (username.hashCode) +
+      (code.hashCode) +
+      (expiresAt.hashCode) +
+      (page.hashCode);
 
   @override
   String toString() =>
-      'PortalCode[username=$username, code=$code, expiresAt=$expiresAt]';
+      'PortalCode[username=$username, code=$code, expiresAt=$expiresAt, page=$page]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'username'] = this.username;
     json[r'code'] = this.code;
     json[r'expires_at'] = this.expiresAt.toUtc().toIso8601String();
+    json[r'page'] = this.page;
     return json;
   }
 
@@ -72,6 +80,10 @@ class PortalCode {
             'Required key "PortalCode[expires_at]" is missing from JSON.');
         assert(json[r'expires_at'] != null,
             'Required key "PortalCode[expires_at]" has a null value in JSON.');
+        assert(json.containsKey(r'page'),
+            'Required key "PortalCode[page]" is missing from JSON.');
+        assert(json[r'page'] != null,
+            'Required key "PortalCode[page]" has a null value in JSON.');
         return true;
       }());
 
@@ -79,6 +91,7 @@ class PortalCode {
         username: mapValueOfType<String>(json, r'username')!,
         code: mapValueOfType<String>(json, r'code')!,
         expiresAt: mapDateTime(json, r'expires_at', r'')!,
+        page: mapValueOfType<String>(json, r'page')!,
       );
     }
     return null;
@@ -138,5 +151,6 @@ class PortalCode {
     'username',
     'code',
     'expires_at',
+    'page',
   };
 }

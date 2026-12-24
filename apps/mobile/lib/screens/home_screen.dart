@@ -11,12 +11,22 @@ import 'attendance_screen.dart';
 import 'documents_screen.dart';
 import 'invoices_screen.dart';
 import 'notifications_screen.dart';
+import 'portal_screen.dart';
 import 'results_screen.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 
 class _HomeData {
-  const _HomeData(this.me, this.children, this.invoices, this.today, this.latest, this.results);
+  const _HomeData(
+    this.me,
+    this.children,
+    this.invoices,
+    this.today,
+    this.latest,
+    this.results,
+    this.announcements,
+    this.portals,
+  );
   final core.MeResponse me;
   final List<sis.StudentItem> children;
 
@@ -29,6 +39,20 @@ class _HomeData {
 
   /// آخر نتيجة منشورة لكل ابن. من لا نتيجة له ليس فيها.
   final Map<String, sis.PublishedResult> results;
+  final List<sis.Announcement> announcements;
+
+  /// من فُتحت بوابة الطالب لصفه، أو له فيها حساب.
+  final Set<String> portals;
+}
+
+/// إعلانات المدرسة الظاهرة اليوم لهذا الولي. مدرسة بلا وحدة التواصل: لا شيء.
+Future<List<sis.Announcement>> loadAnnouncements(sis.ApiClient api) async {
+  try {
+    return await sis.GuardianApi(api).listMyAnnouncements() ?? const [];
+  } on sis.ApiException catch (e) {
+    if (e.code == 403) return const [];
+    rethrow;
+  }
 }
 
 /// الرئيسية: التحية باسم ولي الأمر، ومدرسته، والمستحق على الأسرة، وأبناؤه من إدارة الطلاب.
@@ -48,16 +72,26 @@ class HomeScreen extends StatelessWidget {
           loadMyInvoices(s),
           loadToday(s),
           core.NotificationsApi(c).listMyNotifications(limit: 3),
+          loadAnnouncements(s),
         ]);
         final children = (results[1] as List<sis.StudentItem>?) ?? const <sis.StudentItem>[];
+        final me = results[0]! as core.MeResponse;
         final published = await Future.wait(children.map((child) => loadResults(s, child.id)));
+        final portals = me.features.contains('sis.student_portal')
+            ? await Future.wait(children.map((child) => loadPortal(s, child.id)))
+            : const <sis.PortalAccount?>[];
         return _HomeData(
-          results[0]! as core.MeResponse,
+          me,
           children,
           results[2] as sis.MyInvoices?,
           results[3] as sis.ChildrenToday?,
           (results[4] as core.Inbox?)?.items ?? const [],
           {for (final (i, child) in children.indexed) child.id: ?published[i]?.results.firstOrNull},
+          results[5]! as List<sis.Announcement>,
+          {
+            for (final (i, account) in portals.indexed)
+              if (account != null && (account.open || account.status != 'none')) children[i].id,
+          },
         );
       }),
       builder: (context, data) => _Home(data: data),
@@ -138,6 +172,14 @@ class _Home extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
+        if (!showsToday && data.today?.holiday != null) ...[
+          Text(
+            l.guardianHomeHoliday(localizedSisText(data.today!.holiday!, locale)),
+            key: const Key('holiday'),
+            style: const TextStyle(color: EduColors.textNav),
+          ),
+          const SizedBox(height: EduSpace.sm),
+        ],
         if (data.children.isEmpty)
           EduCard(
             child: Text(l.guardianHomeNoChildren, style: const TextStyle(color: EduColors.textMuted)),
@@ -151,8 +193,21 @@ class _Home extends StatelessWidget {
               today: showsToday ? marks[child.id] : null,
               result: data.results[child.id],
               documents: me.features.contains('sis.documents'),
+              portal: data.portals.contains(child.id),
             ),
           ],
+        if (data.announcements.isNotEmpty) ...[
+          const SizedBox(height: EduSpace.xl),
+          Semantics(
+            header: true,
+            child: Text(
+              l.guardianAnnouncements,
+              style: const TextStyle(fontSize: EduFont.lg, fontWeight: EduFont.bold),
+            ),
+          ),
+          const SizedBox(height: EduSpace.sm),
+          for (final a in data.announcements) ...[_AnnouncementCard(a), const SizedBox(height: EduSpace.sm)],
+        ],
         if (data.latest.isNotEmpty) ...[
           const SizedBox(height: EduSpace.xl),
           Row(
@@ -172,6 +227,28 @@ class _Home extends StatelessWidget {
           for (final item in data.latest) ...[NoticeCard(item), const SizedBox(height: EduSpace.sm)],
         ],
       ],
+    );
+  }
+}
+
+class _AnnouncementCard extends StatelessWidget {
+  const _AnnouncementCard(this.item);
+  final sis.Announcement item;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    return EduCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(localizedSisText(item.title, locale), style: const TextStyle(fontWeight: EduFont.semibold)),
+          Text(
+            localizedSisText(item.text, locale),
+            style: const TextStyle(fontSize: EduFont.sm, color: EduColors.textNav, height: 1.7),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -230,12 +307,20 @@ class _DueCard extends StatelessWidget {
 }
 
 class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.index, required this.student, this.today, this.result, this.documents = false});
+  const _ChildCard({
+    required this.index,
+    required this.student,
+    this.today,
+    this.result,
+    this.documents = false,
+    this.portal = false,
+  });
   final int index;
   final sis.StudentItem student;
   final sis.ChildToday? today;
   final sis.PublishedResult? result;
   final bool documents;
+  final bool portal;
 
   // ألوان الصور الرمزية بالتناوب كما في لوحة الشاشات
   static const _avatars = [
@@ -300,7 +385,7 @@ class _ChildCard extends StatelessWidget {
           ),
       ],
     );
-    if (result == null && !documents) return EduCard(child: row);
+    if (result == null && !documents && !portal) return EduCard(child: row);
     final link = TextButton.styleFrom(alignment: AlignmentDirectional.centerStart, padding: EdgeInsets.zero);
     return EduCard(
       child: Column(
@@ -308,16 +393,16 @@ class _ChildCard extends StatelessWidget {
         children: [
           row,
           const Divider(height: EduSpace.lg, color: EduColors.divider),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: EduSpace.lg,
             children: [
               if (result != null)
-                Expanded(
-                  child: TextButton(
-                    key: Key('results-${student.id}'),
-                    style: link,
-                    onPressed: () => openResults(context, student.id),
-                    child: Text('${l.guardianNavResults}: ${resultTitle(l, result!.result)}'),
-                  ),
+                TextButton(
+                  key: Key('results-${student.id}'),
+                  style: link,
+                  onPressed: () => openResults(context, student.id),
+                  child: Text('${l.guardianNavResults}: ${resultTitle(l, result!.result)}'),
                 ),
               if (documents)
                 TextButton(
@@ -325,6 +410,13 @@ class _ChildCard extends StatelessWidget {
                   style: link,
                   onPressed: () => openDocuments(context, student.id),
                   child: Text(l.guardianNavDocuments),
+                ),
+              if (portal)
+                TextButton(
+                  key: Key('portal-${student.id}'),
+                  style: link,
+                  onPressed: () => openPortal(context, student.id, name.split(' ').first),
+                  child: Text(l.guardianPortalLink),
                 ),
             ],
           ),

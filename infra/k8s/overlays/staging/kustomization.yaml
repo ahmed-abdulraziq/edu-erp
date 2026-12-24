@@ -50,6 +50,7 @@ configMapGenerator:
       - Files__Bucket=edu-erp-staging-edu-erp-files
       - Documents__VerifyPageUrl=https://portal.staging.edu-erp.invalid/verify/
       - Admissions__PageUrl=https://portal.staging.edu-erp.invalid/apply/
+      - Students__PortalUrl=https://portal.staging.edu-erp.invalid/student
   - name: core-api
     behavior: merge
     literals:

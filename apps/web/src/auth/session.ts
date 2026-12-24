@@ -1,7 +1,7 @@
-// الجلسة لكل واجهة على حدة (لوحة التشغيل وبوابة الموظفين)، في ذاكرة التبويب لا في التخزين الدائم:
+// الجلسة لكل واجهة على حدة (لوحة التشغيل وبوابة الموظفين وبوابة الطالب)، في ذاكرة التبويب لا في التخزين الدائم:
 // تنتهي بإغلاقه. رمز الوصول 10 دقائق، ويُجدَّد قبل انتهائه برمز التجديد (يتبدّل مع كل استخدام).
 
-export type App = 'staff' | 'ops';
+export type App = 'staff' | 'ops' | 'student';
 
 export interface Tokens {
   accessToken: string;
@@ -17,7 +17,8 @@ export interface Claims {
   exp?: number;
 }
 
-export const clientIdOf = (app: App): string => (app === 'ops' ? 'ops-console' : 'staff-portal');
+const clients: Record<App, string> = { staff: 'staff-portal', ops: 'ops-console', student: 'student-portal' };
+export const clientIdOf = (app: App): string => clients[app];
 
 const storageKey = (app: App) => `edu.session.${app}`;
 const listeners = new Set<() => void>();

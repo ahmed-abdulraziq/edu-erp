@@ -150,7 +150,7 @@ function SheetForm({ fetched, sectionId, date }: { fetched: Sheet; sectionId: st
       </div>
       {!sheet.is_school_day && sheet.in_year && (
         <Alert color="yellow" variant="light" mb="sm">
-          {t('attend.notSchoolDay')}
+          {sheet.holiday ? t('attend.holiday', { name: localized(sheet.holiday, locale) }) : t('attend.notSchoolDay')}
         </Alert>
       )}
       {!editable && (

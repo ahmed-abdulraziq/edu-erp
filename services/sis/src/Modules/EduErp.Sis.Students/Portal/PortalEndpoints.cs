@@ -23,8 +23,11 @@ internal sealed record PortalAccount(bool Open, string Status, string? Username,
 
 internal sealed record PortalConsentRequest(bool Consent);
 
-/// <summary>Code رمز أول دخول، يُعرض هذه المرة وحدها.</summary>
-internal sealed record PortalCode(string Username, string Code, DateTimeOffset ExpiresAt);
+/// <summary>Code رمز أول دخول، يُعرض هذه المرة وحدها. Page صفحة دخول الطالب على الويب.</summary>
+internal sealed record PortalCode(string Username, string Code, DateTimeOffset ExpiresAt, Uri Page);
+
+/// <summary><c>Students:PortalUrl</c>: عنوان بوابة الطالب كما يعطيه ولي الأمر لابنه.</summary>
+internal sealed record PortalPage(Uri Url);
 
 /// <summary>الطالب في صفحته: من هو، وفي أي صف. لا رقم هوية ولا أولياء أمر ولا رسوم.</summary>
 internal sealed record StudentSelf(LocalizedText Name, string StudentNumber, string Gender, LocalizedText? Grade, string? Section, LocalizedText School);
@@ -138,7 +141,7 @@ internal static partial class PortalEndpoints
     }
 
     /// <summary>الموافقة وأول رمز معًا، ثم رمز جديد لمن نسي كلمة مروره: يلغي السابقة. يُحفظ هنا بعد النواة، فلا يدخل أحد قبل أن تُسجَّل الموافقة.</summary>
-    private static async Task<IResult> ConsentAsync(Guid studentId, PortalConsentRequest request, TenantDataSource db, CoreProfiles core, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> ConsentAsync(Guid studentId, PortalConsentRequest request, TenantDataSource db, CoreProfiles core, PortalPage page, HttpContext http, CancellationToken ct)
     {
         var user = CurrentUser.From(http.User);
         Account? account;
@@ -185,7 +188,7 @@ internal static partial class PortalEndpoints
         }
 
         http.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(issued);
+        return Results.Ok(new PortalCode(issued.Username, issued.Code, issued.ExpiresAt, page.Url));
     }
 
     /// <summary>يتوقف هنا أولًا، فلا يرى الطالب شيئًا ولو لم تجب النواة.</summary>

@@ -55,5 +55,7 @@ String errorText(AppLocalizations l, Object error) => switch (AppError.from(erro
   'no_enrollment' => l.errorNoEnrollment,
   'request_open' => l.errorRequestOpen,
   'request_closed' => l.errorRequestClosed,
+  'portal_closed' => l.guardianPortalClosed,
+  'stopped_by_school' => l.guardianPortalStoppedBySchool,
   _ => l.errorGeneric,
 };

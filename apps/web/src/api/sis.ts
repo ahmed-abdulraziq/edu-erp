@@ -5375,6 +5375,8 @@ export interface components {
             code: string;
             /** Format: date-time */
             expires_at: string;
+            /** Format: uri */
+            page: string;
         };
         PortalConsentRequest: {
             consent: boolean;

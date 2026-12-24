@@ -74,7 +74,7 @@ export function useSession(app: App) {
 export function RequireSession({ app, children }: { app: App; children: ReactNode }) {
   const token = useSession(app);
   const location = useLocation();
-  if (!token) return <Navigate to={app === 'ops' ? '/ops/login' : '/login'} replace state={{ from: location.pathname }} />;
+  if (!token) return <Navigate to={app === 'staff' ? '/login' : `/${app}/login`} replace state={{ from: location.pathname }} />;
   return children;
 }
 

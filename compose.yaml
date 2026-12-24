@@ -107,6 +107,7 @@ services:
       Files__Scanner__Kind: test-signature
       Documents__VerifyPageUrl: http://localhost:8080/verify/
       Admissions__PageUrl: http://localhost:8080/apply/
+      Students__PortalUrl: http://localhost:8080/student
       EInvoice__Environment: stub   # محوّل وهمي داخلي؛ لا يُرسل شيء إلى الهيئة
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا

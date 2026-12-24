@@ -1,0 +1,26 @@
+.message-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.message-option[data-checked] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+
+.message-bubble {
+  background: var(--mantine-color-gray-1);
+  border-radius: 12px;
+  padding: 12px 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 62em) {
+  .message-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

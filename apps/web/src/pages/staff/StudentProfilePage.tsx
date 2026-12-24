@@ -11,6 +11,8 @@ import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
 import { can, useMe } from './StaffShell';
 import { AttendanceSummary, StudentAttendanceTab, useStudentAttendance } from './StudentAttendanceTab';
+import { canSendMessages } from './messages/shared';
+import { PortalAccountCard } from './StudentPortalCards';
 import { canSeeDocuments } from './documents/shared';
 import { StudentAdmissionCard } from './admissions/StudentAdmissionCard';
 import { StudentDocumentsTab } from './documents/StudentDocumentsTab';
@@ -201,8 +203,14 @@ export function StudentProfilePage() {
                   {e && ` · ${localized(e.grade.name, locale)}${e.section_code ? ` · ${e.section_code}` : ''}`}
                 </Text>
               </div>
-              {writer && (
-                <Group gap="sm">
+              <Group gap="sm">
+                {canSendMessages(me) && p.status === 'enrolled' && (
+                  <Button component={Link} to={`/messages/new?student=${p.id}`} variant="default">
+                    {t('student.message')}
+                  </Button>
+                )}
+                {writer && (
+                <>
                   <EditStudent profile={p} onDone={setCurrent} />
                   {p.status === 'enrolled' && (
                     <>
@@ -214,8 +222,9 @@ export function StudentProfilePage() {
                       </Button>
                     </>
                   )}
-                </Group>
-              )}
+                </>
+                )}
+              </Group>
             </Group>
             <ErrorAlert error={error} />
 
@@ -261,6 +270,7 @@ export function StudentProfilePage() {
                       </SimpleGrid>
                     </Card>
                   )}
+                  {can(me, 'sis.student_portal', 'sis.student.read') && <PortalAccountCard studentId={p.id} editable={writer} />}
                   {attendance.data && <AttendanceSummary data={attendance.data} />}
                 </Stack>
               </Tabs.Panel>

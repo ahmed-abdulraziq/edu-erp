@@ -6,6 +6,7 @@ import '../state/scope.dart';
 import '../state/settings.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import 'preferences_screen.dart';
 
 /// اللغة، وعنوان الخادم على الجهاز (للتجربة)، والخروج لمن دخل.
 class SettingsScreen extends StatefulWidget {
@@ -68,6 +69,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onSelectionChanged: (value) => scope.changeLocale(Locale(value.single)),
           ),
         ),
+        if (scope.session.signedIn) ...[
+          const SizedBox(height: EduSpace.xxl),
+          OutlinedButton.icon(
+            key: const Key('open-preferences'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PreferencesScreen())),
+            icon: const Icon(Icons.notifications_outlined, size: 18),
+            label: Text(l.guardianPrefsOpen),
+          ),
+        ],
         if (!kIsWeb) ...[
           const SizedBox(height: EduSpace.xxl),
           LabeledField(

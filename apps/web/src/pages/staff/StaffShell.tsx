@@ -12,6 +12,7 @@ import { tokens } from '../../theme/tokens';
 import { NotificationsBell } from './NotificationsBell';
 import { canSeeAdmissions } from './admissions/shared';
 import { canSeeDocuments } from './documents/shared';
+import { canSeeMessages } from './messages/shared';
 import { reportsOf } from './reports/access';
 import { canEnter, canManage, canSeeAll } from './results/shared';
 
@@ -44,10 +45,12 @@ export function StaffShell() {
           { to: '/academic', label: t('nav.academic'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/students', label: t('nav.students'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/admissions', label: t('nav.admissions'), show: canSeeAdmissions(data) },
+          { to: '/calendar', label: t('nav.calendar'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/attendance', label: t('nav.attendance'), show: can(data, 'sis.attendance', 'sis.attendance.read') },
           { to: '/results', label: t(canSeeAll(data) ? 'nav.results' : 'nav.resultsTeacher'), show: canSeeAll(data) || canEnter(data) },
           { to: '/results/template', label: t('nav.resultTemplate'), show: canManage(data) },
           { to: '/documents', label: t('nav.documents'), show: canSeeDocuments(data) },
+          { to: '/messages', label: t('nav.messages'), show: canSeeMessages(data) },
           { to: '/collect', label: t('nav.collect'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/invoices', label: t('nav.invoices'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/fees', label: t('nav.fees'), show: can(data, 'sis.fees', 'sis.fees.read') },

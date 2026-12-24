@@ -7,6 +7,7 @@ import { errorText, LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
+import { AbsenceLimits } from './AbsenceLimits';
 import { schoolToday, statuses, statusColor, useStatusText } from './attendance';
 import { datesOf } from './dates';
 import { RemindButton } from './LateSections';
@@ -32,6 +33,7 @@ export function AttendancePage() {
   const { locale } = useLocale();
   const [params, setParams] = useSearchParams();
   const date = params.get('date') ?? schoolToday();
+  const limits = params.get('tab') === 'limits';
   const missing = params.get('show') === 'missing';
   const me = useMe();
   const loaded = useLoad(() => loadDay(date), [date]);
@@ -48,14 +50,24 @@ export function AttendancePage() {
       <PageHeader
         title={t('attend.title')}
         subtitle={t('attend.dates', { gregorian, hijri })}
-        actions={
+        actions={!limits &&
           <>
             {can(me, 'sis.attendance', 'sis.academic.manage') && loaded.data && <RecordBy value={loaded.data.record_by} onSaved={loaded.reload} />}
             <TextInput type="date" dir="ltr" aria-label={t('attend.date')} value={date} max={schoolToday()} onChange={(e) => e.currentTarget.value && set('date', e.currentTarget.value)} />
           </>
         }
       />
-      <LoadState loaded={loaded}>
+      <Group>
+        <SegmentedControl
+          value={limits ? 'limits' : 'day'}
+          onChange={(v) => set('tab', v === 'limits' ? v : null)}
+          data={[
+            { value: 'day', label: t('attend.tab.day') },
+            { value: 'limits', label: t('attend.tab.limits') },
+          ]}
+        />
+      </Group>
+      {limits ? <AbsenceLimits /> : <LoadState loaded={loaded}>
         {(day) => {
           const unrecorded = day.sections.filter((s) => !s.recorded);
           const shown = missing ? unrecorded : day.sections;
@@ -86,7 +98,7 @@ export function AttendancePage() {
             </>
           );
         }}
-      </LoadState>
+      </LoadState>}
     </>
   );
 }
@@ -99,7 +111,8 @@ function RecordBy({ value, onSaved }: { value: string; onSaved: () => void }) {
     if (!time || time === value.slice(0, 5)) return;
     setError(undefined);
     try {
-      await unwrap(staffApi.sis.PUT('/attendance/settings', { body: { record_by: `${time}:00` } }));
+      const now = await unwrap(staffApi.sis.GET('/attendance/settings'));
+      await unwrap(staffApi.sis.PUT('/attendance/settings', { body: { ...now, record_by: `${time}:00` } }));
       onSaved();
     } catch (e) {
       setError(e);
@@ -114,10 +127,11 @@ function RecordBy({ value, onSaved }: { value: string; onSaved: () => void }) {
 
 function DayNote({ day }: { day: Day }) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   if (day.in_year && day.is_school_day) return null;
   return (
     <Alert color="yellow" variant="light">
-      {t(day.in_year ? 'attend.notSchoolDay' : 'attend.outsideYear')}
+      {day.holiday ? t('attend.holiday', { name: localized(day.holiday, locale) }) : t(day.in_year ? 'attend.notSchoolDay' : 'attend.outsideYear')}
     </Alert>
   );
 }

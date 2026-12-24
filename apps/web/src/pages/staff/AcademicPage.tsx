@@ -10,6 +10,7 @@ import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { CreateYear } from './CreateYear';
 import { can, useMe } from './StaffShell';
+import { PortalSettingsCard } from './StudentPortalCards';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
 type Structure = SisModel<'AcademicStructure'>;
@@ -202,6 +203,7 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
   const [section, setSection] = useState<string | null>(null);
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<unknown>();
+  const me = useMe();
   const year = s.year!;
 
   const run = async (call: () => Promise<unknown>) => {
@@ -337,6 +339,7 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
           </Table.ScrollContainer>
         </Card>
       ))}
+      {can(me, 'sis.student_portal', 'sis.student.read') && s.stages.length > 0 && <PortalSettingsCard grades={s.stages.flatMap((x) => x.grades)} editable={can(me, 'sis.student_portal', 'sis.academic.manage')} />}
       <SectionDrawer sectionId={section} onClose={() => setSection(null)} onSaved={reload} editable={editable} />
     </>
   );

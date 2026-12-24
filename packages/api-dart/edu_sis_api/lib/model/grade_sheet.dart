@@ -15,6 +15,7 @@ class GradeSheet {
   GradeSheet({
     required this.sectionId,
     required this.sectionCode,
+    required this.gender,
     required this.grade,
     required this.term,
     required this.planId,
@@ -44,6 +45,8 @@ class GradeSheet {
   String sectionId;
 
   String sectionCode;
+
+  String gender;
 
   LocalizedText grade;
 
@@ -99,6 +102,7 @@ class GradeSheet {
       other is GradeSheet &&
           other.sectionId == sectionId &&
           other.sectionCode == sectionCode &&
+          other.gender == gender &&
           other.grade == grade &&
           other.term == term &&
           other.planId == planId &&
@@ -129,6 +133,7 @@ class GradeSheet {
       // ignore: unnecessary_parenthesis
       (sectionId.hashCode) +
       (sectionCode.hashCode) +
+      (gender.hashCode) +
       (grade.hashCode) +
       (term.hashCode) +
       (planId.hashCode) +
@@ -156,12 +161,13 @@ class GradeSheet {
 
   @override
   String toString() =>
-      'GradeSheet[sectionId=$sectionId, sectionCode=$sectionCode, grade=$grade, term=$term, planId=$planId, subjectId=$subjectId, subject=$subject, model=$model, part_=$part_, status=$status, version=$version, savedAt=$savedAt, submittedAt=$submittedAt, submittedBy=$submittedBy, returnNote=$returnNote, returnedBy=$returnedBy, approvedAt=$approvedAt, approvedBy=$approvedBy, published=$published, canEdit=$canEdit, canReview=$canReview, passMark=$passMark, finalMin=$finalMin, items=$items, students=$students, distribution=$distribution]';
+      'GradeSheet[sectionId=$sectionId, sectionCode=$sectionCode, gender=$gender, grade=$grade, term=$term, planId=$planId, subjectId=$subjectId, subject=$subject, model=$model, part_=$part_, status=$status, version=$version, savedAt=$savedAt, submittedAt=$submittedAt, submittedBy=$submittedBy, returnNote=$returnNote, returnedBy=$returnedBy, approvedAt=$approvedAt, approvedBy=$approvedBy, published=$published, canEdit=$canEdit, canReview=$canReview, passMark=$passMark, finalMin=$finalMin, items=$items, students=$students, distribution=$distribution]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'section_id'] = this.sectionId;
     json[r'section_code'] = this.sectionCode;
+    json[r'gender'] = this.gender;
     json[r'grade'] = this.grade;
     json[r'term'] = this.term;
     json[r'plan_id'] = this.planId;
@@ -244,6 +250,10 @@ class GradeSheet {
             'Required key "GradeSheet[section_code]" is missing from JSON.');
         assert(json[r'section_code'] != null,
             'Required key "GradeSheet[section_code]" has a null value in JSON.');
+        assert(json.containsKey(r'gender'),
+            'Required key "GradeSheet[gender]" is missing from JSON.');
+        assert(json[r'gender'] != null,
+            'Required key "GradeSheet[gender]" has a null value in JSON.');
         assert(json.containsKey(r'grade'),
             'Required key "GradeSheet[grade]" is missing from JSON.');
         assert(json[r'grade'] != null,
@@ -328,6 +338,7 @@ class GradeSheet {
       return GradeSheet(
         sectionId: mapValueOfType<String>(json, r'section_id')!,
         sectionCode: mapValueOfType<String>(json, r'section_code')!,
+        gender: mapValueOfType<String>(json, r'gender')!,
         grade: LocalizedText.fromJson(json[r'grade'])!,
         term: TermRef.fromJson(json[r'term'])!,
         planId: mapValueOfType<String>(json, r'plan_id')!,
@@ -410,6 +421,7 @@ class GradeSheet {
   static const requiredKeys = <String>{
     'section_id',
     'section_code',
+    'gender',
     'grade',
     'term',
     'plan_id',

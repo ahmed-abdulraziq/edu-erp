@@ -12,6 +12,8 @@ import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraf
 import { can, useMe } from './StaffShell';
 import { AttendanceSummary, StudentAttendanceTab, useStudentAttendance } from './StudentAttendanceTab';
 import { StudentFeesTab } from './StudentFeesTab';
+import { StudentResultsTab } from './StudentResultsTab';
+import { canSeeAll } from './results/shared';
 import { Card, CardTitle, formatDate, isolate, Ltr, StatusBadge } from './ui';
 
 type Profile = SisModel<'StudentProfile'>;
@@ -224,6 +226,7 @@ export function StudentProfilePage() {
                   {t('student.profile.siblings')} ({Math.max(p.siblings.length - 1, 0)})
                 </Tabs.Tab>
                 {seesAttendance && <Tabs.Tab value="attendance">{t('student.profile.attendance')}</Tabs.Tab>}
+                {canSeeAll(me) && <Tabs.Tab value="results">{t('student.results')}</Tabs.Tab>}
                 {can(me, 'sis.fees', 'sis.fees.read') && <Tabs.Tab value="fees">{t('student.profile.fees')}</Tabs.Tab>}
                 <Tabs.Tab value="history">{t('student.profile.history')}</Tabs.Tab>
               </Tabs.List>
@@ -334,6 +337,10 @@ export function StudentProfilePage() {
 
               <Tabs.Panel value="attendance">
                 <StudentAttendanceTab studentId={p.id} />
+              </Tabs.Panel>
+
+              <Tabs.Panel value="results">
+                <StudentResultsTab studentId={p.id} />
               </Tabs.Panel>
 
               <Tabs.Panel value="fees">

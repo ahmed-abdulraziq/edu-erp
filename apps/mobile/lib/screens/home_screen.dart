@@ -10,11 +10,12 @@ import '../widgets/money.dart';
 import 'attendance_screen.dart';
 import 'invoices_screen.dart';
 import 'notifications_screen.dart';
+import 'results_screen.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 
 class _HomeData {
-  const _HomeData(this.me, this.children, this.invoices, this.today, this.latest);
+  const _HomeData(this.me, this.children, this.invoices, this.today, this.latest, this.results);
   final core.MeResponse me;
   final List<sis.StudentItem> children;
 
@@ -24,6 +25,9 @@ class _HomeData {
   /// null: المدرسة بلا وحدة الحضور.
   final sis.ChildrenToday? today;
   final List<core.InboxItem> latest;
+
+  /// آخر نتيجة منشورة لكل ابن. من لا نتيجة له ليس فيها.
+  final Map<String, sis.PublishedResult> results;
 }
 
 /// الرئيسية: التحية باسم ولي الأمر، ومدرسته، والمستحق على الأسرة، وأبناؤه من إدارة الطلاب.
@@ -44,12 +48,15 @@ class HomeScreen extends StatelessWidget {
           loadToday(s),
           core.NotificationsApi(c).listMyNotifications(limit: 3),
         ]);
+        final children = (results[1] as List<sis.StudentItem>?) ?? const <sis.StudentItem>[];
+        final published = await Future.wait(children.map((child) => loadResults(s, child.id)));
         return _HomeData(
           results[0]! as core.MeResponse,
-          (results[1] as List<sis.StudentItem>?) ?? const [],
+          children,
           results[2] as sis.MyInvoices?,
           results[3] as sis.ChildrenToday?,
           (results[4] as core.Inbox?)?.items ?? const [],
+          {for (final (i, child) in children.indexed) child.id: ?published[i]?.results.firstOrNull},
         );
       }),
       builder: (context, data) => _Home(data: data),
@@ -137,7 +144,12 @@ class _Home extends StatelessWidget {
         else
           for (final (i, child) in data.children.indexed) ...[
             if (i > 0) const SizedBox(height: EduSpace.sm),
-            _ChildCard(index: i, student: child, today: showsToday ? marks[child.id] : null),
+            _ChildCard(
+              index: i,
+              student: child,
+              today: showsToday ? marks[child.id] : null,
+              result: data.results[child.id],
+            ),
           ],
         if (data.latest.isNotEmpty) ...[
           const SizedBox(height: EduSpace.xl),
@@ -216,10 +228,11 @@ class _DueCard extends StatelessWidget {
 }
 
 class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.index, required this.student, this.today});
+  const _ChildCard({required this.index, required this.student, this.today, this.result});
   final int index;
   final sis.StudentItem student;
   final sis.ChildToday? today;
+  final sis.PublishedResult? result;
 
   // ألوان الصور الرمزية بالتناوب كما في لوحة الشاشات
   static const _avatars = [
@@ -237,52 +250,66 @@ class _ChildCard extends StatelessWidget {
     final grade = student.gradeName == null
         ? null
         : localizedSisText(student.gradeName!, Localizations.localeOf(context));
-    return EduCard(
-      child: Row(
-        children: [
-          ExcludeSemantics(
-            child: CircleAvatar(
-              radius: EduSize.avatar / 2,
-              backgroundColor: background,
-              child: Text(
-                name.isEmpty ? '' : name.characters.first,
-                style: TextStyle(color: foreground, fontWeight: EduFont.bold),
-              ),
+    final row = Row(
+      children: [
+        ExcludeSemantics(
+          child: CircleAvatar(
+            radius: EduSize.avatar / 2,
+            backgroundColor: background,
+            child: Text(
+              name.isEmpty ? '' : name.characters.first,
+              style: TextStyle(color: foreground, fontWeight: EduFont.bold),
             ),
           ),
-          const SizedBox(width: EduSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: const TextStyle(fontWeight: EduFont.semibold)),
-                if (grade != null)
-                  Text(
-                    student.sectionCode == null
-                        ? l.guardianHomeNoSection(grade)
-                        : l.guardianHomeGradeSection(grade, ltr(student.sectionCode!)),
-                    style: const TextStyle(fontSize: EduFont.sm, color: EduColors.textNav),
-                  ),
+        ),
+        const SizedBox(width: EduSpace.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: const TextStyle(fontWeight: EduFont.semibold)),
+              if (grade != null)
                 Text(
-                  l.guardianHomeStudentNumber(ltr(student.studentNumber)),
-                  style: const TextStyle(fontSize: EduFont.xs, color: EduColors.textMuted),
+                  student.sectionCode == null
+                      ? l.guardianHomeNoSection(grade)
+                      : l.guardianHomeGradeSection(grade, ltr(student.sectionCode!)),
+                  style: const TextStyle(fontSize: EduFont.sm, color: EduColors.textNav),
                 ),
-              ],
-            ),
+              Text(
+                l.guardianHomeStudentNumber(ltr(student.studentNumber)),
+                style: const TextStyle(fontSize: EduFont.xs, color: EduColors.textMuted),
+              ),
+            ],
           ),
-          if (active && today != null)
-            StatusPill.attendance(context, today!)
-          else
-            StatusPill(
-              switch (student.status) {
-                'enrolled' => l.guardianStatusActive,
-                'withdrawn' => l.guardianStatusWithdrawn,
-                'transferred_out' => l.guardianStatusTransferred,
-                _ => l.guardianStatusGraduated,
-              },
-              background: active ? EduColors.successSoft : EduColors.warningSoft,
-              foreground: active ? EduColors.success : EduColors.warningStrong,
-            ),
+        ),
+        if (active && today != null)
+          StatusPill.attendance(context, today!)
+        else
+          StatusPill(
+            switch (student.status) {
+              'enrolled' => l.guardianStatusActive,
+              'withdrawn' => l.guardianStatusWithdrawn,
+              'transferred_out' => l.guardianStatusTransferred,
+              _ => l.guardianStatusGraduated,
+            },
+            background: active ? EduColors.successSoft : EduColors.warningSoft,
+            foreground: active ? EduColors.success : EduColors.warningStrong,
+          ),
+      ],
+    );
+    if (result == null) return EduCard(child: row);
+    return EduCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          const Divider(height: EduSpace.lg, color: EduColors.divider),
+          TextButton(
+            key: Key('results-${student.id}'),
+            style: TextButton.styleFrom(alignment: AlignmentDirectional.centerStart, padding: EdgeInsets.zero),
+            onPressed: () => openResults(context, student.id),
+            child: Text('${l.guardianNavResults}: ${resultTitle(l, result!.result)}'),
+          ),
         ],
       ),
     );

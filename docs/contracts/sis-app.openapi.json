@@ -16119,6 +16119,7 @@
         "required": [
           "section_id",
           "section_code",
+          "gender",
           "grade",
           "term",
           "plan_id",
@@ -16151,6 +16152,9 @@
             "format": "uuid"
           },
           "section_code": {
+            "type": "string"
+          },
+          "gender": {
             "type": "string"
           },
           "grade": {
@@ -18492,6 +18496,7 @@
         "required": [
           "section_id",
           "code",
+          "gender",
           "grade_id",
           "grade",
           "students",
@@ -18511,6 +18516,9 @@
             "format": "uuid"
           },
           "code": {
+            "type": "string"
+          },
+          "gender": {
             "type": "string"
           },
           "grade_id": {

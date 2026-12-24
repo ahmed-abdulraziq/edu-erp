@@ -1,5 +1,81 @@
 {
   "@@locale": "ar",
+  "letterA": "أ",
+  "letterAp": "أ+",
+  "letterB": "ب",
+  "letterBp": "ب+",
+  "letterC": "ج",
+  "letterCp": "ج+",
+  "letterD": "د",
+  "letterDp": "د+",
+  "letterE": "ض",
+  "letterF": "ر",
+  "levelNotMet": "غير مجتاز",
+  "levelProficient": "متمكن",
+  "levelAdvanced": "متقدم",
+  "levelDistinguished": "متفوق",
+  "resultPartTasks": "المهام والمشاركة",
+  "resultPartTests": "التقويمات القصيرة",
+  "resultPartFinal": "الاختبار النهائي",
+  "resultKindMid": "أعمال الفصل",
+  "resultKindEnd": "نهاية الفصل",
+  "resultKindSecond": "الدور الثاني",
+  "resultKindCarry": "اختبار التعثر",
+  "resultOutcomeInProgress": "لم يكتمل العام",
+  "resultOutcomePassed": "نجاح",
+  "resultOutcomePromoted": "انتقال مع مواد متعثرة",
+  "resultOutcomeRepeat": "إعادة الصف",
+  "resultOutcomeRetake": "له دور ثانٍ",
+  "resultOutcomeCarry": "له اختبار تعثر",
+  "resultAverageTerm": "معدل {term}",
+  "@resultAverageTerm": {
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "resultAverageYear": "معدل العام",
+  "resultConduct": "السلوك",
+  "resultAttendance": "المواظبة",
+  "resultAbsentDays": "أيام الغياب بلا عذر",
+  "resultYearMark": "درجة العام {mark}",
+  "@resultYearMark": {
+    "placeholders": {
+      "mark": {
+        "type": "String"
+      }
+    }
+  },
+  "resultExcluded": "خارج المعدل",
+  "resultAbsentAbsent": "غياب بلا عذر",
+  "resultAbsentExcused": "غياب بعذر",
+  "resultRetakeFrom": "دور ثانٍ في {term} من {out_of}، ومعه {kept} من أعمال الفصل",
+  "@resultRetakeFrom": {
+    "placeholders": {
+      "kept": {
+        "type": "String"
+      },
+      "out_of": {
+        "type": "String"
+      },
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "resultRetakeWhole": "دور ثانٍ في {term} من 100",
+  "@resultRetakeWhole": {
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "resultOfficial": "هذا إشعار نتيجة من المدرسة، والشهادة الرسمية من نظام نور.",
+  "resultBasisYear": "النجاح يُحكم على متوسط فصول العام في نهايته.",
+  "resultBasisTerm": "النجاح يُحكم في كل فصل على حدة.",
+  "resultCorrected": "صُححت بعد النشر",
   "attendPresentM": "حاضر",
   "attendPresentF": "حاضرة",
   "attendAbsentM": "غائب",
@@ -92,6 +168,65 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianNavResults": "النتائج",
+  "guardianResultsEmpty": "لا نتائج منشورة بعد. تظهر هنا حين تنشرها المدرسة، ويصلك إشعار.",
+  "guardianResultsOf": "{kind} · {term}",
+  "@guardianResultsOf": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsTerm": "الفصل {n}",
+  "@guardianResultsTerm": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsSubjects": "المواد",
+  "guardianResultsOutOf": "{score} من {max}",
+  "@guardianResultsOutOf": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsPart": "{name}: {score} من {max}",
+  "@guardianResultsPart": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsTerms": "درجات الفصول: {marks}",
+  "@guardianResultsTerms": {
+    "placeholders": {
+      "marks": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsNone": "لا درجة",
+  "guardianResultsNotice": "النتائج",
+  "guardianResultsRetake": "عليه الدور الثاني في مواد. التفصيل تحت كل مادة، والموعد من المدرسة.",
+  "guardianResultsCarry": "عليه اختبار تعثر أول العام القادم في المواد التي لم يجتزها.",
   "guardianNavNotices": "الإشعارات",
   "guardianNoticesLatest": "آخر الإشعارات",
   "guardianNoticesAll": "عرض الكل",

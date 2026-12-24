@@ -18,7 +18,7 @@ internal sealed record OverviewRelease(string Kind, DateTimeOffset PublishedAt, 
 
 /// <summary>Retakes: ما يُختبر في الدور الثاني لهذه النتيجة، وRetakesApproved ما اعتُمد منه. ConductMissing: طلاب لم يُرصد سلوكهم فيُحسب 80.</summary>
 internal sealed record OverviewSection(
-    Guid SectionId, string Code, Guid GradeId, LocalizedText Grade, int Students, int ConductMissing, int MissingPeriods, IReadOnlyList<OverviewSubject> Subjects, IReadOnlyList<OverviewRelease> Releases,
+    Guid SectionId, string Code, string Gender, Guid GradeId, LocalizedText Grade, int Students, int ConductMissing, int MissingPeriods, IReadOnlyList<OverviewSubject> Subjects, IReadOnlyList<OverviewRelease> Releases,
     int Retakes, int RetakesApproved, int Carries, int CarriesApproved);
 
 internal sealed record ResultsOverview(TermRef Term, IReadOnlyList<TermRef> Terms, bool IsLastTerm, IReadOnlyList<OverviewSection> Sections);
@@ -41,7 +41,7 @@ internal static class OverviewEndpoints
     {
         var reach = Reach.Of(user);
         var sections = await tx.Command("""
-            SELECT s.id, s.code, g.id, g.name::text, r.students, r.conduct, q.retakes, q.done, q.carries, q.carries_done, coalesce(o.has_average, false)
+            SELECT s.id, s.code, g.id, g.name::text, r.students, r.conduct, q.retakes, q.done, q.carries, q.carries_done, coalesce(o.has_average, false), s.gender
             FROM academic.section s JOIN academic.grade g ON g.tenant_id = s.tenant_id AND g.id = s.grade_id
             LEFT JOIN assessment.policy o ON o.tenant_id = s.tenant_id AND o.grade_id = s.grade_id AND o.academic_year_id = s.academic_year_id
             CROSS JOIN LATERAL (
@@ -58,7 +58,7 @@ internal static class OverviewEndpoints
             ORDER BY g.grade_order, s.code
             """, term.YearId, term.AsOf, Data.Null(reach.Campuses), Data.Null(reach.Teacher), Data.Null(only), term.Id)
             .ListAsync(r => (Id: r.GetGuid(0), Code: r.GetString(1), GradeId: r.GetGuid(2), Grade: r.Text(3), Students: r.GetInt32(4), Conduct: r.GetInt32(5),
-                Retakes: (r.GetInt32(6), r.GetInt32(7), r.GetInt32(8), r.GetInt32(9)), HasAverage: r.GetBoolean(10)), ct);
+                Retakes: (r.GetInt32(6), r.GetInt32(7), r.GetInt32(8), r.GetInt32(9)), HasAverage: r.GetBoolean(10), Gender: r.GetString(11)), ct);
         var ids = sections.Select(s => s.Id).ToArray();
 
         var subjects = (await tx.Command("""
@@ -89,7 +89,7 @@ internal static class OverviewEndpoints
             .ListAsync(r => (Section: r.GetGuid(0), Release: new OverviewRelease(r.GetString(1), r.GetFieldValue<DateTimeOffset>(2), r.GetInt32(3))), ct)).ToLookup(x => x.Section, x => x.Release);
 
         return [.. sections.Where(s => s.Students > 0 || subjects[s.Id].Any(x => x.Mid.Status is not null || x.End.Status is not null)).Select(s => new OverviewSection(
-            s.Id, s.Code, s.GradeId, s.Grade, s.Students, s.HasAverage ? s.Students - s.Conduct : 0, s.HasAverage ? subjects[s.Id].Count(x => x.NoPeriods) : 0,
+            s.Id, s.Code, s.Gender, s.GradeId, s.Grade, s.Students, s.HasAverage ? s.Students - s.Conduct : 0, s.HasAverage ? subjects[s.Id].Count(x => x.NoPeriods) : 0,
             [.. subjects[s.Id].Select(x => new OverviewSubject(x.Row.Plan, x.Row.Subject, x.Row.Name, x.Row.Model, x.Row.TeacherName, x.Row.Teacher == user.ProfileId && user.HasPermission(AssessmentModule.Write),
                 x.Counts.Mid == 0 ? null : State(x.Mid, x.Counts.Mid * s.Students), State(x.End, x.Counts.End * s.Students)))],
             [.. releases[s.Id]], s.Retakes.Item1, s.Retakes.Item2, s.Retakes.Item3, s.Retakes.Item4))];

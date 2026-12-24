@@ -11,6 +11,7 @@ import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { NotificationsBell } from './NotificationsBell';
 import { reportsOf } from './reports/access';
+import { canEnter, canManage, canSeeAll } from './results/shared';
 
 type Me = CoreModel<'MeResponse'>;
 const MeContext = createContext<Me | undefined>(undefined);
@@ -41,6 +42,8 @@ export function StaffShell() {
           { to: '/academic', label: t('nav.academic'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/students', label: t('nav.students'), show: can(data, 'sis.students', 'sis.student.read') },
           { to: '/attendance', label: t('nav.attendance'), show: can(data, 'sis.attendance', 'sis.attendance.read') },
+          { to: '/results', label: t(canSeeAll(data) ? 'nav.results' : 'nav.resultsTeacher'), show: canSeeAll(data) || canEnter(data) },
+          { to: '/results/template', label: t('nav.resultTemplate'), show: canManage(data) },
           { to: '/collect', label: t('nav.collect'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/invoices', label: t('nav.invoices'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/fees', label: t('nav.fees'), show: can(data, 'sis.fees', 'sis.fees.read') },
@@ -80,7 +83,7 @@ export function StaffShell() {
                           key={item.to}
                           component={RouterLink}
                           to={item.to}
-                          end={item.to === '/'}
+                          end={item.to === '/' || item.to === '/results'}
                           label={item.label}
                           onClick={close}
                           styles={{ root: { borderRadius: tokens.radius.sm, minHeight: tokens.size.control }, label: { fontSize: tokens.font.size.body } }}

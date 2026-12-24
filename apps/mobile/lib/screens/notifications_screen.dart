@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/money.dart';
 import 'invoices_screen.dart';
 import 'receipts_screen.dart';
+import 'results_screen.dart';
 import 'shell.dart';
 
 /// «اليوم 07:33 · الحضور»
@@ -25,16 +26,19 @@ String noticeWhen(AppLocalizations l, core.InboxItem item, Locale locale) {
   final category = switch (item.category) {
     'attendance' => l.guardianNoticesAttendance,
     'fees' => l.guardianNoticesFees,
+    'results' => l.guardianResultsNotice,
     _ => l.guardianNoticesSchool,
   };
   return '$when · $category';
 }
 
-/// ما يتحدث عنه الإشعار: فاتورته أو إيصاله أو حضور الابن. null: لا شيء يُفتح.
+/// ما يتحدث عنه الإشعار: فاتورته أو إيصاله أو حضور الابن أو نتيجته. null: لا شيء يُفتح.
 VoidCallback? noticeTarget(BuildContext context, core.InboxItem item) {
   final invoice = item.refs['invoice_id'];
   if (item.refs.containsKey('payment_id')) return () => openReceipts(context);
   if (invoice != null) return () => openInvoice(context, invoice);
+  final child = item.refs['student_id'];
+  if (item.category == 'results' && child != null) return () => openResults(context, child);
   if (item.category == 'attendance') return () => Shell.open(context, Shell.attendance);
   return null;
 }

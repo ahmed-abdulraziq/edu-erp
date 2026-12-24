@@ -10,7 +10,7 @@ import { tokens } from '../../theme/tokens';
 import { normalizePhone } from '../ops/provision';
 import { Card, Ltr, PageHeader, StatusBadge } from './ui';
 
-const roles = ['registrar', 'accountant', 'cashier', 'teacher', 'school_admin'] as const;
+const roles = ['registrar', 'accountant', 'cashier', 'teacher', 'deputy', 'school_admin'] as const;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Invite({ onDone }: { onDone: (email: string) => void }) {

@@ -2648,6 +2648,7 @@ export interface components {
             /** Format: uuid */
             section_id: string;
             section_code: string;
+            gender: string;
             grade: components["schemas"]["LocalizedText"];
             term: components["schemas"]["TermRef"];
             /** Format: uuid */
@@ -3327,6 +3328,7 @@ export interface components {
             /** Format: uuid */
             section_id: string;
             code: string;
+            gender: string;
             /** Format: uuid */
             grade_id: string;
             grade: components["schemas"]["LocalizedText"];

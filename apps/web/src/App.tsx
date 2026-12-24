@@ -19,6 +19,12 @@ import { InvoicesPage } from './pages/staff/InvoicesPage';
 import { OpeningBalancesPage } from './pages/staff/OpeningBalancesPage';
 import { RolloverPage } from './pages/staff/RolloverPage';
 import { LeavePage } from './pages/staff/LeavePage';
+import { ConductPage } from './pages/staff/results/ConductPage';
+import { GradeSheetPage } from './pages/staff/results/GradeSheetPage';
+import { ResultsPage } from './pages/staff/results/ResultsPage';
+import { RetakesPage } from './pages/staff/results/RetakesPage';
+import { SectionResultsPage } from './pages/staff/results/SectionResultsPage';
+import { TemplatePage } from './pages/staff/results/TemplatePage';
 import { ReportsPage } from './pages/staff/reports/ReportsPage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
@@ -69,6 +75,12 @@ export function App() {
         <Route path="students/:studentId/leave" element={<LeavePage />} />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="attendance/:sectionId" element={<AttendanceSheetPage />} />
+        <Route path="results" element={<ResultsPage />} />
+        <Route path="results/template" element={<TemplatePage />} />
+        <Route path="results/retakes" element={<RetakesPage />} />
+        <Route path="results/sheets/:sectionId/:planId/:part" element={<GradeSheetPage />} />
+        <Route path="results/sections/:sectionId/:termId/:kind" element={<SectionResultsPage />} />
+        <Route path="results/conduct/:sectionId/:termId" element={<ConductPage />} />
         <Route path="collect" element={<CollectPage />} />
         <Route path="reports/:report?" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />

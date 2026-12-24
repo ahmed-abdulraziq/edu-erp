@@ -15,6 +15,7 @@ class OverviewSection {
   OverviewSection({
     required this.sectionId,
     required this.code,
+    required this.gender,
     required this.gradeId,
     required this.grade,
     required this.students,
@@ -31,6 +32,8 @@ class OverviewSection {
   String sectionId;
 
   String code;
+
+  String gender;
 
   String gradeId;
 
@@ -60,6 +63,7 @@ class OverviewSection {
       other is OverviewSection &&
           other.sectionId == sectionId &&
           other.code == code &&
+          other.gender == gender &&
           other.gradeId == gradeId &&
           other.grade == grade &&
           other.students == students &&
@@ -77,6 +81,7 @@ class OverviewSection {
       // ignore: unnecessary_parenthesis
       (sectionId.hashCode) +
       (code.hashCode) +
+      (gender.hashCode) +
       (gradeId.hashCode) +
       (grade.hashCode) +
       (students.hashCode) +
@@ -91,12 +96,13 @@ class OverviewSection {
 
   @override
   String toString() =>
-      'OverviewSection[sectionId=$sectionId, code=$code, gradeId=$gradeId, grade=$grade, students=$students, conductMissing=$conductMissing, missingPeriods=$missingPeriods, subjects=$subjects, releases=$releases, retakes=$retakes, retakesApproved=$retakesApproved, carries=$carries, carriesApproved=$carriesApproved]';
+      'OverviewSection[sectionId=$sectionId, code=$code, gender=$gender, gradeId=$gradeId, grade=$grade, students=$students, conductMissing=$conductMissing, missingPeriods=$missingPeriods, subjects=$subjects, releases=$releases, retakes=$retakes, retakesApproved=$retakesApproved, carries=$carries, carriesApproved=$carriesApproved]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'section_id'] = this.sectionId;
     json[r'code'] = this.code;
+    json[r'gender'] = this.gender;
     json[r'grade_id'] = this.gradeId;
     json[r'grade'] = this.grade;
     json[r'students'] = this.students;
@@ -130,6 +136,10 @@ class OverviewSection {
             'Required key "OverviewSection[code]" is missing from JSON.');
         assert(json[r'code'] != null,
             'Required key "OverviewSection[code]" has a null value in JSON.');
+        assert(json.containsKey(r'gender'),
+            'Required key "OverviewSection[gender]" is missing from JSON.');
+        assert(json[r'gender'] != null,
+            'Required key "OverviewSection[gender]" has a null value in JSON.');
         assert(json.containsKey(r'grade_id'),
             'Required key "OverviewSection[grade_id]" is missing from JSON.');
         assert(json[r'grade_id'] != null,
@@ -180,6 +190,7 @@ class OverviewSection {
       return OverviewSection(
         sectionId: mapValueOfType<String>(json, r'section_id')!,
         code: mapValueOfType<String>(json, r'code')!,
+        gender: mapValueOfType<String>(json, r'gender')!,
         gradeId: mapValueOfType<String>(json, r'grade_id')!,
         grade: LocalizedText.fromJson(json[r'grade'])!,
         students: mapValueOfType<int>(json, r'students')!,
@@ -249,6 +260,7 @@ class OverviewSection {
   static const requiredKeys = <String>{
     'section_id',
     'code',
+    'gender',
     'grade_id',
     'grade',
     'students',

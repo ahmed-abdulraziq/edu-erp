@@ -22,6 +22,9 @@ class FakeServer {
   String code = '471950';
   int refreshes = 0;
   bool attendance = true;
+
+  /// null: المدرسة بلا وحدة النتائج.
+  List<Map<String, Object?>>? results = [];
   String? today;
 
   late final client = MockClient((request) async {
@@ -134,6 +137,10 @@ class FakeServer {
           {'date': '2026-12-21', 'hijri': _hijri, 'status': 'present', 'minutes_late': null},
         ],
       });
+    }
+    if (path == '/api/sis/my/children/s1/results') {
+      if (results == null) return _json({'code': 'feature_not_enabled'}, 403);
+      return _json({'student_id': 's1', 'gender': 'female', 'results': results});
     }
     if (path == '/api/sis/my/invoices') {
       if (!fees) return _json({'code': 'feature_not_enabled'}, 403);
@@ -341,7 +348,7 @@ void main() {
     expect(directionOf(tester), TextDirection.ltr);
     expect(find.text('Settings'), findsWidgets);
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('My children today'), findsOneWidget);
     expect(find.text('Abdullah Alqahtani'), findsOneWidget);
@@ -571,6 +578,40 @@ void main() {
     expect(File('pubspec.yaml').readAsStringSync(), contains('version: $appVersion+'));
   });
 
+  testWidgets('a published result opens from the home page and from its notice', (tester) async {
+    final (server, _) = await start(tester);
+    server.results = [_result('end', average: 93.75), _result('mid')];
+    server.notify('n1', 'results.term', 'نتيجة سارة', 'نُشرت نتيجة سارة. افتح التطبيق لعرضها.', {'student_id': 's1'});
+    await signIn(tester);
+    await tester.tap(find.byKey(const Key('results-s1')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byKey(const Key('average-card')), matching: find.textContaining('93.75')),
+      findsOneWidget,
+    );
+    expect(find.text('ب'), findsOneWidget); // 85 في الرياضيات
+    expect(find.textContaining('نظام نور'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('release-mid-T1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('average-card')), findsNothing);
+    expect(find.textContaining('قصير 1: \u206616.5\u2069 من \u206620\u2069'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نتيجة سارة'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('average-card')), findsOneWidget);
+  });
+
+  testWidgets('no results published, or no results module: nothing to open', (tester) async {
+    final (server, _) = await start(tester);
+    server.results = null;
+    await signIn(tester);
+    expect(find.text('سارة'), findsWidgets);
+    expect(find.byKey(const Key('results-s1')), findsNothing);
+  });
+
   testWidgets('a school without attendance shows the children only', (tester) async {
     final (server, _) = await start(tester);
     server.attendance = false;
@@ -590,6 +631,61 @@ void main() {
     expect(find.textContaining('No invoices yet'), findsOneWidget);
   });
 }
+
+Map<String, Object?> _result(String kind, {double? average}) => {
+  'release_id': 'r-$kind',
+  'academic_year': '2026-2027',
+  'term': {'id': 't1', 'code': 'T1', 'starts_on': '2026-08-23', 'ends_on': '2027-01-10'},
+  'published_at': '2026-12-24T08:00:00Z',
+  'corrected': false,
+  'result': {
+    'kind': kind,
+    'term_code': 'T1',
+    'grade': {'ar': 'الخامس الابتدائي', 'en': 'Grade 5'},
+    'section': '5A',
+    'year_complete': false,
+    'basis': 'year',
+    'pass_mark': 50,
+    'outcome': 'in_progress',
+    'has_average': true,
+    'average': average,
+    'year_average': null,
+    'attendance': average == null ? null : 100,
+    'absent_days': 0,
+    'conduct': average == null ? null : 95,
+    'conduct_note': null,
+    'subjects': [
+      {
+        'subject_id': 'm',
+        'subject': {'ar': 'الرياضيات', 'en': 'Mathematics'},
+        'model': 'final',
+        'in_average': true,
+        'parts': [
+          if (kind == 'mid')
+            {
+              'code': null,
+              'name': {'ar': 'قصير 1', 'en': 'Test 1'},
+              'score': 16.5,
+              'max': 20,
+              'absence': null,
+            }
+          else
+            {'code': 'final', 'name': null, 'score': 30.25, 'max': 40, 'absence': null},
+        ],
+        'absence': null,
+        'mark': kind == 'mid' ? null : 85,
+        'grade': kind == 'mid' ? null : 'B',
+        'level': null,
+        'note': null,
+        'terms': <Object>[],
+        'year_mark': null,
+        'year_grade': null,
+        'status': 'in_progress',
+        'retakes': <Object>[],
+      },
+    ],
+  },
+};
 
 /// خدمة الإشعارات الفورية كما يراها التطبيق.
 class FakePush implements Push {

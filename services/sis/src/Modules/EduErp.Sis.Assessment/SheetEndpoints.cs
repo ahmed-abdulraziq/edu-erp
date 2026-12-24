@@ -26,7 +26,7 @@ internal sealed record Distribution(decimal? Average, IReadOnlyList<GradeCount> 
 
 /// <summary>Version صفر: لم يُحفظ شيء بعد. Items خانات هذا الجزء، ومعها في نهاية الفصل خانات أعماله للعرض. CanEdit للمعلم ما دام لم يُرفع.</summary>
 internal sealed record GradeSheet(
-    Guid SectionId, string SectionCode, LocalizedText Grade, TermRef Term, Guid PlanId, Guid SubjectId, LocalizedText Subject, string Model, string Part, string Status, int Version,
+    Guid SectionId, string SectionCode, string Gender, LocalizedText Grade, TermRef Term, Guid PlanId, Guid SubjectId, LocalizedText Subject, string Model, string Part, string Status, int Version,
     DateTimeOffset? SavedAt, DateTimeOffset? SubmittedAt, LocalizedText? SubmittedBy, string? ReturnNote, LocalizedText? ReturnedBy, DateTimeOffset? ApprovedAt, LocalizedText? ApprovedBy, bool Published,
     bool CanEdit, bool CanReview, int PassMark, int? FinalMin, IReadOnlyList<SheetItem> Items, IReadOnlyList<SheetRow> Students, Distribution? Distribution);
 
@@ -36,7 +36,7 @@ internal sealed record MarkInput(Guid StudentId, Guid ItemId, decimal? Score, st
 internal sealed record SaveSheetRequest(int Version, IReadOnlyList<MarkInput>? Marks);
 
 /// <summary>ما يلزم لأي عمل على كشف: الشعبة والمادة والفصل، بعد التحقق أن المستخدم يصل إليها.</summary>
-internal sealed record SheetScope(Guid SectionId, string SectionCode, Guid GradeId, LocalizedText Grade, Term Term, SubjectPlan Plan, GradeRules Rules, bool Teaches);
+internal sealed record SheetScope(Guid SectionId, string SectionCode, string Gender, Guid GradeId, LocalizedText Grade, Term Term, SubjectPlan Plan, GradeRules Rules, bool Teaches);
 
 /// <summary>كشف الدرجات: المعلم يرصد لشعبه ومواده وحدها. يُحفظ كاملًا في معاملة، وحفظ ما هو محفوظ لا يغيّر شيئًا.</summary>
 internal static class SheetEndpoints
@@ -68,12 +68,12 @@ internal static class SheetEndpoints
         var reach = Reach.Of(user);
         var found = await tx.Command("""
             SELECT s.code, s.grade_id, g.name::text, p.term_id, EXISTS (
-                SELECT 1 FROM academic.teaching_assignment a WHERE a.tenant_id = s.tenant_id AND a.section_id = s.id AND a.subject_id = p.subject_id AND a.teacher_profile_id = $3) AS teaches, s.academic_year_id
+                SELECT 1 FROM academic.teaching_assignment a WHERE a.tenant_id = s.tenant_id AND a.section_id = s.id AND a.subject_id = p.subject_id AND a.teacher_profile_id = $3) AS teaches, s.academic_year_id, s.gender
             FROM academic.section s JOIN academic.grade g ON g.tenant_id = s.tenant_id AND g.id = s.grade_id
             JOIN assessment.plan p ON p.tenant_id = s.tenant_id AND p.grade_id = s.grade_id JOIN academic.term t ON t.tenant_id = p.tenant_id AND t.id = p.term_id AND t.academic_year_id = s.academic_year_id
             WHERE s.id = $1 AND p.id = $2 AND ($4::uuid[] IS NULL OR s.campus_unit_id = ANY($4))
             """, sectionId, planId, user.ProfileId!.Value, Data.Null(reach.Campuses))
-            .ListAsync(r => (Code: r.GetString(0), Grade: r.GetGuid(1), Name: r.Text(2), Term: r.GetGuid(3), Teaches: r.GetBoolean(4), Year: r.GetGuid(5)), ct);
+            .ListAsync(r => (Code: r.GetString(0), Grade: r.GetGuid(1), Name: r.Text(2), Term: r.GetGuid(3), Teaches: r.GetBoolean(4), Year: r.GetGuid(5), Gender: r.GetString(6)), ct);
         if (found.Count == 0 || (reach.Teacher is not null && !found[0].Teaches) || await ResultBook.RulesAsync(tx, found[0].Year, found[0].Grade, ct) is not { } rules)
         {
             return null;
@@ -82,7 +82,7 @@ internal static class SheetEndpoints
         var x = found[0];
         var term = (await Term.OfYearAsync(tx, x.Term, ct)).First(t => t.Id == x.Term);
         var plan = (await ResultBook.PlansAsync(tx, [x.Term], x.Grade, ct, planId))[0];
-        return plan.Items.Any(i => i.Part == part) ? new SheetScope(sectionId, x.Code, x.Grade, x.Name, term, plan, rules, x.Teaches) : null;
+        return plan.Items.Any(i => i.Part == part) ? new SheetScope(sectionId, x.Code, x.Gender, x.Grade, x.Name, term, plan, rules, x.Teaches) : null;
     }
 
     /// <summary>طلاب الشعبة في يوم الفصل المقصود بأسمائهم.</summary>
@@ -127,7 +127,7 @@ internal static class SheetEndpoints
 
         var status = header is null ? "none" : header is { Status: "open", Note: not null } ? "returned" : header.Status;
         var editable = status is not ("submitted" or "approved");
-        return new GradeSheet(scope.SectionId, scope.SectionCode, scope.Grade, TemplateEndpoints.Ref(scope.Term), plan.Id, plan.SubjectId, plan.Subject, plan.Model, part, status, header?.Version ?? 0,
+        return new GradeSheet(scope.SectionId, scope.SectionCode, scope.Gender, scope.Grade, TemplateEndpoints.Ref(scope.Term), plan.Id, plan.SubjectId, plan.Subject, plan.Model, part, status, header?.Version ?? 0,
             header?.SavedAt, header?.SubmittedAt, header?.SubmittedBy, header?.Note, header?.ReturnedBy, header?.ApprovedAt, header?.ApprovedBy, published.Count > 0,
             editable && scope.Teaches && user.HasPermission(AssessmentModule.Write), user.HasPermission(AssessmentModule.Approve), scope.Rules.PassMark,
             plan.FinalMax > 0 ? Grading.RoundUp(plan.FinalMax * scope.Rules.FinalMinPercent / 100m) : null,

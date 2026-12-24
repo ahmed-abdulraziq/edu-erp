@@ -101,6 +101,14 @@ it('saves the sheet by itself, holds back a wrong mark, and submits when complet
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 
+it('warns the teacher of inflated marks before submitting, without blocking it', async () => {
+  const full = [student('a', 'جنى العنزي', [cell('i1', 20), cell('i2', 20)]), student('b', 'رهف المالكي', [cell('i1', 19), cell('i2', 20)])];
+  mockApi({ ...teacher, [`GET ${sheetUrl}`]: () => json(sheet({ version: 1, status: 'open', students: full, distribution: { average: 98.8, letters: [], below_pass: 0, absent: 0, top_heavy: true } })) });
+  openSheet();
+  expect(await screen.findByText(/من 95 فأعلى/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'رفع للاعتماد' })).toBeEnabled();
+});
+
 it('shows the note of a returned sheet and offers the latest version after a conflict', async () => {
   mockApi({
     ...teacher,

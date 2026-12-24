@@ -33,12 +33,12 @@ export function useSectionName() {
   return (grade: SisModel<'LocalizedText'>, code: string) => `${localized(grade, locale)} / ${isolate(code)}`;
 }
 
-const sheetColor: Record<string, string> = { none: 'red', open: 'gray', returned: 'yellow', submitted: 'blue', approved: 'teal' };
+const sheetColor: Record<string, string> = { none: 'gray', open: 'gray', returned: 'yellow', submitted: 'blue', approved: 'teal' };
 
 export function SheetBadge({ status }: { status: string }) {
   const { t } = useTranslation();
   return (
-    <Badge variant="light" radius="sm" color={sheetColor[status]} style={{ cursor: 'inherit' }}>
+    <Badge variant="light" radius="sm" color={sheetColor[status]} tt="none" style={{ cursor: 'inherit', flexShrink: 0 }} styles={{ label: { overflow: 'visible' } }}>
       {t(`results.status.${status}`)}
     </Badge>
   );

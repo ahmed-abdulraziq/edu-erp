@@ -105,7 +105,7 @@ class FakeServer {
       ]);
     }
     if (path == '/api/sis/my/attendance/today') {
-      if (!attendance) return _json({'code': 'feature_not_enabled'}, 403);
+      if (!attendance) return _json({'code': 'feature_not_entitled'}, 403);
       return _json({
         'date': '2026-12-23',
         'hijri': _hijri,
@@ -139,11 +139,11 @@ class FakeServer {
       });
     }
     if (path == '/api/sis/my/children/s1/results') {
-      if (results == null) return _json({'code': 'feature_not_enabled'}, 403);
+      if (results == null) return _json({'code': 'feature_not_entitled'}, 403);
       return _json({'student_id': 's1', 'gender': 'female', 'results': results});
     }
     if (path == '/api/sis/my/invoices') {
-      if (!fees) return _json({'code': 'feature_not_enabled'}, 403);
+      if (!fees) return _json({'code': 'feature_not_entitled'}, 403);
       return _json({
         'currency': 'SAR',
         'outstanding': 17545.5,

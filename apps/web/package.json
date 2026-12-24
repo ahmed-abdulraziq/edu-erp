@@ -17,6 +17,7 @@
     "demo:1a-stage5": "node e2e/demo-1a-stage5.mjs",
     "demo:1a-stage6": "node e2e/demo-1a-stage6.mjs",
     "demo:1a-exit": "node e2e/demo-1a-exit.mjs",
+    "demo:1b-stage1": "node e2e/demo-1b-stage1.mjs",
     "demo:zatca-sandbox": "node e2e/demo-zatca-sandbox.mjs"
   },
   "dependencies": {

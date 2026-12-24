@@ -219,6 +219,11 @@ function SheetView({ fetched }: { fetched: Sheet }) {
           {t('sheet.returned', { name: localized(sheet.returned_by, locale), note: sheet.return_note })}
         </Alert>
       )}
+      {sheet.can_edit && sheet.distribution?.top_heavy && (
+        <Alert color="yellow" variant="light">
+          {t('sheet.topHeavy')}
+        </Alert>
+      )}
       {!sheet.can_edit && !canSeeAll(me) && (
         <Alert color={sheet.status === 'approved' ? 'teal' : 'blue'} variant="light">
           {sheet.status === 'approved' ? t('sheet.approvedBy', { name: localized(sheet.approved_by, locale) }) : t('sheet.submitted')}

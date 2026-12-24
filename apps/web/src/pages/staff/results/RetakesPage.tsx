@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Checkbox, Group, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Checkbox, Group, Modal, Stack, Table, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -10,7 +10,7 @@ import { tokens } from '../../../theme/tokens';
 import { useMe } from '../StaffShell';
 import { Card, CardTitle, PageHeader } from '../ui';
 import './results.css';
-import { canApprove, canSeeAll, markText, parseMark, useSectionName, useTermName } from './shared';
+import { canApprove, canPublish, canSeeAll, markText, parseMark, useSectionName, useTermName } from './shared';
 
 type Retake = SisModel<'RetakeItem'>;
 const color: Record<string, string> = { open: 'gray', entered: 'blue', approved: 'teal', published: 'teal' };
@@ -58,7 +58,7 @@ function List({ term }: { term: string }) {
           </Card>
         ) : (
           <>
-            {(['second', 'carry'] as const).map((round) => rows.some((r) => r.round === round) && <Round key={round} title={t(`result.kind.${round}`)} fetched={rows.filter((r) => r.round === round)} />)}
+            {(['second', 'carry'] as const).map((round) => rows.some((r) => r.round === round) && <Round key={round} term={term} title={t(`result.kind.${round}`)} fetched={rows.filter((r) => r.round === round)} />)}
           </>
         )
       }
@@ -66,7 +66,7 @@ function List({ term }: { term: string }) {
   );
 }
 
-function Round({ title, fetched }: { title: string; fetched: Retake[] }) {
+function Round({ term, title, fetched }: { term: string; title: string; fetched: Retake[] }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const me = useMe();
@@ -80,6 +80,7 @@ function Round({ title, fetched }: { title: string; fetched: Retake[] }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [correcting, setCorrecting] = useState<Retake>();
   const approver = canApprove(me);
   const editable = (r: Retake) => r.mine && r.status !== 'approved';
   const changed = rows.filter((r) => editable(r) && texts[r.retake_id] !== undefined && texts[r.retake_id] !== textOf(r));
@@ -189,6 +190,10 @@ function Round({ title, fetched }: { title: string; fetched: Retake[] }) {
                             setSaved(false);
                           }}
                         />
+                      ) : r.published && canPublish(me) ? (
+                        <UnstyledButton className="score-button" aria-label={`${t('correct.title')}: ${t('sheet.markFor', { item: localized(r.subject, locale), name })}`} onClick={() => setCorrecting(r)}>
+                          {r.is_absent ? t('sheet.absent.m') : r.score}
+                        </UnstyledButton>
                       ) : (
                         <Text>{r.is_absent ? t('sheet.absent.m') : (r.score ?? '—')}</Text>
                       )}
@@ -245,12 +250,64 @@ function Round({ title, fetched }: { title: string; fetched: Retake[] }) {
         )}
         {canSeeAll(me) && rows.every((r) => r.status === 'approved') && !rows.every((r) => r.published) && (
           <Alert variant="light">
-            <Anchor component={Link} to={`/results?kind=${rows[0]!.round}`}>
+            <Anchor component={Link} to={`/results?term=${term}&kind=${rows[0]!.round}`}>
               {t('retakes.publish')}
             </Anchor>
           </Alert>
         )}
       </Stack>
+      {correcting && (
+        <Correct
+          retake={correcting}
+          onClose={() => setCorrecting(undefined)}
+          onSaved={(r) => {
+            merge([r]);
+            setCorrecting(undefined);
+          }}
+        />
+      )}
     </Card>
+  );
+}
+
+/** درجة منشورة: تُرفع بسبب مسجل، ويصل ولي الأمر إشعار. */
+function Correct({ retake, onClose, onSaved }: { retake: Retake; onClose: () => void; onSaved: (saved: Retake) => void }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const [text, setText] = useState(markText({ score: retake.score }, locale));
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const score = parseMark(text, retake.out_of)?.score;
+  const save = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      onSaved(await unwrap(staffApi.sis.POST('/assessment/retakes/{retakeId}/correct', { params: { path: { retakeId: retake.retake_id } }, body: { score: score!, reason: reason.trim() } })));
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal opened onClose={onClose} title={t('correct.title')} centered closeButtonProps={{ 'aria-label': t('action.close') }}>
+      <Stack>
+        <Text fw={600}>{t('sheet.markFor', { item: localized(retake.subject, locale), name: localized(retake.student, locale) })}</Text>
+        <Text fz="sm" c="dimmed">
+          {t('correct.textPublished')}
+        </Text>
+        <TextInput label={t('correct.value')} description={t('sheet.outOf', { max: String(retake.out_of) })} inputMode="decimal" value={text} error={text !== '' && score == null} onChange={(e) => setText(e.currentTarget.value)} data-autofocus />
+        <Textarea label={t('correct.reason')} autosize minRows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
+        <ErrorAlert error={error} />
+        <Group>
+          <Button onClick={save} loading={busy} disabled={score == null || reason.trim().length < 5}>
+            {t('correct.save')}
+          </Button>
+          <Button variant="default" onClick={onClose}>
+            {t('action.cancel')}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

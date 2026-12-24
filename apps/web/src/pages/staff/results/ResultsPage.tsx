@@ -252,13 +252,13 @@ function SectionsTable({ sections, kind, term, selected, onSelect }: { sections:
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t('results.section')}</Table.Th>
+            <Table.Th ta="center">{t('results.approvedCount')}</Table.Th>
+            <Table.Th>{t('results.publishCol')}</Table.Th>
             {subjects.map((s) => (
               <Table.Th key={s.plan_id} ta="center">
                 {localized(s.subject, locale)}
               </Table.Th>
             ))}
-            <Table.Th ta="center">{t('results.approvedCount')}</Table.Th>
-            <Table.Th>{t('results.publishCol')}</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -272,6 +272,23 @@ function SectionsTable({ sections, kind, term, selected, onSelect }: { sections:
                   {kind === 'end' && s.conduct_missing > 0 && (
                     <Text component={Link} to={`/results/conduct/${s.section_id}/${term}`} fz="xs" c="dimmed" display="block" td="underline">
                       {t('results.conduct')}
+                    </Text>
+                  )}
+                </Table.Td>
+                {/* قبل المواد: يبقى ظاهرًا حين تطول قائمتها */}
+                <Table.Td ta="center">{total > 0 ? t('results.countOf', { n: String(n), total: String(total) }) : '—'}</Table.Td>
+                <Table.Td>
+                  {out ? (
+                    <Text component={Link} to={`/results/sections/${s.section_id}/${term}/${kind}`} fz="sm" td="underline" c="brand">
+                      {t('results.publishedOn', { date: formatDate(out.published_at, locale) })}
+                    </Text>
+                  ) : isReady(s, kind) ? (
+                    <Button size="xs" component={Link} to={`/results/sections/${s.section_id}/${term}/${kind}`}>
+                      {t('results.preview')}
+                    </Button>
+                  ) : (
+                    <Text fz="sm" c="dimmed">
+                      {total > 0 ? t('results.waiting') : '—'}
                     </Text>
                   )}
                 </Table.Td>
@@ -299,22 +316,6 @@ function SectionsTable({ sections, kind, term, selected, onSelect }: { sections:
                     </Table.Td>
                   );
                 })}
-                <Table.Td ta="center">{total > 0 ? t('results.countOf', { n: String(n), total: String(total) }) : '—'}</Table.Td>
-                <Table.Td>
-                  {out ? (
-                    <Text component={Link} to={`/results/sections/${s.section_id}/${term}/${kind}`} fz="sm" td="underline" c="brand">
-                      {t('results.publishedOn', { date: formatDate(out.published_at, locale) })}
-                    </Text>
-                  ) : isReady(s, kind) ? (
-                    <Button size="xs" component={Link} to={`/results/sections/${s.section_id}/${term}/${kind}`}>
-                      {t('results.preview')}
-                    </Button>
-                  ) : (
-                    <Text fz="sm" c="dimmed">
-                      {total > 0 ? t('results.waiting') : '—'}
-                    </Text>
-                  )}
-                </Table.Td>
               </Table.Tr>
             );
           })}

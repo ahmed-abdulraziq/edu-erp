@@ -140,7 +140,7 @@ internal static class Grading
             var failing = terms.Where(t => !Passed(t, rules.PassMark, byAverage)).ToList();
             var current = failing.Contains(last);
             var status = !current ? "passed" : afterSecond || last.Resat ? "failed" : "retake";
-            return new SubjectOutcome(last.Plan.SubjectId, terms, yearComplete && terms.Count > 1 ? average : null, status, current ? [Need(last)] : [], null, null);
+            return new SubjectOutcome(last.Plan.SubjectId, terms, yearComplete && terms.Count > 1 && terms.All(t => t.Plan.IsExtended) ? average : null, status, current ? [Need(last)] : [], null, null);
         }
 
         if (!yearComplete)

@@ -299,7 +299,11 @@ class _Subject extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(localizedSisText(line.subject, locale), style: const TextStyle(fontWeight: EduFont.medium)),
-                if (line.parts.isNotEmpty) Text(line.parts.map(part).join(' · '), style: small),
+                // كل جزء في سطره كاملًا أو بجانب غيره: لا ينفصل الاسم عن درجته
+                Wrap(
+                  spacing: EduSpace.md,
+                  children: [for (final p in line.parts) Text(part(p), style: small)],
+                ),
                 if (line.note != null) Text(line.note!, style: small),
                 if (line.yearMark != null && line.terms.length > 1)
                   Text(

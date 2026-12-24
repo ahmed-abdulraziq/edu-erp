@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Checkbox, Group, Modal, MultiSelect, NumberInput, Select, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Checkbox, Grid, Group, Modal, MultiSelect, NumberInput, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -275,7 +275,7 @@ function Editor({ fetched, overview, onDirty }: { fetched: Template; overview: O
                         </Badge>
                       ) : (
                         <Select
-                          w={110}
+                          w={132}
                           allowDeselect={false}
                           aria-label={`${t('template.model')} · ${name}`}
                           data={['final', 'formative'].map((m) => ({ value: m, label: t(`template.model.${m}`) }))}
@@ -304,7 +304,7 @@ function Editor({ fetched, overview, onDirty }: { fetched: Template; overview: O
                     <Table.Td>
                       <Group gap={4} wrap="nowrap" justify="flex-end">
                         <Button size="xs" variant={s.subject_id === active ? 'light' : 'subtle'} onClick={() => setActive(s.subject_id)} aria-label={t('template.editItems', { name })}>
-                          {t('template.item')}
+                          {t('template.columns')}
                         </Button>
                         {!fixed && (
                           <ActionIcon
@@ -341,10 +341,14 @@ function Editor({ fetched, overview, onDirty }: { fetched: Template; overview: O
           </div>
         )}
       </Card>
-      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
-        {current && <Items key={current.subject_id} subject={current} disabled={locked || current.locked} onChange={(items) => edit(current.subject_id, { items })} />}
-        <Rules rules={rules} disabled={locked || template.rules_locked} onChange={rule} />
-      </SimpleGrid>
+      <Grid gap="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          {current && <Items key={current.subject_id} subject={current} disabled={locked || current.locked} onChange={(items) => edit(current.subject_id, { items })} />}
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Rules rules={rules} disabled={locked || template.rules_locked} onChange={rule} />
+        </Grid.Col>
+      </Grid>
     </>
   );
 }
@@ -407,7 +411,7 @@ function Items({ subject, disabled, onChange }: { subject: Subject; disabled: bo
                 <Select
                   label={t('template.component')}
                   size="sm"
-                  w={118}
+                  w={136}
                   allowDeselect={false}
                   disabled={disabled}
                   value={item.component}
@@ -420,7 +424,7 @@ function Items({ subject, disabled, onChange }: { subject: Subject; disabled: bo
             <Select
               label={t('template.when')}
               size="sm"
-              w={130}
+              w={164}
               allowDeselect={false}
               disabled={disabled || item.component === 'final'}
               value={item.part}

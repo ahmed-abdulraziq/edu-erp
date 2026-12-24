@@ -18,7 +18,7 @@ internal sealed record SheetStudent(Guid StudentId, LocalizedText Name, string S
 
 /// <summary>Version فارغ: لم يُسجَّل اليوم. AbsentNotified: غائبون يعلم أولياء أمورهم أو في الطريق إليهم، وAbsentWithoutGuardian من لا ولي أمر لهم.</summary>
 internal sealed record AttendanceSheet(
-    SectionDay Section, DateOnly Date, DateOnly Today, LocalizedText Hijri, bool InYear, bool IsSchoolDay, int? Version, DateTimeOffset? RecordedAt, DateTimeOffset? UpdatedAt,
+    SectionDay Section, DateOnly Date, DateOnly Today, LocalizedText Hijri, bool InYear, bool IsSchoolDay, LocalizedText? Holiday, int? Version, DateTimeOffset? RecordedAt, DateTimeOffset? UpdatedAt,
     LocalizedText? RecordedBy, int AbsentNotified, int AbsentWithoutGuardian, IReadOnlyList<SheetStudent> Students);
 
 internal sealed record AttendanceMark(Guid StudentId, string? Status, int? MinutesLate);
@@ -78,7 +78,7 @@ internal static class SheetEndpoints
 
         var students = await RosterAsync(tx, sectionId, day.Date, session?.Id, ct);
         var (notified, without) = session is null ? (0, 0) : await NotifiedAsync(tx, session.Id, day.Date, ct);
-        return new AttendanceSheet(section, day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay, session?.Version, session?.RecordedAt, session?.UpdatedAt,
+        return new AttendanceSheet(section, day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay, day.Holiday, session?.Version, session?.RecordedAt, session?.UpdatedAt,
             session?.By, notified, without, students);
     }
 
@@ -145,6 +145,7 @@ internal static class SheetEndpoints
         {
             return date > day.Today ? ApiProblems.Conflict("future_day", "Attendance is recorded on the day itself.")
                 : !day.InYear ? ApiProblems.Conflict("outside_year", "The day is outside the open academic year.")
+                : day.Holiday is not null ? ApiProblems.Conflict("holiday", "The day is a holiday in the school calendar.")
                 : Reach.Of(user).OnlyToday && date != day.Today ? ApiProblems.Conflict("day_closed", "A teacher records and corrects today only; the school office corrects earlier days.")
                 : ApiProblems.Conflict("homeroom_records", "The homeroom teacher records this section.");
         }

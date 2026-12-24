@@ -9,6 +9,7 @@ using EduErp.Sis.Academic;
 using EduErp.Sis.Admissions;
 using EduErp.Sis.Assessment;
 using EduErp.Sis.Attendance;
+using EduErp.Sis.Communication;
 using EduErp.Sis.Documents;
 using EduErp.Sis.EInvoice;
 using EduErp.Sis.Fees;
@@ -50,6 +51,7 @@ builder.Services
     .AddFilesModule(builder.Configuration)
     .AddDocumentsModule(builder.Configuration)
     .AddAdmissionsModule(builder.Configuration)
+    .AddCommunicationModule()
     .AddFeesModule(builder.Configuration)
     .AddEInvoiceModule(builder.Configuration);
 
@@ -80,6 +82,7 @@ app.MapAssessmentEndpoints();
 app.MapFilesEndpoints();
 app.MapDocumentsEndpoints();
 app.MapAdmissionsEndpoints();
+app.MapCommunicationEndpoints();
 app.MapFeesEndpoints();
 app.MapEInvoiceEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))

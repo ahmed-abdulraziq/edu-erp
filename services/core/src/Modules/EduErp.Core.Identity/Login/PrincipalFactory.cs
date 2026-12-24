@@ -14,6 +14,7 @@ internal sealed class PrincipalFactory(TenantDataSource db, ITenantDirectory ten
 {
     private static readonly string[] StaffKinds = ["staff", "teacher", "customer_admin", "group_staff"];
     private static readonly string[] GuardianKinds = ["guardian"];
+    private static readonly string[] StudentKinds = ["student"];
 
     public sealed record Outcome(ClaimsPrincipal? Principal, string? Error, Guid? ProfileId = null, TenantId? Tenant = null);
 
@@ -34,6 +35,7 @@ internal sealed class PrincipalFactory(TenantDataSource db, ITenantDirectory ten
             Clients.OpsConsole => await ForOperatorAsync(personId, ct),
             Clients.StaffPortal => await ForProfileAsync(personId, StaffKinds, ["active"], requestedProfile, TimeSpan.FromMinutes(30), ct),
             Clients.GuardianApp => await ForProfileAsync(personId, GuardianKinds, ["active", "invited"], requestedProfile, TimeSpan.FromDays(90), ct),
+            Clients.StudentPortal => await ForProfileAsync(personId, StudentKinds, ["active"], requestedProfile, TimeSpan.FromMinutes(30), ct, "sis.student_portal", "sis.self.read"),
             _ => new Outcome(null, "unknown_client"),
         };
     }
@@ -65,7 +67,7 @@ internal sealed class PrincipalFactory(TenantDataSource db, ITenantDirectory ten
     }
 
     private async Task<Outcome> ForProfileAsync(
-        Guid personId, string[] kinds, string[] statuses, Guid? requestedProfile, TimeSpan refreshLifetime, CancellationToken ct)
+        Guid personId, string[] kinds, string[] statuses, Guid? requestedProfile, TimeSpan refreshLifetime, CancellationToken ct, string? feature = null, string? permission = null)
     {
         var candidates = (await ProfilesOfPersonAsync(personId, ct))
             .Where(p => kinds.Contains(p.Kind) && statuses.Contains(p.Status))
@@ -112,13 +114,19 @@ internal sealed class PrincipalFactory(TenantDataSource db, ITenantDirectory ten
             await tx.CommitAsync(ct);
         }
 
+        var features = await entitlements.EnabledFeaturesAsync(tenant, ct);
+        if ((feature is not null && !features.Contains(feature)) || (permission is not null && !permissions.Contains(permission)))
+        {
+            return new Outcome(null, "not_available"); // الميزة ليست في الخطة، أو أُوقف الحساب
+        }
+
         var identity = NewIdentity();
         identity.SetClaim(Claims.Subject, personId.ToString())
             .SetClaim(EduClaims.Profile, chosen.ProfileId.ToString())
             .SetClaim(EduClaims.Tenant, chosen.TenantId.ToString())
             .SetClaim(EduClaims.ProfileKind, chosen.Kind)
             .SetClaims(EduClaims.Permission, [.. permissions])
-            .SetClaims(EduClaims.Feature, [.. await entitlements.EnabledFeaturesAsync(tenant, ct)]);
+            .SetClaims(EduClaims.Feature, [.. features]);
         var principal = new ClaimsPrincipal(identity);
         principal.SetScopes(Scopes.OfflineAccess).SetResources(EduAudiences.Core, EduAudiences.Sis).SetRefreshTokenLifetime(refreshLifetime);
         return new Outcome(Finish(principal), null, chosen.ProfileId, tenant);

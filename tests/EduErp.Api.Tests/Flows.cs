@@ -264,10 +264,14 @@ public sealed class Flows(ApiHost host)
     {
         phone ??= UniquePhone();
         var resolved = await ResolveGuardianAsync(school.TenantId, phone, Guid.NewGuid().ToString());
+        return (phone, resolved.GetProperty("profile_id").GetGuid(), await GuardianSignInAsync(phone));
+    }
+
+    /// <summary>ولي أمر مسجل يدخل التطبيق.</summary>
+    public async Task<Session> GuardianSignInAsync(string phone)
+    {
         await ReadAsync(await PostAsync(Core, "/auth/otp", new { phone }), HttpStatusCode.Accepted);
-        var session = await TokenOkAsync(("grant_type", "urn:edu-erp:grant-type:otp"), ("client_id", "guardian-app"),
-            ("phone", phone), ("code", LastOtp(phone)));
-        return (phone, resolved.GetProperty("profile_id").GetGuid(), session);
+        return await TokenOkAsync(("grant_type", "urn:edu-erp:grant-type:otp"), ("client_id", "guardian-app"), ("phone", phone), ("code", LastOtp(phone)));
     }
 
     public async Task<JsonElement> ResolveGuardianAsync(Guid tenantId, string phone, string idempotencyKey, string name = "ولي أمر")

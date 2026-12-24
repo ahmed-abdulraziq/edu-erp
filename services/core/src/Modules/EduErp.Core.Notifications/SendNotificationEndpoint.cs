@@ -16,7 +16,14 @@ internal sealed record NotificationRequest(
 
 internal sealed record DirectMessageRequest(Guid TenantId, string? TemplateCode, string? Phone, string? Locale, IReadOnlyDictionary<string, string>? Variables, string? Link);
 
-internal sealed record NotificationAccepted(IReadOnlyList<Guid> MessageIds);
+/// <summary>
+/// ما جرى لكل ملف. InAppId رسالته في الصندوق، ومنها يُسأل عن قراءتها. Muted أوقف هذا النوع في التطبيق.
+/// Sms: sent، أو failed لم يقبلها المزوّد، أو muted أوقفها صاحبها، أو no_phone؛ وفارغ إن لم تُطلب.
+/// </summary>
+internal sealed record RecipientOutcome(Guid ProfileId, Guid? InAppId, bool Muted, string? Sms, int SmsParts);
+
+/// <summary>Recipients لا يضم ملفًا أُوقف.</summary>
+internal sealed record NotificationAccepted(IReadOnlyList<Guid> MessageIds, IReadOnlyList<RecipientOutcome> Recipients);
 
 /// <summary>
 /// sendNotification من عقد النواة: المنتج يقرر متى وما القالب، والنواة تعرف وجهة المستلم ولغته وتفضيلاته وتملك السجل.
@@ -34,6 +41,7 @@ internal static class SendNotificationEndpoint
     {
         endpoints.MapPost("/notifications", SendAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
         endpoints.MapPost("/notifications/direct", SendDirectAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
+        AudienceEndpoints.Map(endpoints);
     }
 
     /// <summary>
@@ -78,7 +86,7 @@ internal static class SendNotificationEndpoint
 
         if ((await KnownAsync(tx, product, [key], ct)).TryGetValue((key, MessageChannels.Sms), out var sent))
         {
-            return Results.Accepted(value: new NotificationAccepted([sent]));
+            return Results.Accepted(value: new NotificationAccepted([sent.Id], []));
         }
 
         if (!(await TemplateChannelsAsync(tx, request.TemplateCode!, ct)).Contains(MessageChannels.Sms))
@@ -95,7 +103,7 @@ internal static class SendNotificationEndpoint
         var id = Guid.CreateVersion7();
         await sender.SendAsync(new OutboundMessage(MessageChannels.Sms, request.Phone!, request.TemplateCode!, request.Locale == "en" ? "en" : "ar", parameters, request.TenantId,
             Request: new MessageRequest(id, product, key, null)), ct);
-        return Results.Accepted(value: new NotificationAccepted([id]));
+        return Results.Accepted(value: new NotificationAccepted([id], []));
     }
 
     private static async Task<IResult> SendAsync(
@@ -162,14 +170,18 @@ internal static class SendNotificationEndpoint
         }
 
         var ids = new List<Guid>();
+        var outcomes = new List<RecipientOutcome>();
         foreach (var recipient in recipients)
         {
+            var quiet = muted.Contains((recipient.PersonId, MessageChannels.InApp));
+            var outcome = new RecipientOutcome(recipient.ProfileId, null, quiet, null, 0);
             foreach (var channel in channels.Distinct().Where(templates.Contains))
             {
                 var messageKey = Key(key, recipient.ProfileId);
                 if (known.TryGetValue((messageKey, channel), out var sent))
                 {
-                    ids.Add(sent);
+                    ids.Add(sent.Id);
+                    outcome = After(outcome, channel, sent);
                     continue;
                 }
 
@@ -180,39 +192,56 @@ internal static class SendNotificationEndpoint
                     MessageChannels.Push => reachable.Contains(recipient.PersonId) ? recipient.PersonId.ToString() : null, // بلا جهاز لا رسالة ولا سجل
                     _ => recipient.ProfileId.ToString(),
                 };
-                if (to is null || muted.Contains((recipient.PersonId, channel)))
+                var silenced = channel == MessageChannels.Push ? quiet : channel != MessageChannels.InApp && muted.Contains((recipient.PersonId, channel));
+                if (to is null || silenced)
                 {
+                    outcome = channel == MessageChannels.Sms ? outcome with { Sms = to is null ? "no_phone" : "muted" } : outcome;
                     continue;
                 }
 
                 var id = Guid.CreateVersion7();
-                await sender.SendAsync(new OutboundMessage(channel, to, request.TemplateCode!, recipient.Locale, parameters, request.TenantId, recipient.PersonId,
-                    new MessageRequest(id, product, messageKey, recipient.ProfileId)), ct);
+                var accepted = await sender.SendAsync(new OutboundMessage(channel, to, request.TemplateCode!, recipient.Locale, parameters, request.TenantId, recipient.PersonId,
+                    new MessageRequest(id, product, messageKey, recipient.ProfileId, quiet && channel == MessageChannels.InApp)), ct);
                 ids.Add(id);
+                outcome = After(outcome, channel, new Known(id, accepted, 0));
             }
+
+            outcomes.Add(outcome);
         }
 
-        return Results.Accepted(value: new NotificationAccepted(ids));
+        // عدد الأجزاء من السجل نفسه، فهو ما يُحسب من الباقة
+        var logged = channels.Contains(MessageChannels.Sms) ? await KnownAsync(tx, product, [.. outcomes.Select(o => Key(key, o.ProfileId))], ct) : [];
+        return Results.Accepted(value: new NotificationAccepted(ids,
+            [.. outcomes.Select(o => logged.TryGetValue((Key(key, o.ProfileId), MessageChannels.Sms), out var sms) && sms.Sent ? o with { SmsParts = sms.Parts } : o)]));
+
+        static RecipientOutcome After(RecipientOutcome outcome, string channel, Known message) => channel switch
+        {
+            MessageChannels.InApp => outcome with { InAppId = message.Id },
+            MessageChannels.Sms => outcome with { Sms = message.Sent ? "sent" : "failed" },
+            _ => outcome,
+        };
     }
 
     private static string Key(string request, Guid profile) => $"{request}:{profile:N}";
 
-    private static async Task<Dictionary<(string Key, string Channel), Guid>> KnownAsync(TenantTransaction tx, string product, string[] keys, CancellationToken ct)
+    private readonly record struct Known(Guid Id, bool Sent, int Parts);
+
+    private static async Task<Dictionary<(string Key, string Channel), Known>> KnownAsync(TenantTransaction tx, string product, string[] keys, CancellationToken ct)
     {
-        await using var cmd = tx.CreateCommand("SELECT idempotency_key, channel::text, id FROM notify.message WHERE source_product = $1::identity.product_code AND idempotency_key = ANY($2)");
+        await using var cmd = tx.CreateCommand("SELECT idempotency_key, channel::text, id, status IN ('sent', 'delivered'), coalesce(sms_parts, 0) FROM notify.message WHERE source_product = $1::identity.product_code AND idempotency_key = ANY($2)");
         cmd.Parameters.AddWithValue(product);
         cmd.Parameters.AddWithValue(keys);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        var known = new Dictionary<(string, string), Guid>();
+        var known = new Dictionary<(string, string), Known>();
         while (await reader.ReadAsync(ct))
         {
-            known[(reader.GetString(0), reader.GetString(1))] = reader.GetGuid(2);
+            known[(reader.GetString(0), reader.GetString(1))] = new Known(reader.GetGuid(2), reader.GetBoolean(3), reader.GetInt16(4));
         }
 
         return known;
     }
 
-    private static async Task<HashSet<(Guid Person, string Channel)>> MutedAsync(TenantTransaction tx, string category, Guid[] persons, CancellationToken ct)
+    internal static async Task<HashSet<(Guid Person, string Channel)>> MutedAsync(TenantTransaction tx, string category, Guid[] persons, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("SELECT person_id, channel::text FROM notify.preference WHERE category = $1 AND person_id = ANY($2) AND NOT enabled");
         cmd.Parameters.AddWithValue(category);

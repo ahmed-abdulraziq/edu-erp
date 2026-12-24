@@ -15,6 +15,7 @@ public static class AcademicModule
     public static IEndpointRouteBuilder MapAcademicEndpoints(this IEndpointRouteBuilder endpoints)
     {
         AcademicEndpoints.Map(endpoints);
+        CalendarEndpoints.Map(endpoints);
         return endpoints;
     }
 }

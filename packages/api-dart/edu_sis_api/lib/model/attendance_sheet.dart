@@ -19,6 +19,7 @@ class AttendanceSheet {
     required this.hijri,
     required this.inYear,
     required this.isSchoolDay,
+    required this.holiday,
     required this.version,
     required this.recordedAt,
     required this.updatedAt,
@@ -39,6 +40,8 @@ class AttendanceSheet {
   bool inYear;
 
   bool isSchoolDay;
+
+  LocalizedText? holiday;
 
   int? version;
 
@@ -64,6 +67,7 @@ class AttendanceSheet {
           other.hijri == hijri &&
           other.inYear == inYear &&
           other.isSchoolDay == isSchoolDay &&
+          other.holiday == holiday &&
           other.version == version &&
           other.recordedAt == recordedAt &&
           other.updatedAt == updatedAt &&
@@ -81,6 +85,7 @@ class AttendanceSheet {
       (hijri.hashCode) +
       (inYear.hashCode) +
       (isSchoolDay.hashCode) +
+      (holiday == null ? 0 : holiday!.hashCode) +
       (version == null ? 0 : version!.hashCode) +
       (recordedAt == null ? 0 : recordedAt!.hashCode) +
       (updatedAt == null ? 0 : updatedAt!.hashCode) +
@@ -91,7 +96,7 @@ class AttendanceSheet {
 
   @override
   String toString() =>
-      'AttendanceSheet[section=$section, date=$date, today=$today, hijri=$hijri, inYear=$inYear, isSchoolDay=$isSchoolDay, version=$version, recordedAt=$recordedAt, updatedAt=$updatedAt, recordedBy=$recordedBy, absentNotified=$absentNotified, absentWithoutGuardian=$absentWithoutGuardian, students=$students]';
+      'AttendanceSheet[section=$section, date=$date, today=$today, hijri=$hijri, inYear=$inYear, isSchoolDay=$isSchoolDay, holiday=$holiday, version=$version, recordedAt=$recordedAt, updatedAt=$updatedAt, recordedBy=$recordedBy, absentNotified=$absentNotified, absentWithoutGuardian=$absentWithoutGuardian, students=$students]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -101,6 +106,11 @@ class AttendanceSheet {
     json[r'hijri'] = this.hijri;
     json[r'in_year'] = this.inYear;
     json[r'is_school_day'] = this.isSchoolDay;
+    if (this.holiday != null) {
+      json[r'holiday'] = this.holiday;
+    } else {
+      json[r'holiday'] = null;
+    }
     if (this.version != null) {
       json[r'version'] = this.version;
     } else {
@@ -162,6 +172,8 @@ class AttendanceSheet {
             'Required key "AttendanceSheet[is_school_day]" is missing from JSON.');
         assert(json[r'is_school_day'] != null,
             'Required key "AttendanceSheet[is_school_day]" has a null value in JSON.');
+        assert(json.containsKey(r'holiday'),
+            'Required key "AttendanceSheet[holiday]" is missing from JSON.');
         assert(json.containsKey(r'version'),
             'Required key "AttendanceSheet[version]" is missing from JSON.');
         assert(json.containsKey(r'recorded_at'),
@@ -192,6 +204,7 @@ class AttendanceSheet {
         hijri: LocalizedText.fromJson(json[r'hijri'])!,
         inYear: mapValueOfType<bool>(json, r'in_year')!,
         isSchoolDay: mapValueOfType<bool>(json, r'is_school_day')!,
+        holiday: LocalizedText.fromJson(json[r'holiday']),
         version: mapValueOfType<int>(json, r'version'),
         recordedAt: mapDateTime(json, r'recorded_at', r''),
         updatedAt: mapDateTime(json, r'updated_at', r''),
@@ -262,6 +275,7 @@ class AttendanceSheet {
     'hijri',
     'in_year',
     'is_school_day',
+    'holiday',
     'version',
     'recorded_at',
     'updated_at',

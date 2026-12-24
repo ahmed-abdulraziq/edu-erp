@@ -28,7 +28,7 @@ internal static class TokenEndpoint
 
     private static async Task<IResult> ExchangeAsync(
         HttpContext http, PrincipalFactory factory, MfaTickets tickets, Throttle throttle, TenantDataSource db,
-        StaffOtp staffOtp, IAuditLog audit, CancellationToken ct)
+        StaffOtp staffOtp, StudentLogin studentLogin, IAuditLog audit, CancellationToken ct)
     {
         var request = http.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
@@ -98,6 +98,18 @@ internal static class TokenEndpoint
             {
                 await audit.WriteAsync(new AuditEntry("security", "login.otp_failed", "denied", IpAddress: ip), ct);
                 return Reject("invalid_code");
+            }
+
+            personId = id;
+            action = "login.succeeded";
+        }
+        else if (request.GrantType == Grants.Student)
+        {
+            var (person, error) = await studentLogin.VerifyAsync((string?)request["username"], (string?)request["password"], (string?)request["code"], (string?)request["new_password"], ct);
+            if (person is not { } id)
+            {
+                await audit.WriteAsync(new AuditEntry("security", "login.student_failed", "denied", IpAddress: ip), ct);
+                return Reject(error!);
             }
 
             personId = id;

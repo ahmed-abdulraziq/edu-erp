@@ -6,7 +6,7 @@ namespace EduErp.Platform.Data;
 /// <summary>أمر بمعاملاته في سطر، والفارغ بنوعه.</summary>
 public static class Sql
 {
-    public static NpgsqlCommand Command(this TenantTransaction tx, string sql, params object[] args)
+    public static NpgsqlCommand Command(this DataTransaction tx, string sql, params object[] args)
     {
         ArgumentNullException.ThrowIfNull(tx);
         ArgumentNullException.ThrowIfNull(args);

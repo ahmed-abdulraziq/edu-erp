@@ -98,7 +98,9 @@ internal sealed class ResultBook
             LEFT JOIN LATERAL (
                 SELECT count(*) FILTER (WHERE d.status = 'absent')::int AS days FROM (
                     SELECT DISTINCT ON (s.session_date) n.status FROM attendance.entry n JOIN attendance.session s ON s.tenant_id = n.tenant_id AND s.id = n.session_id
-                    WHERE n.student_id = x.id AND s.period IS NULL AND s.session_date BETWEEN t.starts_on AND t.ends_on ORDER BY s.session_date, s.recorded_at DESC) d) a ON true
+                    WHERE n.student_id = x.id AND s.period IS NULL AND s.session_date BETWEEN t.starts_on AND t.ends_on
+                      AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = s.tenant_id AND s.session_date BETWEEN h.starts_on AND h.ends_on)
+                    ORDER BY s.session_date, s.recorded_at DESC) d) a ON true
             LEFT JOIN assessment.conduct c ON c.term_id = t.id AND c.student_id = x.id
             """, ids, termIds, terms.Select(t => t.StartsOn).ToArray(), terms.Select(t => t.EndsOn).ToArray())
             .ListAsync(r => ((r.GetGuid(0), r.GetGuid(1)), new Discipline(r.GetInt32(2), r.Value<short>(3) ?? 80, r.Value<short>(4) ?? 0, r.Str(5), !r.IsDBNull(3))), ct))

@@ -31,7 +31,7 @@ internal sealed partial class NotificationSender(
 
     private readonly Dictionary<string, IChannelAdapter> _adapters = adapters.ToDictionary(a => a.Channel);
 
-    public async Task SendAsync(OutboundMessage message, CancellationToken cancellationToken = default)
+    public async Task<bool> SendAsync(OutboundMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (options.Value.CaptureForDevelopment)
@@ -64,6 +64,7 @@ internal sealed partial class NotificationSender(
 
         Sent.Add(1, new("channel", message.Channel), new("template", message.Template), new("outcome", outcome));
         await LogAsync(message, rendered, template.Version, status, providerRef, error, cancellationToken);
+        return status == "sent";
     }
 
     private sealed record Template(string? Subject, string Body, string Locale, int Version);
@@ -108,9 +109,9 @@ internal sealed partial class NotificationSender(
             : await db.BeginWithoutTenantAsync(ct);
         await using var cmd = tx.CreateCommand("""
             INSERT INTO notify.message (id, tenant_id, recipient_person_id, recipient_hint, template_code, template_version, channel, locale,
-                                        source_product, idempotency_key, payload, status, provider_ref, sent_at, error, recipient_profile_id)
+                                        source_product, idempotency_key, payload, status, provider_ref, sent_at, error, recipient_profile_id, sms_parts, quiet)
             VALUES ($1, $2, $3, $4, $5, $6, $7::notify.channel, $8, $13::identity.product_code, $14, $9, $10::notify.delivery_status, $11,
-                    CASE WHEN $10 = 'sent' THEN now() END, $12, $15)
+                    CASE WHEN $10 = 'sent' THEN now() END, $12, $15, $16, $17)
             """);
         cmd.Parameters.AddWithValue(rendered.Id);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)message.Tenant ?? DBNull.Value);
@@ -127,6 +128,8 @@ internal sealed partial class NotificationSender(
         cmd.Parameters.AddWithValue(message.Request?.SourceProduct ?? "core");
         cmd.Parameters.AddWithValue(message.Request?.IdempotencyKey ?? rendered.Id.ToString());
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)message.Request?.ProfileId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Smallint, message.Channel == MessageChannels.Sms ? (short)SmsText.Parts(rendered.Body) : DBNull.Value);
+        cmd.Parameters.AddWithValue(message.Request?.Quiet ?? false);
         await cmd.ExecuteNonQueryAsync(ct);
         await tx.CommitAsync(ct);
     }

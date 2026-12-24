@@ -214,6 +214,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyNotificationPreferences"];
+        put: operations["changeMyNotificationPreference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/password": {
         parameters: {
             query?: never;
@@ -474,6 +490,15 @@ export interface components {
         MfaTokenRequest: {
             mfa_token: string | null;
         };
+        NotificationPreference: {
+            category: string;
+            app: boolean;
+            sms: boolean;
+            app_always: boolean;
+        };
+        NotificationPreferences: {
+            categories: components["schemas"]["NotificationPreference"][];
+        };
         OtpRequest: {
             phone: string | null;
         };
@@ -494,6 +519,11 @@ export interface components {
             pricing_metric: string;
             /** Format: double */
             minimum_charge: number | null;
+        };
+        PreferenceChange: {
+            category: string | null;
+            app: boolean | null;
+            sms: boolean | null;
         };
         ProblemDetails: {
             type?: string | null;
@@ -576,13 +606,19 @@ export interface components {
         };
         TokenRequest: {
             /** @enum {string} */
-            grant_type: "urn:edu-erp:grant-type:mfa" | "urn:edu-erp:grant-type:otp" | "refresh_token" | "client_credentials";
-            /** @description staff-portal، ops-console، guardian-app */
+            grant_type: "urn:edu-erp:grant-type:mfa" | "urn:edu-erp:grant-type:otp" | "urn:edu-erp:grant-type:student" | "refresh_token" | "client_credentials";
+            /** @description staff-portal، ops-console، guardian-app، student-portal */
             client_id: string;
             /** @description من /auth/password (منحة mfa) */
             mfa_token?: string;
-            /** @description رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp) */
+            /** @description رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp)، أو رمز أول دخول (student) */
             code?: string;
+            /** @description اسم دخول الطالب (منحة student) */
+            username?: string;
+            /** @description كلمة مرور الطالب (منحة student) */
+            password?: string;
+            /** @description مع رمز أول دخول: كلمة المرور التي يختارها الطالب */
+            new_password?: string;
             /** @description جوال ولي الأمر (منحة otp) */
             phone?: string;
             /** @description منحة refresh_token */
@@ -647,10 +683,13 @@ export type LocalizedText = components['schemas']['LocalizedText'];
 export type MeProfile = components['schemas']['MeProfile'];
 export type MeResponse = components['schemas']['MeResponse'];
 export type MfaTokenRequest = components['schemas']['MfaTokenRequest'];
+export type NotificationPreference = components['schemas']['NotificationPreference'];
+export type NotificationPreferences = components['schemas']['NotificationPreferences'];
 export type OtpRequest = components['schemas']['OtpRequest'];
 export type PasswordLoginRequest = components['schemas']['PasswordLoginRequest'];
 export type PasswordLoginResponse = components['schemas']['PasswordLoginResponse'];
 export type PlanItem = components['schemas']['PlanItem'];
+export type PreferenceChange = components['schemas']['PreferenceChange'];
 export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type ProfileItem = components['schemas']['ProfileItem'];
 export type ReadRequest = components['schemas']['ReadRequest'];
@@ -1560,6 +1599,158 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getMyNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    changeMyNotificationPreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
             };
             /** @description Bad Request */
             400: {

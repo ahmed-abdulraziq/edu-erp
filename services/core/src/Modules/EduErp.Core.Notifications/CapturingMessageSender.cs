@@ -9,7 +9,7 @@ internal sealed class CapturingMessageSender : IMessageSender
     private readonly LinkedList<OutboundMessage> _messages = new();
     private readonly Lock _gate = new();
 
-    public Task SendAsync(OutboundMessage message, CancellationToken cancellationToken = default)
+    public Task<bool> SendAsync(OutboundMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
         lock (_gate)
@@ -21,7 +21,7 @@ internal sealed class CapturingMessageSender : IMessageSender
             }
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     public IReadOnlyList<OutboundMessage> Recent(string? to)

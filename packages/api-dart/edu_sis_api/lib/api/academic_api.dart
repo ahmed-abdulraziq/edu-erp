@@ -16,6 +16,73 @@ class AcademicApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'POST /academic/years/{yearId}/holidays' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] yearId (required):
+  ///
+  /// * [AddHolidaysRequest] addHolidaysRequest (required):
+  Future<Response> addHolidaysWithHttpInfo(
+    String yearId,
+    AddHolidaysRequest addHolidaysRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/academic/years/{yearId}/holidays'.replaceAll('{yearId}', yearId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = addHolidaysRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] yearId (required):
+  ///
+  /// * [AddHolidaysRequest] addHolidaysRequest (required):
+  Future<SchoolCalendar?> addHolidays(
+    String yearId,
+    AddHolidaysRequest addHolidaysRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await addHolidaysWithHttpInfo(
+      yearId,
+      addHolidaysRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'SchoolCalendar',
+      ) as SchoolCalendar;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /academic/structure/template' operation and returns the [Response].
   /// Parameters:
   ///
@@ -430,6 +497,66 @@ class AcademicApi {
     return null;
   }
 
+  /// Performs an HTTP 'DELETE /academic/holidays/{holidayId}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] holidayId (required):
+  Future<Response> deleteHolidayWithHttpInfo(
+    String holidayId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/academic/holidays/{holidayId}'.replaceAll('{holidayId}', holidayId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] holidayId (required):
+  Future<SchoolCalendar?> deleteHoliday(
+    String holidayId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await deleteHolidayWithHttpInfo(
+      holidayId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'SchoolCalendar',
+      ) as SchoolCalendar;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /academic/structure' operation and returns the [Response].
   /// Parameters:
   ///
@@ -489,6 +616,69 @@ class AcademicApi {
         await _decodeBodyBytes(response),
         'AcademicStructure',
       ) as AcademicStructure;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /academic/calendar' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] yearId:
+  Future<Response> getSchoolCalendarWithHttpInfo({
+    String? yearId,
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/academic/calendar';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    if (yearId != null) {
+      queryParams.addAll(_queryParams('', 'year_id', yearId));
+    }
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] yearId:
+  Future<SchoolCalendar?> getSchoolCalendar({
+    String? yearId,
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getSchoolCalendarWithHttpInfo(
+      yearId: yearId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'SchoolCalendar',
+      ) as SchoolCalendar;
     }
     return null;
   }
@@ -836,6 +1026,73 @@ class AcademicApi {
         await _decodeBodyBytes(response),
         'SectionDetail',
       ) as SectionDetail;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'PUT /academic/holidays/{holidayId}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] holidayId (required):
+  ///
+  /// * [HolidayInput] holidayInput (required):
+  Future<Response> updateHolidayWithHttpInfo(
+    String holidayId,
+    HolidayInput holidayInput, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/academic/holidays/{holidayId}'.replaceAll('{holidayId}', holidayId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = holidayInput;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] holidayId (required):
+  ///
+  /// * [HolidayInput] holidayInput (required):
+  Future<SchoolCalendar?> updateHoliday(
+    String holidayId,
+    HolidayInput holidayInput, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await updateHolidayWithHttpInfo(
+      holidayId,
+      holidayInput,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'SchoolCalendar',
+      ) as SchoolCalendar;
     }
     return null;
   }

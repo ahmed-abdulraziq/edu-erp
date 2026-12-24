@@ -1156,6 +1156,184 @@
         ]
       }
     },
+    "/me/notification-preferences": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "getMyNotificationPreferences",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "changeMyNotificationPreference",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/auth/password": {
       "post": {
         "tags": [
@@ -2447,6 +2625,43 @@
           }
         }
       },
+      "NotificationPreference": {
+        "required": [
+          "category",
+          "app",
+          "sms",
+          "app_always"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "app": {
+            "type": "boolean"
+          },
+          "sms": {
+            "type": "boolean"
+          },
+          "app_always": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotificationPreferences": {
+        "required": [
+          "categories"
+        ],
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreference"
+            }
+          }
+        }
+      },
       "OtpRequest": {
         "required": [
           "phone"
@@ -2525,6 +2740,28 @@
           "minimum_charge": {
             "type": "number",
             "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "PreferenceChange": {
+        "required": [
+          "category",
+          "app",
+          "sms"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "app": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "sms": {
+            "type": "boolean",
             "nullable": true
           }
         }
@@ -2819,6 +3056,7 @@
             "enum": [
               "urn:edu-erp:grant-type:mfa",
               "urn:edu-erp:grant-type:otp",
+              "urn:edu-erp:grant-type:student",
               "refresh_token",
               "client_credentials"
             ],
@@ -2826,7 +3064,7 @@
           },
           "client_id": {
             "type": "string",
-            "description": "staff-portal، ops-console، guardian-app"
+            "description": "staff-portal، ops-console، guardian-app، student-portal"
           },
           "mfa_token": {
             "type": "string",
@@ -2834,7 +3072,19 @@
           },
           "code": {
             "type": "string",
-            "description": "رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp)"
+            "description": "رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp)، أو رمز أول دخول (student)"
+          },
+          "username": {
+            "type": "string",
+            "description": "اسم دخول الطالب (منحة student)"
+          },
+          "password": {
+            "type": "string",
+            "description": "كلمة مرور الطالب (منحة student)"
+          },
+          "new_password": {
+            "type": "string",
+            "description": "مع رمز أول دخول: كلمة المرور التي يختارها الطالب"
           },
           "phone": {
             "type": "string",

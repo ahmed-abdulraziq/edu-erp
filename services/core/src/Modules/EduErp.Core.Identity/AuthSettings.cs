@@ -56,6 +56,7 @@ internal static class Clients
     public const string OpsConsole = "ops-console";
     public const string StaffPortal = "staff-portal";
     public const string GuardianApp = "guardian-app";
+    public const string StudentPortal = "student-portal";
     public const string SisService = "sis-service";
 }
 
@@ -67,6 +68,9 @@ internal static class Grants
 
     /// <summary>جوال ولي الأمر + رمز OTP.</summary>
     public const string Otp = "urn:edu-erp:grant-type:otp";
+
+    /// <summary>اسم الطالب وكلمة مروره، أو رمز أول دخول وكلمة المرور الجديدة.</summary>
+    public const string Student = "urn:edu-erp:grant-type:student";
 }
 
 internal static class ServiceScopes

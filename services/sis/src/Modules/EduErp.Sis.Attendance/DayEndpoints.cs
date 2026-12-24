@@ -22,7 +22,7 @@ internal sealed record SectionDay(
 /// <summary>الأعداد للشعب المسجلة وحدها. Attended: حاضر أو متأخر.</summary>
 internal sealed record AttendanceTotals(int Sections, int RecordedSections, int Students, int Attended, int Absent, int Late, int Excused);
 
-internal sealed record AttendanceDay(DateOnly Date, DateOnly Today, LocalizedText Hijri, bool InYear, bool IsSchoolDay, TimeOnly RecordBy, AttendanceTotals Totals, IReadOnlyList<SectionDay> Sections);
+internal sealed record AttendanceDay(DateOnly Date, DateOnly Today, LocalizedText Hijri, bool InYear, bool IsSchoolDay, LocalizedText? Holiday, TimeOnly RecordBy, AttendanceTotals Totals, IReadOnlyList<SectionDay> Sections);
 
 /// <summary>يوم الحضور: شعب المعلم، أو شعب المدرسة كلها لمن يملك عرضها، وما سُجّل منها.</summary>
 internal static class DayEndpoints
@@ -35,17 +35,21 @@ internal static class DayEndpoints
             var day = await SchoolDay.ReadAsync(tx, date, ct);
             var sections = await ReadAsync(tx, day, user, null, ct);
             var recorded = sections.Where(s => s.Recorded).ToList();
-            return Results.Ok(new AttendanceDay(day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay, day.RecordBy,
+            return Results.Ok(new AttendanceDay(day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay, day.Holiday, day.RecordBy,
                 new AttendanceTotals(sections.Count, recorded.Count, recorded.Sum(s => s.Present + s.Absent + s.Late + s.Excused), recorded.Sum(s => s.Present + s.Late),
                     recorded.Sum(s => s.Absent), recorded.Sum(s => s.Late), recorded.Sum(s => s.Excused)), sections));
         }).Returns<AttendanceDay>("listAttendanceSections", "Attendance").RequireFeature(AttendanceModule.Feature).RequireAnyPermission(AttendanceModule.Write, AttendanceModule.ReadAll);
 
     /// <summary>شعب اليوم في متناول المستخدم، أو واحدة منها. شعبة بلا طلاب ولا جلسة لا تُعرض.
     /// كل شعبة تُقرأ بفهرسها (LATERAL): الصباح أول كتابة في اليوم، وإحصاءات القاعدة لا تعرفه بعد، فخطة تعتمد عليها تبطئ عشر مرات.</summary>
-    public static async Task<List<SectionDay>> ReadAsync(TenantTransaction tx, SchoolDay day, CurrentUser user, Guid? only, CancellationToken ct)
+    public static Task<List<SectionDay>> ReadAsync(TenantTransaction tx, SchoolDay day, CurrentUser user, Guid? only, CancellationToken ct)
     {
         var reach = Reach.Of(user);
-        var writes = user.HasPermission(AttendanceModule.Write) && day.InYear && day.Date <= day.Today && (!reach.OnlyToday || day.Date == day.Today);
+        return ReadAsync(tx, day, reach, user.HasPermission(AttendanceModule.Write) && day.InYear && day.Holiday is null && day.Date <= day.Today && (!reach.OnlyToday || day.Date == day.Today), only, ct);
+    }
+
+    public static async Task<List<SectionDay>> ReadAsync(TenantTransaction tx, SchoolDay day, Reach reach, bool writes, Guid? only, CancellationToken ct)
+    {
         await using var cmd = tx.CreateCommand("""
             WITH mine AS MATERIALIZED (
                 SELECT s.id, s.tenant_id, s.code, s.campus_unit_id, s.gender, s.grade_id, h.teacher_profile_id AS homeroom

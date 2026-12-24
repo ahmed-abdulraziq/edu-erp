@@ -16,6 +16,7 @@ class ChildrenToday {
     required this.date,
     required this.hijri,
     required this.isSchoolDay,
+    required this.holiday,
     this.children = const [],
   });
 
@@ -24,6 +25,8 @@ class ChildrenToday {
   LocalizedText hijri;
 
   bool isSchoolDay;
+
+  LocalizedText? holiday;
 
   List<ChildToday> children;
 
@@ -34,6 +37,7 @@ class ChildrenToday {
           other.date == date &&
           other.hijri == hijri &&
           other.isSchoolDay == isSchoolDay &&
+          other.holiday == holiday &&
           _deepEquality.equals(other.children, children);
 
   @override
@@ -42,17 +46,23 @@ class ChildrenToday {
       (date.hashCode) +
       (hijri.hashCode) +
       (isSchoolDay.hashCode) +
+      (holiday == null ? 0 : holiday!.hashCode) +
       (children.hashCode);
 
   @override
   String toString() =>
-      'ChildrenToday[date=$date, hijri=$hijri, isSchoolDay=$isSchoolDay, children=$children]';
+      'ChildrenToday[date=$date, hijri=$hijri, isSchoolDay=$isSchoolDay, holiday=$holiday, children=$children]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'date'] = _dateFormatter.format(this.date);
     json[r'hijri'] = this.hijri;
     json[r'is_school_day'] = this.isSchoolDay;
+    if (this.holiday != null) {
+      json[r'holiday'] = this.holiday;
+    } else {
+      json[r'holiday'] = null;
+    }
     json[r'children'] = this.children;
     return json;
   }
@@ -80,6 +90,8 @@ class ChildrenToday {
             'Required key "ChildrenToday[is_school_day]" is missing from JSON.');
         assert(json[r'is_school_day'] != null,
             'Required key "ChildrenToday[is_school_day]" has a null value in JSON.');
+        assert(json.containsKey(r'holiday'),
+            'Required key "ChildrenToday[holiday]" is missing from JSON.');
         assert(json.containsKey(r'children'),
             'Required key "ChildrenToday[children]" is missing from JSON.');
         assert(json[r'children'] != null,
@@ -91,6 +103,7 @@ class ChildrenToday {
         date: mapDateTime(json, r'date', r'')!,
         hijri: LocalizedText.fromJson(json[r'hijri'])!,
         isSchoolDay: mapValueOfType<bool>(json, r'is_school_day')!,
+        holiday: LocalizedText.fromJson(json[r'holiday']),
         children: ChildToday.listFromJson(json[r'children']),
       );
     }
@@ -151,6 +164,7 @@ class ChildrenToday {
     'date',
     'hijri',
     'is_school_day',
+    'holiday',
     'children',
   };
 }

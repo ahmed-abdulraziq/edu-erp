@@ -21,7 +21,7 @@ internal sealed record StudentAttendance(
 /// <summary>Status فارغ: لم يُسجَّل اليوم بعد.</summary>
 internal sealed record ChildToday(Guid StudentId, string Gender, string? Status, int? MinutesLate, DateTimeOffset? RecordedAt);
 
-internal sealed record ChildrenToday(DateOnly Date, LocalizedText Hijri, bool IsSchoolDay, IReadOnlyList<ChildToday> Children);
+internal sealed record ChildrenToday(DateOnly Date, LocalizedText Hijri, bool IsSchoolDay, LocalizedText? Holiday, IReadOnlyList<ChildToday> Children);
 
 /// <summary>حضور الطالب الواحد: للإدارة من ملفه، ولولي أمره في التطبيق. ملاحظات الموظفين ومن سجّل لا تُعرض هنا.</summary>
 internal static class StudentAttendanceEndpoints
@@ -38,6 +38,12 @@ internal static class StudentAttendanceEndpoints
         endpoints.MapGet("/my/children/{studentId:guid}/attendance", (Guid studentId, DateOnly? from, DateOnly? to, TenantDataSource db, HttpContext http, CancellationToken ct) =>
                 ReadAsync(studentId, from, to, guardian: true, db, http, ct))
             .Returns<StudentAttendance>("getMyChildAttendance", "Guardian").RequireFeature("sis.parent_app").RequireFeature(AttendanceModule.Feature).RequirePermission("sis.child.read");
+        endpoints.MapGet("/student/attendance", async (DateOnly? from, DateOnly? to, TenantDataSource db, IStudentPortal portal, HttpContext http, CancellationToken ct) =>
+        {
+            var user = CurrentUser.From(http.User);
+            await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+            return await portal.FindAsync(tx, user.ProfileId!.Value, ct) is { } me ? await DaysAsync(tx, me.Id, me.Gender, await SchoolDay.ReadAsync(tx, null, ct), from, to, ct) : Results.Forbid();
+        }).Returns<StudentAttendance>("getStudentSelfAttendance", "Student portal").RequireFeature("sis.student_portal").RequireFeature(AttendanceModule.Feature).RequirePermission("sis.self.read");
     }
 
     private static async Task<IResult> TodayAsync(TenantDataSource db, HttpContext http, CancellationToken ct)
@@ -65,7 +71,7 @@ internal static class StudentAttendanceEndpoints
                 reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4)));
         }
 
-        return Results.Ok(new ChildrenToday(day.Date, DualDate.HijriLocalized(day.Date), day.IsSchoolDay, children));
+        return Results.Ok(new ChildrenToday(day.Date, DualDate.HijriLocalized(day.Date), day.IsSchoolDay, day.Holiday, children));
     }
 
     private static async Task<IResult> ReadAsync(Guid studentId, DateOnly? from, DateOnly? to, bool guardian, TenantDataSource db, HttpContext http, CancellationToken ct)
@@ -95,6 +101,11 @@ internal static class StudentAttendanceEndpoints
             gender = found;
         }
 
+        return await DaysAsync(tx, studentId, gender, day, from, to, ct);
+    }
+
+    private static async Task<IResult> DaysAsync(TenantTransaction tx, Guid studentId, string gender, SchoolDay day, DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
         // بلا مدة: الفصل الجاري، وبين الفصول آخر 90 يومًا
         var term = from is null && to is null && day.TermStart is not null;
         var (start, end) = (from ?? (term ? day.TermStart!.Value : (to ?? day.Today).AddDays(-90)), to ?? day.Today);
@@ -105,7 +116,9 @@ internal static class StudentAttendanceEndpoints
 
         await using var read = tx.CreateCommand("""
             SELECT x.session_date, n.status, n.minutes_late FROM attendance.entry n JOIN attendance.session x ON x.tenant_id = n.tenant_id AND x.id = n.session_id
-            WHERE n.student_id = $1 AND x.period IS NULL AND x.session_date BETWEEN $2 AND $3 ORDER BY x.session_date DESC, x.recorded_at DESC
+            WHERE n.student_id = $1 AND x.period IS NULL AND x.session_date BETWEEN $2 AND $3
+              AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = x.tenant_id AND x.session_date BETWEEN h.starts_on AND h.ends_on)
+            ORDER BY x.session_date DESC, x.recorded_at DESC
             """);
         read.Parameters.AddWithValue(studentId);
         read.Parameters.AddWithValue(start);

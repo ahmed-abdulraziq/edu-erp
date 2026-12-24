@@ -542,13 +542,22 @@ class AuthApi {
   /// * [String] grantType (required):
   ///
   /// * [String] clientId (required):
-  ///   staff-portal، ops-console، guardian-app
+  ///   staff-portal، ops-console، guardian-app، student-portal
   ///
   /// * [String] mfaToken:
   ///   من /auth/password (منحة mfa)
   ///
   /// * [String] code:
-  ///   رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp)
+  ///   رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp)، أو رمز أول دخول (student)
+  ///
+  /// * [String] username:
+  ///   اسم دخول الطالب (منحة student)
+  ///
+  /// * [String] password:
+  ///   كلمة مرور الطالب (منحة student)
+  ///
+  /// * [String] newPassword:
+  ///   مع رمز أول دخول: كلمة المرور التي يختارها الطالب
   ///
   /// * [String] phone:
   ///   جوال ولي الأمر (منحة otp)
@@ -569,6 +578,9 @@ class AuthApi {
     String clientId, {
     String? mfaToken,
     String? code,
+    String? username,
+    String? password,
+    String? newPassword,
     String? phone,
     String? refreshToken,
     String? profileId,
@@ -599,6 +611,15 @@ class AuthApi {
     }
     if (code != null) {
       formParams[r'code'] = parameterToString(code);
+    }
+    if (username != null) {
+      formParams[r'username'] = parameterToString(username);
+    }
+    if (password != null) {
+      formParams[r'password'] = parameterToString(password);
+    }
+    if (newPassword != null) {
+      formParams[r'new_password'] = parameterToString(newPassword);
     }
     if (phone != null) {
       formParams[r'phone'] = parameterToString(phone);
@@ -635,13 +656,22 @@ class AuthApi {
   /// * [String] grantType (required):
   ///
   /// * [String] clientId (required):
-  ///   staff-portal، ops-console، guardian-app
+  ///   staff-portal، ops-console، guardian-app، student-portal
   ///
   /// * [String] mfaToken:
   ///   من /auth/password (منحة mfa)
   ///
   /// * [String] code:
-  ///   رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp)
+  ///   رمز تطبيق المصادقة أو الرسالة (mfa)، أو رمز OTP (otp)، أو رمز أول دخول (student)
+  ///
+  /// * [String] username:
+  ///   اسم دخول الطالب (منحة student)
+  ///
+  /// * [String] password:
+  ///   كلمة مرور الطالب (منحة student)
+  ///
+  /// * [String] newPassword:
+  ///   مع رمز أول دخول: كلمة المرور التي يختارها الطالب
   ///
   /// * [String] phone:
   ///   جوال ولي الأمر (منحة otp)
@@ -662,6 +692,9 @@ class AuthApi {
     String clientId, {
     String? mfaToken,
     String? code,
+    String? username,
+    String? password,
+    String? newPassword,
     String? phone,
     String? refreshToken,
     String? profileId,
@@ -674,6 +707,9 @@ class AuthApi {
       clientId,
       mfaToken: mfaToken,
       code: code,
+      username: username,
+      password: password,
+      newPassword: newPassword,
       phone: phone,
       refreshToken: refreshToken,
       profileId: profileId,

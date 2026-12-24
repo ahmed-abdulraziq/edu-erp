@@ -31,6 +31,7 @@ public static class NotificationsModule
         SendNotificationEndpoint.Map(endpoints);
         DeviceEndpoints.Map(endpoints);
         InboxEndpoints.Map(endpoints);
+        PreferenceEndpoints.Map(endpoints);
         return endpoints;
     }
 

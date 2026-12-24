@@ -9,6 +9,7 @@
     <ProjectReference Include="../Modules/EduErp.Sis.Attendance/EduErp.Sis.Attendance.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Fees/EduErp.Sis.Fees.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Documents/EduErp.Sis.Documents.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Communication/EduErp.Sis.Communication.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Files/EduErp.Sis.Files.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.EInvoice/EduErp.Sis.EInvoice.csproj" />
   </ItemGroup>

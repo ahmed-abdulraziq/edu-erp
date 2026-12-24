@@ -18,6 +18,7 @@ class AttendanceDay {
     required this.hijri,
     required this.inYear,
     required this.isSchoolDay,
+    required this.holiday,
     required this.recordBy,
     required this.totals,
     this.sections = const [],
@@ -32,6 +33,8 @@ class AttendanceDay {
   bool inYear;
 
   bool isSchoolDay;
+
+  LocalizedText? holiday;
 
   String recordBy;
 
@@ -48,6 +51,7 @@ class AttendanceDay {
           other.hijri == hijri &&
           other.inYear == inYear &&
           other.isSchoolDay == isSchoolDay &&
+          other.holiday == holiday &&
           other.recordBy == recordBy &&
           other.totals == totals &&
           _deepEquality.equals(other.sections, sections);
@@ -60,13 +64,14 @@ class AttendanceDay {
       (hijri.hashCode) +
       (inYear.hashCode) +
       (isSchoolDay.hashCode) +
+      (holiday == null ? 0 : holiday!.hashCode) +
       (recordBy.hashCode) +
       (totals.hashCode) +
       (sections.hashCode);
 
   @override
   String toString() =>
-      'AttendanceDay[date=$date, today=$today, hijri=$hijri, inYear=$inYear, isSchoolDay=$isSchoolDay, recordBy=$recordBy, totals=$totals, sections=$sections]';
+      'AttendanceDay[date=$date, today=$today, hijri=$hijri, inYear=$inYear, isSchoolDay=$isSchoolDay, holiday=$holiday, recordBy=$recordBy, totals=$totals, sections=$sections]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -75,6 +80,11 @@ class AttendanceDay {
     json[r'hijri'] = this.hijri;
     json[r'in_year'] = this.inYear;
     json[r'is_school_day'] = this.isSchoolDay;
+    if (this.holiday != null) {
+      json[r'holiday'] = this.holiday;
+    } else {
+      json[r'holiday'] = null;
+    }
     json[r'record_by'] = this.recordBy;
     json[r'totals'] = this.totals;
     json[r'sections'] = this.sections;
@@ -112,6 +122,8 @@ class AttendanceDay {
             'Required key "AttendanceDay[is_school_day]" is missing from JSON.');
         assert(json[r'is_school_day'] != null,
             'Required key "AttendanceDay[is_school_day]" has a null value in JSON.');
+        assert(json.containsKey(r'holiday'),
+            'Required key "AttendanceDay[holiday]" is missing from JSON.');
         assert(json.containsKey(r'record_by'),
             'Required key "AttendanceDay[record_by]" is missing from JSON.');
         assert(json[r'record_by'] != null,
@@ -133,6 +145,7 @@ class AttendanceDay {
         hijri: LocalizedText.fromJson(json[r'hijri'])!,
         inYear: mapValueOfType<bool>(json, r'in_year')!,
         isSchoolDay: mapValueOfType<bool>(json, r'is_school_day')!,
+        holiday: LocalizedText.fromJson(json[r'holiday']),
         recordBy: mapValueOfType<String>(json, r'record_by')!,
         totals: AttendanceTotals.fromJson(json[r'totals'])!,
         sections: SectionDay.listFromJson(json[r'sections']),
@@ -197,6 +210,7 @@ class AttendanceDay {
     'hijri',
     'in_year',
     'is_school_day',
+    'holiday',
     'record_by',
     'totals',
     'sections',

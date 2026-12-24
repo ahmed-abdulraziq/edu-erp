@@ -39,6 +39,7 @@ internal static class NoorExport
             SELECT s.id, coalesce(s.legal_name->>'ar', s.legal_name->>'en', ''), s.id_number, x.session_date, n.status, n.minutes_late
             FROM attendance.session x JOIN attendance.entry n ON n.tenant_id = x.tenant_id AND n.session_id = x.id JOIN student.student s ON s.tenant_id = n.tenant_id AND s.id = n.student_id
             WHERE x.section_id = $1 AND x.period IS NULL AND x.session_date BETWEEN $2 AND $3
+              AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = x.tenant_id AND x.session_date BETWEEN h.starts_on AND h.ends_on)
             """, sectionId, section.From, section.To)
             .ListAsync(r => (Id: r.GetGuid(0), Name: r.GetString(1), IdNumber: r.GetString(2), Day: r.GetFieldValue<DateOnly>(3), Status: r.GetString(4), Late: r.Value<short>(5)), ct);
         var t = ReportLanguage.Of(locale);

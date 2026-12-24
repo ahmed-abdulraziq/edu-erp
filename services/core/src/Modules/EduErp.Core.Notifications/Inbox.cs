@@ -48,7 +48,7 @@ internal static class InboxEndpoints
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         var unread = await CountAsync(tx, user, ct);
         await using var cmd = tx.CreateCommand("""
-            SELECT m.id, m.template_code, m.payload::text, m.created_at, m.read_at IS NOT NULL, t.texts::text
+            SELECT m.id, m.template_code, m.payload::text, m.created_at, m.read_at IS NOT NULL OR m.quiet, t.texts::text
             FROM (SELECT * FROM notify.message WHERE tenant_id = $1 AND recipient_profile_id = $2 AND channel = 'in_app' AND ($3::uuid IS NULL OR id < $3)
                   ORDER BY id DESC LIMIT $4) m
             CROSS JOIN LATERAL (
@@ -103,7 +103,7 @@ internal static class InboxEndpoints
     private static async Task<int> CountAsync(TenantTransaction tx, CurrentUser user, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand(
-            "SELECT count(*)::int FROM notify.message WHERE tenant_id = $1 AND recipient_profile_id = $2 AND channel = 'in_app' AND read_at IS NULL");
+            "SELECT count(*)::int FROM notify.message WHERE tenant_id = $1 AND recipient_profile_id = $2 AND channel = 'in_app' AND read_at IS NULL AND NOT quiet");
         cmd.Parameters.AddWithValue(user.RequireTenant().Value);
         cmd.Parameters.AddWithValue(user.ProfileId!.Value);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;

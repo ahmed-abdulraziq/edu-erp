@@ -11,7 +11,7 @@ internal sealed class RecipientDirectory(TenantDataSource db) : IRecipientDirect
     {
         await using var tx = await db.BeginAsync(tenant, cancellationToken);
         await using var cmd = tx.CreateCommand("""
-            SELECT p.id, p.person_id, pe.preferred_locale, max(c.value) FILTER (WHERE c.kind = 'phone'), max(c.value) FILTER (WHERE c.kind = 'email')
+            SELECT p.id, p.person_id, pe.preferred_locale, max(c.value) FILTER (WHERE c.kind = 'phone'), max(c.value) FILTER (WHERE c.kind = 'email'), p.status = 'active'
             FROM identity.profile p JOIN identity.person pe ON pe.id = p.person_id
             LEFT JOIN LATERAL (
                 SELECT DISTINCT ON (i.kind) i.kind::text AS kind, i.value_normalized::text AS value
@@ -27,7 +27,7 @@ internal sealed class RecipientDirectory(TenantDataSource db) : IRecipientDirect
         while (await reader.ReadAsync(cancellationToken))
         {
             recipients.Add(new MessageRecipient(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2),
-                await reader.IsDBNullAsync(3, cancellationToken) ? null : reader.GetString(3), await reader.IsDBNullAsync(4, cancellationToken) ? null : reader.GetString(4)));
+                await reader.IsDBNullAsync(3, cancellationToken) ? null : reader.GetString(3), await reader.IsDBNullAsync(4, cancellationToken) ? null : reader.GetString(4), reader.GetBoolean(5)));
         }
 
         return recipients;

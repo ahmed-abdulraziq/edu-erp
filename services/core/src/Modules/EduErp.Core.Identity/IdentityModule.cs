@@ -34,6 +34,7 @@ public static class IdentityModule
         services.AddSingleton<Throttle>()
             .AddSingleton<MfaTickets>()
             .AddScoped<StaffOtp>()
+            .AddScoped<StudentLogin>()
             .AddSingleton<Invitations>()
             .AddSingleton<IRecipientDirectory, RecipientDirectory>()
             .AddScoped<PrincipalFactory>();
@@ -53,7 +54,7 @@ public static class IdentityModule
             .AddServer(o =>
             {
                 o.SetTokenEndpointUris("connect/token").SetRevocationEndpointUris("connect/revoke");
-                o.AllowRefreshTokenFlow().AllowClientCredentialsFlow().AllowCustomFlow(Grants.Mfa).AllowCustomFlow(Grants.Otp);
+                o.AllowRefreshTokenFlow().AllowClientCredentialsFlow().AllowCustomFlow(Grants.Mfa).AllowCustomFlow(Grants.Otp).AllowCustomFlow(Grants.Student);
                 o.RegisterScopes(Scopes.OfflineAccess, ServiceScopes.ProfilesWrite, ServiceScopes.UsageWrite, ServiceScopes.NotificationsSend);
                 o.SetIssuer(settings.Issuer);
                 o.SetAccessTokenLifetime(TimeSpan.FromMinutes(10)).SetRefreshTokenLifetime(TimeSpan.FromMinutes(30));
@@ -108,6 +109,7 @@ public static class IdentityModule
         StaffEndpoints.Map(endpoints);
         ResolveProfileEndpoint.Map(endpoints);
         CreateProfileEndpoint.Map(endpoints);
+        StudentLogin.Map(endpoints);
         ImportProfilesEndpoint.Map(endpoints);
         return endpoints;
     }

@@ -23,6 +23,12 @@ internal static class StudentResultEndpoints
             .Returns<StudentResults>("getStudentResults", "Results").RequireFeature(AssessmentModule.Feature).RequirePermission(AssessmentModule.ReadAll);
         endpoints.MapGet("/my/children/{studentId:guid}/results", (Guid studentId, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct) => ReadAsync(studentId, guardian: true, db, published, http, ct))
             .Returns<StudentResults>("getMyChildResults", "Guardian").RequireFeature("sis.parent_app").RequireFeature(AssessmentModule.Feature).RequirePermission("sis.child.read");
+        endpoints.MapGet("/student/results", async (TenantDataSource db, IPublishedResults published, IStudentPortal portal, HttpContext http, CancellationToken ct) =>
+        {
+            var user = CurrentUser.From(http.User);
+            await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+            return await portal.FindAsync(tx, user.ProfileId!.Value, ct) is { } me ? await PublishedAsync(tx, me.Id, me.Gender, published, ct) : Results.Forbid();
+        }).Returns<StudentResults>("getStudentSelfResults", "Student portal").RequireFeature("sis.student_portal").RequireFeature(AssessmentModule.Feature).RequirePermission("sis.self.read");
     }
 
     private static async Task<IResult> ReadAsync(Guid studentId, bool guardian, TenantDataSource db, IPublishedResults published, HttpContext http, CancellationToken ct)
@@ -41,6 +47,11 @@ internal static class StudentResultEndpoints
             return ApiProblems.NotFound();
         }
 
+        return await PublishedAsync(tx, studentId, gender[0], published, ct);
+    }
+
+    private static async Task<IResult> PublishedAsync(TenantTransaction tx, Guid studentId, string gender, IPublishedResults published, CancellationToken ct)
+    {
         var results = await tx.Command("""
             SELECT * FROM (
                 SELECT DISTINCT ON (l.id) l.id, y.code, t.id AS term_id, t.code AS term_code, t.starts_on, t.ends_on, r.published_at, r.version > 1, r.detail::text, l.published_at AS released_at
@@ -50,6 +61,6 @@ internal static class StudentResultEndpoints
             """, studentId).ListAsync(r => new PublishedResult(r.GetGuid(0), r.GetString(1), new TermRef(r.GetGuid(2), r.GetString(3), r.GetFieldValue<DateOnly>(4), r.GetFieldValue<DateOnly>(5)),
                 r.GetFieldValue<DateTimeOffset>(6), r.GetBoolean(7), ResultDetail.Parse(r.GetString(8))), ct);
         var record = await published.RecordAsync(tx, studentId, ct);
-        return Results.Ok(new StudentResults(studentId, gender[0], results, record.Cumulative, record.Volunteer));
+        return Results.Ok(new StudentResults(studentId, gender, results, record.Cumulative, record.Volunteer));
     }
 }

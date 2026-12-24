@@ -14,22 +14,34 @@ class UpdateAttendanceSettingsRequest {
   /// Returns a new [UpdateAttendanceSettingsRequest] instance.
   UpdateAttendanceSettingsRequest({
     required this.recordBy,
+    required this.autoRemind,
+    required this.autoRemindAfter,
   });
 
   String? recordBy;
 
+  bool? autoRemind;
+
+  int? autoRemindAfter;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is UpdateAttendanceSettingsRequest && other.recordBy == recordBy;
+      other is UpdateAttendanceSettingsRequest &&
+          other.recordBy == recordBy &&
+          other.autoRemind == autoRemind &&
+          other.autoRemindAfter == autoRemindAfter;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
-      (recordBy == null ? 0 : recordBy!.hashCode);
+      (recordBy == null ? 0 : recordBy!.hashCode) +
+      (autoRemind == null ? 0 : autoRemind!.hashCode) +
+      (autoRemindAfter == null ? 0 : autoRemindAfter!.hashCode);
 
   @override
-  String toString() => 'UpdateAttendanceSettingsRequest[recordBy=$recordBy]';
+  String toString() =>
+      'UpdateAttendanceSettingsRequest[recordBy=$recordBy, autoRemind=$autoRemind, autoRemindAfter=$autoRemindAfter]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -37,6 +49,16 @@ class UpdateAttendanceSettingsRequest {
       json[r'record_by'] = this.recordBy;
     } else {
       json[r'record_by'] = null;
+    }
+    if (this.autoRemind != null) {
+      json[r'auto_remind'] = this.autoRemind;
+    } else {
+      json[r'auto_remind'] = null;
+    }
+    if (this.autoRemindAfter != null) {
+      json[r'auto_remind_after'] = this.autoRemindAfter;
+    } else {
+      json[r'auto_remind_after'] = null;
     }
     return json;
   }
@@ -54,11 +76,17 @@ class UpdateAttendanceSettingsRequest {
       assert(() {
         assert(json.containsKey(r'record_by'),
             'Required key "UpdateAttendanceSettingsRequest[record_by]" is missing from JSON.');
+        assert(json.containsKey(r'auto_remind'),
+            'Required key "UpdateAttendanceSettingsRequest[auto_remind]" is missing from JSON.');
+        assert(json.containsKey(r'auto_remind_after'),
+            'Required key "UpdateAttendanceSettingsRequest[auto_remind_after]" is missing from JSON.');
         return true;
       }());
 
       return UpdateAttendanceSettingsRequest(
         recordBy: mapValueOfType<String>(json, r'record_by'),
+        autoRemind: mapValueOfType<bool>(json, r'auto_remind'),
+        autoRemindAfter: mapValueOfType<int>(json, r'auto_remind_after'),
       );
     }
     return null;
@@ -117,5 +145,7 @@ class UpdateAttendanceSettingsRequest {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'record_by',
+    'auto_remind',
+    'auto_remind_after',
   };
 }

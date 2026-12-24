@@ -70,6 +70,7 @@ internal static class AttendanceReports
             WITH sheets AS MATERIALIZED (
                 SELECT x.id, x.session_date, x.recorded_at, s.grade_id FROM attendance.session x JOIN academic.section s ON s.id = x.section_id
                 WHERE x.period IS NULL AND x.session_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR s.grade_id = $3) AND ($4::uuid[] IS NULL OR s.campus_unit_id = ANY($4))
+                  AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = x.tenant_id AND x.session_date BETWEEN h.starts_on AND h.ends_on)
             ), movers AS MATERIALIZED (
                 SELECT e.student_id FROM student.placement p JOIN student.enrollment e ON e.id = p.enrollment_id WHERE p.section_id IS NOT NULL GROUP BY e.student_id HAVING count(*) > 1
             ), marks AS (

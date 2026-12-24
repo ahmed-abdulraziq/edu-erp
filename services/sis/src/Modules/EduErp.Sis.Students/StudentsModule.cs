@@ -1,6 +1,7 @@
 using EduErp.Platform.Security;
 using EduErp.Sis.Contracts;
 using EduErp.Sis.Students.Import;
+using EduErp.Sis.Students.Portal;
 using EduErp.Sis.Students.Rollover;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +23,8 @@ public static class StudentsModule
         services.AddSingleton<CoreProfiles>();
         services.AddSingleton<IProfileNotifier>(sp => sp.GetRequiredService<CoreProfiles>());
         services.AddSingleton<IApplicantMessenger>(sp => sp.GetRequiredService<CoreProfiles>());
+        services.AddSingleton<ISchoolMessenger>(sp => sp.GetRequiredService<CoreProfiles>());
+        services.AddSingleton<IStudentPortal, StudentPortal>();
         services.AddSingleton<StudentRegistration>();
         services.AddSingleton<IStudentRegistration>(sp => sp.GetRequiredService<StudentRegistration>());
         services.AddSingleton<ImportChecker>();
@@ -44,6 +47,7 @@ public static class StudentsModule
         ImportEndpoints.Map(endpoints);
         LeavingEndpoints.Map(endpoints);
         RolloverEndpoints.Map(endpoints);
+        PortalEndpoints.Map(endpoints);
         return endpoints;
     }
 }

@@ -204,6 +204,10 @@ class ApiClient {
           return valueString == 'true' || valueString == '1';
         case 'DateTime':
           return value is DateTime ? value : DateTime.tryParse(value);
+        case 'AbsenceLimitStudent':
+          return AbsenceLimitStudent.fromJson(value);
+        case 'AbsenceLimits':
+          return AbsenceLimits.fromJson(value);
         case 'AbsentStudent':
           return AbsentStudent.fromJson(value);
         case 'AcademicRecord':
@@ -216,6 +220,8 @@ class ApiClient {
           return AccountListItem.fromJson(value);
         case 'AccountStudent':
           return AccountStudent.fromJson(value);
+        case 'AddHolidaysRequest':
+          return AddHolidaysRequest.fromJson(value);
         case 'AdmissionDeletion':
           return AdmissionDeletion.fromJson(value);
         case 'AdmissionMeeting':
@@ -228,6 +234,12 @@ class ApiClient {
           return AdmissionSetupUpdate.fromJson(value);
         case 'AdmissionYear':
           return AdmissionYear.fromJson(value);
+        case 'Announcement':
+          return Announcement.fromJson(value);
+        case 'AnnouncementInput':
+          return AnnouncementInput.fromJson(value);
+        case 'AnnouncementRow':
+          return AnnouncementRow.fromJson(value);
         case 'ApplicantSession':
           return ApplicantSession.fromJson(value);
         case 'ApplicationDetail':
@@ -280,6 +292,8 @@ class ApiClient {
           return AttendanceTeacher.fromJson(value);
         case 'AttendanceTotals':
           return AttendanceTotals.fromJson(value);
+        case 'AudienceLabel':
+          return AudienceLabel.fromJson(value);
         case 'AutoPlacementRequest':
           return AutoPlacementRequest.fromJson(value);
         case 'BatchRequest':
@@ -448,6 +462,10 @@ class ApiClient {
           return HealthRecord.fromJson(value);
         case 'HealthRecordUpdate':
           return HealthRecordUpdate.fromJson(value);
+        case 'HolidayInput':
+          return HolidayInput.fromJson(value);
+        case 'HolidayItem':
+          return HolidayItem.fromJson(value);
         case 'HttpValidationProblemDetails':
           return HttpValidationProblemDetails.fromJson(value);
         case 'ImportColumn':
@@ -516,6 +534,24 @@ class ApiClient {
           return MeetingRequest.fromJson(value);
         case 'MeetingResultRequest':
           return MeetingResultRequest.fromJson(value);
+        case 'MessageContent':
+          return MessageContent.fromJson(value);
+        case 'MessageCreated':
+          return MessageCreated.fromJson(value);
+        case 'MessagePage':
+          return MessagePage.fromJson(value);
+        case 'MessagePreview':
+          return MessagePreview.fromJson(value);
+        case 'MessageReach':
+          return MessageReach.fromJson(value);
+        case 'MessageRecipient':
+          return MessageRecipient.fromJson(value);
+        case 'MessageRecipientPage':
+          return MessageRecipientPage.fromJson(value);
+        case 'MessageReport':
+          return MessageReport.fromJson(value);
+        case 'MessageRow':
+          return MessageRow.fromJson(value);
         case 'MethodTotal':
           return MethodTotal.fromJson(value);
         case 'MissingSection':
@@ -586,6 +622,14 @@ class ApiClient {
           return PlanChoice.fromJson(value);
         case 'PlanInstallment':
           return PlanInstallment.fromJson(value);
+        case 'PortalAccount':
+          return PortalAccount.fromJson(value);
+        case 'PortalCode':
+          return PortalCode.fromJson(value);
+        case 'PortalConsentRequest':
+          return PortalConsentRequest.fromJson(value);
+        case 'PortalSettings':
+          return PortalSettings.fromJson(value);
         case 'PreviewInvoice':
           return PreviewInvoice.fromJson(value);
         case 'PreviewStudent':
@@ -692,6 +736,8 @@ class ApiClient {
           return SaveSheetRequest.fromJson(value);
         case 'SaveTemplateRequest':
           return SaveTemplateRequest.fromJson(value);
+        case 'SchoolCalendar':
+          return SchoolCalendar.fromJson(value);
         case 'SeatPool':
           return SeatPool.fromJson(value);
         case 'SectionChoice':
@@ -712,6 +758,8 @@ class ApiClient {
           return SectionStudent.fromJson(value);
         case 'SellerDetails':
           return SellerDetails.fromJson(value);
+        case 'SendMessageRequest':
+          return SendMessageRequest.fromJson(value);
         case 'SheetCell':
           return SheetCell.fromJson(value);
         case 'SheetFileIssue':
@@ -736,6 +784,10 @@ class ApiClient {
           return SisMe.fromJson(value);
         case 'SkippedStudent':
           return SkippedStudent.fromJson(value);
+        case 'SmsAllowance':
+          return SmsAllowance.fromJson(value);
+        case 'SmsOption':
+          return SmsOption.fromJson(value);
         case 'StageNode':
           return StageNode.fromJson(value);
         case 'StageRequest':
@@ -782,6 +834,8 @@ class ApiClient {
           return StudentRecord.fromJson(value);
         case 'StudentResults':
           return StudentResults.fromJson(value);
+        case 'StudentSelf':
+          return StudentSelf.fromJson(value);
         case 'StudentSummary':
           return StudentSummary.fromJson(value);
         case 'SubjectItem':
@@ -790,6 +844,8 @@ class ApiClient {
           return SubjectRequest.fromJson(value);
         case 'SubmitRequest':
           return SubmitRequest.fromJson(value);
+        case 'SuggestedHoliday':
+          return SuggestedHoliday.fromJson(value);
         case 'TeacherReminderResult':
           return TeacherReminderResult.fromJson(value);
         case 'TemplateGrade':
@@ -804,6 +860,8 @@ class ApiClient {
           return TemplateSubject.fromJson(value);
         case 'TemplateSubjectInput':
           return TemplateSubjectInput.fromJson(value);
+        case 'TermDays':
+          return TermDays.fromJson(value);
         case 'TermInput':
           return TermInput.fromJson(value);
         case 'TermItem':
@@ -816,6 +874,8 @@ class ApiClient {
           return TransferRequest.fromJson(value);
         case 'UpdateAttendanceSettingsRequest':
           return UpdateAttendanceSettingsRequest.fromJson(value);
+        case 'UpdatePortalSettingsRequest':
+          return UpdatePortalSettingsRequest.fromJson(value);
         case 'UpdateStudentRequest':
           return UpdateStudentRequest.fromJson(value);
         case 'VerifiedDocument':

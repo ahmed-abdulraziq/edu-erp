@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Sis.Contracts;
+using EduErp.Sis.Students.Portal;
 using Microsoft.Extensions.Options;
 
 namespace EduErp.Sis.Students;
@@ -33,7 +34,7 @@ internal sealed class CoreRejectedException(HttpStatusCode status, string code, 
 /// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage) ورسائل أولياء الأمور (sendNotification).
 /// برمز خدمة (client_credentials) يُجدَّد قبل انتهائه، وبمفتاح تكرار يجعل إعادة المحاولة آمنة.
 /// </summary>
-internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IProfileNotifier, IApplicantMessenger, IDisposable
+internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IProfileNotifier, IApplicantMessenger, ISchoolMessenger, IDisposable
 {
     public const string ClientName = "core";
 
@@ -125,6 +126,40 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
     {
         using var response = await CallAsync(HttpMethod.Post, "notifications/direct",
             new { tenant_id = tenant, template_code = templateCode, phone, locale, variables, link }, idempotencyKey, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static readonly string[] AppChannels = ["in_app", "push"];
+
+    public Task<MessageAudience> AudienceAsync(Guid tenant, string category, IReadOnlyCollection<Guid> profiles, CancellationToken cancellationToken) =>
+        SendAsync<MessageAudience>("notifications/audience", new { tenant_id = tenant, category, profile_ids = profiles }, null, cancellationToken);
+
+    private sealed record Accepted(IReadOnlyList<MessageOutcome> Recipients);
+
+    public async Task<IReadOnlyList<MessageOutcome>> SendAsync(
+        Guid tenant, string templateCode, string category, IReadOnlyCollection<Guid> profiles, bool sms, IReadOnlyDictionary<string, string> variables, string idempotencyKey, CancellationToken cancellationToken) =>
+        (await SendAsync<Accepted>("notifications", new
+        {
+            tenant_id = tenant,
+            template_code = templateCode,
+            category,
+            recipients = profiles.Select(p => new { profile_id = p }),
+            channels = sms ? NoticeChannels : AppChannels,
+            variables,
+        }, idempotencyKey, cancellationToken)).Recipients;
+
+    private sealed record ReadMessages(IReadOnlyList<Guid> Read);
+
+    public async Task<IReadOnlyList<Guid>> ReadAsync(Guid tenant, IReadOnlyCollection<Guid> messages, CancellationToken cancellationToken) =>
+        (await SendAsync<ReadMessages>("notifications/read-status", new { tenant_id = tenant, message_ids = messages }, null, cancellationToken)).Read;
+
+    /// <summary>رمز أول دخول للطالب بعد موافقة ولي أمره؛ والجديد يلغي ما قبله وكلمة المرور.</summary>
+    public Task<PortalCode> IssueStudentLoginAsync(Guid tenant, Guid profile, string studentNumber, CancellationToken ct) =>
+        SendAsync<PortalCode>($"tenants/{tenant}/profiles/{profile}/student-login", new { student_number = studentNumber }, null, ct);
+
+    public async Task StopStudentLoginAsync(Guid tenant, Guid profile, CancellationToken ct)
+    {
+        using var response = await CallAsync(HttpMethod.Delete, $"tenants/{tenant}/profiles/{profile}/student-login", new { }, null, ct);
         response.EnsureSuccessStatusCode();
     }
 

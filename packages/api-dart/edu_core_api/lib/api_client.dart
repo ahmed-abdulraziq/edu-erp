@@ -238,6 +238,10 @@ class ApiClient {
           return MeResponse.fromJson(value);
         case 'MfaTokenRequest':
           return MfaTokenRequest.fromJson(value);
+        case 'NotificationPreference':
+          return NotificationPreference.fromJson(value);
+        case 'NotificationPreferences':
+          return NotificationPreferences.fromJson(value);
         case 'OtpRequest':
           return OtpRequest.fromJson(value);
         case 'PasswordLoginRequest':
@@ -246,6 +250,8 @@ class ApiClient {
           return PasswordLoginResponse.fromJson(value);
         case 'PlanItem':
           return PlanItem.fromJson(value);
+        case 'PreferenceChange':
+          return PreferenceChange.fromJson(value);
         case 'ProblemDetails':
           return ProblemDetails.fromJson(value);
         case 'ProfileItem':

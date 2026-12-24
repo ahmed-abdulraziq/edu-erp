@@ -17,6 +17,7 @@ internal static class Bootstrap
         await UpsertAsync(manager, Public(Clients.OpsConsole, "Operations console", Grants.Mfa), ct);
         await UpsertAsync(manager, Public(Clients.StaffPortal, "Staff portal", Grants.Mfa), ct);
         await UpsertAsync(manager, Public(Clients.GuardianApp, "Guardian app", Grants.Otp), ct);
+        await UpsertAsync(manager, Public(Clients.StudentPortal, "Student portal", Grants.Student), ct);
 
         if (!string.IsNullOrEmpty(settings.SisServiceSecret))
         {

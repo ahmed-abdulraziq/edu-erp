@@ -17,6 +17,7 @@ public static class AttendanceModule
     {
         services.AddSingleton<AbsenceNotices>();
         services.AddHostedService(sp => sp.GetRequiredService<AbsenceNotices>());
+        services.AddHostedService<AutomaticReminders>();
         return services;
     }
 
@@ -26,6 +27,7 @@ public static class AttendanceModule
         SheetEndpoints.Map(endpoints);
         TeacherReminders.Map(endpoints);
         AttendanceReports.Map(endpoints);
+        AbsenceLimitEndpoints.Map(endpoints);
         StudentAttendanceEndpoints.Map(endpoints);
         NoorExport.Map(endpoints);
         return endpoints;

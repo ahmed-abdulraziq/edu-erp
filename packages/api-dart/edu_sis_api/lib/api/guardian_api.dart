@@ -326,6 +326,66 @@ class GuardianApi {
     return null;
   }
 
+  /// Performs an HTTP 'GET /my/children/{studentId}/portal' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<Response> getMyChildPortalAccountWithHttpInfo(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/my/children/{studentId}/portal'.replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<PortalAccount?> getMyChildPortalAccount(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getMyChildPortalAccountWithHttpInfo(
+      studentId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'PortalAccount',
+      ) as PortalAccount;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /my/children/{studentId}/results' operation and returns the [Response].
   /// Parameters:
   ///
@@ -552,6 +612,124 @@ class GuardianApi {
         await _decodeBodyBytes(response),
         'MyInvoiceDetail',
       ) as MyInvoiceDetail;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /my/children/{studentId}/portal' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [PortalConsentRequest] portalConsentRequest (required):
+  Future<Response> issueMyChildPortalCodeWithHttpInfo(
+    String studentId,
+    PortalConsentRequest portalConsentRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/my/children/{studentId}/portal'.replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = portalConsentRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [PortalConsentRequest] portalConsentRequest (required):
+  Future<PortalCode?> issueMyChildPortalCode(
+    String studentId,
+    PortalConsentRequest portalConsentRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await issueMyChildPortalCodeWithHttpInfo(
+      studentId,
+      portalConsentRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'PortalCode',
+      ) as PortalCode;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /my/announcements' operation and returns the [Response].
+  Future<Response> listMyAnnouncementsWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/my/announcements';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<List<Announcement>?> listMyAnnouncements({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await listMyAnnouncementsWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(
+              responseBody, 'List<Announcement>') as List)
+          .cast<Announcement>()
+          .toList(growable: false);
     }
     return null;
   }
@@ -957,6 +1135,66 @@ class GuardianApi {
         await _decodeBodyBytes(response),
         'CheckoutLink',
       ) as CheckoutLink;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /my/children/{studentId}/portal/stop' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<Response> stopMyChildPortalAccountWithHttpInfo(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/my/children/{studentId}/portal/stop'
+        .replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  Future<PortalAccount?> stopMyChildPortalAccount(
+    String studentId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await stopMyChildPortalAccountWithHttpInfo(
+      studentId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'PortalAccount',
+      ) as PortalAccount;
     }
     return null;
   }

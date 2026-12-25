@@ -27,7 +27,7 @@ export function StudentShell() {
     try {
       return await unwrap(studentApi.sis.GET('/student/me'));
     } catch (e) {
-      if (e instanceof ApiError && e.status === 403) return null;
+      if (e instanceof ApiError && e.status === 403 && e.code !== 'service_paused') return null;
       throw e;
     }
   }, []);

@@ -5,6 +5,9 @@ import { AcceptInvitationPage, ForgotPasswordPage, ResetPasswordPage } from './p
 import { ApplyPage } from './pages/public/apply/ApplyPage';
 import { PayPage } from './pages/public/PayPage';
 import { VerifyPage } from './pages/public/VerifyPage';
+import { BillingPage } from './pages/ops/billing/BillingPage';
+import { DeletionPage } from './pages/ops/billing/DeletionPage';
+import { SchoolPage } from './pages/ops/billing/SchoolPage';
 import { CreateSchoolPage } from './pages/ops/CreateSchoolPage';
 import { OpsShell } from './pages/ops/OpsShell';
 import { SchoolsPage } from './pages/ops/SchoolsPage';
@@ -39,6 +42,7 @@ import { RejectedDocumentPage } from './pages/staff/RejectedDocumentPage';
 import { ReportsPage } from './pages/staff/reports/ReportsPage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { StaffPage } from './pages/staff/StaffPage';
+import { SubscriptionPage } from './pages/staff/subscription/SubscriptionPage';
 import { StudentProfilePage } from './pages/staff/StudentProfilePage';
 import { StudentsPage } from './pages/staff/StudentsPage';
 import { CalendarPage } from './pages/staff/CalendarPage';
@@ -73,6 +77,9 @@ export function App() {
       >
         <Route index element={<SchoolsPage />} />
         <Route path="schools/new" element={<CreateSchoolPage />} />
+        <Route path="schools/:tenantId" element={<SchoolPage />} />
+        <Route path="schools/:tenantId/deletion" element={<DeletionPage />} />
+        <Route path="billing" element={<BillingPage />} />
       </Route>
       <Route path="/student/login" element={<StudentLoginPage />} />
       <Route
@@ -128,6 +135,7 @@ export function App() {
         <Route path="collect/refund/:guardianId" element={<RefundPage />} />
         <Route path="reports/:report?" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />
+        <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="fees" element={<FeeSetupPage />} />
         <Route path="invoices" element={<InvoicesPage />} />
         <Route path="invoices/rejected/:documentId" element={<RejectedDocumentPage />} />

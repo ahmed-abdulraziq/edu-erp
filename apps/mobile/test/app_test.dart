@@ -24,6 +24,9 @@ class FakeServer {
   int refreshes = 0;
   bool attendance = true;
 
+  /// المدرسة موقوفة: الخادم يقولها لولي الأمر بلا سبب.
+  bool paused = false;
+
   /// null: المدرسة بلا وحدة النتائج.
   List<Map<String, Object?>>? results = [];
   String? today;
@@ -69,6 +72,7 @@ class FakeServer {
         },
         'permissions': <String>[],
         'features': <String>[if (documents != null) 'sis.documents', if (portal != null) 'sis.student_portal'],
+        'subscription_state': null,
       });
     }
     if (path == '/api/core/me/devices' || path == '/api/core/me/devices/forget') return http.Response('', 204);
@@ -150,6 +154,7 @@ class FakeServer {
       return _json({'path': 'documents/receipt', 'expires_at': '2099-09-01T00:05:00Z'});
     }
     if (path == '/api/core/auth/me/locale') return http.Response('', 204);
+    if (paused && path.startsWith('/api/sis/')) return _json({'code': 'service_paused'}, 403);
     if (path == '/api/sis/my/children') {
       return _json([
         {
@@ -884,6 +889,14 @@ void main() {
     await tester.tap(find.text('Invoices'));
     await tester.pumpAndSettle();
     expect(find.textContaining('No invoices yet'), findsOneWidget);
+  });
+
+  testWidgets('a paused school says the service is not available, and nothing about its subscription', (tester) async {
+    final (server, _) = await start(tester);
+    server.paused = true;
+    await signIn(tester);
+    expect(find.textContaining('الخدمة غير متاحة الآن'), findsOneWidget);
+    expect(find.textContaining('اشتراك'), findsNothing);
   });
 }
 

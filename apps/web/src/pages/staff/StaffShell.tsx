@@ -14,6 +14,8 @@ import { canSeeAdmissions } from './admissions/shared';
 import { canSeeDocuments } from './documents/shared';
 import { canSeeMessages } from './messages/shared';
 import { reportsOf } from './reports/access';
+import { StageBanner } from './subscription/StageBanner';
+import { SuspendedPage } from './subscription/SuspendedPage';
 import { canEnter, canManage, canSeeAll } from './results/shared';
 
 type Me = CoreModel<'MeResponse'>;
@@ -39,6 +41,7 @@ export function StaffShell() {
   return (
     <LoadState loaded={me}>
       {(data) => {
+        if (['suspended', 'cancelled', 'terminated'].includes(data.subscription_state ?? '')) return <SuspendedPage me={data} onSignOut={signOut} />;
         const school = localized(data.profile?.school_name, locale);
         const items = [
           { to: '/', label: t('nav.home'), show: true },
@@ -56,6 +59,7 @@ export function StaffShell() {
           { to: '/fees', label: t('nav.fees'), show: can(data, 'sis.fees', 'sis.fees.read') },
           { to: '/reports', label: t('nav.reports'), show: reportsOf(data).length > 0 },
           { to: '/staff', label: t('nav.staff'), show: data.permissions.includes('core.users.read') },
+          { to: '/subscription', label: t('nav.subscription'), show: data.permissions.includes('core.billing.read') },
         ];
         return (
           <MeContext.Provider value={data}>
@@ -115,6 +119,7 @@ export function StaffShell() {
               </AppShell.Navbar>
               <AppShell.Main>
                 <Stack p={{ base: 'md', sm: tokens.space.page }} gap="lg" maw={1200}>
+                  <StageBanner me={data} />
                   <Outlet />
                 </Stack>
               </AppShell.Main>

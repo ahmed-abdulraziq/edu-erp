@@ -66,7 +66,9 @@ export function SchoolsPage() {
                     {rows.map((s) => (
                       <Table.Tr key={s.tenant_id}>
                         <Table.Th scope="row" fw={600}>
-                          {localized(s.name, locale)}
+                          <Link to={`/ops/schools/${s.tenant_id}`} style={{ color: tokens.color.primary, textDecoration: 'none' }}>
+                            {localized(s.name, locale)}
+                          </Link>
                           <Text fz="xs" c="dimmed" dir="ltr" style={{ textAlign: 'start' }}>
                             {s.short_code}
                           </Text>

@@ -186,6 +186,7 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "errorServicePaused": "الخدمة غير متاحة الآن. حاول لاحقًا أو تواصل مع المدرسة.",
   "guardianMethodSadad": "سداد",
   "guardianSadadGet": "ادفع بسداد",
   "guardianSadadTitle": "رقم السداد",

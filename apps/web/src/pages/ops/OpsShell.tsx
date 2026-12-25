@@ -1,6 +1,6 @@
 import { Box, Button, Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet, useNavigate } from 'react-router';
 import { opsApi, unwrap } from '../../api/client';
 import { sessions } from '../../auth/session';
 import { Logo, useLoad } from '../../components/common';
@@ -22,6 +22,16 @@ export function OpsShell() {
           <Group gap="sm">
             <Logo size={32} />
             <Text fw={700}>{t('auth.ops.title')}</Text>
+            <Group component="nav" gap="md" ms="md" aria-label={t('nav.main')}>
+              {[
+                { to: '/ops', label: t('ops.nav.schools') },
+                { to: '/ops/billing', label: t('ops.nav.billing') },
+              ].map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.to === '/ops'} style={({ isActive }) => ({ color: '#fff', opacity: isActive ? 1 : 0.75, fontWeight: isActive ? 700 : 400, textDecoration: 'none' })}>
+                  {item.label}
+                </NavLink>
+              ))}
+            </Group>
           </Group>
           <Group gap="sm">
             {me.data && (

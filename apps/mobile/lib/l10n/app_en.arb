@@ -114,6 +114,7 @@
   "errorOneTeacherPerSubject": "Each subject has one teacher per section.",
   "errorNotEnrolledThisYear": "The student is not enrolled in the open year.",
   "errorIdentifierConflict": "The mobile or email belongs to another person.",
+  "errorServicePaused": "The service is not available now. Try later or contact the school.",
   "guardianMethodSadad": "SADAD",
   "guardianSadadGet": "Pay with SADAD",
   "guardianSadadTitle": "SADAD number",

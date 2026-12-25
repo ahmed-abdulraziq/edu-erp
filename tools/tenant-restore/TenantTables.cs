@@ -21,7 +21,7 @@ internal static class TenantTables
     /// والـ Outbox والـ Inbox (أحداث نُشرت أو استُهلكت فعلًا)، والرموز وجلسات الدخول (استعادتها تحيي رموزًا أُلغيت)،
     /// وفوترة المنصة واشتراكاتها (حساب المنصة مع المدرسة، لا بيانات المدرسة)، وسجل الإشعارات المرسلة (أُرسلت فعلًا).
     /// </summary>
-    public static readonly string[] DefaultExcludedSchemas = ["audit", "ref", "commerce", "notify", "pg_catalog", "information_schema", "pg_toast"];
+    public static readonly string[] DefaultExcludedSchemas = ["audit", "ref", "commerce", "notify", "lifecycle", "pg_catalog", "information_schema", "pg_toast"];
 
     public static readonly string[] DefaultExcludedTables =
     [
@@ -29,6 +29,7 @@ internal static class TenantTables
         "identity.oidc_token", "identity.oidc_authorization", "identity.throttle", "identity.otp_challenge",
         "identity.password_reset", "identity.invitation", "identity.student_code", "identity.trusted_device",
         "admission.phone_code", "admission.session", "admission.spent_proof",
+        "einvoice.retained_document", // أرشيف لا يُكتب إلا مرة
         "admission.deletion", // سجل ما حُذف، كالتدقيق: ما أعادته الاستعادة تحذفه المهمة ثانية، ويُسجَّل حذفه الثاني
     ];
 

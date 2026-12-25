@@ -406,6 +406,8 @@ class ApiClient {
           return EInvoiceStatus.fromJson(value);
         case 'EnrollmentInfo':
           return EnrollmentInfo.fromJson(value);
+        case 'ExportPartInfo':
+          return ExportPartInfo.fromJson(value);
         case 'FeeItem':
           return FeeItem.fromJson(value);
         case 'FeeOptions':
@@ -762,6 +764,8 @@ class ApiClient {
           return SaveTemplateRequest.fromJson(value);
         case 'SchoolCalendar':
           return SchoolCalendar.fromJson(value);
+        case 'SchoolExportInfo':
+          return SchoolExportInfo.fromJson(value);
         case 'SeatPool':
           return SeatPool.fromJson(value);
         case 'SectionChoice':

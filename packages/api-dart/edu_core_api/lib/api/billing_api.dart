@@ -16,6 +16,73 @@ class BillingApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'POST /ops/schools/{tenantId}/deletion/approve' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  ///
+  /// * [ConfirmSchool] confirmSchool (required):
+  Future<Response> approveSchoolDeletionWithHttpInfo(
+    String tenantId,
+    ConfirmSchool confirmSchool, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/ops/schools/{tenantId}/deletion/approve'
+        .replaceAll('{tenantId}', tenantId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = confirmSchool;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  ///
+  /// * [ConfirmSchool] confirmSchool (required):
+  Future<DeletionView?> approveSchoolDeletion(
+    String tenantId,
+    ConfirmSchool confirmSchool, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await approveSchoolDeletionWithHttpInfo(
+      tenantId,
+      confirmSchool,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DeletionView',
+      ) as DeletionView;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /ops/schools/{tenantId}/invoices/{id}/credit' operation and returns the [Response].
   /// Parameters:
   ///
@@ -137,6 +204,115 @@ class BillingApi {
         await _decodeBodyBytes(response),
         'SellerStatus',
       ) as SellerStatus;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /ops/schools/{tenantId}/deletion/certificate' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  Future<Response> getDeletionCertificateWithHttpInfo(
+    String tenantId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/ops/schools/{tenantId}/deletion/certificate'
+        .replaceAll('{tenantId}', tenantId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  Future<void> getDeletionCertificate(
+    String tenantId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getDeletionCertificateWithHttpInfo(
+      tenantId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
+  /// Performs an HTTP 'GET /ops/schools/{tenantId}/deletion' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  Future<Response> getSchoolDeletionWithHttpInfo(
+    String tenantId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/ops/schools/{tenantId}/deletion'.replaceAll('{tenantId}', tenantId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  Future<DeletionView?> getSchoolDeletion(
+    String tenantId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getSchoolDeletionWithHttpInfo(
+      tenantId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DeletionView',
+      ) as DeletionView;
     }
     return null;
   }
@@ -659,6 +835,140 @@ class BillingApi {
         await _decodeBodyBytes(response),
         'SellerStatus',
       ) as SellerStatus;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /ops/schools/{tenantId}/deletion/reject' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  ///
+  /// * [RejectDeletion] rejectDeletion (required):
+  Future<Response> rejectSchoolDeletionWithHttpInfo(
+    String tenantId,
+    RejectDeletion rejectDeletion, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/ops/schools/{tenantId}/deletion/reject'
+        .replaceAll('{tenantId}', tenantId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = rejectDeletion;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  ///
+  /// * [RejectDeletion] rejectDeletion (required):
+  Future<DeletionView?> rejectSchoolDeletion(
+    String tenantId,
+    RejectDeletion rejectDeletion, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await rejectSchoolDeletionWithHttpInfo(
+      tenantId,
+      rejectDeletion,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DeletionView',
+      ) as DeletionView;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /ops/schools/{tenantId}/deletion' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  ///
+  /// * [ConfirmSchool] confirmSchool (required):
+  Future<Response> requestSchoolDeletionWithHttpInfo(
+    String tenantId,
+    ConfirmSchool confirmSchool, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/ops/schools/{tenantId}/deletion'.replaceAll('{tenantId}', tenantId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = confirmSchool;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] tenantId (required):
+  ///
+  /// * [ConfirmSchool] confirmSchool (required):
+  Future<DeletionView?> requestSchoolDeletion(
+    String tenantId,
+    ConfirmSchool confirmSchool, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await requestSchoolDeletionWithHttpInfo(
+      tenantId,
+      confirmSchool,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DeletionView',
+      ) as DeletionView;
     }
     return null;
   }

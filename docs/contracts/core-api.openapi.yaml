@@ -139,6 +139,50 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /tenants/{tenantId}/people:
+    get:
+      tags: [identity]
+      operationId: listPeopleOfSchool
+      summary: أشخاص المدرسة بوسائل الوصول إليهم، للتصدير الكامل
+      description: >-
+        يستدعيها كل منتج حين يطلب مالك الحساب ملف مدرسته الكامل. صفحات من 1,000 مرتبة بمعرّف الملف: كرر بـ after حتى صفحة فارغة.
+      security:
+        - service: [core.profiles.write]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - name: after
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/TraceParent'
+      responses:
+        '200':
+          description: الصفحة
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [profile_id, person_id, kind, status, roles, created_at]
+                      properties:
+                        profile_id: { type: string, format: uuid }
+                        person_id: { type: string, format: uuid }
+                        kind: { type: string }
+                        status: { type: string }
+                        name_ar: { type: [string, 'null'] }
+                        name_en: { type: [string, 'null'] }
+                        phone: { type: [string, 'null'] }
+                        email: { type: [string, 'null'] }
+                        username: { type: [string, 'null'] }
+                        roles: { type: string, description: رموز الأدوار تفصلها مسافة }
+                        created_at: { type: string, format: date-time }
+              example:
+                items: []
+        '403': { $ref: '#/components/responses/Problem' }
   /tenants/{tenantId}/entitlements:
     get:
       tags: [tenancy]

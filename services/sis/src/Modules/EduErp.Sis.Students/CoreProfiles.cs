@@ -150,6 +150,15 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
             variables,
         }, idempotencyKey, cancellationToken)).Recipients;
 
+    private sealed record People(IReadOnlyList<SchoolPerson> Items);
+
+    public async Task<IReadOnlyList<SchoolPerson>> PeopleAsync(Guid tenant, Guid? after, CancellationToken ct)
+    {
+        using var response = await CallAsync(HttpMethod.Get, $"tenants/{tenant}/people" + (after is { } id ? $"?after={id}" : ""), null, null, ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<People>(Json, ct))!.Items;
+    }
+
     private sealed record ReadMessages(IReadOnlyList<Guid> Read);
 
     public async Task<IReadOnlyList<Guid>> ReadAsync(Guid tenant, IReadOnlyCollection<Guid> messages, CancellationToken cancellationToken) =>
@@ -193,12 +202,12 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
     /// رمز الخدمة محفوظ حتى قرب انتهائه؛ إن رفضته النواة (تدوير مفتاح التوقيع مثلًا) يُطلب رمز جديد مرة واحدة،
     /// ومفتاح التكرار نفسه يجعل الإعادة آمنة.
     /// </summary>
-    private async Task<HttpResponseMessage> CallAsync(HttpMethod method, string path, object body, string? idempotencyKey, CancellationToken ct)
+    private async Task<HttpResponseMessage> CallAsync(HttpMethod method, string path, object? body, string? idempotencyKey, CancellationToken ct)
     {
         for (var attempt = 0; ; attempt++)
         {
             var token = await TokenAsync(ct);
-            using var request = new HttpRequestMessage(method, Base(path)) { Content = JsonContent.Create(body, options: Json) };
+            using var request = new HttpRequestMessage(method, Base(path)) { Content = body is null ? null : JsonContent.Create(body, options: Json) };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (idempotencyKey is not null)
             {

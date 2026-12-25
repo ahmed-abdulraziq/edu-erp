@@ -42,6 +42,9 @@ public interface IFileStore
     /// <summary>لا يُفتح بعدها. ويبقى في المخزن مدة الاستعادة إلى لحظة سابقة.</summary>
     Task DeleteAsync(TenantTransaction tx, Guid id, CancellationToken cancellationToken);
 
+    /// <summary>محتوى ملفات حُذفت صفوفها ومفاتيحها مع مدرستها: يُحذف من المخزن الآن.</summary>
+    Task EraseAsync(TenantId tenant, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
     /// <summary>على المستدعي أن يتحقق من حق المستخدم في الملف قبل أن يعطيه رابطه.</summary>
     FileLink Link(TenantId tenant, Guid id);
 }

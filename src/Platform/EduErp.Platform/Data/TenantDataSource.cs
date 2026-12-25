@@ -1,3 +1,4 @@
+using System.Data;
 using Npgsql;
 
 namespace EduErp.Platform.Data;
@@ -21,12 +22,19 @@ public sealed class TenantDataSource : IAsyncDisposable
         new(NpgsqlDataSource.Create(connectionString));
 
     /// <summary>يفتح معاملة لمستأجر واحد. لا يُقرأ ولا يُكتب شيء من بيانات المستأجرين خارجها.</summary>
-    public async ValueTask<TenantTransaction> BeginAsync(TenantId tenant, CancellationToken cancellationToken = default)
+    public ValueTask<TenantTransaction> BeginAsync(TenantId tenant, CancellationToken cancellationToken = default) =>
+        BeginAsync(tenant, IsolationLevel.ReadCommitted, cancellationToken);
+
+    /// <summary>كل ما يُقرأ في المعاملة كما كان عند بدايتها، ولو طالت (تصدير مدرسة كاملة).</summary>
+    public ValueTask<TenantTransaction> BeginSnapshotAsync(TenantId tenant, CancellationToken cancellationToken = default) =>
+        BeginAsync(tenant, IsolationLevel.RepeatableRead, cancellationToken);
+
+    private async ValueTask<TenantTransaction> BeginAsync(TenantId tenant, IsolationLevel isolation, CancellationToken cancellationToken)
     {
         var connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var transaction = await connection.BeginTransactionAsync(isolation, cancellationToken).ConfigureAwait(false);
             await using (var command = new NpgsqlCommand("SELECT set_config('app.tenant_id', $1, true)", connection, transaction))
             {
                 command.Parameters.Add(new NpgsqlParameter { Value = tenant.Value.ToString() });

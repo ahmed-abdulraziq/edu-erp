@@ -312,13 +312,13 @@ SELECT pg_temp.expect_fail_purging('purge ZATCA document before archiving', 'a00
  $q$DELETE FROM einvoice.zatca_document WHERE tenant_id = 'a0000000-0000-0000-0000-000000000001'$q$);
 SELECT pg_temp.expect_fail_purging('purge of another tenant does not unlock this one', 'a0000000-0000-0000-0000-000000000002',
  $q$DELETE FROM fees.invoice WHERE id = 'a4000000-0000-0000-0000-000000000001'$q$);
+SELECT pg_temp.expect_fail_purging('delete e-invoice file before archiving', 'a0000000-0000-0000-0000-000000000001',
+ $q$DELETE FROM einvoice.document_file WHERE icv = 1$q$);
 \echo '--- ZATCA archive survives tenant purge ---'
 SELECT einvoice.archive_tenant(:t1) AS archived;
 SELECT einvoice.archive_tenant(:t1) AS archived_again;
 SELECT pg_temp.expect_fail('delete retained document before its date',
  $q$DELETE FROM einvoice.retained_document WHERE icv = 1$q$);
-SELECT pg_temp.expect_fail_purging('delete e-invoice file before its date', 'a0000000-0000-0000-0000-000000000001',
- $q$DELETE FROM einvoice.document_file WHERE icv = 1$q$);
 SELECT pg_temp.expect_fail('modify retained document',
  $q$UPDATE einvoice.retained_document SET total = 0 WHERE icv = 1$q$);
 BEGIN;

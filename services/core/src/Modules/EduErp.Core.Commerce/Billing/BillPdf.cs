@@ -184,6 +184,85 @@ internal sealed class BillPdf : IDisposable
         }
     }
 
+    /// <summary>شهادة الحذف: ما حُذف وعدده، وما بقي ولماذا وإلى متى، ومتى تخرج البيانات من النسخ الاحتياطية.</summary>
+    public byte[] Certificate(DeletionView school, DeletionRecord done, PartyDetails? us)
+    {
+        lock (_text)
+        {
+            using var stream = new SKDynamicMemoryWStream();
+            using (var pdf = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata { Title = done.CertificateNumber, Creation = done.CompletedAt!.Value.UtcDateTime, Modified = done.CompletedAt.Value.UtcDateTime }))
+            {
+                var canvas = pdf.BeginPage(Width, Height);
+                Text(canvas, "شهادة حذف بيانات", Right, 58, 19, SKTextAlign.Right, Ink, bold: true);
+                Text(canvas, "Certificate of Data Deletion", Right, 76, 10.5f, SKTextAlign.Right, Muted);
+                Text(canvas, done.CertificateNumber!, Margin, 58, 15, SKTextAlign.Left, Ink, bold: true);
+                Line(canvas, 90);
+                var y = 122f;
+                void Row(string ar, string en, string value)
+                {
+                    Text(canvas, ar, Right, y, 10, SKTextAlign.Right, Ink);
+                    Text(canvas, en, Right, y + 13, 8, SKTextAlign.Right, Muted);
+                    Text(canvas, _text.Fit(value, 300, 11, bold: true), Right - 200, y + 5, 11, SKTextAlign.Right, Ink, bold: true);
+                    y += 34;
+                }
+
+                void Title(string ar, string en)
+                {
+                    y += 6;
+                    Text(canvas, $"{ar} · {en}", Right, y, 11.5f, SKTextAlign.Right, Ink, bold: true);
+                    Line(canvas, y + 9);
+                    y += 34;
+                }
+
+                void Note(string ar, string en)
+                {
+                    foreach (var line in _text.Wrap(ar, Right - Margin, 9.5f, 3))
+                    {
+                        Text(canvas, line, Right, y, 9.5f, SKTextAlign.Right, Ink);
+                        y += 15;
+                    }
+
+                    foreach (var line in _text.Wrap(en, Right - Margin, 8.5f, 3))
+                    {
+                        Text(canvas, line, Margin, y, 8.5f, SKTextAlign.Left, Muted);
+                        y += 13;
+                    }
+
+                    y += 9;
+                }
+
+                static string Number(long n) => n.ToString("#,0", CultureInfo.InvariantCulture);
+                static string Dated(DateOnly day) => $"{DualDate.GregorianText(day)}، {DualDate.HijriText(day)}";
+                Row("المدرسة", "School", school.School.Ar ?? school.School.En ?? school.ShortCode);
+                Row("انتهى الاحتفاظ ببياناتها", "Retention ended", Dated(done.RetentionEndedOn));
+                Row("اكتمل الحذف", "Deletion completed", Dated(Days.Of(done.CompletedAt!.Value)));
+                Title("ما حُذف", "Deleted");
+                Row("سجلات الطلاب", "Student records", Number(done.Students));
+                Row("حسابات الأشخاص", "Personal accounts", Number(done.People));
+                Row("الملفات", "Files", Number(done.Files));
+                Row("كل الصفوف في قواعد البيانات", "All database rows", Number(done.Rows));
+                Title("ما بقي", "Kept");
+                if (done.ArchivedDocuments > 0)
+                {
+                    Note($"{Number(done.ArchivedDocuments.Value)} مستند من الفواتير والإشعارات الضريبية التي أصدرتها المدرسة، محفوظة معزولة داخل المملكة حتى {done.ArchiveUntil!.Value.Ar()} كما يوجب نظام الضريبة، ثم تُحذف. تُسلَّم للمدرسة عند طلبها.",
+                        $"{Number(done.ArchivedDocuments.Value)} tax invoices and credit notes issued by the school, kept isolated inside the Kingdom until {done.ArchiveUntil.Value.En()} as tax law requires, then deleted. Handed to the school on request.");
+                }
+
+                Note("فواتيرنا لاشتراك المدرسة ودفعاتها، وسجل تدقيق بمعرّفات بلا أسماء، وهذه الشهادة.", "Our own subscription invoices and payments, an audit log of identifiers without names, and this certificate.");
+                Note("النسخ الاحتياطية المشفرة لا تُعدَّل: تخرج منها البيانات بانتهاء مدتها، وأقصاها اثنا عشر شهرًا من تاريخ الاكتمال، ولا تُستعاد منها هذه المدرسة.",
+                    "Encrypted backups are not edited: the data leaves them as they expire, within twelve months of completion, and this school is not restored from them.");
+                Line(canvas, Height - 76);
+                Text(canvas, us is null ? "طُلب الحذف ووافق عليه موظفان مختلفان." : $"أصدرتها {us.Name}. طلب الحذف ووافق عليه موظفان مختلفان.", Right, Height - 56, 9, SKTextAlign.Right, Muted);
+                Text(canvas, done.CertificateNumber!, Margin, Height - 56, 9, SKTextAlign.Left, Muted);
+                pdf.EndPage();
+                pdf.Close();
+            }
+
+            using var data = stream.DetachAsData();
+            return data.ToArray();
+        }
+    }
+
     private void Field(SKCanvas canvas, string ar, string en, string value, string? second, float right, float width)
     {
         Text(canvas, $"{ar} · {en}", right, 222, 8, SKTextAlign.Right, Muted);

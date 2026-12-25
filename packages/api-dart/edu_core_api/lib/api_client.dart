@@ -214,6 +214,8 @@ class ApiClient {
           return CampusCreated.fromJson(value);
         case 'CampusRequest':
           return CampusRequest.fromJson(value);
+        case 'ConfirmSchool':
+          return ConfirmSchool.fromJson(value);
         case 'ContractRequest':
           return ContractRequest.fromJson(value);
         case 'ContractView':
@@ -224,6 +226,12 @@ class ApiClient {
           return CreditNoteItem.fromJson(value);
         case 'CreditRequest':
           return CreditRequest.fromJson(value);
+        case 'DeletionRecord':
+          return DeletionRecord.fromJson(value);
+        case 'DeletionStep':
+          return DeletionStep.fromJson(value);
+        case 'DeletionView':
+          return DeletionView.fromJson(value);
         case 'DeviceRequest':
           return DeviceRequest.fromJson(value);
         case 'DeviceToken':
@@ -290,6 +298,8 @@ class ApiClient {
           return ReadRequest.fromJson(value);
         case 'RefundTransferRequest':
           return RefundTransferRequest.fromJson(value);
+        case 'RejectDeletion':
+          return RejectDeletion.fromJson(value);
         case 'RenewalRequest':
           return RenewalRequest.fromJson(value);
         case 'ResetPasswordRequest':

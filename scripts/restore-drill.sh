@@ -199,6 +199,12 @@ COMMIT;
 SQL
 expect 3 "refused after a credit note, nothing changed" restore_sis
 
+step "9) A school deleted by an approved request never comes back from a backup"
+psql_primary -d edu_sis -c "INSERT INTO lifecycle.deletion (request_id, tenant_id, requested_by, approved_by, retention_ended_on)
+  VALUES (gen_random_uuid(), '$SIS_DAMAGED', gen_random_uuid(), gen_random_uuid(), current_date - 1)"
+expect 3 "refused after an approved deletion, nothing changed" restore_sis
+grep -q "never restored" "$OUT/last.log" || { echo "   FAIL  the refusal does not say why"; fail=1; }
+
 cat > "$OUT/summary.json" <<JSON
 {"restore_point": "$T", "pitr_seconds": $(( (recovered - started) / 1000 )), "tenant_copy_seconds": $(( (finished - recovered) / 1000 )),
  "sis_rows_restored": $rows, "files_checked": 3, "passed": $([ $fail = 0 ] && echo true || echo false)}

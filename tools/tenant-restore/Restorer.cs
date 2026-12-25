@@ -16,6 +16,11 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
 {
     public async Task<int> RunAsync(bool dryRun)
     {
+        if (await DeletedAsync())
+        {
+            throw new RestoreRefusedException("The data of this school was deleted by an approved request. A deleted school is never restored from a backup.");
+        }
+
         var issued = await FinancialGuard.IssuedSinceAsync(source, target, tenant);
         if (issued.Count > 0)
         {
@@ -105,6 +110,33 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
     }
 
     /// <summary>كل مفتاح أجنبي يمس جدولًا مستعادًا: لا صف للمستأجر يشير إلى غير موجود، ولا صف يشير إلى صف حُذف.</summary>
+    /// <summary>حُذفت بموافقة شخصين وصدرت لها شهادة، أو حذفها جارٍ.</summary>
+    private async Task<bool> DeletedAsync()
+    {
+        foreach (var (table, query) in new[]
+        {
+            ("lifecycle.deletion", "SELECT count(*) FROM lifecycle.deletion WHERE tenant_id = $1"),
+            ("commerce.deletion_request", "SELECT count(*) FROM commerce.deletion_request WHERE tenant_id = $1 AND status IN ('approved', 'products_done', 'done')"),
+        })
+        {
+            await using var exists = new NpgsqlCommand("SELECT to_regclass($1) IS NOT NULL", target);
+            exists.Parameters.AddWithValue(table);
+            if (!(bool)(await exists.ExecuteScalarAsync())!)
+            {
+                continue;
+            }
+
+            await using var deleted = new NpgsqlCommand(query, target);
+            deleted.Parameters.AddWithValue(tenant);
+            if ((long)(await deleted.ExecuteScalarAsync())! > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private async Task<List<string>> DanglingForeignKeysAsync(List<TenantTable> tables, NpgsqlTransaction tx)
     {
         var names = tables.Select(t => t.ToString()).ToArray();

@@ -28,6 +28,7 @@
     <Project Path="services/sis/src/Modules/EduErp.Sis.EInvoice/EduErp.Sis.EInvoice.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Fees/EduErp.Sis.Fees.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Files/EduErp.Sis.Files.csproj" />
+    <Project Path="services/sis/src/Modules/EduErp.Sis.Lifecycle/EduErp.Sis.Lifecycle.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Reference/EduErp.Sis.Reference.csproj" />
     <Project Path="services/sis/src/Modules/EduErp.Sis.Students/EduErp.Sis.Students.csproj" />
   </Folder>

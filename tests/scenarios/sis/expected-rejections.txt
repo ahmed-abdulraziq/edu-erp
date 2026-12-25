@@ -45,7 +45,7 @@ second document for same invoice
 delete ZATCA document outside purge
 purge ZATCA document before archiving
 purge of another tenant does not unlock this one
+delete e-invoice file before archiving
 delete retained document before its date
-delete e-invoice file before its date
 modify retained document
 family birth_month not first of month

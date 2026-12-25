@@ -56,6 +56,25 @@ public sealed class TenantIsolationTests
             """, r => r.GetString(0)));
     }
 
+    /// <summary>حذف مدرسة يحذف آلاف الأشخاص والطلاب، وكل واحد يسأل كل جدول يشير إليه: بلا فهرس يقرأ الجدول كاملًا كل مرة، فيبطئ كل المدارس.</summary>
+    [Theory]
+    [InlineData("core", "identity.person,identity.profile")]
+    [InlineData("sis", "ref.person,ref.profile,student.student,student.enrollment")]
+    public async Task Deleting_a_person_or_a_student_never_reads_a_whole_table(string product, string parents)
+    {
+        await using var db = await TestDatabase.CreateAsync(product);
+        var missing = await db.QueryAsync($"""
+            SELECT c.conrelid::regclass || ' ' || c.conname FROM pg_constraint c
+            WHERE c.contype = 'f' AND c.confrelid = ANY (string_to_array('{parents}', ',')::regclass[])
+              AND c.conrelid::regclass::text !~ '^(commerce|sharing)[.]' AND c.conrelid <> COALESCE(to_regclass('identity.platform_operator'), 0) -- صفوفها بالعشرات والمئات
+              AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND (i.indpred IS NULL OR pg_get_expr(i.indpred, i.indrelid) ~ '^\(\w+ IS NOT NULL\)$')
+                  AND (i.indkey::int2[])[0] = ANY (c.conkey)
+                  AND NOT ((i.indkey::int2[])[0] = (SELECT a.attnum FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'tenant_id') AND array_length(c.conkey, 1) > 1 AND NOT (i.indkey::int2[])[1] = ANY (c.conkey)))
+            ORDER BY 1
+            """, r => r.GetString(0));
+        Assert.Equal([], missing);
+    }
+
     [Fact]
     public async Task The_app_role_cannot_bypass_row_security()
     {

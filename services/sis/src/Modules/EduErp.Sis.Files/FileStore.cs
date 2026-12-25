@@ -182,6 +182,9 @@ internal sealed class FileStore(IBlobStore blobs, FieldCipher cipher, IMalwareSc
     public Task DeleteAsync(TenantTransaction tx, Guid id, CancellationToken cancellationToken) =>
         tx.Command("UPDATE files.file SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL", id).RunAsync(cancellationToken);
 
+    public Task EraseAsync(TenantId tenant, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = cancellationToken }, async (id, ct) => await blobs.DeleteAsync(BlobStores.Key(tenant.Value, id), ct));
+
     public FileLink Link(TenantId tenant, Guid id)
     {
         var expires = DateTimeOffset.FromUnixTimeSeconds((DateTimeOffset.UtcNow + LinkLifetime).ToUnixTimeSeconds());

@@ -7,7 +7,7 @@ namespace EduErp.Core.Commerce.Billing;
 /// <summary>
 /// حلقتان: المحرك (كل ما هو يومي، والقاعدة تقول ما حان)، وما ينتظره العميل: اعتماد الفاتورة، ورقم سدادها، ومال وصل، ورسائله.
 /// </summary>
-internal sealed partial class BillingJob(BillingEngine engine, Clearance clearance, Collection collection, Notices notices, IOptions<BillingOptions> options, ILogger<BillingJob> logger) : BackgroundService
+internal sealed partial class BillingJob(BillingEngine engine, Clearance clearance, Collection collection, Notices notices, Deletions deletions, IOptions<BillingOptions> options, ILogger<BillingJob> logger) : BackgroundService
 {
     private static readonly TimeSpan Warmup = TimeSpan.FromSeconds(5);
 
@@ -17,7 +17,7 @@ internal sealed partial class BillingJob(BillingEngine engine, Clearance clearan
         var often = daily > TimeSpan.FromMinutes(30) ? daily : daily < TimeSpan.FromSeconds(30) ? daily : TimeSpan.FromSeconds(30); // الاختبار يطيل المدة ليشغّلها بنفسه
         return Task.WhenAll(
             LoopAsync(daily, stoppingToken, ("engine", engine.RunAsync), ("sweep", collection.SweepAsync), ("charge", collection.ChargeDueAsync)),
-            LoopAsync(often, stoppingToken, ("clearance", clearance.RunAsync), ("sadad", collection.IssueNumbersAsync), ("notices", (_, ct) => notices.SendAsync(ct))));
+            LoopAsync(often, stoppingToken, ("clearance", clearance.RunAsync), ("sadad", collection.IssueNumbersAsync), ("notices", (_, ct) => notices.SendAsync(ct)), ("deletions", deletions.RunAsync)));
     }
 
     private async Task LoopAsync(TimeSpan interval, CancellationToken ct, params (string Name, Func<DateTimeOffset, CancellationToken, Task<int>> Run)[] steps)

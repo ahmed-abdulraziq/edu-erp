@@ -222,6 +222,36 @@ channels:
           autoDelete: false
           vhost: /
         bindingVersion: 0.3.0
+  schoolDeletionApproved:
+    address: tenant.SchoolDeletionApproved.v1
+    messages:
+      SchoolDeletionApproved:
+        $ref: '#/components/messages/SchoolDeletionApproved'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: core.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
+  schoolDataDeleted:
+    address: tenant.SchoolDataDeleted.v1
+    messages:
+      SchoolDataDeleted:
+        $ref: '#/components/messages/SchoolDataDeleted'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: sis.events
+          type: topic
+          durable: true
+          autoDelete: false
+          vhost: /
+        bindingVersion: 0.3.0
   studentRegistered:
     address: student.StudentRegistered.v1
     messages:
@@ -546,6 +576,20 @@ operations:
       $ref: '#/channels/entitlementChanged'
     messages:
     - $ref: '#/channels/entitlementChanged/messages/EntitlementChanged'
+  publishSchoolDeletionApproved:
+    action: send
+    summary: core ينشر SchoolDeletionApproved
+    channel:
+      $ref: '#/channels/schoolDeletionApproved'
+    messages:
+    - $ref: '#/channels/schoolDeletionApproved/messages/SchoolDeletionApproved'
+  publishSchoolDataDeleted:
+    action: send
+    summary: sis ينشر SchoolDataDeleted
+    channel:
+      $ref: '#/channels/schoolDataDeleted'
+    messages:
+    - $ref: '#/channels/schoolDataDeleted/messages/SchoolDataDeleted'
   publishStudentRegistered:
     action: send
     summary: sis ينشر StudentRegistered
@@ -1893,6 +1937,143 @@ components:
               enabled: true
               limit_value: '1200'
               overage: bill
+    SchoolDeletionApproved:
+      name: SchoolDeletionApproved
+      title: SchoolDeletionApproved
+      summary: 'وافق شخصان من فريقنا على حذف بيانات مدرسة انتهى احتفاظها. كل منتج يتحقق بنفسه ثم يحذف ما عنده ويرد بـ SchoolDataDeleted.'
+      x-phase: 1ب
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: SchoolDeletionApproved
+            schema_version:
+              const: 1
+            producer:
+              const: core
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: SchoolDeletion
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - request_id
+              - requested_by
+              - approved_by
+              - retention_ended_on
+              properties:
+                request_id:
+                  $ref: '#/components/schemas/Uuid'
+                requested_by:
+                  $ref: '#/components/schemas/Uuid'
+                approved_by:
+                  $ref: '#/components/schemas/Uuid'
+                retention_ended_on:
+                  type: string
+                  format: date
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f50
+          event_type: SchoolDeletionApproved
+          schema_version: 1
+          producer: core
+          occurred_at: '2028-12-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: SchoolDeletion
+            id: 00000000-0000-7000-8000-0000000009d1
+            version: 1
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            request_id: 00000000-0000-7000-8000-0000000009d1
+            requested_by: 00000000-0000-7000-8000-0000000000a1
+            approved_by: 00000000-0000-7000-8000-0000000000a2
+            retention_ended_on: '2028-11-30'
+    SchoolDataDeleted:
+      name: SchoolDataDeleted
+      title: SchoolDataDeleted
+      summary: 'حُذفت بيانات المدرسة من المنتج: أعداد بأسماء الجداول بلا بيانات، وما بقي من أرشيف الفواتير وإلى متى.'
+      x-phase: 1ب
+      x-tenant-scoped: true
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            event_type:
+              const: SchoolDataDeleted
+            schema_version:
+              const: 1
+            producer:
+              const: sis
+            aggregate:
+              type: object
+              properties:
+                type:
+                  const: SchoolDeletion
+            tenant_id:
+              $ref: '#/components/schemas/Uuid'
+            data:
+              type: object
+              additionalProperties: false
+              required:
+              - request_id
+              - counts
+              - files
+              - archived_documents
+              - archive_until
+              properties:
+                request_id:
+                  $ref: '#/components/schemas/Uuid'
+                counts:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                    minimum: 0
+                files:
+                  type: integer
+                  minimum: 0
+                archived_documents:
+                  type: integer
+                  minimum: 0
+                archive_until:
+                  oneOf:
+                  - type: string
+                    format: date
+                  - type: 'null'
+      examples:
+      - name: example
+        payload:
+          event_id: 01890a5d-ac96-774b-bcce-b302099a1f60
+          event_type: SchoolDataDeleted
+          schema_version: 1
+          producer: sis
+          occurred_at: '2028-12-01T08:00:00Z'
+          tenant_id: 00000000-0000-7000-8000-0000000001b1
+          aggregate:
+            type: SchoolDeletion
+            id: 00000000-0000-7000-8000-0000000009d1
+            version: 2
+          correlation_id: 01890a5d-ac96-774b-bcce-b302099a0001
+          traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+          data:
+            request_id: 00000000-0000-7000-8000-0000000009d1
+            counts:
+              student.student: 312
+              fees.invoice: 940
+            files: 1220
+            archived_documents: 951
+            archive_until: '2035-01-01'
     StudentRegistered:
       name: StudentRegistered
       title: StudentRegistered

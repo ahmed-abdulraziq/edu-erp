@@ -14,6 +14,7 @@ using EduErp.Sis.Documents;
 using EduErp.Sis.EInvoice;
 using EduErp.Sis.Fees;
 using EduErp.Sis.Files;
+using EduErp.Sis.Lifecycle;
 using EduErp.Sis.Reference;
 using EduErp.Sis.Students;
 
@@ -53,7 +54,8 @@ builder.Services
     .AddAdmissionsModule(builder.Configuration)
     .AddCommunicationModule()
     .AddFeesModule(builder.Configuration)
-    .AddEInvoiceModule(builder.Configuration);
+    .AddEInvoiceModule(builder.Configuration)
+    .AddLifecycleModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -86,6 +88,7 @@ app.MapAdmissionsEndpoints();
 app.MapCommunicationEndpoints();
 app.MapFeesEndpoints();
 app.MapEInvoiceEndpoints();
+app.MapLifecycleEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapEduErpOpenApi();

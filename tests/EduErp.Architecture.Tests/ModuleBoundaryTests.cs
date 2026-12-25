@@ -16,7 +16,7 @@ public sealed partial class ModuleBoundaryTests
     public void Every_service_has_modules()
     {
         Assert.Equal(6, ModuleProjects().Count(m => m.Service == "Core"));
-        Assert.Equal(11, ModuleProjects().Count(m => m.Service == "Sis"));
+        Assert.Equal(12, ModuleProjects().Count(m => m.Service == "Sis"));
     }
 
     [Fact]

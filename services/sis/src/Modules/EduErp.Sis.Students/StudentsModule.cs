@@ -30,6 +30,7 @@ public static class StudentsModule
         services.AddSingleton<StudentRegistration>();
         services.AddSingleton<IStudentRegistration>(sp => sp.GetRequiredService<StudentRegistration>());
         services.AddSingleton<ImportChecker>();
+        services.AddSingleton<ISchoolDirectory, SchoolDirectory>();
         services.AddSingleton<ISpreadsheets, Spreadsheets>();
         services.AddSingleton<IEnrollmentPlans, EnrollmentPlans>();
         services.AddSingleton<StudentJobs>();

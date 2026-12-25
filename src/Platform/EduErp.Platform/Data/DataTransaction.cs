@@ -16,6 +16,9 @@ public class DataTransaction : IAsyncDisposable
 
     public NpgsqlCommand CreateCommand(string sql) => new(sql, _connection, _transaction);
 
+    /// <summary>نتيجة <c>COPY … TO STDOUT</c> نصًا متدفقًا: ملايين الصفوف بلا تحميلها في الذاكرة. تحكمها سياسات أمان الصفوف كغيرها.</summary>
+    public async Task<TextReader> CopyOutAsync(string copySql, CancellationToken cancellationToken = default) => await _connection.BeginTextExportAsync(copySql, cancellationToken).ConfigureAwait(false);
+
     public Task CommitAsync(CancellationToken cancellationToken = default) =>
         _transaction.CommitAsync(cancellationToken);
 

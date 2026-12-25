@@ -51,10 +51,13 @@ echo "== 1) Build, sign and verify in .NET"
 rm -f artifacts/einvoice/*.xml artifacts/einvoice/kinds/*.xml
 dotnet test --project tests/EduErp.Api.Tests -c "${CONFIGURATION:-Debug}" ${NO_BUILD:+--no-build} -- --filter-class "*EInvoiceTests" | grep -E "total:|failed:|succeeded:"
 
-# ثلاث سلاسل، لكل منها شهادتها: عيّنتان، وكل أنواع المستندات، وما أصدرته الخدمة نفسها في اختبارات الرسوم (إن شُغّلت قبله)
+# سلاسل، لكل منها شهادتها: عيّنتان، وكل أنواع المستندات، وما أصدرته الخدمة نفسها في اختبارات الرسوم (إن شُغّلت قبله)
 SETS=(artifacts/einvoice artifacts/einvoice/kinds)
 if compgen -G "artifacts/einvoice/issued/*.xml" >/dev/null; then SETS+=(artifacts/einvoice/issued)
 elif [ -n "${REQUIRE_ISSUED:-}" ]; then echo "artifacts/einvoice/issued is empty: run FeeTests first" >&2; exit 1; fi
+# وفواتيرنا نحن للمدارس: ضريبية كاملة تُعتمد قبل تسليمها (BillingTests)
+if compgen -G "artifacts/einvoice/saas/*.xml" >/dev/null; then SETS+=(artifacts/einvoice/saas)
+elif [ -n "${REQUIRE_ISSUED:-}" ]; then echo "artifacts/einvoice/saas is empty: run BillingTests first" >&2; exit 1; fi
 FILES=(); for set in "${SETS[@]}"; do FILES+=("$set"/*.xml); done
 
 echo "== 2) UBL 2.1 schema"

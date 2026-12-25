@@ -14,7 +14,7 @@ internal sealed record MeProfile(Guid ProfileId, Guid TenantId, string Kind, Loc
 
 internal sealed record MeResponse(
     Guid PersonId, LocalizedText DisplayName, string Locale, bool IsOperator, MeProfile? Profile,
-    IReadOnlyList<string> Permissions, IReadOnlyList<string> Features);
+    IReadOnlyList<string> Permissions, IReadOnlyList<string> Features, string? SubscriptionState);
 
 internal sealed record LocaleRequest(string? Locale);
 
@@ -34,7 +34,7 @@ internal static class MeEndpoints
             .RequireAuthorization().OpenInEveryState("لغة الشخص نفسه، لا بيانات مدرسة");
     }
 
-    private static async Task<IResult> GetAsync(TenantDataSource db, PrincipalFactory factory, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> GetAsync(TenantDataSource db, PrincipalFactory factory, ISubscriptionStates states, HttpContext http, CancellationToken ct)
     {
         var user = CurrentUser.From(http.User);
         if (user.PersonId is not { } personId || user.IsService)
@@ -68,8 +68,16 @@ internal static class MeEndpoints
             }
         }
 
+        // للموظفين وحدهم: ولي الأمر والطالب لا يريان حال اشتراك المدرسة
+        string? state = null;
+        if (profile is { Kind: not ("guardian" or "student") } && user.Tenant is { } tenant)
+        {
+            await using var tx = await db.BeginAsync(tenant, ct);
+            state = await states.CurrentAsync(tx, ct);
+        }
+
         return Results.Ok(new MeResponse(personId, displayName, locale, user.IsOperator, profile,
-            [.. user.Permissions.Order(StringComparer.Ordinal)], [.. user.Features.Order(StringComparer.Ordinal)]));
+            [.. user.Permissions.Order(StringComparer.Ordinal)], [.. user.Features.Order(StringComparer.Ordinal)], state));
     }
 
     private static async Task<IResult> SetLocaleAsync(LocaleRequest request, TenantDataSource db, HttpContext http, CancellationToken ct)

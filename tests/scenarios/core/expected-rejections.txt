@@ -17,6 +17,9 @@ discount with both percent and amount
 draft invoice with a number
 issued invoice without number
 same school billed twice for same period
+changing the amount of an issued invoice
+adding a line to an issued invoice
+deleting an issued invoice
 two default payment methods
 duplicate gateway callback
 min grade out of range

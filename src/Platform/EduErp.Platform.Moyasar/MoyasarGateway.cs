@@ -27,7 +27,7 @@ internal sealed record GatewayHook(string Ref, bool Active);
 /// </summary>
 internal sealed record GatewayPayment(
     string Ref, string? PageRef, string Status, decimal Amount, decimal Refunded, string Currency, string Method, DateTimeOffset CreatedAt, DateTimeOffset ChangedAt, SadadNumber? Sadad,
-    Guid? CheckoutId = null, string? Problem = null)
+    Guid? CheckoutId = null, string? Problem = null, string? Token = null)
 {
     public bool Paid => Status is "paid" or "captured";
 }
@@ -215,7 +215,7 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, Uri baseUrl) : 
     private static GatewayPayment Map(Payment p, string? pageRef = null) =>
         new(p.Id, pageRef ?? p.InvoiceId, p.Status, p.Amount / 100m, (p.Refunded ?? 0) / 100m, p.Currency, Method(p.Source), p.CreatedAt, p.UpdatedAt ?? p.CreatedAt,
             p.Source?.SadadNumber is { Length: > 0 } number ? new SadadNumber(number, p.Source.BillerCode, p.Source.ProviderName) : null,
-            p.Metadata?.GetValueOrDefault("checkout_id") is { } checkout && Guid.TryParse(checkout, out var id) ? id : null, p.Source?.Message);
+            p.Metadata?.GetValueOrDefault("checkout_id") is { } checkout && Guid.TryParse(checkout, out var id) ? id : null, p.Source?.Message, p.Source?.Token);
 
     /// <summary>طرق عقد FeePaymentReceived. ما لا نعرفه من البطاقات والمحافظ «بطاقة».</summary>
     private static string Method(Source? source) => source switch

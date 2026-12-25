@@ -10,10 +10,10 @@ namespace EduErp.Database.Tests;
 /// </summary>
 public sealed class TenantIsolationTests
 {
-    /// <summary>جداول فيها tenant_id بلا أمان صفوف عمدًا، ولا يصل إليها دور التطبيق أصلًا (V0011 في النواة).</summary>
+    /// <summary>جداول فيها tenant_id لا يصل إليها دور التطبيق أصلًا: لفريقنا بدوره وحده (V0011 وV0034 في النواة).</summary>
     private static readonly Dictionary<string, string[]> OpsOnly = new()
     {
-        ["core"] = ["commerce.saas_invoice_line", "commerce.subscription_coverage", "commerce.usage_snapshot"],
+        ["core"] = ["commerce.deletion_request", "commerce.subscription_coverage", "commerce.usage_snapshot"],
         ["sis"] = [],
     };
 
@@ -35,7 +35,7 @@ public sealed class TenantIsolationTests
         var tables = await db.QueryAsync(TenantTables, r => (Name: r.GetString(0), Rls: r.GetBoolean(1)));
 
         Assert.NotEmpty(tables);
-        Assert.Equal(OpsOnly[product].Order(), tables.Where(t => !t.Rls).Select(t => t.Name).Order());
+        Assert.DoesNotContain(tables, t => !t.Rls);
         foreach (var name in OpsOnly[product])
         {
             Assert.Equal(0, await db.ScalarAsync($"SELECT count(*) FROM (SELECT 1 WHERE has_table_privilege('edu_app', '{name}', 'SELECT')) x"));

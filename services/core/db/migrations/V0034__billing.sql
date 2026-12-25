@@ -334,7 +334,7 @@ CREATE POLICY own_account ON commerce.subscription_period FOR SELECT TO edu_app
 CREATE POLICY own_account ON commerce.saas_invoice FOR SELECT TO edu_app
     USING (customer_account_id = commerce.current_account() AND e_invoice_status = 'cleared');
 CREATE POLICY own_account ON commerce.saas_invoice_line FOR SELECT TO edu_app
-    USING (EXISTS (SELECT 1 FROM commerce.saas_invoice i WHERE i.id = invoice_id));
+    USING (tenant_id = platform.current_tenant() AND EXISTS (SELECT 1 FROM commerce.saas_invoice i WHERE i.id = invoice_id));
 CREATE POLICY own_account ON commerce.credit_note FOR SELECT TO edu_app
     USING (e_invoice_status = 'cleared' AND EXISTS (SELECT 1 FROM commerce.saas_invoice i WHERE i.id = invoice_id));
 CREATE POLICY own_account ON commerce.payment_method FOR SELECT TO edu_app USING (customer_account_id = commerce.current_account());

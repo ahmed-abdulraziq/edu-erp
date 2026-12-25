@@ -22,7 +22,8 @@
     "demo:1b-stage3": "node e2e/demo-1b-stage3.mjs",
     "demo:1b-stage4": "node e2e/demo-1b-stage4.mjs",
     "demo:1b-stage5": "node e2e/demo-1b-stage5.mjs",
-    "demo:zatca-sandbox": "node e2e/demo-zatca-sandbox.mjs"
+    "demo:zatca-sandbox": "node e2e/demo-zatca-sandbox.mjs",
+    "demo:zatca-clearance": "node e2e/demo-zatca-clearance.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "5.3.1",

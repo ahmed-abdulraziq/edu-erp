@@ -1,10 +1,10 @@
 namespace EduErp.Database.Tests;
 
-/// <summary>السيناريوهات الموروثة من نموذجي البيانات: 32 للنواة و51 لإدارة الطلاب.</summary>
+/// <summary>السيناريوهات الموروثة من نموذجي البيانات: 35 للنواة و51 لإدارة الطلاب.</summary>
 public sealed class ScenarioTests
 {
     [Theory]
-    [InlineData("core", 32)]
+    [InlineData("core", 35)]
     [InlineData("sis", 51)]
     public async Task Every_expected_rejection_happens_and_nothing_wrong_is_accepted(string product, int expectedCount)
     {

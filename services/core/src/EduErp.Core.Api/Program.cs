@@ -43,7 +43,7 @@ builder.Services
     }, relayConnectionString)
     .AddTenancyModule()
     .AddIdentityModule(builder.Configuration, connectionString)
-    .AddCommerceModule()
+    .AddCommerceModule(builder.Configuration)
     .AddSharingModule()
     .AddNotificationsModule(builder.Configuration)
     .AddAuditModule();
@@ -72,6 +72,7 @@ if (app.Environment.IsDevelopment())
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapEduErpOpenApi();
+    app.MapTestBillingGateway();
 }
 
 await app.Services.InitializeIdentityAsync();

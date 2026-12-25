@@ -206,18 +206,32 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'AcceptInvitationRequest':
           return AcceptInvitationRequest.fromJson(value);
+        case 'BillItem':
+          return BillItem.fromJson(value);
+        case 'BillLineItem':
+          return BillLineItem.fromJson(value);
         case 'CampusCreated':
           return CampusCreated.fromJson(value);
         case 'CampusRequest':
           return CampusRequest.fromJson(value);
+        case 'ContractRequest':
+          return ContractRequest.fromJson(value);
+        case 'ContractView':
+          return ContractView.fromJson(value);
         case 'CreateSchoolRequest':
           return CreateSchoolRequest.fromJson(value);
+        case 'CreditNoteItem':
+          return CreditNoteItem.fromJson(value);
+        case 'CreditRequest':
+          return CreditRequest.fromJson(value);
         case 'DeviceRequest':
           return DeviceRequest.fromJson(value);
         case 'DeviceToken':
           return DeviceToken.fromJson(value);
         case 'ForgotPasswordRequest':
           return ForgotPasswordRequest.fromJson(value);
+        case 'HoldRequest':
+          return HoldRequest.fromJson(value);
         case 'HttpValidationProblemDetails':
           return HttpValidationProblemDetails.fromJson(value);
         case 'Inbox':
@@ -238,50 +252,94 @@ class ApiClient {
           return MeResponse.fromJson(value);
         case 'MfaTokenRequest':
           return MfaTokenRequest.fromJson(value);
+        case 'NextYear':
+          return NextYear.fromJson(value);
         case 'NotificationPreference':
           return NotificationPreference.fromJson(value);
         case 'NotificationPreferences':
           return NotificationPreferences.fromJson(value);
+        case 'OpsSubscription':
+          return OpsSubscription.fromJson(value);
         case 'OtpRequest':
           return OtpRequest.fromJson(value);
+        case 'PartyDetails':
+          return PartyDetails.fromJson(value);
         case 'PasswordLoginRequest':
           return PasswordLoginRequest.fromJson(value);
         case 'PasswordLoginResponse':
           return PasswordLoginResponse.fromJson(value);
+        case 'PayByCardRequest':
+          return PayByCardRequest.fromJson(value);
+        case 'PayPage':
+          return PayPage.fromJson(value);
+        case 'PaymentItem':
+          return PaymentItem.fromJson(value);
         case 'PlanItem':
           return PlanItem.fromJson(value);
+        case 'PlannedInvoice':
+          return PlannedInvoice.fromJson(value);
         case 'PreferenceChange':
           return PreferenceChange.fromJson(value);
         case 'ProblemDetails':
           return ProblemDetails.fromJson(value);
         case 'ProfileItem':
           return ProfileItem.fromJson(value);
+        case 'Quote':
+          return Quote.fromJson(value);
         case 'ReadRequest':
           return ReadRequest.fromJson(value);
+        case 'RefundTransferRequest':
+          return RefundTransferRequest.fromJson(value);
+        case 'RenewalRequest':
+          return RenewalRequest.fromJson(value);
         case 'ResetPasswordRequest':
           return ResetPasswordRequest.fromJson(value);
+        case 'SadadInfo':
+          return SadadInfo.fromJson(value);
+        case 'SavedCardInfo':
+          return SavedCardInfo.fromJson(value);
         case 'SchoolCreated':
           return SchoolCreated.fromJson(value);
         case 'SchoolListItem':
           return SchoolListItem.fromJson(value);
         case 'SchoolSubscription':
           return SchoolSubscription.fromJson(value);
+        case 'SellerRequest':
+          return SellerRequest.fromJson(value);
+        case 'SellerStatus':
+          return SellerStatus.fromJson(value);
         case 'StaffMember':
           return StaffMember.fromJson(value);
         case 'StaffRole':
           return StaffRole.fromJson(value);
+        case 'StageChange':
+          return StageChange.fromJson(value);
+        case 'StageInfo':
+          return StageInfo.fromJson(value);
         case 'StartTrialRequest':
           return StartTrialRequest.fromJson(value);
+        case 'SubscriptionRow':
+          return SubscriptionRow.fromJson(value);
+        case 'SubscriptionView':
+          return SubscriptionView.fromJson(value);
         case 'TokenError':
           return TokenError.fromJson(value);
         case 'TokenResponse':
           return TokenResponse.fromJson(value);
         case 'TotpSetupResponse':
           return TotpSetupResponse.fromJson(value);
+        case 'TransferRequest':
+          return TransferRequest.fromJson(value);
         case 'TrialStarted':
           return TrialStarted.fromJson(value);
         case 'UnreadCount':
           return UnreadCount.fromJson(value);
+        case 'UpgradeOffer':
+          return UpgradeOffer.fromJson(value);
+        case 'UpgradeRequest':
+          return UpgradeRequest.fromJson(value);
+        case 'UsageMeter':
+          return UsageMeter.fromJson(value);
         default:
           dynamic match;
           if (value is List &&

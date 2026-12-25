@@ -20,6 +20,7 @@ class MeResponse {
     required this.profile,
     this.permissions = const [],
     this.features = const [],
+    required this.subscriptionState,
   });
 
   String personId;
@@ -36,6 +37,8 @@ class MeResponse {
 
   List<String> features;
 
+  String? subscriptionState;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -46,7 +49,8 @@ class MeResponse {
           other.isOperator == isOperator &&
           other.profile == profile &&
           _deepEquality.equals(other.permissions, permissions) &&
-          _deepEquality.equals(other.features, features);
+          _deepEquality.equals(other.features, features) &&
+          other.subscriptionState == subscriptionState;
 
   @override
   int get hashCode =>
@@ -57,11 +61,12 @@ class MeResponse {
       (isOperator.hashCode) +
       (profile == null ? 0 : profile!.hashCode) +
       (permissions.hashCode) +
-      (features.hashCode);
+      (features.hashCode) +
+      (subscriptionState == null ? 0 : subscriptionState!.hashCode);
 
   @override
   String toString() =>
-      'MeResponse[personId=$personId, displayName=$displayName, locale=$locale, isOperator=$isOperator, profile=$profile, permissions=$permissions, features=$features]';
+      'MeResponse[personId=$personId, displayName=$displayName, locale=$locale, isOperator=$isOperator, profile=$profile, permissions=$permissions, features=$features, subscriptionState=$subscriptionState]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -76,6 +81,11 @@ class MeResponse {
     }
     json[r'permissions'] = this.permissions;
     json[r'features'] = this.features;
+    if (this.subscriptionState != null) {
+      json[r'subscription_state'] = this.subscriptionState;
+    } else {
+      json[r'subscription_state'] = null;
+    }
     return json;
   }
 
@@ -116,6 +126,8 @@ class MeResponse {
             'Required key "MeResponse[features]" is missing from JSON.');
         assert(json[r'features'] != null,
             'Required key "MeResponse[features]" has a null value in JSON.');
+        assert(json.containsKey(r'subscription_state'),
+            'Required key "MeResponse[subscription_state]" is missing from JSON.');
         return true;
       }());
 
@@ -135,6 +147,7 @@ class MeResponse {
                 .cast<String>()
                 .toList(growable: false)
             : const [],
+        subscriptionState: mapValueOfType<String>(json, r'subscription_state'),
       );
     }
     return null;
@@ -198,5 +211,6 @@ class MeResponse {
     'profile',
     'permissions',
     'features',
+    'subscription_state',
   };
 }

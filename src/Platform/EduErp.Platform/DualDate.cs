@@ -1,7 +1,6 @@
 using System.Globalization;
-using EduErp.Platform;
 
-namespace EduErp.Sis.Contracts;
+namespace EduErp.Platform;
 
 /// <summary>التاريخ ميلاديًا وهجريًا (تقويم أم القرى).</summary>
 public static class DualDate

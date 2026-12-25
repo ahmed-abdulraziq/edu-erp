@@ -84,12 +84,21 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("Notifications:Smtp:Host", BrokerHost);
             b.UseSetting("Notifications:Push:ServiceAccountFile", Push.AccountFile);
             b.UseSetting("Notifications:Push:RetryDelay", "00:00:00.010");
+            b.ConfigureTestServices(s => s.AddHttpClient("moyasar").ConfigurePrimaryHttpMessageHandler(() => Core.Server.CreateHandler()));
             b.ConfigureTestServices(s => s.AddHttpClient("fcm").SetHandlerLifetime(Timeout.InfiniteTimeSpan).ConfigurePrimaryHttpMessageHandler(() => Push));
             b.ConfigureTestServices(s =>
             {
                 Fast(s);
                 s.AddTransient<IStartupFilter, ClientIpFilter>();
             });
+            b.UseSetting("FieldEncryption:CurrentVersion", "1");
+            b.UseSetting("FieldEncryption:Keys:1", FieldKeyV1);
+            b.UseSetting("Billing:EInvoiceEnvironment", "stub");
+            b.UseSetting("Billing:MoyasarUrl", "http://localhost/dev/moyasar/");
+            b.UseSetting("Billing:MoyasarSecretKey", "sk_test_platform");
+            b.UseSetting("Billing:MoyasarPublishableKey", "pk_test_platform");
+            b.UseSetting("Billing:PublicApiUrl", "http://localhost/");
+            b.UseSetting("Billing:JobsInterval", "01:00:00"); // الاختبارات تشغّل المحرك بنفسها، وبيومها
             b.UseSetting("Auth:Issuer", Issuer);
             b.UseSetting("Auth:RequireHttps", "false");
             b.UseSetting("Auth:EphemeralKeys", "true");

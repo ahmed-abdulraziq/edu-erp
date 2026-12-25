@@ -60,7 +60,7 @@ internal static class MySubscription
     {
         await using var all = await ops.BeginAsync(tenant, ct);
         await using var own = await db.BeginAsync(tenant, ct);
-        return await SubscriptionReader.ReadAsync(all, own, tenant.Value, options.Value.MoyasarSecretKey is not null, DateTimeOffset.UtcNow, ct) is { } view ? Results.Ok(view) : ApiProblems.NotFound();
+        return await SubscriptionReader.ReadAsync(all, own, tenant.Value, options.Value.Online, DateTimeOffset.UtcNow, ct) is { } view ? Results.Ok(view) : ApiProblems.NotFound();
     }
 
     private static Task<IResult> GetAsync(HttpContext http, OpsDataSource ops, TenantDataSource db, IOptions<BillingOptions> options, CancellationToken ct) => ViewAsync(TenantOf(http), ops, db, options, ct);
@@ -203,7 +203,7 @@ internal static class MySubscription
     private static async Task<IResult> PageAsync(Guid id, HttpContext http, Collection collection, IOptions<BillingOptions> options, CancellationToken ct)
     {
         var o = options.Value;
-        if (o.MoyasarPublishableKey is null || await collection.PageAsync(id, DateTimeOffset.UtcNow, ct) is not { } page)
+        if (!o.Online || await collection.PageAsync(id, DateTimeOffset.UtcNow, ct) is not { } page)
         {
             return Results.Redirect(o.SubscriptionPageUrl.ToString()); // انتهت مدتها أو سُددت: صفحة الاشتراك تقول الحال
         }

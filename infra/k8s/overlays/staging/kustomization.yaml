@@ -55,5 +55,8 @@ configMapGenerator:
     behavior: merge
     literals:
       - Auth__PortalBaseUrl=https://portal.staging.edu-erp.invalid/
+      - Billing__EInvoiceEnvironment=simulation
+      - Billing__PublicApiUrl=https://portal.staging.edu-erp.invalid/api/core/
+      - Billing__SubscriptionPageUrl=https://portal.staging.edu-erp.invalid/subscription
       - Notifications__Smtp__Host=smtp.edu-erp.invalid
       - Notifications__Smtp__From=no-reply@staging.edu-erp.invalid

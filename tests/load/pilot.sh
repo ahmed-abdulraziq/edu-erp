@@ -14,6 +14,7 @@ START="2026-08-16T06:00:00Z"
 export K6="${K6:-k6}" GATEWAY_PORT=8180
 "$K6" version >/dev/null
 # الإصدار الآلي يُفحص كل ثانيتين بدل عشر دقائق ليبدأ في وقت الاختبار. والرفع بإعداد الإنتاج، ورد المحوّل الوهمي بزمن الهيئة (0.4 ث)
+CORE_SETTINGS=()
 SIS_SETTINGS=(Fees__JobsInterval=00:00:02 EInvoice__StubLatency=00:00:00.400)
 QUIET_LOGS=1
 . tests/stack/stack.sh

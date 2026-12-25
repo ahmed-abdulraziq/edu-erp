@@ -32,6 +32,10 @@ resource "random_bytes" "field_key" {
   length = 32 # AES-256
 }
 
+resource "random_bytes" "core_field_key" {
+  length = 32
+}
+
 resource "tls_private_key" "token" {
   for_each  = local.token_keys
   algorithm = "RSA"
@@ -62,6 +66,11 @@ locals {
         FieldEncryption__CurrentVersion = "1"
         FieldEncryption__Keys__1        = random_bytes.field_key.base64
       })
+      "edu-erp-core-field-keys" = jsonencode({
+        FieldEncryption__CurrentVersion = "1"
+        FieldEncryption__Keys__1        = random_bytes.core_field_key.base64
+      })
+      "edu-erp-core-billing" = jsonencode({ Billing__MoyasarSecretKey = "", Billing__MoyasarPublishableKey = "" }) # يُملآن بمفتاحي حسابنا
       "edu-erp-sis-files" = jsonencode({
         Files__AccessKey = google_storage_hmac_key.files.access_id
         Files__SecretKey = google_storage_hmac_key.files.secret
@@ -73,7 +82,7 @@ locals {
     }) },
   )
   # ما يُدوَّر يدويًا بعد الإنشاء
-  rotated = toset(concat(["edu-erp-smtp", "edu-erp-sis-field-keys"], [for name, _ in local.token_keys : "edu-erp-core-token-${name}"]))
+  rotated = toset(concat(["edu-erp-smtp", "edu-erp-sis-field-keys", "edu-erp-core-field-keys", "edu-erp-core-billing"], [for name, _ in local.token_keys : "edu-erp-core-token-${name}"]))
 }
 
 # أسرار إقليمية: القيمة وبياناتها الوصفية داخل المنطقة، لا نسخة عامة بمواقع منسوخة.

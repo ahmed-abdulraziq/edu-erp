@@ -16,6 +16,9 @@ internal sealed class BillingOptions
     /// <summary>من مدير الأسرار. بلا مفتاح: التحويل البنكي وحده.</summary>
     public string? MoyasarSecretKey { get; set; }
 
+    /// <summary>الدفع الإلكتروني يعمل حين يوضع المفتاحان. قبلهما: تحويل بنكي وحده.</summary>
+    public bool Online => !string.IsNullOrEmpty(MoyasarSecretKey) && !string.IsNullOrEmpty(MoyasarPublishableKey);
+
     public string? MoyasarPublishableKey { get; set; }
 
     /// <summary>نموذج البطاقة من ميسر. بيانات البطاقة تذهب من المتصفح إليها مباشرة.</summary>

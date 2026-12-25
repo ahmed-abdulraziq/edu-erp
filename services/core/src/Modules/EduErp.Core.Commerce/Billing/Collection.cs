@@ -18,9 +18,9 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
 
     private bool _swept;
 
-    private string Key => options.Value.MoyasarSecretKey ?? throw new BillingException("card_not_available", "Online payment is not configured.");
+    private string Key => Online ? options.Value.MoyasarSecretKey! : throw new BillingException("card_not_available", "Online payment is not configured.");
 
-    private bool Online => options.Value.MoyasarSecretKey is not null;
+    private bool Online => options.Value.Online;
 
     // ---------------------------------------------------------------- سداد
 

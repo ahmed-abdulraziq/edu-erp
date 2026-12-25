@@ -129,7 +129,7 @@ internal static class OpsBilling
     {
         await using var tx = await db.BeginAsync(new TenantId(tenantId), ct);
         var school = await tx.Command("SELECT o.name::text, o.short_code FROM org.tenant t JOIN org.organization o ON o.id = t.organization_id WHERE t.id = $1", tenantId).ListAsync(r => (Name: r.Text(0), Code: r.GetString(1)), ct);
-        if (school.Count == 0 || await SubscriptionReader.ReadAsync(tx, tx, tenantId, options.Value.MoyasarSecretKey is not null, DateTimeOffset.UtcNow, ct) is not { } view)
+        if (school.Count == 0 || await SubscriptionReader.ReadAsync(tx, tx, tenantId, options.Value.Online, DateTimeOffset.UtcNow, ct) is not { } view)
         {
             return ApiProblems.NotFound();
         }

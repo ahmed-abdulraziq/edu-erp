@@ -14,6 +14,7 @@ cd "$(dirname "$0")/../.."
 OUT="$PWD/artifacts/semester"
 START="2026-08-16T06:00:00Z" # أسبوع التجهيز قبل أول يوم دراسي
 # الأيام تمر في ثوانٍ، فالمهام الدورية أسرع بالقدر نفسه
+CORE_SETTINGS=()
 SIS_SETTINGS=(Fees__JobsInterval=00:00:00.150 Students__JobsInterval=00:00:02 EInvoice__PollInterval=00:00:00.500 EInvoice__MaxUploadsPerSecond=200)
 . tests/stack/stack.sh
 

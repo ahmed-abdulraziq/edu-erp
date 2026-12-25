@@ -72,6 +72,7 @@ clock=(env "LD_PRELOAD=$OUT/clock/clock.so" "SEM_CLOCK=$OUT/clock/offset" "HOME=
 db() { echo "Host=localhost;Port=$SEM_PG_PORT;Database=edu_$1;Username=edu_$1_$2;Password=dev-only"; }
 "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri=amqp://guest:guest@localhost:5673/ Auth__Issuer="http://localhost:$SEM_CORE_PORT/" \
   ConnectionStrings__Core="$(db core app)" ConnectionStrings__CoreOps="$(db core ops)" ConnectionStrings__CoreRelay="$(db core relay)" Notifications__Smtp__Port=1125 \
+  Billing__MoyasarUrl="http://localhost:$SEM_CORE_PORT/dev/moyasar/" Billing__PublicApiUrl="http://localhost:$SEM_CORE_PORT/" "${CORE_SETTINGS[@]}" \
   services/core/src/EduErp.Core.Api/bin/Release/net10.0/EduErp.Core.Api --contentRoot "$PWD"/services/core/src/EduErp.Core.Api --urls "http://localhost:$SEM_CORE_PORT" > "$OUT/core.log" 2>&1 &
 pids+=($!)
 "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri=amqp://guest:guest@localhost:5673/ Auth__Issuer="http://localhost:$SEM_CORE_PORT/" Core__BaseUrl="http://localhost:$SEM_CORE_PORT/" \

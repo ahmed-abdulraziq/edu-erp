@@ -31,24 +31,25 @@ function Page({ tenantId, first }: { tenantId: string; first: School }) {
   const [editing, setEditing] = useState(false);
   const { subscription: s, contract } = school;
   const over = ['cancelled', 'terminated', 'suspended', 'read_only'].includes(s.stage.state) && s.stage.reason === 'ended';
+  const signing = (!s.contracted || over) && s.stage.state !== 'terminated';
   return (
     <>
       <PageHeader
         title={localized(school.school, locale)}
-        subtitle={[localized(s.plan_name, locale), t('ops.billing.students', { count: s.students.toLocaleString('en-US') }), contract && t('ops.contract.term', { years: String(contract.term_years), date: formatDate(contract.starts_on, locale) })].filter(Boolean).join(' · ')}
+        subtitle={[localized(s.plan_name, locale), t('ops.billing.students', { count: s.students.toLocaleString('en-US') }), contract && t(`ops.contract.term${contract.term_years}`, { date: formatDate(contract.starts_on, locale) })].filter(Boolean).join(' · ')}
         actions={<StageBadge state={s.stage.state} />}
       />
       <Stages school={school} tenantId={tenantId} onChanged={setSchool} />
+      {(s.contracted || s.invoices.length > 0) && <Bills school={school} tenantId={tenantId} onChanged={setSchool} />}
       <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 8 }}>
+        <Grid.Col span={{ base: 12, md: signing ? 8 : 6 }}>
           <Stack gap="lg">
-            {(!s.contracted || over) && s.stage.state !== 'terminated' && <Contract school={school} tenantId={tenantId} onSigned={setSchool} />}
-            <Bills school={school} tenantId={tenantId} onChanged={setSchool} />
+            {signing && <Contract school={school} tenantId={tenantId} onSigned={setSchool} />}
+            {contract && <ContractCard contract={contract} subscription={s} />}
           </Stack>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 4 }}>
+        <Grid.Col span={{ base: 12, md: signing ? 4 : 6 }}>
           <Stack gap="lg">
-            {contract && <ContractCard contract={contract} subscription={s} />}
             <Card>
               <CardTitle
                 actions={
@@ -447,7 +448,7 @@ function Clearance({ bill }: { bill: Bill }) {
   const color = { cleared: 'teal', pending: 'yellow', rejected: 'red' }[bill.clearance] ?? 'gray';
   return (
     <>
-      <Badge variant="light" color={color} radius="sm" tt="none">
+      <Badge variant="light" color={color} radius="sm" tt="none" miw="max-content">
         {t(`ops.clearance.${bill.clearance}`)}
       </Badge>
       {bill.clearance_problem && (

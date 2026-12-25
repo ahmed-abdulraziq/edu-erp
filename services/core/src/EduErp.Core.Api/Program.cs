@@ -1,4 +1,3 @@
-using EduErp.Platform.Auth;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EduErp.Core.Audit;
@@ -8,6 +7,7 @@ using EduErp.Core.Notifications;
 using EduErp.Core.Sharing;
 using EduErp.Core.Tenancy;
 using EduErp.Platform.Api;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
 using EduErp.Platform.Telemetry;

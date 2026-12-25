@@ -78,11 +78,12 @@ function Needs({ row }: { row: CoreModel<'SubscriptionRow'> }) {
   if (row.rejected) needs.push(['red', 'rejected']);
   if (row.refundable) needs.push(['orange', 'refund']);
   if (row.deletion && row.deletion !== 'done') needs.push(['yellow', row.deletion === 'requested' ? 'deletion' : 'deleting']);
+  if (row.retention_over && !row.deletion) needs.push(['yellow', 'retentionOver']);
   if (row.hold_until) needs.push(['blue', 'held']);
   return (
     <Group gap={6}>
       {needs.map(([color, key]) => (
-        <Badge key={key} variant="light" color={color} radius="sm" tt="none">
+        <Badge key={key} variant="light" color={color} radius="sm" tt="none" miw="max-content">
           {t(`ops.needs.${key}`)}
         </Badge>
       ))}

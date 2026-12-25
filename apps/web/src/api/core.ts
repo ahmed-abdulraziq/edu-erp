@@ -1249,6 +1249,7 @@ export interface components {
             rejected: boolean;
             refundable: boolean;
             deletion: string | null;
+            retention_over: boolean;
         };
         SubscriptionView: {
             /** Format: uuid */

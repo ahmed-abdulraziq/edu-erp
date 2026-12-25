@@ -95,7 +95,7 @@ public sealed class OnboardingTests(ApiHost host)
     [Fact]
     public async Task An_operator_token_is_not_accepted_by_sis()
     {
-        // موجّه للنواة وحدها (الجمهور)، فإدارة الطلاب ترفضه قبل أي فحص صلاحية
+        // ليس له في إدارة الطلاب إلا أرشيف الفواتير، فترفضه قبل أي فحص صلاحية (وكل نقاطها في SubscriptionGuardTests)
         await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, "/me", await _api.OperatorAsync()), HttpStatusCode.Unauthorized);
     }
 }

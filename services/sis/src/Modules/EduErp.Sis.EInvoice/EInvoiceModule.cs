@@ -1,6 +1,6 @@
 using EduErp.Platform.Security;
-using EduErp.Sis.Contracts;
 using EduErp.Platform.Zatca;
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

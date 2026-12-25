@@ -23,7 +23,7 @@
 | `infra/k8s`, `infra/tofu` | ملفات Kubernetes (Kustomize وArgo CD) والبنية بالكود (OpenTofu، Google Cloud في الدمام)، مُتحقق منها ولم تُطبَّق؛ انظر `README-ar.md` في كل منهما |
 | `tools/tenant-restore` | أداة استعادة مدرسة واحدة إلى لحظة سابقة (`docs/runbooks/tenant-restore-ar.md`) |
 | `tests/load` | اختبار الأحمال (k6): خط الأساس (`docs/load-baseline-ar.md`)، وأيام التشغيل التجريبي `pilot.sh` (`docs/load-pilot-ar.md`) |
-| `tests/semester`, `tests/stack` | محاكاة فصل كامل بدفتر مستقل، والمنظومة بساعة متحركة التي تعمل عليها هي والأحمال |
+| `tests/semester`, `tests/subscription`, `tests/stack` | محاكاة فصل كامل، وعام اشتراك لثلاث مدارس، كلٌّ بدفتر مستقل، والمنظومة بساعة متحركة التي تعمل عليها هي والأحمال |
 | `scripts/restore-drill.sh`, `scripts/security-scan.sh`, `scripts/einvoice-check.sh`, `scripts/infra-validate.sh` | تمرين الاستعادة، وفحص التبعيات والصور، وتجربة الفاتورة مع أداة الهيئة الرسمية، والتحقق من ملفات النشر؛ كلها في التكامل المستمر |
 | `docs/runbooks` | أدلة التشغيل: استعادة مدرسة، وتدوير المفاتيح، وتجهيز المدرسة التجريبية |
 | `compose.yaml` | المنظومة كاملة محليًا |
@@ -133,6 +133,8 @@ dotnet test --solution edu-erp.slnx
 | `docs/phase1b-stage3-report-ar.md` | تقرير المرحلة 3 من الشريحة 1ب: القبول الإلكتروني من جوال ولي الأمر إلى الفاتورة الأولى، وأمن الصفحة العامة |
 | `docs/phase1b-stage4-report-ar.md` | تقرير المرحلة 4 من الشريحة 1ب: رسائل المدرسة وإعلاناتها، وتقويم الإجازات، وحد الغياب، وبوابة الطالب |
 | `docs/phase1b-stage5-report-ar.md` | تقرير المرحلة 5 من الشريحة 1ب: سداد، والاسترداد، وتصحيح ما رفضته الهيئة، والمطابقة اليومية مع كشف البوابة |
+| `docs/phase1b-stage6-report-ar.md` | تقرير المرحلة 6 من الشريحة 1ب: فوترة اشتراك المدارس ومراحله من التجربة إلى الحذف، وعام كامل لثلاث مدارس بدفتر مستقل |
+| `docs/runbooks/school-offboarding-ar.md` | دليل خروج مدرسة: الحذف بشخصين، والشهادة، وأرشيف الفواتير |
 | `docs/load-pilot-ar.md` | أحمال التشغيل التجريبي: ست مدارس في أثقل أيام الفصل، وما كشفته |
 | `docs/runbooks/pilot-school-ar.md` | دليل تجهيز المدرسة التجريبية: الاستيراد، والأرصدة، والتشغيل الموازي وملف مقارنته، والتدريب |
 | `docs/runbooks/firebase-android-ar.md` | خطوات إنشاء مشروع Firebase لإشعارات أندرويد |

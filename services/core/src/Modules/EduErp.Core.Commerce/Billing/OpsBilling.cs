@@ -36,7 +36,7 @@ internal sealed record RefundTransferRequest(decimal Amount, string? Reference, 
 
 internal sealed record SubscriptionRow(
     Guid TenantId, string ShortCode, LocalizedText School, string Plan, LocalizedText PlanName, decimal Students, string State, string Reason, DateOnly Since, DateOnly PeriodEnd, bool Contracted, DateOnly? HoldUntil,
-    decimal Overdue, decimal Unpaid, bool Rejected, bool Refundable, string? Deletion);
+    decimal Overdue, decimal Unpaid, bool Rejected, bool Refundable, string? Deletion, bool RetentionOver);
 
 /// <summary>اللوحة الداخلية: عقود المدارس وفواتيرها ومراحلها، وتسجيلنا لدى الهيئة. كل فعل في سجل التدقيق باسم صاحبه.</summary>
 internal static class OpsBilling
@@ -115,12 +115,13 @@ internal static class OpsBilling
             )
             SELECT c.tenant_id, o.short_code, o.name::text, p.code, p.name::text, COALESCE(c.committed_quantity, s.committed_quantity, 0), s.state::text, s.state_reason, (s.state_since AT TIME ZONE 'Asia/Riyadh')::date,
                    s.current_period_end, s.contract_id IS NOT NULL, s.hold_until, COALESCE(m.overdue, 0), COALESCE(m.unpaid, 0), COALESCE(m.rejected, false), COALESCE(m.refundable, false),
-                   (SELECT d.status FROM commerce.deletion_request d WHERE d.tenant_id = c.tenant_id AND d.status <> 'rejected')
+                   (SELECT d.status FROM commerce.deletion_request d WHERE d.tenant_id = c.tenant_id AND d.status <> 'rejected'),
+                   COALESCE(commerce.retention_ends_on(c.tenant_id) <= (now() AT TIME ZONE 'Asia/Riyadh')::date, false)
             FROM commerce.subscription s JOIN commerce.subscription_coverage c ON c.subscription_id = s.id JOIN commerce.plan p ON p.id = s.plan_id
             JOIN org.tenant t ON t.id = c.tenant_id JOIN org.organization o ON o.id = t.organization_id LEFT JOIN money m ON m.subscription_id = s.id
             ORDER BY COALESCE(m.rejected, false) DESC, s.state <> 'active' DESC, COALESCE(m.overdue, 0) DESC, s.current_period_end, o.short_code
             """).ListAsync(r => new SubscriptionRow(r.GetGuid(0), r.GetString(1), r.Text(2), r.GetString(3), r.Text(4), r.GetDecimal(5), r.GetString(6), r.GetString(7), r.GetFieldValue<DateOnly>(8), r.GetFieldValue<DateOnly>(9),
-                r.GetBoolean(10), r.Value<DateOnly>(11), r.GetDecimal(12), r.GetDecimal(13), r.GetBoolean(14), r.GetBoolean(15), r.Str(16)), ct));
+                r.GetBoolean(10), r.Value<DateOnly>(11), r.GetDecimal(12), r.GetDecimal(13), r.GetBoolean(14), r.GetBoolean(15), r.Str(16), r.GetBoolean(17)), ct));
     }
 
     private static Task<IResult> GetAsync(Guid tenantId, OpsDataSource db, IOptions<BillingOptions> options, CancellationToken ct) => ViewAsync(tenantId, db, options, ct);

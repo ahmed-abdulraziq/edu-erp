@@ -49,7 +49,7 @@ export function BillStatus({ bill }: { bill: Bill }) {
         ? ['gray', t('sub.bill.cancelled')]
         : ['teal', t('sub.bill.paid')];
   return (
-    <Badge variant="light" color={color} radius="sm" tt="none">
+    <Badge variant="light" color={color} radius="sm" tt="none" miw="max-content">
       {text}
     </Badge>
   );

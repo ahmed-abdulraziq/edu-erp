@@ -17,7 +17,7 @@ public sealed partial class SubscriptionGuardTests(ApiHost host) : ResultsTestBa
     [GeneratedRegex(@"\{[^}]*\}")]
     private static partial Regex Placeholder();
 
-    private sealed record Route(string Service, string Method, string Path, SubscriptionExemption? Exempt, bool Anonymous, bool Outside)
+    private sealed record Route(string Service, string Method, string Path, SubscriptionExemption? Exempt, bool Anonymous, bool Outside, bool Operators)
     {
         public bool Reads => Method is "GET" or "HEAD" or "OPTIONS";
 
@@ -31,7 +31,7 @@ public sealed partial class SubscriptionGuardTests(ApiHost host) : ResultsTestBa
         where !path.StartsWith("/health", StringComparison.Ordinal) && !path.StartsWith("/openapi", StringComparison.Ordinal)
         select new Route(service, method, path, endpoint.Metadata.GetMetadata<SubscriptionExemption>(),
             endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null || endpoint.Metadata.GetMetadata<IAuthorizeData>() is null,
-            endpoint.Metadata.GetMetadata<OutsideSchools>() is not null);
+            endpoint.Metadata.GetMetadata<OutsideSchools>() is not null, endpoint.Metadata.GetMetadata<ForOperators>() is not null);
 
     private List<Route> All() => [.. Routes("core", Host.Core.Services), .. Routes("sis", Host.Sis.Services)];
 
@@ -44,7 +44,7 @@ public sealed partial class SubscriptionGuardTests(ApiHost host) : ResultsTestBa
     private async Task<(HttpStatusCode Status, string? Code)> CallAsync(Route route, Session session)
     {
         var client = route.Service == "core" ? Api.Core : Api.Sis;
-        var path = Placeholder().Replace(route.Path, m => m.Value.Contains("date", StringComparison.Ordinal) ? "2026-10-01" : Guid.NewGuid().ToString());
+        var path = Placeholder().Replace(route.Path, m => m.Value.Contains("date", StringComparison.Ordinal) ? "2026-10-01" : m.Value.Contains(":int", StringComparison.Ordinal) ? "1" : Guid.NewGuid().ToString());
         using var request = new HttpRequestMessage(new HttpMethod(route.Method), path);
         request.Headers.Authorization = new("Bearer", session.AccessToken);
         if (!route.Reads)
@@ -111,6 +111,20 @@ public sealed partial class SubscriptionGuardTests(ApiHost host) : ResultsTestBa
         {
             var code = (await CallAsync(route, father)).Code;
             Assert.True(code is not ("subscription_read_only" or "service_paused"), $"{route}: {code}");
+        }
+    }
+
+    [Fact]
+    public async Task Our_own_team_opens_nothing_in_a_school_but_the_archive()
+    {
+        var sis = All().Where(r => r.Service == "sis").ToList();
+        Assert.True(sis.Count > 150, $"{sis.Count}");
+        Assert.Equal(["GET /ops/schools/{tenantId:guid}/einvoice-archive"], sis.Where(r => r.Operators).Select(r => $"{r.Method} {r.Path}"));
+        var op = await Api.OperatorAsync();
+        foreach (var route in sis.Where(r => !r.Operators))
+        {
+            var got = await CallAsync(route, op);
+            Assert.True(got.Status == HttpStatusCode.Unauthorized, $"{route}: an operator got {got}");
         }
     }
 

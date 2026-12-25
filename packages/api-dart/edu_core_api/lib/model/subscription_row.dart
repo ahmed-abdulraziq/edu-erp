@@ -30,6 +30,7 @@ class SubscriptionRow {
     required this.rejected,
     required this.refundable,
     required this.deletion,
+    required this.retentionOver,
   });
 
   String tenantId;
@@ -66,6 +67,8 @@ class SubscriptionRow {
 
   String? deletion;
 
+  bool retentionOver;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -86,7 +89,8 @@ class SubscriptionRow {
           other.unpaid == unpaid &&
           other.rejected == rejected &&
           other.refundable == refundable &&
-          other.deletion == deletion;
+          other.deletion == deletion &&
+          other.retentionOver == retentionOver;
 
   @override
   int get hashCode =>
@@ -107,11 +111,12 @@ class SubscriptionRow {
       (unpaid.hashCode) +
       (rejected.hashCode) +
       (refundable.hashCode) +
-      (deletion == null ? 0 : deletion!.hashCode);
+      (deletion == null ? 0 : deletion!.hashCode) +
+      (retentionOver.hashCode);
 
   @override
   String toString() =>
-      'SubscriptionRow[tenantId=$tenantId, shortCode=$shortCode, school=$school, plan=$plan, planName=$planName, students=$students, state=$state, reason=$reason, since=$since, periodEnd=$periodEnd, contracted=$contracted, holdUntil=$holdUntil, overdue=$overdue, unpaid=$unpaid, rejected=$rejected, refundable=$refundable, deletion=$deletion]';
+      'SubscriptionRow[tenantId=$tenantId, shortCode=$shortCode, school=$school, plan=$plan, planName=$planName, students=$students, state=$state, reason=$reason, since=$since, periodEnd=$periodEnd, contracted=$contracted, holdUntil=$holdUntil, overdue=$overdue, unpaid=$unpaid, rejected=$rejected, refundable=$refundable, deletion=$deletion, retentionOver=$retentionOver]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -140,6 +145,7 @@ class SubscriptionRow {
     } else {
       json[r'deletion'] = null;
     }
+    json[r'retention_over'] = this.retentionOver;
     return json;
   }
 
@@ -218,6 +224,10 @@ class SubscriptionRow {
             'Required key "SubscriptionRow[refundable]" has a null value in JSON.');
         assert(json.containsKey(r'deletion'),
             'Required key "SubscriptionRow[deletion]" is missing from JSON.');
+        assert(json.containsKey(r'retention_over'),
+            'Required key "SubscriptionRow[retention_over]" is missing from JSON.');
+        assert(json[r'retention_over'] != null,
+            'Required key "SubscriptionRow[retention_over]" has a null value in JSON.');
         return true;
       }());
 
@@ -239,6 +249,7 @@ class SubscriptionRow {
         rejected: mapValueOfType<bool>(json, r'rejected')!,
         refundable: mapValueOfType<bool>(json, r'refundable')!,
         deletion: mapValueOfType<String>(json, r'deletion'),
+        retentionOver: mapValueOfType<bool>(json, r'retention_over')!,
       );
     }
     return null;
@@ -312,5 +323,6 @@ class SubscriptionRow {
     'rejected',
     'refundable',
     'deletion',
+    'retention_over',
   };
 }

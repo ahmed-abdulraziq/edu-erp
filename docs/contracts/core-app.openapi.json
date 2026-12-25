@@ -6349,7 +6349,8 @@
           "unpaid",
           "rejected",
           "refundable",
-          "deletion"
+          "deletion",
+          "retention_over"
         ],
         "type": "object",
         "properties": {
@@ -6412,6 +6413,9 @@
           "deletion": {
             "type": "string",
             "nullable": true
+          },
+          "retention_over": {
+            "type": "boolean"
           }
         }
       },

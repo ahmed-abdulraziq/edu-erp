@@ -1,5 +1,5 @@
-using EduErp.Platform;
 using System.Globalization;
+using EduErp.Platform;
 
 namespace EduErp.Sis.Contracts;
 

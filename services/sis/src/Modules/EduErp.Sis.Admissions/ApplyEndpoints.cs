@@ -1,6 +1,6 @@
 using EduErp.Platform;
-using EduErp.Platform.Auth;
 using EduErp.Platform.Api;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;

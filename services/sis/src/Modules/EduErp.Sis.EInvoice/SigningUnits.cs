@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using EduErp.Platform.Data;
 using EduErp.Platform.Security;
-using EduErp.Sis.Contracts;
 using EduErp.Platform.Zatca;
+using EduErp.Sis.Contracts;
 using Microsoft.Extensions.Options;
 using NpgsqlTypes;
 

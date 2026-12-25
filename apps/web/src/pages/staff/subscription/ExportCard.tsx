@@ -6,7 +6,7 @@ import { ErrorAlert, LoadState, useLoad } from '../../../components/common';
 import { openLink } from '../../../components/download';
 import { useLocale } from '../../../components/locale';
 import { timeOf } from '../money';
-import { Card, CardTitle, formatDate } from '../ui';
+import { Card, CardTitle, formatDate, isolate } from '../ui';
 import { Row } from './shared';
 
 const sizeOf = (bytes: number) => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -60,7 +60,7 @@ export function ExportCard({ title, hint, note }: { title: string; hint?: string
               {last && (
                 <Row
                   label={t('sub.export.last')}
-                  value={`${formatDate(last.requested_at, locale)} · ${timeOf(last.requested_at)}${last.status === 'done' ? ` · ${sizeOf(last.parts.reduce((sum, p) => sum + p.size, 0))}` : ''}`}
+                  value={`${formatDate(last.requested_at, locale)} · ${timeOf(last.requested_at)}${last.status === 'done' ? ` · ${isolate(sizeOf(last.parts.reduce((sum, p) => sum + p.size, 0)))}` : ''}`}
                 />
               )}
               {waiting && (

@@ -31,7 +31,9 @@ internal sealed partial class CollectionJob(MessageJob messages, Checkouts check
         {
             try
             {
-                await run(DateTimeOffset.UtcNow, ct);
+                var now = DateTimeOffset.UtcNow;
+                await run(now, ct);
+                LogRan(logger, name, now);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -47,6 +49,9 @@ internal sealed partial class CollectionJob(MessageJob messages, Checkouts check
             await Task.Delay(interval, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The {Job} job finished its round of {Started:yyyy-MM-ddTHH:mm:ss}Z.")]
+    private static partial void LogRan(ILogger logger, string job, DateTimeOffset started);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The {Job} job failed; it will run again.")]
     private static partial void LogFailed(ILogger logger, string job, Exception exception);

@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using EduErp.Platform;
-using EduErp.Platform.Auth;
 using EduErp.Platform.Api;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Security;
 using Microsoft.AspNetCore.Builder;

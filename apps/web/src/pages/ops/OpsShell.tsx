@@ -39,7 +39,7 @@ export function OpsShell() {
                 {localized(me.data.display_name, locale)}
               </Text>
             )}
-            <LanguageSwitch variant="subtle" />
+            <LanguageSwitch variant="subtle" color="white" />
             <Button
               variant="subtle"
               color="gray.2"

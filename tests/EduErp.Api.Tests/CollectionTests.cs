@@ -1,4 +1,3 @@
-using EduErp.Platform.Moyasar;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -9,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using EduErp.Core.Notifications;
 using EduErp.Platform;
+using EduErp.Platform.Moyasar;
 using EduErp.Sis.Fees.Collection;
 using EduErp.Sis.Fees.Collection.Gateway;
 using RabbitMQ.Client;

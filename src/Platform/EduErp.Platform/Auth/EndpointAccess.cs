@@ -9,6 +9,12 @@ public sealed record OutsideSchools
     public static OutsideSchools Instance { get; } = new();
 }
 
+/// <summary>النقطة لموظف تشغيل المنصة وحده.</summary>
+public sealed record ForOperators
+{
+    public static ForOperators Instance { get; } = new();
+}
+
 /// <summary>
 /// قيود نقاط النهاية. كل قيد يشترط رمزًا صالحًا (401 بدونه)، ثم يرفض بـ 403 وسبب مقروء.
 /// </summary>
@@ -37,7 +43,21 @@ public static class EndpointAccess
     /// <summary>موظف تشغيل المنصة.</summary>
     public static TBuilder RequireOperator<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.WithMetadata(OutsideSchools.Instance).Require("operator_only", u => u.IsOperator && !u.IsService);
+        builder.WithMetadata(OutsideSchools.Instance, ForOperators.Instance).Require("operator_only", u => u.IsOperator && !u.IsService);
+
+    /// <summary>
+    /// خدمة بيانات المدارس لا تعرف موظف التشغيل إلا في نقاطه: يُرفض على الباب كمن رمزه لغيرها، قبل أي فحص في النقطة نفسها.
+    /// </summary>
+    public static IApplicationBuilder RefuseOperatorsElsewhere(this IApplicationBuilder app) => app.Use((http, next) =>
+    {
+        if (http.GetEndpoint() is { } endpoint && endpoint.Metadata.GetMetadata<ForOperators>() is null && CurrentUser.From(http.User).IsOperator)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+
+        return next(http);
+    });
 
     /// <summary>رمز خدمة بالنطاق المطلوب؛ رموز المستخدمين لا تصل واجهات الخدمات.</summary>
     public static TBuilder RequireServiceScope<TBuilder>(this TBuilder builder, string scope)

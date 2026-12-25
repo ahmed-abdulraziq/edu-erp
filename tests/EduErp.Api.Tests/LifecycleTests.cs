@@ -181,6 +181,8 @@ public sealed class LifecycleTests(ApiHost host) : FeeTestBase(host)
         Assert.Equal("retention_not_ended", RegistrationTests.Code(await DeletionAsync(first, tenant, "", code, HttpStatusCode.Conflict)));
 
         await Host.CoreDb.ExecuteAsync($"UPDATE commerce.subscription SET state_since = now() - interval '181 days' WHERE id IN (SELECT subscription_id FROM commerce.subscription_coverage WHERE tenant_id = '{tenant}')");
+        async Task<bool> WaitingAsync() => (await Flows.ReadAsync(await Flows.GetAsync(Api.Core, "/ops/subscriptions", first), HttpStatusCode.OK)).EnumerateArray().Single(r => r.GetProperty("tenant_id").GetGuid() == tenant).GetProperty("retention_over").GetBoolean();
+        Assert.True(await WaitingAsync());
         await DeletionAsync(first, tenant, "", new { short_code = "wrong" }, HttpStatusCode.BadRequest);
         await DeletionAsync(first, tenant, "", code, HttpStatusCode.Created);
         Assert.Equal("already_requested", RegistrationTests.Code(await DeletionAsync(second, tenant, "", code, HttpStatusCode.Conflict)));
@@ -275,6 +277,6 @@ public sealed class LifecycleTests(ApiHost host) : FeeTestBase(host)
         using var zip = new ZipArchive(new MemoryStream(await archive.Content.ReadAsByteArrayAsync()));
         Assert.Contains(gone.InvoiceNumber, Read(zip, "index.csv"), StringComparison.Ordinal);
         Assert.Contains("<cbc:ID>" + gone.InvoiceNumber, Read(zip, $"000001-{gone.InvoiceNumber}.xml"), StringComparison.Ordinal);
-        await Flows.ReadAsync(await Flows.GetAsync(Api.Sis, "/students", first), HttpStatusCode.Forbidden); // المشغّل لا يصل غيره
+        await Flows.ReadAsync(await Flows.GetAsync(Api.Sis, "/students", first), HttpStatusCode.Unauthorized); // المشغّل لا يصل غيره
     }
 }

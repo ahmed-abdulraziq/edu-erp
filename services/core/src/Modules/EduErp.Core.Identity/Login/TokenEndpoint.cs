@@ -1,8 +1,8 @@
-using EduErp.Platform.Auth;
 using System.Security.Cryptography;
 using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Crypto;
 using EduErp.Core.Identity.Storage;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;

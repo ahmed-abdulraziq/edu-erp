@@ -61,6 +61,7 @@ var app = builder.Build();
 
 app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseAuthentication();
+app.RefuseOperatorsElsewhere();
 app.UseSubscriptionGuard();
 app.UseAuthorization();
 app.UseTenantTelemetry();

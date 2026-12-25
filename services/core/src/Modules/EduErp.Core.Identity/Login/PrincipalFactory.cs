@@ -62,7 +62,7 @@ internal sealed class PrincipalFactory(TenantDataSource db, ITenantDirectory ten
         var identity = NewIdentity();
         identity.SetClaim(Claims.Subject, personId.ToString()).SetClaim(EduClaims.Operator, "1");
         var principal = new ClaimsPrincipal(identity);
-        // إدارة الطلاب أيضًا: أرشيف فواتير مدرسة حُذفت. وكل ما عداه فيها يشترط ملفًا داخل المدرسة، وليس للمشغّل ملف
+        // إدارة الطلاب أيضًا: أرشيف فواتير مدرسة حُذفت. وكل ما عداه فيها يرفض المشغّل على بابها (RefuseOperatorsElsewhere)
         principal.SetScopes(Scopes.OfflineAccess).SetResources(EduAudiences.Core, EduAudiences.Sis).SetRefreshTokenLifetime(TimeSpan.FromMinutes(30));
         return new Outcome(Finish(principal), null);
     }

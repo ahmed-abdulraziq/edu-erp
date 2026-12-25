@@ -35,14 +35,15 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
 export const useLocale = () => useContext(LocaleContext);
 
-export function LanguageSwitch({ variant = 'default' }: { variant?: 'default' | 'subtle' }) {
+export function LanguageSwitch({ variant = 'default', color = 'gray' }: { variant?: 'default' | 'subtle'; color?: string }) {
   const { t } = useTranslation();
   const { locale, setLocale } = useLocale();
   const next: Locale = locale === 'ar' ? 'en' : 'ar';
   return (
     <Button
       variant={variant}
-      color="gray"
+      color={color}
+      c={color === 'gray' ? undefined : color}
       size="sm"
       onClick={() => setLocale(next)}
       aria-label={t('lang.switchLabel')}

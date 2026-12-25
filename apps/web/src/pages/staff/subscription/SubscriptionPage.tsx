@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { staffApi, unwrap, type CoreModel } from '../../../api/client';
+import { sessions } from '../../../auth/session';
 import { ErrorAlert, LoadState, useLoad } from '../../../components/common';
 import { openFile } from '../../../components/download';
 import { useLocale } from '../../../components/locale';
@@ -177,7 +178,7 @@ function Usage({ view }: { view: Subscription }) {
     return (
       <div>
         <Row label={label} value={t('sub.usage.of', { used: m.used.toLocaleString('en-US'), included: m.included.toLocaleString('en-US') })} />
-        <Progress value={share} color={share >= 90 ? 'orange' : 'brand'} aria-label={label} />
+        <Progress value={share} color={m.used > m.included ? 'orange' : 'brand'} aria-label={label} />
       </div>
     );
   };
@@ -365,6 +366,12 @@ function Upgrade({ onChanged }: { onChanged: (view: Subscription) => void }) {
     run(async () => {
       onChanged(await unwrap(staffApi.core.POST('/subscription/upgrade', { body: { plan: 'sis-complete' } })));
       setOffer(undefined);
+      // مزايا الخطة في رمز الدخول: يُجدَّد الآن لتظهر صفحاتها في القائمة، لا بعد عشر دقائق
+      const tokens = sessions.get('staff');
+      if (tokens?.refreshToken) {
+        sessions.set('staff', { ...tokens, expiresAt: 0 });
+        window.location.reload();
+      }
     });
   return (
     <>

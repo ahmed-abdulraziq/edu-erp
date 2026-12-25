@@ -38,6 +38,8 @@ public sealed class Flows(ApiHost host)
     private static readonly ConcurrentDictionary<string, TotpState> Authenticators = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, string> Devices = new(StringComparer.OrdinalIgnoreCase);
     private static readonly SemaphoreSlim OperatorGate = new(1, 1);
+    private static readonly SemaphoreSlim SellerGate = new(1, 1);
+    private static bool _seller;
     private static Session? _operator;
 
     public HttpClient Core { get; } = ApiHost.WithClientIp(host.Core.CreateClient());
@@ -193,7 +195,8 @@ public sealed class Flows(ApiHost host)
 
     // ------------------------------------------------------------- الإعداد
 
-    public async Task<School> CreateSchoolAsync(string? plan = "sis-complete")
+    /// <summary>live: مدرسة وقّعت عقدًا تجريبيًا بلا مقابل (pilot)، فمستنداتها حقيقية ورسائلها تصل. وبدونه تبقى في تجربتها.</summary>
+    public async Task<School> CreateSchoolAsync(string? plan = "sis-complete", bool live = true)
     {
         var op = await OperatorAsync();
         var code = "s-" + Guid.NewGuid().ToString("N")[..12];
@@ -213,9 +216,64 @@ public sealed class Flows(ApiHost host)
         if (plan is not null)
         {
             await ReadAsync(await PostAsync(Core, $"/ops/schools/{tenantId}/trial", new { plan, committed_quantity = 300 }, op), HttpStatusCode.Created);
+            if (live)
+            {
+                await GoLiveAsync(tenantId, plan);
+            }
         }
 
         return new School(tenantId, campuses["boys"], campuses["girls"], code);
+    }
+
+    /// <summary>بيانات منصتنا بائعًا في فاتورة: بلا هذا لا تصدر لنا فاتورة على مدرسة.</summary>
+    public async Task PlatformSellerAsync()
+    {
+        await SellerGate.WaitAsync();
+        try
+        {
+            if (!_seller)
+            {
+                var status = await ReadAsync(await PutAsync(Core, "/ops/billing/seller", new { seller = BillingTests.Party(), otp = "123456" }, await OperatorAsync()), HttpStatusCode.OK);
+                Assert.True(status.GetProperty("registered").GetBoolean());
+                _seller = true;
+            }
+        }
+        finally
+        {
+            SellerGate.Release();
+        }
+    }
+
+    /// <summary>عقد بلا مقابل للسنة الأولى (والأساسية بمقابل، فالمجانية للمتكاملة وحدها)، وانتظار وصوله إلى إدارة الطلاب: عنده تُحذف مستندات التجربة، فلا يبدأ اختبار قبله.</summary>
+    public async Task GoLiveAsync(Guid tenant, string plan = "sis-complete", int students = 300)
+    {
+        var op = await OperatorAsync();
+        var pilot = plan == "sis-complete";
+        if (!pilot)
+        {
+            await PlatformSellerAsync();
+        }
+
+        await ReadAsync(await PutAsync(Core, $"/ops/schools/{tenant}/billing-details", BillingTests.Party("مدارس الاختبار الأهلية", null, "4030099999"), op), HttpStatusCode.OK);
+        await ReadAsync(await PostAsync(Core, $"/ops/schools/{tenant}/contract", new
+        {
+            plan,
+            students,
+            starts_on = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)),
+            term_years = 1,
+            installments = 1,
+            assisted_setup = false,
+            discount_kind = pilot ? "pilot" : null,
+            discount_percent = pilot ? 100 : (int?)null,
+            discount_reason = pilot ? "مدرسة اختبار" : null,
+            document_ref = "عقد تجريبي",
+        }, op), HttpStatusCode.Created);
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while ((await host.SisDb.QueryAsync($"SELECT 1 FROM lifecycle.trial WHERE tenant_id = '{tenant}' AND cleared_at IS NOT NULL", r => r.GetInt32(0))).Count == 0)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The contract did not reach SIS.");
+            await Task.Delay(25);
+        }
     }
 
     /// <summary>رابط الدعوة كما وصل بالبريد (المحوّل الوهمي).</summary>

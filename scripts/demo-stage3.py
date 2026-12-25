@@ -111,6 +111,8 @@ def main():
                     and sql("edu_sis", f"SELECT count(*) FROM ref.entitlement WHERE tenant_id = '{tenant}'"), 15)
     check("نسخة الاستحقاقات في إدارة الطلاب", features is not None, f"{features} ميزة")
 
+    stage2.go_live(tenant, 300, op)
+
     admin_email = f"admin.{code}@school.test"
     expect("دعوة المسؤول", call("POST", f"{CORE}/ops/schools/{tenant}/admins",
            {"email": admin_email, "display_name": {"ar": "مسؤول العرض"}}, op), 201)

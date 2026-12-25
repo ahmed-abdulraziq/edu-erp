@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, failed, HEADERS, nationalId, OPERATOR, post, schoolFile, SIS, tokenOf, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, failed, goLive, HEADERS, nationalId, OPERATOR, post, schoolFile, SIS, tokenOf, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
 const OTP = '123345'; // رمز بيئة المطورين المعلن في وثائق الهيئة، وليس سرًا
@@ -22,6 +22,7 @@ async function main() {
     campuses: [{ code: 'main', name: { ar: 'الفرع الرئيس', en: 'Main campus' } }],
   }, op);
   await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: 13 }, op);
+  await goLive(school.tenant_id, op, 13);
   const email = `head.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email, display_name: { ar: 'مدير التجربة', en: 'Trial admin' } }, op);
   const admin = await (await browser.newContext({ locale: 'ar-SA', timezoneId: 'Asia/Riyadh' })).newPage();

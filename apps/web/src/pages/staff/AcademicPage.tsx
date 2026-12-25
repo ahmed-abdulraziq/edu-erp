@@ -230,7 +230,7 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
         subtitle={
           <>
             {t('academic.year', { code: isolate(year.code) })} · {formatDate(year.starts_on, locale)} – {formatDate(year.ends_on, locale)}{' '}
-            <Badge variant="light" color={year.status === 'open' ? 'teal' : 'gray'} ms={6}>
+            <Badge component="span" variant="light" color={year.status === 'open' ? 'teal' : 'gray'} ms={6}>
               {t(`academic.yearStatus.${year.status}`)}
             </Badge>
           </>

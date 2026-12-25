@@ -99,6 +99,7 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("Billing:MoyasarPublishableKey", "pk_test_platform");
             b.UseSetting("Billing:PublicApiUrl", "http://localhost/");
             b.UseSetting("Billing:JobsInterval", "01:00:00"); // الاختبارات تشغّل المحرك بنفسها، وبيومها
+            b.UseSetting("Signup:Enabled", "true");
             b.UseSetting("Auth:Issuer", Issuer);
             b.UseSetting("Auth:RequireHttps", "false");
             b.UseSetting("Auth:EphemeralKeys", "true");
@@ -141,6 +142,7 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("Payments:MoyasarUrl", "http://sis.test/dev/moyasar/");
             b.UseSetting("Payments:PublicApiUrl", "http://sis.test/");
             b.UseSetting("Payments:PayPageUrl", "http://portal.test/pay/");
+            b.UseSetting("Payments:TestKeys", "true");
             b.ConfigureTestServices(s => s.AddHttpClient("moyasar").ConfigurePrimaryHttpMessageHandler(() => Sis.Server.CreateHandler()));
             b.UseSetting("Core:BaseUrl", Issuer);
             b.UseSetting("Core:ServiceSecret", SisServiceSecret);

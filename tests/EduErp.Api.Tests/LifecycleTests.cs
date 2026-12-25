@@ -143,7 +143,7 @@ public sealed class LifecycleTests(ApiHost host) : FeeTestBase(host)
 
     private async Task<Session> SecondOperatorAsync()
     {
-        var school = await Api.CreateSchoolAsync();
+        var school = await Api.CreateSchoolAsync(live: false);
         var (email, _) = await Api.SchoolAdminAsync(school);
         await Host.CoreDb.ExecuteAsync($"INSERT INTO identity.platform_operator (person_id, granted_by) SELECT person_id, person_id FROM identity.person_identifier WHERE value_normalized = '{email}'");
         return await Api.PasswordLoginAsync(email, "admin-password-1", "ops-console");

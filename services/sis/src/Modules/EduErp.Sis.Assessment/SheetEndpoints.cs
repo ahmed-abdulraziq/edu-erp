@@ -202,7 +202,7 @@ internal static class SheetEndpoints
             return ApiProblems.Invalid(new() { ["marks"] = ["One mark per student and item."] });
         }
 
-        await TemplateEndpoints.LockAsync(tx, scope.GradeId, ct);
+        await TemplateEndpoints.HoldAsync(tx, scope.GradeId, ct);
         if (scope.Term.StartsOn > scope.Term.Today)
         {
             return ApiProblems.Conflict("term_not_started", "The term has not started yet.");

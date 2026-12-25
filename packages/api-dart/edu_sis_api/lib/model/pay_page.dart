@@ -31,6 +31,7 @@ class PayPage {
     this.payments = const [],
     required this.canPaySadad,
     required this.sadad,
+    required this.trial,
   });
 
   LocalizedText school;
@@ -69,6 +70,8 @@ class PayPage {
 
   SadadBill? sadad;
 
+  bool trial;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -90,7 +93,8 @@ class PayPage {
           other.waiting == waiting &&
           _deepEquality.equals(other.payments, payments) &&
           other.canPaySadad == canPaySadad &&
-          other.sadad == sadad;
+          other.sadad == sadad &&
+          other.trial == trial;
 
   @override
   int get hashCode =>
@@ -112,11 +116,12 @@ class PayPage {
       (waiting.hashCode) +
       (payments.hashCode) +
       (canPaySadad.hashCode) +
-      (sadad == null ? 0 : sadad!.hashCode);
+      (sadad == null ? 0 : sadad!.hashCode) +
+      (trial.hashCode);
 
   @override
   String toString() =>
-      'PayPage[school=$school, number=$number, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, isFinal=$isFinal, dueOn=$dueOn, dueOnHijri=$dueOnHijri, students=$students, currency=$currency, total=$total, credited=$credited, paid=$paid, outstanding=$outstanding, canPayOnline=$canPayOnline, waiting=$waiting, payments=$payments, canPaySadad=$canPaySadad, sadad=$sadad]';
+      'PayPage[school=$school, number=$number, installmentSeq=$installmentSeq, isOpeningBalance=$isOpeningBalance, isFinal=$isFinal, dueOn=$dueOn, dueOnHijri=$dueOnHijri, students=$students, currency=$currency, total=$total, credited=$credited, paid=$paid, outstanding=$outstanding, canPayOnline=$canPayOnline, waiting=$waiting, payments=$payments, canPaySadad=$canPaySadad, sadad=$sadad, trial=$trial]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -142,6 +147,7 @@ class PayPage {
     } else {
       json[r'sadad'] = null;
     }
+    json[r'trial'] = this.trial;
     return json;
   }
 
@@ -226,6 +232,10 @@ class PayPage {
             'Required key "PayPage[can_pay_sadad]" has a null value in JSON.');
         assert(json.containsKey(r'sadad'),
             'Required key "PayPage[sadad]" is missing from JSON.');
+        assert(json.containsKey(r'trial'),
+            'Required key "PayPage[trial]" is missing from JSON.');
+        assert(json[r'trial'] != null,
+            'Required key "PayPage[trial]" has a null value in JSON.');
         return true;
       }());
 
@@ -248,6 +258,7 @@ class PayPage {
         payments: InvoicePayment.listFromJson(json[r'payments']),
         canPaySadad: mapValueOfType<bool>(json, r'can_pay_sadad')!,
         sadad: SadadBill.fromJson(json[r'sadad']),
+        trial: mapValueOfType<bool>(json, r'trial')!,
       );
     }
     return null;
@@ -322,5 +333,6 @@ class PayPage {
     'payments',
     'can_pay_sadad',
     'sadad',
+    'trial',
   };
 }

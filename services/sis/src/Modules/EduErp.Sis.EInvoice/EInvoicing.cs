@@ -15,7 +15,8 @@ internal sealed class EInvoicing(SigningUnits units, IOptions<EInvoiceOptions> o
 {
     public async Task<EInvoicingState> GetStateAsync(TenantTransaction tx, CancellationToken cancellationToken)
     {
-        var environment = options.Value.Environment;
+        var trial = await SchoolTrial.IsOnAsync(tx, cancellationToken);
+        var environment = trial ? ZatcaEnvironments.Stub : options.Value.Environment; // مستند التجربة لا يصل الهيئة، ولو كانت الخدمة في بيئة الإنتاج
         var seller = await ReadSellerAsync(tx, cancellationToken);
         string? unitEnvironment = null, vat = null;
         DateTimeOffset? expires = null;
@@ -33,7 +34,7 @@ internal sealed class EInvoicing(SigningUnits units, IOptions<EInvoiceOptions> o
             : unitEnvironment != environment || vat != seller.VatNumber ? "not_registered"
             : expires <= clock.GetUtcNow() ? "certificate_expired"
             : null;
-        return new EInvoicingState(seller, environment, expires, problem);
+        return new EInvoicingState(seller, environment, expires, problem, trial);
     }
 
     public async Task<IReadOnlyDictionary<Guid, TaxDocumentStatus>> RegisterAsync(TenantTransaction tx, IReadOnlyList<TaxDocument> documents, CancellationToken cancellationToken)

@@ -10,7 +10,7 @@ public static class TenancyModule
     public const string Schema = "org";
 
     public static IServiceCollection AddTenancyModule(this IServiceCollection services) =>
-        services.AddSingleton<ITenantDirectory, TenantDirectory>();
+        services.AddSingleton<ITenantDirectory, TenantDirectory>().AddSingleton<ISchoolProvisioner, SchoolProvisioner>();
 
     public static IEndpointRouteBuilder MapTenancyEndpoints(this IEndpointRouteBuilder endpoints)
     {

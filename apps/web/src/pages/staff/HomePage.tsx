@@ -17,6 +17,7 @@ import { LateSectionsCard } from './LateSections';
 import { useMethodText } from './methods';
 import { daysFromNow, money, timeOf } from './money';
 import { can, useMe } from './StaffShell';
+import { TrialHome } from './TrialHome';
 import { Card, CardTitle, formatDate, isolate, Ltr } from './ui';
 
 function Stat({ label, value, note, testId }: { label: string; value: ReactNode; note?: ReactNode; testId: string }) {
@@ -105,6 +106,7 @@ export function HomePage() {
         </Group>
       </Group>
 
+      <TrialHome />
       {isTeacher(me) && <TeacherSections />}
       {differences > 0 && (
         <Alert color="red" variant="light" role="alert">

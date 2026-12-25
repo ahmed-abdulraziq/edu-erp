@@ -147,6 +147,12 @@ internal static class ImportEndpoints
         var id = Guid.CreateVersion7();
         await using (var tx = await db.BeginAsync(tenant, ct))
         {
+            // الصف الذي به خطأ يُعد: من سيُرفض ملفه لعدده لا يصحّح أخطاءه أولًا
+            if (await StudentLimit.RefusalAsync(tx, rows.Count(r => r.Outcome is not "skipped"), ct) is { } refused)
+            {
+                return refused;
+            }
+
             await using (var cmd = tx.CreateCommand("""
                 INSERT INTO student.import_batch (id, tenant_id, academic_year_id, file_name, header_row, columns, mapping, total_rows, created_by)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -356,6 +362,14 @@ internal static class ImportEndpoints
             return students.Count == 0 && !rows.Any(r => r.HasErrors)
                 ? ApiProblems.Conflict("import_nothing_new", "Every student in this file is already registered.")
                 : ApiProblems.Conflict("import_has_errors", "A file with errors is not imported. Correct the rows and upload it again.");
+        }
+
+        await using (var tx = await db.BeginAsync(tenant, ct))
+        {
+            if (await StudentLimit.RefusalAsync(tx, students.Count, ct) is { } refused)
+            {
+                return refused; // قبل أن تُنشأ ملفاتهم في النواة
+            }
         }
 
         Dictionary<string, CoreProfile> profiles;

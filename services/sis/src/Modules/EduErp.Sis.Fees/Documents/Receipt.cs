@@ -7,7 +7,7 @@ using SkiaSharp;
 namespace EduErp.Sis.Fees.Documents;
 
 /// <summary>إيصال دفعة: المدرسة من بيانات البائع إن سُجلت، وإلا اسمها من النواة.</summary>
-internal sealed record ReceiptModel(PaymentItem Payment, SellerDetails? Seller, LocalizedText School)
+internal sealed record ReceiptModel(PaymentItem Payment, SellerDetails? Seller, LocalizedText School, bool Trial = false)
 {
     public static (string Ar, string En) Method(string method) => method switch
     {
@@ -22,7 +22,7 @@ internal sealed record ReceiptModel(PaymentItem Payment, SellerDetails? Seller, 
 }
 
 /// <summary>سند صرف لمبلغ رُد إلى ولي الأمر.</summary>
-internal sealed record RefundModel(RefundItem Refund, SellerDetails? Seller, LocalizedText School)
+internal sealed record RefundModel(RefundItem Refund, SellerDetails? Seller, LocalizedText School, bool Trial = false)
 {
     public static (string Ar, string En) Way(string way) => way switch
     {
@@ -97,6 +97,7 @@ internal sealed partial class FeeDocument
         Line(canvas, Height - 44);
         Text(canvas, refund.Number, Margin, Height - 28, 8, SKTextAlign.Left, Muted);
         Text(canvas, "سند صادر آليًا، وليس إشعارًا دائنًا ضريبيًا.", Right, Height - 28, 8, SKTextAlign.Right, Muted);
+        Mark(canvas, model.Trial);
     }
 
     private void Heading(SKCanvas canvas, string title, string titleEn, string number, SellerDetails? seller, LocalizedText school)
@@ -177,5 +178,6 @@ internal sealed partial class FeeDocument
         Line(canvas, Height - 44);
         Text(canvas, payment.ReceiptNumber, Margin, Height - 28, 8, SKTextAlign.Left, Muted);
         Text(canvas, "إيصال صادر آليًا، وليس فاتورة ضريبية.", Right, Height - 28, 8, SKTextAlign.Right, Muted);
+        Mark(canvas, receipt.Trial);
     }
 }

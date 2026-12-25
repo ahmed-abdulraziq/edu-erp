@@ -66,6 +66,7 @@ function CodeForm() {
 const tones: Record<string, { back: string; text: string }> = {
   valid: { back: 'var(--mantine-color-teal-light)', text: 'var(--mantine-color-teal-9)' },
   revoked: { back: 'var(--mantine-color-red-light)', text: 'var(--mantine-color-red-9)' },
+  trial: { back: 'var(--mantine-color-yellow-light)', text: '#7A4B00' },
   superseded: { back: 'var(--mantine-color-yellow-light)', text: '#7A4B00' },
 };
 

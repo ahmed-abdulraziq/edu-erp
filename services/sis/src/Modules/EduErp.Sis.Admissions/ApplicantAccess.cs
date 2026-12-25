@@ -4,6 +4,7 @@ using System.Text;
 using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Data;
+using EduErp.Platform.Security;
 using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;

@@ -17,6 +17,7 @@ import hmac
 import json
 import os
 import struct
+import subprocess
 import sys
 import time
 import urllib.error
@@ -102,6 +103,25 @@ def password_login(login, password, client, secrets):
     return tokens["access_token"]
 
 
+def go_live(tenant, students, op):
+    """عقد مدرسة تجريبية: السنة الأولى مجانية. قبله المدرسة في تجربتها: حتى 100 طالب، ولا مستند حقيقي ولا دخول لأولياء الأمور."""
+    at = f"{CORE}/ops/schools/{tenant}"
+    expect("بيانات فاتورة المدرسة", call("PUT", f"{at}/billing-details", {
+        "name": "مدارس العرض للتعليم", "vat_number": None, "commercial_registration": "4030099999", "street": "شارع التحلية",
+        "building_number": "2210", "district": "الروضة", "city": "جدة", "postal_zone": "23434"}, op), 200)
+    today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600))
+    expect("عقد مدرسة تجريبية", call("POST", f"{at}/contract", {
+        "plan": "sis-complete", "students": students, "starts_on": today, "term_years": 1, "installments": 1,
+        "assisted_setup": False, "discount_kind": "pilot"}, op), 201)
+    for _ in range(150):
+        if subprocess.run(["docker", "compose", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "edu_sis", "-tAc",
+                           f"SELECT 1 FROM lifecycle.trial WHERE tenant_id = '{tenant}' AND cleared_at IS NOT NULL"],
+                          cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."), check=True, capture_output=True, text=True).stdout.strip() == "1":
+            return
+        time.sleep(0.2)
+    sys.exit("the contract did not reach the student service")
+
+
 def main():
     secrets = json.load(open(STATE)) if os.path.exists(STATE) else {}
 
@@ -118,6 +138,7 @@ def main():
     trial = expect("الاشتراك التجريبي (المتكاملة)", call("POST", f"{CORE}/ops/schools/{tenant}/trial",
                    {"plan": "sis-complete", "committed_quantity": 300}, op), 201)
     print(f"     {len(trial['features'])} ميزة، حتى {trial['period_end']}")
+    go_live(tenant, 300, op)
     admin_email = f"admin.{code}@school.test"
     expect("دعوة المسؤول", call("POST", f"{CORE}/ops/schools/{tenant}/admins",
            {"email": admin_email, "display_name": {"ar": "مسؤول العرض"}}, op), 201)

@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace EduErp.Sis.Documents;
 
-/// <summary>أقل ما يثبت الوثيقة لمن هي في يده: نوعها ورقمها ومدرستها وصفها، والاسم الأول وحروف ما بعده. Status: valid أو revoked أو superseded.</summary>
+/// <summary>أقل ما يثبت الوثيقة لمن هي في يده: نوعها ورقمها ومدرستها وصفها، والاسم الأول وحروف ما بعده. Status: valid أو revoked أو superseded، أو trial من مدرسة في تجربتها فلا قيمة لها.</summary>
 internal sealed record VerifiedDocument(string Status, string Kind, string? ResultKind, string Number, LocalizedText School, LocalizedText Student, LocalizedText? Grade, string? AcademicYear, DateTimeOffset IssuedAt, bool HasMarks);
 
 /// <summary>ما على الورقة كما يقرؤه من يتحقق. Sha256 لملف PDF بالست عشري، يُحسب في المتصفح ولا يُرفع الملف.</summary>
@@ -57,7 +57,7 @@ internal static class VerifyEndpoints
         await using (tx)
         {
             var (paper, status) = (await tx.Command($"SELECT d.snapshot::text, {DocumentEndpoints.Columns} FROM {DocumentEndpoints.From} WHERE d.verify_code = $1", clean).ListAsync(r => (Paper.Parse(r.GetString(0)), r.GetString(10)), ct))[0];
-            return Results.Ok(new VerifiedDocument(status, paper.Kind, paper.Result?.Kind, paper.Number, paper.School, Mask(paper.Student.Name),
+            return Results.Ok(new VerifiedDocument(paper.Trial ? "trial" : status, paper.Kind, paper.Result?.Kind, paper.Number, paper.School, Mask(paper.Student.Name),
                 paper.Result?.Grade ?? paper.Place?.Grade, paper.ResultYear ?? paper.Place?.AcademicYear, paper.IssuedAt, paper.Checks() is { } c && (c.Total is not null || c.Averages.Count > 0)));
         }
     }

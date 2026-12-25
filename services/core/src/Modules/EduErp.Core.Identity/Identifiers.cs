@@ -14,6 +14,18 @@ internal static partial class Identifiers
             : null;
     }
 
+    /// <summary>الأرقام العربية ٠-٩ كغيرها، وما سواها كما هو.</summary>
+    public static string AsciiDigits(string value) => string.Create(value.Length, value, (span, v) =>
+    {
+        for (var i = 0; i < v.Length; i++)
+        {
+            span[i] = char.IsDigit(v[i]) ? (char)('0' + (int)char.GetNumericValue(v[i])) : v[i];
+        }
+    });
+
+    /// <summary>جوال سعودي بصيغة E.164، وحده. وجهة رسائل لا يعرف صاحبها أحد بعد: لا رسالة دولية باهظة.</summary>
+    public static string? SaudiMobile(string? value) => NormalizePhone(value) is { Length: 13 } phone && phone.StartsWith("+9665", StringComparison.Ordinal) ? phone : null;
+
     /// <summary>جوال سعودي بصيغه المحلية (05xxxxxxxx) أو الدولية، أو أي رقم دولي يبدأ بـ +.</summary>
     public static string? NormalizePhone(string? value)
     {
@@ -22,6 +34,7 @@ internal static partial class Identifiers
             return null;
         }
 
+        value = AsciiDigits(value); // من لوحة مفاتيح عربية
         var digits = new string(value.Where(char.IsAsciiDigit).ToArray());
         var phone = value.TrimStart().StartsWith('+') ? "+" + digits
             : digits.StartsWith("00", StringComparison.Ordinal) ? "+" + digits[2..]

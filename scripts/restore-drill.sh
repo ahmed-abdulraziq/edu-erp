@@ -30,7 +30,7 @@ step() { printf '\n== %s\n' "$*"; }
 now_ms() { date +%s%3N; }
 
 cleanup() {
-  docker rm -f edu-drill-primary edu-drill-scratch >/dev/null 2>&1 || true
+  docker rm -fv edu-drill-primary edu-drill-scratch >/dev/null 2>&1 || true
   docker volume rm -f edu-drill-wal edu-drill-backup >/dev/null 2>&1 || true
 }
 trap cleanup EXIT

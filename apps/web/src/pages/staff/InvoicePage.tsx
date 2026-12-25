@@ -1,4 +1,5 @@
-import { Alert, Anchor, Button, Checkbox, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Table, Text, Textarea } from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
+import { useClipboard } from '@mantine/hooks';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -98,6 +99,7 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
             <Text fz="sm" c="dimmed">
               {t('invoice.dates', { issued: `${formatDate(invoice.issued_at, locale)} ${isolate(timeOf(invoice.issued_at))}`, due: formatDate(invoice.due_on, locale) })}
             </Text>
+            {invoice.outstanding > 0 && can(me, 'sis.fees', 'sis.fees.collect') && <PayLink invoiceId={invoice.id} />}
             {invoice.outstanding >= sadadMinimum && can(me, 'sis.fees', 'sis.fees.collect') && <Sadad invoiceId={invoice.id} />}
           </Stack>
         </Card>
@@ -270,6 +272,54 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
 }
 
 /** رقم سداد يعطيه الموظف لولي الأمر. الطلب المكرر يعيد الرقم نفسه ما دام صالحًا وبالمبلغ المتبقي. */
+/** صفحة الدفع كما تصل ولي الأمر: يرسلها الموظف لمن فقد رسالته، ويجرّبها المدير في تجربته. */
+function PayLink({ invoiceId }: { invoiceId: string }) {
+  const { t } = useTranslation();
+  const [url, setUrl] = useState<string>();
+  const [error, setError] = useState<unknown>();
+  const [busy, setBusy] = useState(false);
+  const clipboard = useClipboard({ timeout: 2500 });
+  const ask = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setUrl((await unwrap(staffApi.sis.GET('/fees/invoices/{invoiceId}/pay-link', { params: { path: { invoiceId } } }))).url);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Group>
+        <Button variant="light" size="compact-sm" loading={busy} onClick={ask}>
+          {t('invoice.payLink')}
+        </Button>
+      </Group>
+      <ErrorAlert error={error} />
+      <Modal opened={!!url} onClose={() => setUrl(undefined)} title={t('invoice.payLink')} size="sm">
+        {url && (
+          <Stack>
+            <Text fz="sm" c="dimmed" lh={1.7}>
+              {t('invoice.payLinkHint')}
+            </Text>
+            <TextInput aria-label={t('invoice.payLink')} value={url} readOnly dir="ltr" />
+            <Group>
+              <Button component="a" href={url} target="_blank" rel="noopener">
+                {t('invoice.payLinkOpen')}
+              </Button>
+              <Button variant="default" onClick={() => clipboard.copy(url)}>
+                {t(clipboard.copied ? 'invoice.payLinkCopied' : 'invoice.payLinkCopy')}
+              </Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
+    </>
+  );
+}
+
 function Sadad({ invoiceId }: { invoiceId: string }) {
   const { t } = useTranslation();
   const [bill, setBill] = useState<SisModel<'SadadBill'>>();

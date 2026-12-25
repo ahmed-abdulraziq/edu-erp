@@ -37,6 +37,13 @@ public static class PublicLimits
         o.AddPolicy(ApplyCode, http => Window(Address(http), 30, TimeSpan.FromMinutes(10)));
     });
 
+    /// <summary>مفتاح العميل في كل حد على العنوان.</summary>
+    public static string AddressOf(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        return Address(http);
+    }
+
     private static string Address(HttpContext http) => http.Connection.RemoteIpAddress is not { } ip ? "unknown"
         // عنوان IPv6 لمشترك واحد شبكة كاملة: الحد على أول 64 بتًا
         : ip is { AddressFamily: System.Net.Sockets.AddressFamily.InterNetworkV6, IsIPv4MappedToIPv6: false } ? Convert.ToHexString(ip.GetAddressBytes().AsSpan(0, 8)) : ip.MapToIPv4().ToString();

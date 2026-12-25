@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, appInEnglish, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, messagesTo, OPERATOR, pick, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, appInEnglish, check, COLUMN, CORE, COUNT, failed, goLive, guardianApp, HEADERS, messagesTo, needsSchoolDay, OPERATOR, pick, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1a-stage5');
@@ -49,6 +49,7 @@ function shape(rows, grade) {
 }
 
 async function main() {
+  needsSchoolDay();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' };
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' };
@@ -63,6 +64,7 @@ async function main() {
   }, op);
   const campus = Object.fromEntries(school.campuses.map((c) => [c.code, c.id]));
   await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: COUNT }, op);
+  await goLive(school.tenant_id, op, COUNT);
   const adminEmail = `head.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email: adminEmail, display_name: { ar: 'منى الشهري', en: 'Mona Alshehri' } }, op);
   const admin = await (await browser.newContext(desktop)).newPage();

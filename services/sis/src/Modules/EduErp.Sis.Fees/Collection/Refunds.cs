@@ -578,7 +578,7 @@ internal sealed partial class Refunds(TenantDataSource db, IPaymentGateway gatew
         }
 
         var seller = (await eInvoicing.GetStateAsync(tx, ct)).Seller;
-        var model = new RefundModel(refund, seller, await CollectEndpoints.SchoolAsync(tx, ct));
+        var model = new RefundModel(refund, seller, await CollectEndpoints.SchoolAsync(tx, ct), await SchoolTrial.IsOnAsync(tx, ct));
         await AuditTrail.RecordAsync(tx, user, "data_access", "fees.refund.read", "refund", refundId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.File(document.RenderRefund(model), "application/pdf", $"{refund.Number}.pdf");

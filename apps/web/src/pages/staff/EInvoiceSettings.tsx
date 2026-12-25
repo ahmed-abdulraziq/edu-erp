@@ -62,7 +62,7 @@ function Settings({ status, onChange }: { status: Status; onChange: (s: Status) 
       />
       {stub && (
         <Alert variant="light" color="yellow">
-          {t('einvoice.stub')}
+          {t(status.trial ? 'einvoice.trial' : 'einvoice.stub')}
         </Alert>
       )}
       <ErrorAlert error={error} />

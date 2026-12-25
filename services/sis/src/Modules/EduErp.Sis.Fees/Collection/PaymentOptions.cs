@@ -17,6 +17,11 @@ internal sealed class PaymentOptions
     /// <summary>عمر صفحة الدفع لدى البوابة. بعده يُنشأ غيرها بالمبلغ المتبقي حينها.</summary>
     public TimeSpan PageLifetime { get; set; } = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// مفاتيح الاختبار (sk_test_) لمدرسة مشتركة: للتطوير والاختبار وحدهما. دفعة ببطاقة اختبار لا مال فيها، وتُسقط فاتورة حقيقية.
+    /// </summary>
+    public bool TestKeys { get; set; }
+
     public Uri PayPage(string token) => new(PayPageUrl, token);
 
     /// <summary>إشعارات حساب المدرسة كله، ومنها أرقام سداد.</summary>

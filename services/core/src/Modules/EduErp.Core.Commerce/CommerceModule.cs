@@ -26,10 +26,11 @@ public static class CommerceModule
         services.AddHttpClient(HttpZatcaGateway.ClientName, c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton<IZatcaGateways>(sp => new ZatcaGateways(sp.GetRequiredService<IHttpClientFactory>(), new Uri(sp.GetRequiredService<IOptions<BillingOptions>>().Value.EInvoiceGatewayUrl)));
         services.AddMoyasar(sp => sp.GetRequiredService<IOptions<BillingOptions>>().Value.MoyasarUrl);
-        services.AddSingleton<BillingEngine>().AddSingleton<Clearance>().AddSingleton<Collection>().AddSingleton<Notices>().AddSingleton<BillPdf>().AddSingleton<Deletions>().AddHostedService<BillingJob>();
+        services.AddSingleton<BillingEngine>().AddSingleton<Clearance>().AddSingleton<Orders>().AddSingleton<Collection>().AddSingleton<Notices>().AddSingleton<BillPdf>().AddSingleton<Deletions>().AddHostedService<BillingJob>();
         return services
             .AddEventSubscriber<SchoolDataDeletedSubscriber>()
             .AddSingleton<IEntitlementReader, EntitlementReader>()
+            .AddSingleton<ITrialStarter, Trials>()
             .AddSingleton<ISubscriptionStates, SubscriptionStates>();
     }
 

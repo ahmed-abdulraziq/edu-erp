@@ -36,7 +36,7 @@ public sealed class ContractTests(ApiHost host)
         var capture = (await channel.QueueDeclareAsync($"contract.{Guid.NewGuid():N}", durable: false, exclusive: true, autoDelete: true)).QueueName;
         await channel.QueueBindAsync(capture, "core.events", "#");
 
-        var school = await _api.CreateSchoolAsync(); // مدرسة واشتراك تجريبي: ثلاثة أحداث
+        var school = await _api.CreateSchoolAsync(live: false); // مدرسة واشتراك تجريبي: ثلاثة أحداث
         var seen = new Dictionary<string, string>();
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (seen.Count < 3 && DateTime.UtcNow < deadline)

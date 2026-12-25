@@ -11,7 +11,7 @@
 //   cd apps/web && node e2e/demo-1b-stage3.mjs
 import { createHash, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, check, CORE, failed, field, guardianApp, messagesTo, nationalId, OPERATOR, pick, post, press, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, check, CORE, failed, field, goLive, guardianApp, messagesTo, nationalId, OPERATOR, pick, post, press, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { psql } from './school-fees.mjs';
 
 const SHOTS = useShots('1b-stage3');
@@ -83,6 +83,7 @@ async function main() {
   const op = await apiSignIn(OPERATOR.login, OPERATOR.password, 'ops-console');
   const school = await post(`${CORE}/ops/schools`, { name: { ar: 'مدارس المثال الأهلية', en: 'Al-Mithal Schools' }, short_code: `mithal-${suffix}`, campuses: [{ code: 'main', name: { ar: 'فرع الملقا', en: 'Al-Malqa campus' } }] }, op);
   await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: 300 }, op);
+  await goLive(school.tenant_id, op, 300);
   const email = `admissions.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email, display_name: { ar: 'سعاد المطيري', en: 'Suad Almutairi' } }, op);
   const admin = await (await browser.newContext(desktop)).newPage();

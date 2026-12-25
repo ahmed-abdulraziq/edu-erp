@@ -6,3 +6,7 @@
 .home-main:empty { display: none; }
 .home-side { flex: 1 1 300px; min-width: 0; display: flex; flex-wrap: wrap; gap: 16px; }
 .home-side > * { flex: 1 1 300px; }
+/* دليل البدء، وبجانبه بطاقتا التجربة. */
+.trial-home { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.trial-home > :first-child { flex: 2 1 520px; min-width: 0; }
+.trial-home > :last-child { flex: 1 1 280px; min-width: 0; }

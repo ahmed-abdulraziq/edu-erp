@@ -129,5 +129,23 @@ internal sealed class EntitlementChangedSubscriber : IEventSubscriber
             insert.Parameters.AddWithValue(envelope.Aggregate.Version);
             await insert.ExecuteNonQueryAsync(cancellationToken);
         }
+
+        await TrialAsync(data.LifecycleState, tx, cancellationToken);
+    }
+
+    /// <summary>
+    /// أول لقطة تجربة تعلّم المدرسة، وأول لقطة نشاط بعدها تحذف مستندات التجربة في المعاملة نفسها: لا لحظة تكون فيها المدرسة مشتركة ومستند تجريبي قائم.
+    /// آخر ما في المعاملة: قيم الجلسة التي يحتاجها الحذف تبقى إلى نهايتها.
+    /// </summary>
+    private static async Task TrialAsync(string state, TenantTransaction tx, CancellationToken ct)
+    {
+        if (state is not ("trial" or "active"))
+        {
+            return;
+        }
+
+        await using var cmd = tx.CreateCommand(state == "trial" ? "INSERT INTO lifecycle.trial (tenant_id) VALUES ($1) ON CONFLICT DO NOTHING" : "SELECT lifecycle.clear_trial($1)");
+        cmd.Parameters.AddWithValue(tx.Tenant.Value);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 }

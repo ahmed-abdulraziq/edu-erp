@@ -256,11 +256,11 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
 
     internal sealed record Next(Guid Plan, IReadOnlyList<Covered> Schools, PeriodPrice Price);
 
-    /// <summary>الفترة التالية كما ستُباع: ما طلبته المدرسة، وإلا ما عُرض عليها، وإلا آخر قراءة، وإلا العدد الحالي.</summary>
+    /// <summary>الفترة التالية كما ستُباع: ما طلبته المدرسة، وإلا ما عُرض عليها، وإلا آخر قراءة، وإلا العدد الحالي. وقبل يوم العد العدد المتعاقد عليه: ما زالت تُدخل طلابها.</summary>
     internal static async Task<Next> NextAsync(DataTransaction tx, Subscription s, DateOnly today, IReadOnlyList<Covered>? offered, CancellationToken ct)
     {
         var plan = s.NextPlan ?? s.Plan;
-        var schools = offered ?? await ReadingsAsync(tx, s, today.AddDays(-30), today, ct) ?? s.Schools;
+        var schools = offered ?? (today < s.Start.AddDays(Pricing.CountAfterDays) ? null : await ReadingsAsync(tx, s, today.AddDays(-30), today, ct)) ?? s.Schools;
         if (schools.Any(c => c.Quantity < 1))
         {
             schools = s.Schools; // مدرسة لم تُدخل طلابها بعد: لا نجدد على صفر

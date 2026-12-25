@@ -38,6 +38,7 @@ internal sealed class DocumentIssuer(IFileStore files, IPublishedResults publish
             return Issued.Refused("not_found");
         }
 
+        var trial = await SchoolTrial.HoldAsync(tx, ct);
         PublishedVersion? result = null;
         AcademicRecord? record = null;
         int? conduct = null;
@@ -91,7 +92,7 @@ internal sealed class DocumentIssuer(IFileStore files, IPublishedResults publish
         var now = DateTimeOffset.UtcNow;
         var number = (await tx.Command("SELECT platform.next_document_number($1, 'DOC', $2)", tx.Tenant.Value, (short)now.ToOffset(TimeSpan.FromHours(3)).Year).ListAsync(r => r.GetString(0), ct))[0];
         var paper = new Paper(order.Kind, number, VerifyCode.New(), now, letterhead.School, letterhead.LogoFileId, signer, students[0], places[0].Place,
-            order.AddressedTo, order.Body, result?.AcademicYear, result?.Detail, record, conduct);
+            order.AddressedTo, order.Body, result?.AcademicYear, result?.Detail, record, conduct, trial);
         var content = pdf.Render([paper], letterhead.LogoFileId is { } shown ? new Dictionary<Guid, byte[]?> { [shown] = letterhead.Logo } : new Dictionary<Guid, byte[]?>());
         var name = $"{(result is null ? DocumentKinds.Title(order.Kind) : PaperWords.ResultTitle(result.Detail.Kind)).Ar!.Replace(' ', '-')}-{number}.pdf";
         var file = await files.SaveAsync(tx, "document", name, "application/pdf", content, order.By, null, ct);

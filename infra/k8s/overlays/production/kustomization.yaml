@@ -55,6 +55,7 @@ configMapGenerator:
     behavior: merge
     literals:
       - Auth__PortalBaseUrl=https://portal.edu-erp.invalid/
+      - Signup__Enabled=false   # التسجيل الذاتي: يُفتح بعد مراجعة الشروط والخصوصية، وتشغيل مزوّد الرسائل، وتسجيل منشأتنا لدى الهيئة
       - Billing__EInvoiceEnvironment=production
       - Billing__PublicApiUrl=https://portal.edu-erp.invalid/api/core/
       - Billing__SubscriptionPageUrl=https://portal.edu-erp.invalid/subscription

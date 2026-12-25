@@ -47,7 +47,7 @@ internal sealed record PaperPlace(string AcademicYear, LocalizedText Grade, stri
 /// <summary>كل ما على الورقة، كما كان وقت إصدارها. يُحفظ لقطة، ومنها يُعاد رسم ملف الدفعة.</summary>
 internal sealed record Paper(
     string Kind, string Number, string VerifyCode, DateTimeOffset IssuedAt, LocalizedText School, Guid? LogoFileId, Signer? Signer, PaperStudent Student, PaperPlace? Place,
-    string? AddressedTo = null, LocalizedText? Body = null, string? ResultYear = null, ResultDetail? Result = null, AcademicRecord? Record = null, int? ConductMark = null)
+    string? AddressedTo = null, LocalizedText? Body = null, string? ResultYear = null, ResultDetail? Result = null, AcademicRecord? Record = null, int? ConductMark = null, bool Trial = false)
 {
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 

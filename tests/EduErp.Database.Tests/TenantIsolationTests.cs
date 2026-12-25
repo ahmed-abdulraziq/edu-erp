@@ -13,7 +13,7 @@ public sealed class TenantIsolationTests
     /// <summary>جداول فيها tenant_id لا يصل إليها دور التطبيق أصلًا: لفريقنا بدوره وحده (V0011 وV0034 في النواة).</summary>
     private static readonly Dictionary<string, string[]> OpsOnly = new()
     {
-        ["core"] = ["commerce.deletion_request", "commerce.subscription_coverage", "commerce.usage_snapshot"],
+        ["core"] = ["commerce.deletion_request", "commerce.subscription_coverage", "commerce.trial_registration", "commerce.usage_snapshot"],
         ["sis"] = [],
     };
 

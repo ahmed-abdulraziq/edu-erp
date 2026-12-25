@@ -6,7 +6,7 @@ namespace EduErp.Core.Commerce.Billing;
 internal sealed record Covered(Guid Tenant, decimal Quantity);
 
 /// <summary>مدد المراحل كما اتُّفق عليها في العقد، لا كما صارت في الخطة بعده.</summary>
-internal sealed record LifecyclePolicy(int Grace, int ReadOnly, int Suspended, int Retention);
+internal sealed record LifecyclePolicy(int Grace, int ReadOnly, int Suspended, int Retention, int TrialStudents, int TrialMessages);
 
 /// <summary>اشتراك مقفل لمعاملة. StateSince بيوم الرياض، وEnd غير داخل: أول يوم في الفترة التالية.</summary>
 internal sealed record Subscription(
@@ -17,6 +17,9 @@ internal sealed record Subscription(
 
     /// <summary>يعمل كاملًا: تصدر له فواتير ويُجدد. وما بعد السماح لا تتراكم عليه فواتير جديدة.</summary>
     public bool Running => State is "active" or "grace";
+
+    /// <summary>تجربة، أو عقد انتهى ولم يُجدد: يصح عليه عقد جديد.</summary>
+    public bool Signable => State != "terminated" && (State == "trial" || StateReason == "ended");
 
     public DateOnly StageEnds(int days) => StateSince.AddDays(days) is var ends && HoldUntil >= ends ? HoldUntil.Value.AddDays(1) : ends;
 
@@ -44,10 +47,11 @@ internal sealed record Subscription(
         return (await tx.Command("""
             SELECT s.customer_account_id, s.product::text, s.plan_id, p.code, s.state::text, s.state_reason, (s.state_since AT TIME ZONE 'Asia/Riyadh')::date,
                    (s.lifecycle_policy->>'grace_days')::int, (s.lifecycle_policy->>'read_only_days')::int, (s.lifecycle_policy->>'suspended_days')::int, (s.lifecycle_policy->>'retention_days')::int,
-                   s.current_period_start, s.current_period_end, s.installments, s.cancel_at_period_end, s.next_plan_id, s.next_quantity, s.hold_until, s.contract_id
+                   s.current_period_start, s.current_period_end, s.installments, s.cancel_at_period_end, s.next_plan_id, s.next_quantity, s.hold_until, s.contract_id,
+                   COALESCE((s.lifecycle_policy->>'trial_students')::int, 100), COALESCE((s.lifecycle_policy->>'trial_sms_parts')::int, 100)
             FROM commerce.subscription s JOIN commerce.plan p ON p.id = s.plan_id WHERE s.id = $1
             """, id).ListAsync(r => new Subscription(id, r.GetGuid(0), r.GetString(1), r.GetGuid(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetFieldValue<DateOnly>(6),
-                new LifecyclePolicy(r.GetInt32(7), r.GetInt32(8), r.GetInt32(9), r.GetInt32(10)), r.GetFieldValue<DateOnly>(11), r.GetFieldValue<DateOnly>(12), r.GetInt16(13), r.GetBoolean(14),
+                new LifecyclePolicy(r.GetInt32(7), r.GetInt32(8), r.GetInt32(9), r.GetInt32(10), r.GetInt32(19), r.GetInt32(20)), r.GetFieldValue<DateOnly>(11), r.GetFieldValue<DateOnly>(12), r.GetInt16(13), r.GetBoolean(14),
                 r.IsDBNull(15) ? null : r.GetGuid(15), r.IsDBNull(16) ? null : r.GetDecimal(16), r.IsDBNull(17) ? null : r.GetFieldValue<DateOnly>(17), r.IsDBNull(18) ? null : r.GetGuid(18), schools), ct)).FirstOrDefault();
     }
 

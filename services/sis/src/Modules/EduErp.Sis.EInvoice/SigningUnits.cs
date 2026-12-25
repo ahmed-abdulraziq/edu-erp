@@ -4,7 +4,6 @@ using EduErp.Platform.Data;
 using EduErp.Platform.Security;
 using EduErp.Platform.Zatca;
 using EduErp.Sis.Contracts;
-using Microsoft.Extensions.Options;
 using NpgsqlTypes;
 
 namespace EduErp.Sis.EInvoice;
@@ -31,12 +30,11 @@ internal sealed class OpenUnit(ECDsa key, X509Certificate2 certificate, string e
 /// تسجيل المدرسة لدى الهيئة ومفاتيحها. المفتاح يُولَّد هنا ولا يغادر الخدمة: يخرج منه طلب شهادة، وتعود شهادة.
 /// يُحفظ مشفرًا بمفتاح الحقول الحالي، ويعاد تشفيره بالجديد عند أول استعمال بعد تدويره.
 /// </summary>
-internal sealed class SigningUnits(IZatcaGateways gateways, FieldCipher cipher, IOptions<EInvoiceOptions> options)
+internal sealed class SigningUnits(IZatcaGateways gateways, FieldCipher cipher)
 {
     /// <summary>خطوات الهيئة: شهادة التزام برمز OTP، ثم فحص مستند من كل نوع بها، ثم شهادة الإنتاج.</summary>
-    public async Task RegisterAsync(TenantTransaction tx, SellerDetails seller, string otp, CancellationToken ct)
+    public async Task RegisterAsync(TenantTransaction tx, string environment, SellerDetails seller, string otp, CancellationToken ct)
     {
-        var environment = options.Value.Environment ?? throw new InvalidOperationException("EInvoice:Environment is not configured.");
         var gateway = gateways.For(environment);
         var serial = $"1-EduErp|2-SIS|3-{Guid.NewGuid()}";
         using var key = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));

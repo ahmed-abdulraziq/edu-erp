@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EduErp.Sis.Lifecycle;
 
 /// <summary>
-/// وحدة خروج المدرسة ببياناتها: التصدير الكامل، والحذف بعد الاحتفاظ، وأرشيف الفواتير. تملك الـ schema «lifecycle» وحدها، وتقرأ جداول
+/// وحدة خروج المدرسة ببياناتها: التصدير الكامل، والحذف بعد الاحتفاظ، وأرشيف الفواتير، ودليل البدء من تجربتها إلى اشتراكها. تملك الـ schema «lifecycle» وحدها، وتقرأ جداول
 /// الوحدات كلها بأسمائها من كتالوج القاعدة، لا بمعناها: ما يحتاج معنى (الصحة، والأشخاص، والملفات) تسأله من عقد صاحبه.
 /// </summary>
 public static class LifecycleModule
@@ -25,6 +25,7 @@ public static class LifecycleModule
     public static IEndpointRouteBuilder MapLifecycleEndpoints(this IEndpointRouteBuilder endpoints)
     {
         LifecycleEndpoints.Map(endpoints);
+        StartGuideEndpoints.Map(endpoints);
         return endpoints;
     }
 }

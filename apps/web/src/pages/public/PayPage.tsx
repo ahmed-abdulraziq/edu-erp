@@ -84,6 +84,18 @@ export function PayPage() {
     }
   };
 
+  const payTrial = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setPage(await unwrap(publicSis.POST('/pay/{token}/trial', path)));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const row = (label: string, value: string, strong = false) => (
     <Group justify="space-between" wrap="nowrap" align="baseline">
       <Text fw={strong ? 700 : 400}>{label}</Text>
@@ -115,6 +127,11 @@ export function PayPage() {
           )}
           {page && (
             <Stack>
+              {page.trial && (
+                <Alert color="yellow" variant="light" title={t('pay.trialTitle')} data-testid="trial-mark">
+                  {t('pay.trialText')}
+                </Alert>
+              )}
               <Group wrap="nowrap">
                 <Logo size={44} />
                 <div>
@@ -209,7 +226,12 @@ export function PayPage() {
                   </Text>
                 </>
               )}
-              {!paid && !way && <Text c="dimmed">{t('pay.offline')}</Text>}
+              {!paid && page.trial && (
+                <Button size="lg" loading={busy} variant={way ? 'default' : 'filled'} onClick={payTrial}>
+                  {t('pay.trialPay')}
+                </Button>
+              )}
+              {!paid && !way && !page.trial && <Text c="dimmed">{t('pay.offline')}</Text>}
             </Stack>
           )}
         </Paper>

@@ -169,7 +169,7 @@ internal static class MyInvoiceEndpoints
         }
 
         return await InvoiceReader.ReadAsync(tx, eInvoicing, link.Id, ct, link.Guardian) is var (invoice, snapshot, qr)
-            ? Pdf(http, invoice.Number, document.Render(DocumentModel.From(invoice, snapshot, qr))) : ApiProblems.NotFound();
+            ? Pdf(http, invoice.Number, document.Render(DocumentModel.From(invoice, snapshot, qr, await SchoolTrial.IsOnAsync(tx, ct)))) : ApiProblems.NotFound();
     }
 
     private static IResult Pdf(HttpContext http, string number, byte[] pdf)

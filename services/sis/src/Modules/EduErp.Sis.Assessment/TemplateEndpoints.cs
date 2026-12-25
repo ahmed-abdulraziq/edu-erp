@@ -300,9 +300,13 @@ internal static class TemplateEndpoints
         return Results.Ok(new AppliedTemplate(touched.Count, added));
     }
 
-    /// <summary>يمنع تعديل القالب مع أول رصد في اللحظة نفسها: الاثنان يأخذان هذا القفل.</summary>
-    public static Task LockAsync(TenantTransaction tx, Guid gradeId, CancellationToken ct) =>
+    /// <summary>يمنع تعديل القالب مع أول رصد في اللحظة نفسها: التعديل يأخذه وحده، والرصد يأخذه مشتركًا فلا ينتظر معلم معلمًا.</summary>
+    private static Task<int> LockAsync(TenantTransaction tx, Guid gradeId, CancellationToken ct) =>
         tx.Command("SELECT pg_advisory_xact_lock(hashtextextended($1, 26))", $"{tx.Tenant.Value}:{gradeId}").RunAsync(ct);
+
+    /// <inheritdoc cref="LockAsync"/>
+    public static Task HoldAsync(TenantTransaction tx, Guid gradeId, CancellationToken ct) =>
+        tx.Command("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 26))", $"{tx.Tenant.Value}:{gradeId}").RunAsync(ct);
 
     private static Task<int> PolicyAsync(TenantTransaction tx, Guid year, Guid grade, GradeRules r, bool overwrite, CancellationToken ct) => tx.Command($"""
         INSERT INTO assessment.policy (tenant_id, academic_year_id, grade_id, basis, scale, has_average, pass_mark, final_min_percent, attendance_periods, conduct_periods)

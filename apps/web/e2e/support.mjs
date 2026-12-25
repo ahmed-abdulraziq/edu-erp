@@ -1,4 +1,5 @@
 // ما يشترك فيه عرضا المرحلتين 2 و3 من الشريحة 1أ: الدخول، وانتظار البريد، ولقطات الشاشة، وملف مدرسة الاستيراد.
+import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -56,6 +57,9 @@ async function freshTotp(secret) {
 }
 
 
+/** رمز تطبيق المصادقة لحساب عُرض سرّه في الصفحة الآن، ويُحفظ لدخوله بعد ذلك. */
+export const codeOf = (login, secret) => ((state[login] = secret), saveState(), freshTotp(secret));
+
 let shots = '';
 /** مجلد لقطات العرض تحت artifacts/. */
 export const useShots = (name) => {
@@ -77,6 +81,18 @@ export async function json(url, init) {
 export const post = (url, body, token) =>
   json(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
 
+const partyOf = (name) => ({ name, vat_number: null, commercial_registration: '4030099999', street: 'شارع التحلية', building_number: '2210', district: 'الروضة', city: 'جدة', postal_zone: '23434' });
+const live = (tenant) => execFileSync('docker', ['exec', 'edu-erp-postgres-1', 'psql', '-U', 'postgres', '-d', 'edu_sis', '-Atc', `SELECT 1 FROM lifecycle.trial WHERE tenant_id = '${tenant}' AND cleared_at IS NOT NULL`]).toString().trim() === '1';
+
+/** عقد مدرسة تجريبية: السنة الأولى مجانية. قبله المدرسة في تجربتها: حتى 100 طالب، ولا مستند حقيقي ولا رسالة لولي أمر. */
+export async function goLive(tenant, op, students = COUNT) {
+  const at = `${CORE}/ops/schools/${tenant}`;
+  await json(`${at}/billing-details`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${op}` }, body: JSON.stringify(partyOf('مدارس العرض للتعليم')) });
+  const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  await post(`${at}/contract`, { plan: 'sis-complete', students, starts_on: today, term_years: 1, installments: 1, assisted_setup: false, discount_kind: 'pilot' }, op);
+  await wait(async () => live(tenant), 30, 0.2);
+}
+
 /** الدخول بكلمة المرور ثم تطبيق المصادقة عبر الواجهة البرمجية (للتشغيل وحده). */
 export async function apiSignIn(login, password, clientId) {
   const step1 = await post(`${CORE}/auth/password`, { login, password });
@@ -92,6 +108,12 @@ export async function apiSignIn(login, password, clientId) {
     body: new URLSearchParams({ grant_type: 'urn:edu-erp:grant-type:mfa', client_id: clientId, mfa_token: mfa, code: await freshTotp(state[login]) }),
   });
   return tokens.access_token;
+}
+
+/** آخر رمز وصل بريدًا. */
+export async function mailedCode(email) {
+  const mail = await wait(async () => (await json(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).messages?.[0], 30, 0.3);
+  return (await json(`${MAILPIT}/api/v1/message/${mail.ID}`)).Text.match(/\b\d{6}\b/)[0];
 }
 
 async function invitationLink(email) {
@@ -249,4 +271,13 @@ export async function appInEnglish(app) {
   await press(app.getByRole('button', { name: 'English' }).or(app.getByRole('radio', { name: 'English' })).or(app.getByText('English')));
   await appBack(app);
   await app.getByRole('tab', { name: /Home/ }).waitFor();
+}
+
+/** الحضور لا يُسجَّل في إجازة، والتطبيق لا يعرض فيها حال اليوم: عرضه يحتاج يوم دراسة. */
+export function needsSchoolDay() {
+  const day = new Date(Date.now() + 3 * 3600e3).getUTCDay();
+  if (day === 5 || day === 6) {
+    console.error('هذا العرض لحضور اليوم، واليوم إجازة نهاية الأسبوع. شغّله من الأحد إلى الخميس.');
+    process.exit(2);
+  }
 }

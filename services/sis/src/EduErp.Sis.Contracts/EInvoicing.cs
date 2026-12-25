@@ -28,8 +28,8 @@ public sealed record TaxDocumentAttempt(long Counter, Guid Uuid, string Status, 
 public sealed record SellerDetails(
     string RegistrationName, string VatNumber, string CommercialRegistration, string Street, string BuildingNumber, string District, string City, string PostalZone);
 
-/// <summary>هل المدرسة جاهزة لإصدار مستند ضريبي؟ <c>Problem</c>: seller_missing أو not_registered أو certificate_expired.</summary>
-public sealed record EInvoicingState(SellerDetails? Seller, string? Environment, DateTimeOffset? CertificateExpiresAt, string? Problem)
+/// <summary>هل المدرسة جاهزة لإصدار مستند ضريبي؟ <c>Problem</c>: seller_missing أو not_registered أو certificate_expired. Trial: مدرسة في تجربتها، فالبيئة محاكاة داخلية.</summary>
+public sealed record EInvoicingState(SellerDetails? Seller, string? Environment, DateTimeOffset? CertificateExpiresAt, string? Problem, bool Trial = false)
 {
     public bool IsReady => Problem is null;
 }

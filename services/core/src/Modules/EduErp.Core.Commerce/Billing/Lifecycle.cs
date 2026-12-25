@@ -34,6 +34,7 @@ internal static class Lifecycle
         await tx.Command("""
             UPDATE commerce.subscription SET state = $2::commerce.lifecycle_state, state_reason = $3, version = version + 1,
                    state_since = CASE WHEN state = $2::commerce.lifecycle_state THEN state_since ELSE $4 END,
+                   live_since = CASE WHEN $2 = 'active' THEN COALESCE(live_since, $4) ELSE live_since END,
                    hold_until = CASE WHEN $2 = 'active' THEN NULL ELSE hold_until END, hold_reason = CASE WHEN $2 = 'active' THEN NULL ELSE hold_reason END
             WHERE id = $1
             """, subscription.Id, to, stateReason, now.ToUniversalTime()).RunAsync(ct);

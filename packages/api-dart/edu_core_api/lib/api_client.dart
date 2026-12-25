@@ -214,6 +214,8 @@ class ApiClient {
           return CampusCreated.fromJson(value);
         case 'CampusRequest':
           return CampusRequest.fromJson(value);
+        case 'CompleteSignupRequest':
+          return CompleteSignupRequest.fromJson(value);
         case 'ConfirmSchool':
           return ConfirmSchool.fromJson(value);
         case 'ContractRequest':
@@ -268,6 +270,10 @@ class ApiClient {
           return NotificationPreferences.fromJson(value);
         case 'OpsSubscription':
           return OpsSubscription.fromJson(value);
+        case 'OrderPage':
+          return OrderPage.fromJson(value);
+        case 'OrderView':
+          return OrderView.fromJson(value);
         case 'OtpRequest':
           return OtpRequest.fromJson(value);
         case 'PartyDetails':
@@ -282,8 +288,12 @@ class ApiClient {
           return PayPage.fromJson(value);
         case 'PaymentItem':
           return PaymentItem.fromJson(value);
+        case 'PlaceOrderRequest':
+          return PlaceOrderRequest.fromJson(value);
         case 'PlanItem':
           return PlanItem.fromJson(value);
+        case 'PlanOffer':
+          return PlanOffer.fromJson(value);
         case 'PlannedInvoice':
           return PlannedInvoice.fromJson(value);
         case 'PreferenceChange':
@@ -292,6 +302,10 @@ class ApiClient {
           return ProblemDetails.fromJson(value);
         case 'ProfileItem':
           return ProfileItem.fromJson(value);
+        case 'ProofAnswer':
+          return ProofAnswer.fromJson(value);
+        case 'ProofChallenge':
+          return ProofChallenge.fromJson(value);
         case 'Quote':
           return Quote.fromJson(value);
         case 'ReadRequest':
@@ -318,6 +332,20 @@ class ApiClient {
           return SellerRequest.fromJson(value);
         case 'SellerStatus':
           return SellerStatus.fromJson(value);
+        case 'SignupCodeRequest':
+          return SignupCodeRequest.fromJson(value);
+        case 'SignupCompleted':
+          return SignupCompleted.fromJson(value);
+        case 'SignupPage':
+          return SignupPage.fromJson(value);
+        case 'SignupPhoneRequest':
+          return SignupPhoneRequest.fromJson(value);
+        case 'SignupStarted':
+          return SignupStarted.fromJson(value);
+        case 'SignupState':
+          return SignupState.fromJson(value);
+        case 'SignupTokenRequest':
+          return SignupTokenRequest.fromJson(value);
         case 'StaffMember':
           return StaffMember.fromJson(value);
         case 'StaffRole':
@@ -326,6 +354,8 @@ class ApiClient {
           return StageChange.fromJson(value);
         case 'StageInfo':
           return StageInfo.fromJson(value);
+        case 'StartSignupRequest':
+          return StartSignupRequest.fromJson(value);
         case 'StartTrialRequest':
           return StartTrialRequest.fromJson(value);
         case 'SubscriptionRow':

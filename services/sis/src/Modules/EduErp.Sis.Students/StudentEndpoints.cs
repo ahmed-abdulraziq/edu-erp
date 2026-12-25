@@ -68,6 +68,7 @@ internal static class StudentEndpoints
         ["student_tenant_id_profile_id_key"] = ("student_exists", "This student was just registered.", "id_number"), // الطلب نفسه مرتين في اللحظة نفسها
         ["placement_tenant_id_section_id_academic_year_id_grade_id_fkey"] = ("section_not_in_grade", "The section is not in this grade and year.", "section_id"),
         ["guardian_one_primary"] = ("one_primary_contact", "A student has one primary contact.", "guardians"),
+        [StudentLimit.Constraint] = (StudentLimit.Code, "The trial has reached its number of students.", null),
     };
 
     public static void Map(IEndpointRouteBuilder endpoints)

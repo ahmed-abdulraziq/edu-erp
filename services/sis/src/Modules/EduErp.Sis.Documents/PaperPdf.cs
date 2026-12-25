@@ -153,6 +153,11 @@ internal sealed class PaperPdf(Uri verifyPage) : IDisposable
             {
                 Text(canvas, string.Create(CultureInfo.InvariantCulture, $"صفحة {i + 1} من {pages.Count}"), Right, Height - 18, 7.5f, SKTextAlign.Right, Muted);
             }
+
+            if (paper.Trial)
+            {
+                PdfMark.Trial(canvas, Type, Width, Height);
+            }
         }))];
     }
 

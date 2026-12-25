@@ -61,7 +61,7 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
 
     private readonly ConcurrentDictionary<string, Page> _pages = new();
     private readonly ConcurrentDictionary<string, Bill> _bills = new();
-    private readonly ConcurrentDictionary<string, (string Id, Uri Url, string Code, bool Verified)> _hooks = new();
+    private readonly ConcurrentDictionary<string, (string Id, Uri Url, string Code, bool Verified, DateTimeOffset CreatedAt)> _hooks = new();
     private readonly ConcurrentQueue<string> _refundFaults = new();
 
     private sealed class CardFile
@@ -131,6 +131,10 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
             ? gateway.Find(key, id) is { } payment ? Results.Json(payment) : Results.NotFound() : Results.Unauthorized());
         api.MapPost("/v1/payments/{id}/refund", (HttpContext http, string id, [FromBody] MoyasarGateway.Refund body, TestGateway gateway) => gateway.Refund(http, id, body.Amount));
         api.MapPost("/v1/webhooks", (HttpContext http, [FromBody] MoyasarGateway.NewHook body, TestGateway gateway) => gateway.AddHook(http, body));
+        api.MapGet("/v1/webhooks", (HttpContext http, TestGateway gateway) => KeyOf(http) is { } key
+            ? Results.Json(new MoyasarGateway.HookList(gateway._hooks.TryGetValue(key, out var hook) ? [new(hook.Id, hook.Verified, hook.Url, hook.CreatedAt)] : [])) : Results.Unauthorized());
+        api.MapDelete("/v1/webhooks/{id}", (HttpContext http, string id, TestGateway gateway) => KeyOf(http) is { } key && gateway._hooks.TryGetValue(key, out var hook) && hook.Id == id
+            ? gateway._hooks.TryRemove(key, out _) ? Results.Json(new { message = "Webhook was deleted successfully" }) : Results.NotFound() : Results.NotFound());
         api.MapPost("/v1/webhooks/{id}/verify", (HttpContext http, string id, [FromBody] MoyasarGateway.HookCode body, TestGateway gateway) => gateway.VerifyHook(http, id, body.Code));
         api.MapGet("/bank", (string? number, TestGateway gateway) => gateway.Bank(number));
         api.MapPost("/bank", async ([FromForm] string number, TestGateway gateway, CancellationToken ct) => await gateway.PayBillAsync(number, ct)).DisableAntiforgery();
@@ -466,7 +470,7 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
             return Results.Unauthorized();
         }
 
-        var hook = (Id: Guid.NewGuid().ToString(), body.Url, Code: RandomNumberGenerator.GetHexString(8), Verified: false);
+        var hook = (Id: Guid.NewGuid().ToString(), body.Url, Code: RandomNumberGenerator.GetHexString(8), Verified: false, CreatedAt: DateTimeOffset.UtcNow);
         _hooks[key] = hook;
         _ = Task.Run(async () => await NotifyAsync(hook.Url, "webhook_verification", new { webhook_id = hook.Id, verification_code = hook.Code }, CancellationToken.None));
         return Results.Json(new MoyasarGateway.Hook(hook.Id, false), statusCode: StatusCodes.Status201Created);

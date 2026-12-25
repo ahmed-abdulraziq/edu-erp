@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, json, messagesTo, OPERATOR, pick, post, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, goLive, guardianApp, HEADERS, json, messagesTo, OPERATOR, pick, post, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1a-stage4');
@@ -55,6 +55,7 @@ async function main() {
   }, op);
   const campus = Object.fromEntries(school.campuses.map((c) => [c.code, c.id]));
   await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: COUNT }, op);
+  await goLive(school.tenant_id, op, COUNT);
   const adminEmail = `head.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email: adminEmail, display_name: { ar: 'منى الشهري', en: 'Mona Alshehri' } }, op);
   const admin = await (await browser.newContext(desktop)).newPage();

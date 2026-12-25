@@ -2,8 +2,10 @@ using System.Security.Cryptography.X509Certificates;
 using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Admin;
 using EduErp.Core.Identity.Login;
+using EduErp.Core.Identity.Signup;
 using EduErp.Core.Identity.Storage;
 using EduErp.Platform.Auth;
+using EduErp.Platform.Security;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Routing;
@@ -38,6 +40,9 @@ public static class IdentityModule
             .AddSingleton<Invitations>()
             .AddSingleton<IRecipientDirectory, RecipientDirectory>()
             .AddScoped<PrincipalFactory>();
+        services.Configure<SignupOptions>(configuration.GetSection(SignupOptions.Section));
+        services.AddFieldEncryption(configuration);
+        services.AddSingleton<Signups>().AddHostedService<SignupCleanup>();
 
         services.AddDataProtection().SetApplicationName("edu-erp-core");
         services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp =>
@@ -112,6 +117,7 @@ public static class IdentityModule
         StudentLogin.Map(endpoints);
         ImportProfilesEndpoint.Map(endpoints);
         PeopleEndpoint.Map(endpoints);
+        SignupEndpoints.Map(endpoints);
         return endpoints;
     }
 

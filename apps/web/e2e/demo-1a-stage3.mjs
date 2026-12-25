@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, HEADERS, json, OPERATOR, pick, post, schoolFile, shot, SIS, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, goLive, HEADERS, json, OPERATOR, pick, post, schoolFile, shot, SIS, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { expected, FEES, forOfficialTool, GUARDIAN_NAME, NATIONALITY, psql, ROOT } from './school-fees.mjs';
 import { readSheet, writeSheet } from './xlsx.mjs';
 
@@ -63,6 +63,7 @@ async function main() {
   }, op);
   const campus = Object.fromEntries(school.campuses.map((c) => [c.code, c.id]));
   await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: COUNT }, op);
+  await goLive(school.tenant_id, op, COUNT);
   const adminEmail = `head.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email: adminEmail, display_name: { ar: 'خالد العتيبي', en: 'Khalid Alotaibi' } }, op);
   const admin = await (await browser.newContext(desktop)).newPage();

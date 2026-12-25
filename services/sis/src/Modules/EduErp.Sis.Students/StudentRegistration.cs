@@ -98,6 +98,11 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
                 }
             }
 
+            if (await StudentLimit.RefusalAsync(check, 1, ct) is { } full)
+            {
+                return (null, full);
+            }
+
             if (await PlacementEndpoints.CheckSectionAsync(check, request.SectionId, request.GradeId!.Value, yearId, request.Gender!, ct) is { } refused)
             {
                 return (null, refused);

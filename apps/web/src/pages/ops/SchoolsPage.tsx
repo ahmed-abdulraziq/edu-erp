@@ -72,9 +72,21 @@ export function SchoolsPage() {
                           <Text fz="xs" c="dimmed" dir="ltr" style={{ textAlign: 'start' }}>
                             {s.short_code}
                           </Text>
+                          {s.self_service && (
+                            <Badge size="sm" variant="light" color="blue" tt="none">
+                              {t('ops.selfService')}
+                            </Badge>
+                          )}
                         </Table.Th>
                         <Table.Td>{t('ops.campusCount', { count: String(s.campus_count) })}</Table.Td>
-                        <Table.Td>{subscription(s.subscription)}</Table.Td>
+                        <Table.Td>
+                          {subscription(s.subscription)}
+                          {s.order_problem && (
+                            <Text fz="xs" c="red" fw={600} title={s.order_problem}>
+                              {t('ops.orderProblem')}
+                            </Text>
+                          )}
+                        </Table.Td>
                         <Table.Td>
                           <Badge variant="light" color={adminColor[s.admin_status] ?? 'gray'}>
                             {t(`ops.admin.${s.admin_status}`, { defaultValue: s.admin_status })}

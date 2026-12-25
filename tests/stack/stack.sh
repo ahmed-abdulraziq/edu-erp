@@ -19,12 +19,12 @@ cleanup() {
   for _ in $(seq 1 20); do kill -0 "${pids[@]}" 2>/dev/null || break; sleep 0.25; done
   for pid in "${pids[@]}"; do kill -9 "$pid" 2>/dev/null || true; done
   if [ -z "${KEEP:-}" ]; then
-    docker rm -f edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway >/dev/null 2>&1 || true
+    docker rm -fv edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway >/dev/null 2>&1 || true
     docker volume rm -f edu-sem-wal edu-sem-backup >/dev/null 2>&1 || true
   fi
 }
 trap cleanup EXIT
-docker rm -f edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway >/dev/null 2>&1 || true
+docker rm -fv edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway >/dev/null 2>&1 || true
 docker volume rm -f edu-sem-wal edu-sem-backup >/dev/null 2>&1 || true
 mkdir -p "$OUT/clock" "$OUT/home"
 rm -f "$OUT"/*.json "$OUT"/*.log

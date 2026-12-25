@@ -18,7 +18,7 @@ DBNAME=edu_files_check
 BUCKET=edu-erp-test
 
 cleanup() {
-  docker rm -f edu-files-minio edu-files-clamav >/dev/null 2>&1 || true
+  docker rm -fv edu-files-minio edu-files-clamav >/dev/null 2>&1 || true
   docker volume rm -f edu-files-signatures >/dev/null 2>&1 || true
   psql -X -q -d postgres -c "DROP DATABASE IF EXISTS $DBNAME WITH (FORCE)" 2>/dev/null || true
 }

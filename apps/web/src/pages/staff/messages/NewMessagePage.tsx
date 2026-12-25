@@ -1,4 +1,4 @@
-import { Anchor, Button, Checkbox, Group, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, Group, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { ApiError, staffApi, unwrap, type SisModel } from '../../../api/client';
 import { ErrorAlert, useLoad } from '../../../components/common';
 import { tokens } from '../../../theme/tokens';
 import { money } from '../money';
+import { useMe } from '../StaffShell';
 import { Card, CardTitle, isolate, PageHeader } from '../ui';
 import { audienceReady, AudiencePicker, wholeSchool, type Audience } from './shared';
 import './messages.css';
@@ -20,6 +21,7 @@ const maxParts = 4;
 export function NewMessagePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const trial = useMe().subscription_state === 'trial';
   const [params] = useSearchParams();
   const student = params.get('student');
   const [audience, setAudience] = useState<Audience>(student ? { kind: 'students', ids: [student] } : wholeSchool);
@@ -64,6 +66,11 @@ export function NewMessagePage() {
   return (
     <>
       <PageHeader title={t('messages.new')} subtitle={t('messages.newHint')} />
+      {trial && (
+        <Alert variant="light" color="blue">
+          {t('messages.trial')}
+        </Alert>
+      )}
       <div className="message-columns">
         <Stack gap="lg" miw={0}>
           <Card>

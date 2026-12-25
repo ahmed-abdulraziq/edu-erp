@@ -9,6 +9,7 @@ using EduErp.Platform.Data;
 using EduErp.Platform.Moyasar;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 
@@ -21,6 +22,8 @@ internal sealed record PayPage(Uri Url);
 internal sealed record UpgradeRequest(string? Plan);
 
 internal sealed record UpgradeOffer(string Plan, LocalizedText Name, int MonthsLeft, decimal Net, decimal Tax, decimal Total);
+
+internal sealed record PlaceOrderRequest(string? Plan, int Students, int TermYears, int Installments, string? TermsVersion);
 
 internal sealed record RenewalRequest(bool Renew, string? Plan, decimal? Students);
 
@@ -45,6 +48,12 @@ internal static class MySubscription
         endpoints.MapGet("/subscription/upgrade", OfferAsync).Returns<UpgradeOffer>("previewUpgrade", "Subscription").RequirePermission(Read).OpenInEveryState(Why);
         endpoints.MapPost("/subscription/upgrade", UpgradeAsync).Returns<SubscriptionView>("upgradeSubscription", "Subscription").RequirePermission(Manage).OpenInEveryState(Why);
         endpoints.MapPut("/subscription/renewal", RenewalAsync).Returns<SubscriptionView>("setSubscriptionRenewal", "Subscription").RequirePermission(Manage).OpenInEveryState(Why);
+
+        endpoints.MapGet("/subscription/order", OrderAsync).Returns<OrderPage>("getSubscriptionOrder", "Subscription").RequirePermission(Read).OpenInEveryState(Why);
+        endpoints.MapGet("/subscription/offers", OffersAsync).Returns<IReadOnlyList<PlanOffer>>("previewSubscription", "Subscription").RequirePermission(Read).OpenInEveryState(Why);
+        endpoints.MapPut("/subscription/details", DetailsAsync).Returns<OrderPage>("saveSubscriptionDetails", "Subscription").RequirePermission(Manage).OpenInEveryState(Why);
+        endpoints.MapPost("/subscription/order", PlaceAsync).Returns<OrderPage>("placeSubscriptionOrder", "Subscription", StatusCodes.Status201Created).RequirePermission(Manage).OpenInEveryState(Why);
+        endpoints.MapPost("/subscription/order/card", OrderCardAsync).Returns<PayPage>("paySubscriptionOrderByCard", "Subscription").RequirePermission(Manage).OpenInEveryState(Why);
 
         const string gateway = "صفحة الدفع وإشعار البوابة: بلا دخول، ولا يعرضان بيانات مدرسة";
         endpoints.MapGet("/billing/pay/{id:guid}", PageAsync).ExcludeFromDescription().AllowAnonymous().OpenInEveryState(gateway);
@@ -197,6 +206,115 @@ internal static class MySubscription
         return await ViewAsync(tenant, ops, db, options, ct);
     }
 
+    // ---------------------------------------------------------------- الاشتراك من داخل المنتج
+
+    private static async Task<IResult> OrderPageAsync(TenantId tenant, OpsDataSource ops, Orders orders, CancellationToken ct, int status = StatusCodes.Status200OK)
+    {
+        await using var tx = await ops.BeginAsync(tenant, ct);
+        return await orders.PageAsync(tx, DateTimeOffset.UtcNow, ct) is { } page ? Results.Json(page, statusCode: status) : ApiProblems.NotFound();
+    }
+
+    private static Task<IResult> OrderAsync(HttpContext http, OpsDataSource ops, Orders orders, CancellationToken ct) => OrderPageAsync(TenantOf(http), ops, orders, ct);
+
+    private static Dictionary<string, string[]> Problems(int students, int years, int installments)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (students is < 1 or > 20_000)
+        {
+            errors["students"] = ["1 to 20,000."];
+        }
+
+        if (years is < 1 or > 3)
+        {
+            errors["term_years"] = ["1 to 3."];
+        }
+
+        if (installments is not (1 or 2))
+        {
+            errors["installments"] = ["1 or 2."];
+        }
+
+        return errors;
+    }
+
+    private static async Task<IResult> OffersAsync(int students, [FromQuery(Name = "term_years")] int years, int installments, HttpContext http, OpsDataSource ops, CancellationToken ct)
+    {
+        if (Problems(students, years, installments) is { Count: > 0 } errors)
+        {
+            return ApiProblems.Invalid(errors);
+        }
+
+        await using var tx = await ops.BeginAsync(TenantOf(http), ct);
+        return Results.Ok(await Orders.OffersAsync(tx, students, years, installments, Days.Of(DateTimeOffset.UtcNow), ct));
+    }
+
+    private static async Task<IResult> DetailsAsync(PartyDetails request, HttpContext http, OpsDataSource ops, Orders orders, IAuditLog audit, CancellationToken ct)
+    {
+        if (request.Problems(vatRequired: false) is { Count: > 0 } errors)
+        {
+            return ApiProblems.Invalid(errors);
+        }
+
+        var tenant = TenantOf(http);
+        await using (var tx = await ops.BeginAsync(tenant, ct))
+        {
+            if (await OpsBilling.SaveAsync(tx, request, ct) == 0)
+            {
+                return ApiProblems.NotFound();
+            }
+
+            await tx.CommitAsync(ct);
+        }
+
+        await audit.WriteAsync(new AuditEntry("billing", "billing.details_saved", "success", CurrentUser.From(http.User).PersonId, Tenant: tenant), ct);
+        return await OrderPageAsync(tenant, ops, orders, ct);
+    }
+
+    private static async Task<IResult> PlaceAsync(PlaceOrderRequest request, HttpContext http, OpsDataSource ops, Orders orders, Collection collection, IAuditLog audit, CancellationToken ct)
+    {
+        if (Problems(request.Students, request.TermYears, request.Installments) is { Count: > 0 } errors)
+        {
+            return ApiProblems.Invalid(errors);
+        }
+
+        var tenant = TenantOf(http);
+        var (by, now) = (CurrentUser.From(http.User).PersonId, DateTimeOffset.UtcNow);
+        try
+        {
+            await using var tx = await ops.BeginAsync(tenant, ct);
+            var id = await orders.PlaceAsync(tx, request.Plan ?? "", request.Students, request.TermYears, request.Installments, request.TermsVersion, by, now, ct);
+            await tx.CommitAsync(ct);
+            await audit.WriteAsync(new AuditEntry("billing", "subscription.ordered", "success", by, Tenant: tenant, ResourceType: "order", ResourceId: id.ToString(), IpAddress: http.Connection.RemoteIpAddress?.ToString(),
+                Details: new Dictionary<string, string> { ["plan"] = request.Plan ?? "", ["students"] = $"{request.Students}", ["terms_version"] = request.TermsVersion ?? "" }), ct);
+        }
+        catch (BillingException e)
+        {
+            return Problem(e);
+        }
+
+        await collection.IssueNumbersAsync(now, ct); // رقم سداد الآن. تعثرت البوابة: يلحقه الدور التالي
+        return await OrderPageAsync(tenant, ops, orders, ct, StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> OrderCardAsync(PayByCardRequest request, HttpContext http, OpsDataSource ops, Collection collection, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        Guid? order;
+        await using (var tx = await ops.BeginAsync(TenantOf(http), ct))
+        {
+            order = await Orders.OpenIdAsync(tx, now, ct);
+        }
+
+        try
+        {
+            return order is { } id ? Results.Ok(new PayPage(await collection.StartOrderCardAsync(id, request.SaveCard, CurrentUser.From(http.User).PersonId, now, ct))) : ApiProblems.NotFound();
+        }
+        catch (BillingException e)
+        {
+            return Problem(e);
+        }
+    }
+
     // ---------------------------------------------------------------- صفحة البطاقة
 
     /// <summary>نموذج البوابة في صفحة من عندنا. لا تعرض إلا رقم الفاتورة ومبلغها، ولا تحمّل إلا سكربت البوابة.</summary>
@@ -233,7 +351,7 @@ internal static class MySubscription
             <style>body{font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif;background:#f3f5f8;margin:0;padding:24px;color:#1b2430}main{max-width:440px;margin:0 auto;background:#fff;
             border:1px solid #d5dbe3;border-radius:12px;padding:24px}h1{font-size:18px;margin:0}p{margin:6px 0;color:#5b6777}.a{font-size:28px;font-weight:600;color:#1b2430;margin:12px 0 20px}a{color:#0f766e}
             select{font:inherit;padding:10px;width:100%;margin:8px 0}button{width:100%;min-height:44px;border-radius:8px;border:0;background:#0f766e;color:#fff;font:inherit}.n{background:#fef3c7;color:#713f12;border-radius:8px;padding:8px 12px}</style></head>
-            <body><main><h1>سداد اشتراك المدرسة</h1><p>الفاتورة <bdi>{{WebUtility.HtmlEncode(page.Number)}}</bdi></p><div class="a"><bdi>{{page.Amount.ToString("#,##0.00", CultureInfo.InvariantCulture)}} ر.س</bdi></div>
+            <body><main><h1>سداد اشتراك المدرسة</h1><p>{{(page.Order ? "طلب الاشتراك" : "الفاتورة")}} <bdi>{{WebUtility.HtmlEncode(page.Number)}}</bdi></p><div class="a"><bdi>{{page.Amount.ToString("#,##0.00", CultureInfo.InvariantCulture)}} ر.س</bdi></div>
             {{(page.Save ? "<p>تُحفظ البطاقة لسحب الفواتير التالية في موعدها، ويمكن حذفها من صفحة الاشتراك.</p>" : "")}}<div class="card-form"></div><p><a href="{{o.SubscriptionPageUrl}}">العودة إلى الاشتراك</a></p></main>
             <script src="{{form}}"{{(o.MoyasarFormIntegrity.Length == 0 ? "" : $" integrity=\"{o.MoyasarFormIntegrity}\" crossorigin=\"anonymous\"")}}></script><script nonce="{{nonce}}">Moyasar.init({{init}});</script></body></html>
             """, "text/html; charset=utf-8");
@@ -265,29 +383,41 @@ internal static class MySubscription
             return Results.BadRequest();
         }
 
-        string? payment = null;
+        string? payment, hook, code;
         try
         {
             using var body = await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: ct);
-            payment = body.RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object && data.TryGetProperty("id", out var found) ? found.GetString() : null;
+            (payment, hook, code) = (Text(body.RootElement, "id"), Text(body.RootElement, "webhook_id"), Text(body.RootElement, "verification_code"));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
             return Results.BadRequest();
         }
 
-        if (payment is { Length: > 0 and <= 100 })
+        try
         {
-            try
+            if (hook is not null && code is not null)
+            {
+                await collection.VerifyHookAsync(hook, code, ct);
+            }
+            else if (payment is not null)
             {
                 await collection.CheckAsync(payment, DateTimeOffset.UtcNow, ct);
             }
-            catch (GatewayException)
-            {
-                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); // تعيده البوابة
-            }
+        }
+        catch (GatewayException e) when (e.Code is "gateway_refused" or "gateway_not_found")
+        {
+            return Results.Ok(); // رمز لا تعرفه البوابة: لا ينفع أن يُعاد
+        }
+        catch (GatewayException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); // تعيده البوابة
         }
 
         return Results.Ok();
     }
+
+    private static string? Text(JsonElement body, string name) =>
+        body.ValueKind == JsonValueKind.Object && body.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object && data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+        && value.GetString() is { Length: > 0 and <= 100 } text ? text : null;
 }

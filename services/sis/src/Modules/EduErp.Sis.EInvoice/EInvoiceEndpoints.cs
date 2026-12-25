@@ -12,11 +12,11 @@ using Microsoft.AspNetCore.Routing;
 
 namespace EduErp.Sis.EInvoice;
 
-/// <summary>حال فاتورة في المدرسة. Problem كما في <see cref="EInvoicingState"/>. OverdueCount: مضى عليه 24 ساعة ولم يُبلَّغ. ReportedThisMonth بشهر المدرسة.</summary>
+/// <summary>حال فاتورة في المدرسة. Problem كما في <see cref="EInvoicingState"/>. OverdueCount: مضى عليه 24 ساعة ولم يُبلَّغ. ReportedThisMonth بشهر المدرسة. Trial: مستندات التجربة، لا تصل الهيئة.</summary>
 internal sealed record EInvoiceStatus(
     SellerDetails? Seller, string? Environment, DateTimeOffset? CertificateExpiresAt, string? Problem,
     int PendingCount, int ReportedCount, int RejectedCount, int OverdueCount,
-    int ReportedThisMonth, DateTimeOffset? LastReportedAt);
+    int ReportedThisMonth, DateTimeOffset? LastReportedAt, bool Trial);
 
 internal sealed record EInvoiceRegistration(string? Otp);
 
@@ -75,7 +75,7 @@ internal static partial class EInvoiceEndpoints
         var status = await ReadAsync(tx, eInvoicing, ct);
         if (status is { Environment: ZatcaEnvironments.Stub, Problem: "not_registered" })
         {
-            await units.RegisterAsync(tx, status.Seller!, "", ct); // المحوّل الوهمي لا يحتاج رمزًا من الهيئة
+            await units.RegisterAsync(tx, status.Environment, status.Seller!, "", ct); // المحوّل الوهمي لا يحتاج رمزًا من الهيئة
             status = await ReadAsync(tx, eInvoicing, ct);
         }
 
@@ -106,7 +106,7 @@ internal static partial class EInvoiceEndpoints
 
         try
         {
-            await units.RegisterAsync(tx, status.Seller, request.Otp, ct);
+            await units.RegisterAsync(tx, status.Environment, status.Seller, request.Otp, ct);
         }
         catch (ZatcaRejectedException ex)
         {
@@ -163,7 +163,7 @@ internal static partial class EInvoiceEndpoints
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
         return new EInvoiceStatus(state.Seller, state.Environment, state.CertificateExpiresAt, state.Problem, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3),
-            reader.GetInt32(4), await reader.IsDBNullAsync(5, ct) ? null : reader.GetFieldValue<DateTimeOffset>(5));
+            reader.GetInt32(4), await reader.IsDBNullAsync(5, ct) ? null : reader.GetFieldValue<DateTimeOffset>(5), state.Trial);
     }
 
     private static Dictionary<string, string[]> Validate(SellerDetails s)

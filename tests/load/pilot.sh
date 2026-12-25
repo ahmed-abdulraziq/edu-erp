@@ -20,7 +20,7 @@ QUIET_LOGS=1
 . tests/stack/stack.sh
 
 echo "== Gateway"
-docker rm -f edu-sem-gateway >/dev/null 2>&1 || true
+docker rm -fv edu-sem-gateway >/dev/null 2>&1 || true
 sed "s/listen 8080;/listen $GATEWAY_PORT;/" infra/nginx/web.conf > "$OUT/gateway.conf"
 docker run -d --name edu-sem-gateway --network host \
   -e NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 -e NGINX_ENVSUBST_FILTER='^(NGINX_LOCAL_RESOLVERS|TRUSTED_PROXY_CIDR|CORE_API_ADDRESS|SIS_API_ADDRESS|OTEL_COLLECTOR_ADDRESS)$' \

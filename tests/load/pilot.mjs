@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clockTo, CORE, each, hire, http, pg, signIn, sis, SIS, sleep, today, until } from '../stack/world.mjs';
+import { clockTo, CORE, each, goLive, hire, http, pg, signIn, sis, SIS, sleep, today, until } from '../stack/world.mjs';
 import { Families } from '../stack/school.mjs';
 
 const OUT = process.env.SEM_OUT;
@@ -51,6 +51,7 @@ class School {
     const { tenant_id: id } = await http('POST', `${CORE}/ops/schools`, { body: { name: { ar: `مدارس الحمل ${this.key}` }, short_code: this.key, campuses: [{ code: 'main', name: { ar: 'المبنى الرئيسي' } }] }, token: operator });
     this.id = id;
     await http('POST', `${CORE}/ops/schools/${id}/trial`, { body: { plan: 'sis-complete', committed_quantity: STUDENTS }, token: operator });
+    await goLive(id, operator, STUDENTS);
     const mail = (role) => `${role}@${this.key}.test`;
     this.head = await hire(mail('head'), 'load-test-password', () => http('POST', `${CORE}/ops/schools/${id}/admins`, { body: { email: mail('head'), display_name: { ar: 'مديرة المدرسة' } }, token: operator }));
     const invite = async (email, body) => hire(email, 'load-test-password', async () => http('POST', `${CORE}/staff/invitations`, { body: { email, ...body }, token: await this.head.token() }));

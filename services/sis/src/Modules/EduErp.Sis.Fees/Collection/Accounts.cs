@@ -242,7 +242,7 @@ internal static class CollectEndpoints
         }
 
         var seller = (await eInvoicing.GetStateAsync(tx, ct)).Seller;
-        return new ReceiptModel(payment, seller, await SchoolAsync(tx, ct));
+        return new ReceiptModel(payment, seller, await SchoolAsync(tx, ct), await SchoolTrial.IsOnAsync(tx, ct));
     }
 
     public static async Task<LocalizedText> SchoolAsync(TenantTransaction tx, CancellationToken ct)

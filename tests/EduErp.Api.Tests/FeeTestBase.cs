@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClosedXML.Excel;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EduErp.Api.Tests;
@@ -38,10 +40,15 @@ public abstract class FeeTestBase(ApiHost host)
     /// <summary>
     /// الإصدار الآلي مغلق إلا لمن يطلبه: اختباره يشغّل المهمة بيوم من يناير على كل مدارس القاعدة، فتصدر أقساط لمدارس اختبارات تعمل بجانبه.
     /// </summary>
-    private protected async Task<Setup> SetupAsync(bool approve = true, bool seller = true, string? startsOn = null, string? endsOn = null, Action<JsonObject>? change = null, bool autoIssue = false)
+    private protected async Task<Setup> SetupAsync(bool approve = true, bool seller = true, string? startsOn = null, string? endsOn = null, Action<JsonObject>? change = null, bool autoIssue = false, bool live = true)
     {
-        var school = await Api.CreateSchoolAsync();
+        var school = await Api.CreateSchoolAsync(live: live);
         var (_, admin) = await Api.SchoolAdminAsync(school);
+        return await SetupAsync(school, admin, approve, seller, startsOn, endsOn, change, autoIssue);
+    }
+
+    private protected async Task<Setup> SetupAsync(School school, Session admin, bool approve = true, bool seller = true, string? startsOn = null, string? endsOn = null, Action<JsonObject>? change = null, bool autoIssue = false)
+    {
         var (year, grades) = await Academy.OpenYearAsync(Api, admin, "2026-2027", startsOn, endsOn);
         var s = new Setup(school, admin, year, grades);
         await RegistrationTests.EventuallyAsync(() => GetAsync("/fees/settings", admin), x => x.GetProperty("configured").GetBoolean());
@@ -123,6 +130,37 @@ public abstract class FeeTestBase(ApiHost host)
 
     private protected Task<HttpResponseMessage> CreditAsync(Setup s, Guid invoice, object lines, string reason = "correction", bool release = false, Guid? request = null, string? note = null) =>
         Flows.PostAsync(Api.Sis, $"/fees/invoices/{invoice}/credit-notes", new { request_id = request ?? Guid.NewGuid(), reason_code = reason, note, lines, release }, s.Admin);
+
+    private protected async Task<HttpResponseMessage> UploadAsync(string url, Session session, IEnumerable<object[]> rows, string? dueOn = null, string[]? headers = null)
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet("Sheet1");
+        var line = 1;
+        foreach (var row in rows.Prepend(headers ?? ["رقم الطالب", "الاسم", "الرصيد"]))
+        {
+            for (var i = 0; i < row.Length; i++)
+            {
+                sheet.Cell(line, i + 1).Value = row[i] is double n ? n : (string)row[i];
+            }
+
+            line++;
+        }
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        using var content = new MultipartFormDataContent();
+        var part = new ByteArrayContent(stream.ToArray());
+        part.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        content.Add(part, "file", "balances.xlsx");
+        if (dueOn is not null)
+        {
+            content.Add(new StringContent(dueOn), "due_on");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        return await Api.Sis.SendAsync(request);
+    }
 
     private protected T Service<T>() where T : notnull => Host.Sis.Services.GetRequiredService<T>();
 

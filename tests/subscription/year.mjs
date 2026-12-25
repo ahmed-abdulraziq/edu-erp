@@ -5,7 +5,7 @@ import { closeSync, mkdirSync, openSync, readSync, writeFileSync } from 'node:fs
 import { join } from 'node:path';
 import { addDays, EXAMPLES, price, riyals, Subscription, withTax } from './ledger.mjs';
 import { Families } from '../stack/school.mjs';
-import { clockTo, CORE, hire, http, MAIL, pg, Person, setToday, SIS, sis, sleep, today, until } from '../stack/world.mjs';
+import { cleared, clockTo, CORE, hire, http, MAIL, pg, Person, setToday, SIS, sis, sleep, today, until } from '../stack/world.mjs';
 
 const OUT = process.env.SEM_OUT;
 const core = (sql) => pg('edu_core', sql);
@@ -39,6 +39,8 @@ class Operator extends Person {
   async ops(method, path, body) { return http(method, `${CORE}/ops${path}`, { body, token: await this.token() }); }
 }
 
+const TRIAL = 90; // التجربة حتى 100 طالب
+
 class School {
   constructor({ key, name, latin, students, prefix, seed, vat }) {
     Object.assign(this, { key, name: { ar: name, en: latin }, vat });
@@ -62,11 +64,17 @@ class School {
     this.grades = structure.stages.flatMap((s) => s.grades).sort((a, b) => a.order - b.order);
     this.year = await owner.call('POST', '/academic/years', { code: '2026-2027', starts_on: '2026-08-23', ends_on: '2027-06-24' });
     await owner.call('POST', `/academic/years/${this.year.id}/status`, { status: 'open' });
-    const rows = this.children.map((c) => [c.name, c.id, c.saudi ? 'سعودي' : 'مصري', c.birth, c.male ? 'ذكر' : 'أنثى', this.grades[c.grade].name.ar, `${this.grades[c.grade].code}-${c.male ? 'ب' : 'أ'}`, c.guardian, 'أب', `0${c.phone.slice(1)}`]);
-    let file = await owner.upload('/imports/students', [['اسم الطالب', 'رقم الهوية', 'الجنسية', 'تاريخ الميلاد', 'الجنس', 'الصف', 'الفصل', 'ولي الأمر', 'القرابة', 'الجوال'], ...rows]);
-    file = await owner.call('POST', `/imports/students/${file.id}/sections`, { capacity: 40 });
-    await owner.call('POST', `/imports/students/${file.id}/commit`, {});
+    await this.join(this.children.slice(0, TRIAL));
     this.phone = `0${this.children[0].phone.slice(1)}`;
+  }
+
+  /** ملف طلاب من المدرسة. */
+  async join(children) {
+    const { owner } = this;
+    const rows = children.map((c) => [c.name, c.id, c.saudi ? 'سعودي' : 'مصري', c.birth, c.male ? 'ذكر' : 'أنثى', this.grades[c.grade].name.ar, `${this.grades[c.grade].code}-${c.male ? 'ب' : 'أ'}`, c.guardian, 'أب', `0${c.phone.slice(1)}`]);
+    let file = await owner.upload('/imports/students', [['اسم الطالب', 'رقم الهوية', 'الجنسية', 'تاريخ الميلاد', 'الجنس', 'الصف', 'الفصل', 'ولي الأمر', 'القرابة', 'الجوال'], ...rows]);
+    if (file.missing_sections.length) file = await owner.call('POST', `/imports/students/${file.id}/sections`, { capacity: 40 });
+    await owner.call('POST', `/imports/students/${file.id}/commit`, {});
   }
 
   /** فواتير رسوم حقيقية بسلسلة فاتورة: هي ما يبقى بعد حذف المدرسة. */
@@ -80,6 +88,8 @@ class School {
   async sign(op, terms) {
     await op.ops('PUT', `/schools/${this.id}/billing-details`, { name: `${this.name.ar} للتعليم`, vat_number: this.vat, commercial_registration: '4030099999', street: 'شارع التحلية', building_number: '2210', district: 'الروضة', city: 'جدة', postal_zone: '23434' });
     await op.ops('POST', `/schools/${this.id}/contract`, { starts_on: '2026-08-23', term_years: 1, installments: 1, assisted_setup: false, discount_kind: null, ...terms });
+    await cleared(this.id);
+    if (this.children.length > TRIAL) await this.join(this.children.slice(TRIAL)); // من زاد على حد التجربة يدخل بعد العقد
     this.sub = new Subscription({ plan: terms.plan, students: terms.students, installments: terms.installments ?? 1, start: '2026-08-23', signed: today });
   }
 

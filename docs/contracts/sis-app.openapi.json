@@ -16188,6 +16188,192 @@
         }
       }
     },
+    "/pay/{token}/trial": {
+      "post": {
+        "tags": [
+          "Pay"
+        ],
+        "operationId": "payTrialInvoice",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fees/invoices/{invoiceId}/pay-link": {
+      "get": {
+        "tags": [
+          "Collection"
+        ],
+        "operationId": "getInvoicePayLink",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/my/invoices/{invoiceId}/sadad": {
       "post": {
         "tags": [
@@ -18445,6 +18631,169 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/start-guide": {
+      "get": {
+        "tags": [
+          "StartGuide"
+        ],
+        "operationId": "getStartGuide",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartGuide"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/start-guide/close": {
+      "post": {
+        "tags": [
+          "StartGuide"
+        ],
+        "operationId": "closeStartGuide",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -24245,7 +24594,8 @@
           "intro",
           "retention_days",
           "rounds",
-          "documents"
+          "documents",
+          "trial"
         ],
         "type": "object",
         "properties": {
@@ -24283,6 +24633,9 @@
             "items": {
               "$ref": "#/components/schemas/RequiredDocument"
             }
+          },
+          "trial": {
+            "type": "boolean"
           }
         }
       },
@@ -27041,7 +27394,8 @@
           "rejected_count",
           "overdue_count",
           "reported_this_month",
-          "last_reported_at"
+          "last_reported_at",
+          "trial"
         ],
         "type": "object",
         "properties": {
@@ -27095,6 +27449,9 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "trial": {
+            "type": "boolean"
           }
         }
       },
@@ -27539,7 +27896,8 @@
           "key_hint",
           "connected_at",
           "sadad_enabled",
-          "notified"
+          "notified",
+          "trial"
         ],
         "type": "object",
         "properties": {
@@ -27563,6 +27921,9 @@
             "type": "boolean"
           },
           "notified": {
+            "type": "boolean"
+          },
+          "trial": {
             "type": "boolean"
           }
         }
@@ -28396,6 +28757,31 @@
             "items": {
               "$ref": "#/components/schemas/StatementEntry"
             }
+          }
+        }
+      },
+      "GuideStep": {
+        "required": [
+          "code",
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         }
       },
@@ -31490,7 +31876,8 @@
           "waiting",
           "payments",
           "can_pay_sadad",
-          "sadad"
+          "sadad",
+          "trial"
         ],
         "type": "object",
         "properties": {
@@ -31569,6 +31956,9 @@
                 "$ref": "#/components/schemas/SadadBill"
               }
             ]
+          },
+          "trial": {
+            "type": "boolean"
           }
         }
       },
@@ -32061,7 +32451,8 @@
             "type": "integer",
             "format": "int32"
           }
-        }
+        },
+        "description": "على المتصفح أن يجد العدد n بين 0 وMax بحيث يكون SHA-256(Salt + n) بالست عشري هو Target."
       },
       "PublishedResult": {
         "required": [
@@ -34972,6 +35363,54 @@
           }
         }
       },
+      "StartGuide": {
+        "required": [
+          "trial",
+          "year",
+          "students",
+          "student_limit",
+          "steps",
+          "documents",
+          "subscribed_at",
+          "is_closed"
+        ],
+        "type": "object",
+        "properties": {
+          "trial": {
+            "type": "boolean"
+          },
+          "year": {
+            "type": "string",
+            "nullable": true
+          },
+          "students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "student_limit": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuideStep"
+            }
+          },
+          "documents": {
+            "$ref": "#/components/schemas/TrialDocuments"
+          },
+          "subscribed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "is_closed": {
+            "type": "boolean"
+          }
+        }
+      },
       "StatementEntry": {
         "required": [
           "date",
@@ -36631,6 +37070,33 @@
           }
         }
       },
+      "TrialDocuments": {
+        "required": [
+          "invoices",
+          "payments",
+          "documents",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "invoices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "payments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "documents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "UpdateAttendanceSettingsRequest": {
         "required": [
           "record_by",
@@ -37002,6 +37468,9 @@
     },
     {
       "name": "SchoolData"
+    },
+    {
+      "name": "StartGuide"
     },
     {
       "name": "Academic"

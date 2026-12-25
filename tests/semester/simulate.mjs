@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { readSheet } from '../../apps/web/e2e/xlsx.mjs';
 import { addDays, Ledger, PLANS, riyals } from './ledger.mjs';
 import { Families, idNumber, random as seeded } from '../stack/school.mjs';
-import { clockTo, CORE, each, hire, http, pg, setToday, signIn, sis, SIS, sleep, today, until } from '../stack/world.mjs';
+import { clockTo, CORE, each, goLive, hire, http, pg, setToday, signIn, sis, SIS, sleep, today, until } from '../stack/world.mjs';
 
 const OUT = process.env.SEM_OUT;
 const TERM = { from: '2026-08-23', to: '2027-01-07' };
@@ -52,6 +52,7 @@ class School {
     const created = await http('POST', `${CORE}/ops/schools`, { body: { name: this.name, short_code: this.key, campuses: [{ code: 'main', name: { ar: 'المبنى الرئيسي', en: 'Main' } }] }, token: operator });
     this.id = created.tenant_id;
     await http('POST', `${CORE}/ops/schools/${this.id}/trial`, { body: { plan: 'sis-complete', committed_quantity: 500 }, token: operator });
+    await goLive(this.id, operator, 500);
     const mail = (role) => `${role}@${this.key}.test`;
     this.admin = await hire(mail('head'), 'semester-head-password', () => http('POST', `${CORE}/ops/schools/${this.id}/admins`, { body: { email: mail('head'), display_name: { ar: 'مديرة المدرسة', en: 'Head' } }, token: operator }));
     this.cashier = await hire(mail('cashier'), 'semester-cashier-password', async () => http('POST', `${CORE}/staff/invitations`, { body: { email: mail('cashier'), display_name: { ar: 'أمين الصندوق', en: 'Cashier' }, role: 'cashier' }, token: await this.admin.token() }));

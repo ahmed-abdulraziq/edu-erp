@@ -2,6 +2,7 @@ using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Platform.Security;
 using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -20,7 +21,7 @@ internal sealed record OpenRound(Guid AcademicYearId, string AcademicYear, DateO
 internal sealed record RequiredDocument(Guid Id, LocalizedText Name, int FromOrder, int ToOrder, bool IsRequired);
 
 /// <summary>Rounds فارغة: التقديم مغلق، ومن له طلب يتابعه.</summary>
-internal sealed record ApplyPageInfo(LocalizedText School, FileLink? Logo, LocalizedText Intro, int RetentionDays, IReadOnlyList<OpenRound> Rounds, IReadOnlyList<RequiredDocument> Documents);
+internal sealed record ApplyPageInfo(LocalizedText School, FileLink? Logo, LocalizedText Intro, int RetentionDays, IReadOnlyList<OpenRound> Rounds, IReadOnlyList<RequiredDocument> Documents, bool Trial);
 
 internal sealed record ApplicationFile(Guid Id, Guid DocumentId, LocalizedText Document, string ContentType, int Size, DateTimeOffset UploadedAt, FileLink Link);
 
@@ -123,7 +124,7 @@ internal static class ApplyEndpoints
     private static async Task<ApplyPageInfo> PageAsync(TenantTransaction tx, ISchoolLogo logo, CancellationToken ct)
     {
         var (intro, retention) = (await tx.Command("SELECT intro::text, retention_days FROM admission.settings").ListAsync(r => (r.Text(0), r.GetInt16(1)), ct))[0];
-        return new ApplyPageInfo(await Schools.NameAsync(tx, ct), await logo.LinkAsync(tx, ct), intro, retention, await RoundsAsync(tx, ct), await DocumentsAsync(tx, null, ct));
+        return new ApplyPageInfo(await Schools.NameAsync(tx, ct), await logo.LinkAsync(tx, ct), intro, retention, await RoundsAsync(tx, ct), await DocumentsAsync(tx, null, ct), await SchoolTrial.IsOnAsync(tx, ct));
     }
 
     private static async Task<List<OpenRound>> RoundsAsync(TenantTransaction tx, CancellationToken ct)

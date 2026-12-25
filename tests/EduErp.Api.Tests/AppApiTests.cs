@@ -101,7 +101,7 @@ public sealed class AppApiTests(ApiHost host)
     [Fact]
     public async Task The_school_list_shows_campuses_subscription_and_admin_status()
     {
-        var school = await _api.CreateSchoolAsync();
+        var school = await _api.CreateSchoolAsync(live: false);
         var op = await _api.OperatorAsync();
 
         var row = await RowAsync(op, school);

@@ -3,7 +3,9 @@ import { RequireSession } from './components/common';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AcceptInvitationPage, ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordPages';
 import { ApplyPage } from './pages/public/apply/ApplyPage';
+import { LegalPage } from './pages/public/legal';
 import { PayPage } from './pages/public/PayPage';
+import { SignupPage } from './pages/public/signup/SignupPage';
 import { VerifyPage } from './pages/public/VerifyPage';
 import { BillingPage } from './pages/ops/billing/BillingPage';
 import { DeletionPage } from './pages/ops/billing/DeletionPage';
@@ -63,6 +65,9 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+      <Route path="/terms" element={<LegalPage kind="terms" />} />
+      <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/pay/:token" element={<PayPage />} />
       <Route path="/apply/:slug" element={<ApplyPage />} />
       <Route path="/verify/:code?" element={<VerifyPage />} />

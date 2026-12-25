@@ -1,5 +1,6 @@
-import { Box, Group, Paper, Text, Title } from '@mantine/core';
+import { Alert, Box, Group, Paper, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Logo } from '../../../components/common';
 import { LanguageSwitch, useLocale } from '../../../components/locale';
 import { localized } from '../../../i18n';
@@ -9,6 +10,7 @@ import type { PageInfo } from './session';
 
 /** أعلى الصفحة شعار المدرسة واسمها، والمحتوى بعرض جوال ولو في شاشة كبيرة. */
 export function ApplyFrame({ page, section, children }: { page?: PageInfo; section: string; children: ReactNode }) {
+  const { t } = useTranslation();
   const { locale } = useLocale();
   return (
     <Box mih="100vh">
@@ -29,6 +31,11 @@ export function ApplyFrame({ page, section, children }: { page?: PageInfo; secti
         </Group>
       </Box>
       <Box component="main" maw={560} mx="auto" p="md" pb={40} style={{ display: 'flex', flexDirection: 'column', gap: tokens.space.lg }}>
+        {page?.trial && (
+          <Alert color="yellow" variant="light" data-testid="trial-mark">
+            {t('apply.trial')}
+          </Alert>
+        )}
         {children}
       </Box>
     </Box>

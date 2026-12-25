@@ -59,6 +59,9 @@ jobs:
       - name: Migrate test templates with Flyway
         run: ./scripts/test-db.sh
 
+      - name: PDF reader for the document tests
+        run: command -v pdftotext || { sudo apt-get update -q; sudo apt-get install -y -q poppler-utils; }
+
       - name: Test (architecture, tenant isolation, both APIs, events over RabbitMQ, AsyncAPI contract)
         run: dotnet test --solution edu-erp.slnx -c Release --no-build
 

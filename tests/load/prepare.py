@@ -42,6 +42,7 @@ def main():
         "name": {"ar": "مدرسة اختبار الحمل", "en": "Load test school"}, "short_code": code,
         "campuses": [{"code": "main", "name": {"ar": "الرئيسي"}}]}, op), 201)["tenant_id"]
     expect("اشتراك تجريبي", call("POST", f"{CORE}/ops/schools/{tenant}/trial", {"plan": "sis-complete", "committed_quantity": STUDENTS}, op), 201)
+    stage2.go_live(tenant, STUDENTS, op)
 
     admin_email = f"admin.{code}@school.test"
     expect("دعوة المسؤول", call("POST", f"{CORE}/ops/schools/{tenant}/admins", {"email": admin_email, "display_name": {"ar": "مسؤول"}}, op), 201)

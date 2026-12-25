@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using EduErp.Platform;
+using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
 using Microsoft.Extensions.Options;
 
@@ -36,7 +37,7 @@ internal sealed class CoreRejectedException(HttpStatusCode status, string code, 
 /// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage) ورسائل أولياء الأمور (sendNotification).
 /// برمز خدمة (client_credentials) يُجدَّد قبل انتهائه، وبمفتاح تكرار يجعل إعادة المحاولة آمنة.
 /// </summary>
-internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options) : IProfileNotifier, IApplicantMessenger, ISchoolMessenger, IDisposable
+internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options, TenantDataSource db) : IProfileNotifier, IApplicantMessenger, ISchoolMessenger, IDisposable
 {
     public const string ClientName = "core";
 
@@ -118,6 +119,7 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
             channels = NoticeChannels,
             variables = notice.Variables,
             link = notice.Link,
+            trial = await TrialAsync(tenant, cancellationToken),
         }, idempotencyKey, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
@@ -127,8 +129,19 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
         Guid tenant, string phone, string locale, string templateCode, IReadOnlyDictionary<string, string> variables, Uri? link, string idempotencyKey, CancellationToken cancellationToken)
     {
         using var response = await CallAsync(HttpMethod.Post, "notifications/direct",
-            new { tenant_id = tenant, template_code = templateCode, phone, locale, variables, link }, idempotencyKey, cancellationToken);
+            new { tenant_id = tenant, template_code = templateCode, phone, locale, variables, link, trial = await TrialAsync(tenant, cancellationToken) }, idempotencyKey, cancellationToken);
         response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// رسالة تتحدث عن بيانات تجربة نعلّمها، فلا تخرج لولي أمر ولو بدأ الاشتراك في هذه اللحظة. وما حُجز قبل حذف بيانات التجربة وسُئل عنه بعده بلحظة لا نعرف
+    /// أيهما هو: ينتظر محاولته التالية، وعندها يكون صفه قد حُذف إن كان من التجربة.
+    /// </summary>
+    private async Task<bool> TrialAsync(Guid tenant, CancellationToken ct)
+    {
+        await using var tx = await db.BeginAsync(new TenantId(tenant), ct);
+        var (trial, cleared) = (await tx.Command("SELECT lifecycle.on_trial($1), lifecycle.just_cleared($1)", tenant).ListAsync(r => (r.GetBoolean(0), r.GetBoolean(1)), ct))[0];
+        return !cleared ? trial : throw new HttpRequestException("The trial data of this school was just removed; the message waits for its next attempt.");
     }
 
     private static readonly string[] AppChannels = ["in_app", "push"];
@@ -148,6 +161,7 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
             recipients = profiles.Select(p => new { profile_id = p }),
             channels = sms ? NoticeChannels : AppChannels,
             variables,
+            trial = await TrialAsync(tenant, cancellationToken),
         }, idempotencyKey, cancellationToken)).Recipients;
 
     private sealed record People(IReadOnlyList<SchoolPerson> Items);

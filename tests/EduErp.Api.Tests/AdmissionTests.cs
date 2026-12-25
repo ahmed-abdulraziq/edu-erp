@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using EduErp.Core.Notifications;
 using EduErp.Platform;
 using EduErp.Platform.Data;
+using EduErp.Platform.Security;
 using EduErp.Sis.Admissions;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
@@ -449,9 +450,9 @@ public sealed class AdmissionTests(ApiHost host) : FeeTestBase(host)
         Task FillAsync(int count) => Host.SisDb.ExecuteAsync($"INSERT INTO admission.phone_code (id, tenant_id, phone, code_hash, expires_at) SELECT gen_random_uuid(), '{a.S.School.TenantId}', '+96659' || lpad(n::text, 7, '0'), decode(repeat('00', 32), 'hex'), now() FROM generate_series(1, {count}) n");
         var who = new Applicant(Host, a.Slug, Flows.UniquePhone());
         async Task<int> MaxAsync() => (await Flows.ReadAsync(await who.SendAsync(HttpMethod.Post, "/challenge"), HttpStatusCode.OK)).GetProperty("max").GetInt32();
-        Assert.Equal(Proofs.Easy, await MaxAsync());
+        Assert.Equal(ProofOfWork.Easy, await MaxAsync());
         await FillAsync(ApplicantAccess.BusyPerHour);
-        Assert.Equal(Proofs.Hard, await MaxAsync());
+        Assert.Equal(ProofOfWork.Hard, await MaxAsync());
         await FillAsync(ApplicantAccess.SchoolPerHour - ApplicantAccess.BusyPerHour);
         Assert.Equal("too_many_codes", await RefusedAsync(await who.CodeAsync(), HttpStatusCode.TooManyRequests));
     }

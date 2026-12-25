@@ -62,6 +62,11 @@ function Settings({ status, justSaved, onSaved }: { status: SisModel<'GatewaySta
           </Badge>
         }
       />
+      {status.trial && (
+        <Alert variant="light" color="blue">
+          {t('gateway.trial')}
+        </Alert>
+      )}
       {justSaved && (
         <Alert variant="light" color="teal" role="status">
           {t('action.saved')}

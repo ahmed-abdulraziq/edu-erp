@@ -23,6 +23,7 @@ class EInvoiceStatus {
     required this.overdueCount,
     required this.reportedThisMonth,
     required this.lastReportedAt,
+    required this.trial,
   });
 
   SellerDetails? seller;
@@ -45,6 +46,8 @@ class EInvoiceStatus {
 
   DateTime? lastReportedAt;
 
+  bool trial;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -58,7 +61,8 @@ class EInvoiceStatus {
           other.rejectedCount == rejectedCount &&
           other.overdueCount == overdueCount &&
           other.reportedThisMonth == reportedThisMonth &&
-          other.lastReportedAt == lastReportedAt;
+          other.lastReportedAt == lastReportedAt &&
+          other.trial == trial;
 
   @override
   int get hashCode =>
@@ -72,11 +76,12 @@ class EInvoiceStatus {
       (rejectedCount.hashCode) +
       (overdueCount.hashCode) +
       (reportedThisMonth.hashCode) +
-      (lastReportedAt == null ? 0 : lastReportedAt!.hashCode);
+      (lastReportedAt == null ? 0 : lastReportedAt!.hashCode) +
+      (trial.hashCode);
 
   @override
   String toString() =>
-      'EInvoiceStatus[seller=$seller, environment=$environment, certificateExpiresAt=$certificateExpiresAt, problem=$problem, pendingCount=$pendingCount, reportedCount=$reportedCount, rejectedCount=$rejectedCount, overdueCount=$overdueCount, reportedThisMonth=$reportedThisMonth, lastReportedAt=$lastReportedAt]';
+      'EInvoiceStatus[seller=$seller, environment=$environment, certificateExpiresAt=$certificateExpiresAt, problem=$problem, pendingCount=$pendingCount, reportedCount=$reportedCount, rejectedCount=$rejectedCount, overdueCount=$overdueCount, reportedThisMonth=$reportedThisMonth, lastReportedAt=$lastReportedAt, trial=$trial]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -112,6 +117,7 @@ class EInvoiceStatus {
     } else {
       json[r'last_reported_at'] = null;
     }
+    json[r'trial'] = this.trial;
     return json;
   }
 
@@ -156,6 +162,10 @@ class EInvoiceStatus {
             'Required key "EInvoiceStatus[reported_this_month]" has a null value in JSON.');
         assert(json.containsKey(r'last_reported_at'),
             'Required key "EInvoiceStatus[last_reported_at]" is missing from JSON.');
+        assert(json.containsKey(r'trial'),
+            'Required key "EInvoiceStatus[trial]" is missing from JSON.');
+        assert(json[r'trial'] != null,
+            'Required key "EInvoiceStatus[trial]" has a null value in JSON.');
         return true;
       }());
 
@@ -170,6 +180,7 @@ class EInvoiceStatus {
         overdueCount: mapValueOfType<int>(json, r'overdue_count')!,
         reportedThisMonth: mapValueOfType<int>(json, r'reported_this_month')!,
         lastReportedAt: mapDateTime(json, r'last_reported_at', r''),
+        trial: mapValueOfType<bool>(json, r'trial')!,
       );
     }
     return null;
@@ -236,5 +247,6 @@ class EInvoiceStatus {
     'overdue_count',
     'reported_this_month',
     'last_reported_at',
+    'trial',
   };
 }

@@ -19,6 +19,7 @@ class GatewayStatus {
     required this.connectedAt,
     required this.sadadEnabled,
     required this.notified,
+    required this.trial,
   });
 
   bool connected;
@@ -33,6 +34,8 @@ class GatewayStatus {
 
   bool notified;
 
+  bool trial;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -42,7 +45,8 @@ class GatewayStatus {
           other.keyHint == keyHint &&
           other.connectedAt == connectedAt &&
           other.sadadEnabled == sadadEnabled &&
-          other.notified == notified;
+          other.notified == notified &&
+          other.trial == trial;
 
   @override
   int get hashCode =>
@@ -52,11 +56,12 @@ class GatewayStatus {
       (keyHint == null ? 0 : keyHint!.hashCode) +
       (connectedAt == null ? 0 : connectedAt!.hashCode) +
       (sadadEnabled.hashCode) +
-      (notified.hashCode);
+      (notified.hashCode) +
+      (trial.hashCode);
 
   @override
   String toString() =>
-      'GatewayStatus[connected=$connected, gateway=$gateway, keyHint=$keyHint, connectedAt=$connectedAt, sadadEnabled=$sadadEnabled, notified=$notified]';
+      'GatewayStatus[connected=$connected, gateway=$gateway, keyHint=$keyHint, connectedAt=$connectedAt, sadadEnabled=$sadadEnabled, notified=$notified, trial=$trial]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -78,6 +83,7 @@ class GatewayStatus {
     }
     json[r'sadad_enabled'] = this.sadadEnabled;
     json[r'notified'] = this.notified;
+    json[r'trial'] = this.trial;
     return json;
   }
 
@@ -110,6 +116,10 @@ class GatewayStatus {
             'Required key "GatewayStatus[notified]" is missing from JSON.');
         assert(json[r'notified'] != null,
             'Required key "GatewayStatus[notified]" has a null value in JSON.');
+        assert(json.containsKey(r'trial'),
+            'Required key "GatewayStatus[trial]" is missing from JSON.');
+        assert(json[r'trial'] != null,
+            'Required key "GatewayStatus[trial]" has a null value in JSON.');
         return true;
       }());
 
@@ -120,6 +130,7 @@ class GatewayStatus {
         connectedAt: mapDateTime(json, r'connected_at', r''),
         sadadEnabled: mapValueOfType<bool>(json, r'sadad_enabled')!,
         notified: mapValueOfType<bool>(json, r'notified')!,
+        trial: mapValueOfType<bool>(json, r'trial')!,
       );
     }
     return null;
@@ -182,5 +193,6 @@ class GatewayStatus {
     'connected_at',
     'sadad_enabled',
     'notified',
+    'trial',
   };
 }

@@ -133,6 +133,31 @@ public sealed class ResultTests(ApiHost host) : ResultsTestBase(host)
     }
 
     [Fact]
+    public async Task Teachers_of_one_grade_save_together_and_the_template_waits_for_them()
+    {
+        var s = await SetupAsync();
+        var reem = await StudentAsync(s, "ريم القحطاني");
+        var url = await SheetAsync(s, s.Term2, "MAT", "mid");
+        var path = $"/assessment/template/{s.Term2}/{s.Grade}";
+        var template = await GetAsync(path, s.Principal);
+
+        // معلمة أخرى في الصف نفسه في منتصف حفظها
+        await using var conn = new NpgsqlConnection(Api.Host.SisDb.AdminConnection);
+        await conn.OpenAsync();
+        await using var saving = await conn.BeginTransactionAsync();
+        await using (var cmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 26))", conn, saving) { Parameters = { new() { Value = $"{s.School.TenantId}:{s.Grade}" } } })
+        {
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await EnterAsync(s, s.MathTeacher, url, (reem, "19+18")).WaitAsync(TimeSpan.FromSeconds(10));
+        var change = PutAsync(path, Template(template, [s.Subjects["MAT"], s.Subjects["SOC"]], r => r["weekly_periods"] = 6), s.Principal);
+        Assert.NotSame(change, await Task.WhenAny(change, Task.Delay(700)));
+        await saving.CommitAsync();
+        Assert.Equal(6, (await change).GetProperty("subjects")[0].GetProperty("weekly_periods").GetInt32());
+    }
+
+    [Fact]
     public async Task An_approved_mark_changes_only_with_a_reason_and_after_publishing_only_upwards()
     {
         var s = await SetupAsync();

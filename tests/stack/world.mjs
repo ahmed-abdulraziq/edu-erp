@@ -104,3 +104,12 @@ export async function hire(email, password, invite) {
   await http('POST', `${CORE}/auth/invitations/accept`, { body: { token: decodeURIComponent(Text.match(/accept-invitation\?token=([\w.~%-]+)/)[1]), password } });
   return new Person(email, password);
 }
+
+/** عقد مدرسة تجريبية: السنة الأولى مجانية. قبله المدرسة في تجربتها: حتى 100 طالب، ولا مستند حقيقي ولا رسالة لولي أمر. */
+export async function goLive(tenant, operator, students) {
+  await http('PUT', `${CORE}/ops/schools/${tenant}/billing-details`, { body: { name: 'مدارس القياس للتعليم', vat_number: null, commercial_registration: '4030099999', street: 'شارع التحلية', building_number: '2210', district: 'الروضة', city: 'جدة', postal_zone: '23434' }, token: operator });
+  await http('POST', `${CORE}/ops/schools/${tenant}/contract`, { body: { plan: 'sis-complete', students, starts_on: today, term_years: 1, installments: 1, assisted_setup: false, discount_kind: 'pilot' }, token: operator });
+  await cleared(tenant);
+}
+/** العقد يصل إدارة الطلاب بحدث، وعنده تُحذف مستندات التجربة. */
+export const cleared = (tenant) => until('وصول العقد إلى إدارة الطلاب', () => sis(`SELECT count(*) FROM lifecycle.trial WHERE tenant_id = '${tenant}' AND cleared_at IS NOT NULL`) === '1');

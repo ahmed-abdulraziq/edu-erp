@@ -90,6 +90,9 @@ async function main() {
     name: { ar: `مدرسة القياس ${suffix}` }, short_code: `load-${suffix}`, campuses: [{ code: 'main', name: { ar: 'الرئيسي' } }],
   }, op);
   await call('POST', `${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: COUNT }, op);
+  // عقد مدرسة تجريبية بلا مقابل: قبله المدرسة في تجربتها، حتى 100 طالب
+  await call('PUT', `${CORE}/ops/schools/${school.tenant_id}/billing-details`, { name: 'مدارس القياس للتعليم', vat_number: null, commercial_registration: '4030099999', street: 'شارع التحلية', building_number: '2210', district: 'الروضة', city: 'جدة', postal_zone: '23434' }, op);
+  await call('POST', `${CORE}/ops/schools/${school.tenant_id}/contract`, { plan: 'sis-complete', students: COUNT, starts_on: new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), term_years: 1, installments: 1, assisted_setup: false, discount_kind: 'pilot' }, op);
   const email = `load.${suffix}@pilot.test`;
   await call('POST', `${CORE}/ops/schools/${school.tenant_id}/admins`, { email, display_name: { ar: 'مسؤول القياس' } }, op);
   let token;
@@ -100,6 +103,8 @@ async function main() {
   }
   await call('POST', `${CORE}/auth/invitations/accept`, { token: decodeURIComponent(token), password: 'load-admin-password' });
   const admin = await signIn(email, 'load-admin-password', 'staff-portal');
+
+  for (let i = 0; i < 60 && (await call('GET', `${SIS}/start-guide`, undefined, admin)).trial; i++) await sleep(500); // العقد يصل إدارة الطلاب بحدث
 
   const structure = await call('POST', `${SIS}/academic/structure/template`, { stages: null }, admin);
   const year = await call('POST', `${SIS}/academic/years`, { code: '2026-2027', starts_on: '2026-08-23', ends_on: '2027-06-10' }, admin);

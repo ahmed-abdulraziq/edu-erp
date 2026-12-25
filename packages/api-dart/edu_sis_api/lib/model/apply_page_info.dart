@@ -19,6 +19,7 @@ class ApplyPageInfo {
     required this.retentionDays,
     this.rounds = const [],
     this.documents = const [],
+    required this.trial,
   });
 
   LocalizedText school;
@@ -33,6 +34,8 @@ class ApplyPageInfo {
 
   List<RequiredDocument> documents;
 
+  bool trial;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -42,7 +45,8 @@ class ApplyPageInfo {
           other.intro == intro &&
           other.retentionDays == retentionDays &&
           _deepEquality.equals(other.rounds, rounds) &&
-          _deepEquality.equals(other.documents, documents);
+          _deepEquality.equals(other.documents, documents) &&
+          other.trial == trial;
 
   @override
   int get hashCode =>
@@ -52,11 +56,12 @@ class ApplyPageInfo {
       (intro.hashCode) +
       (retentionDays.hashCode) +
       (rounds.hashCode) +
-      (documents.hashCode);
+      (documents.hashCode) +
+      (trial.hashCode);
 
   @override
   String toString() =>
-      'ApplyPageInfo[school=$school, logo=$logo, intro=$intro, retentionDays=$retentionDays, rounds=$rounds, documents=$documents]';
+      'ApplyPageInfo[school=$school, logo=$logo, intro=$intro, retentionDays=$retentionDays, rounds=$rounds, documents=$documents, trial=$trial]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -70,6 +75,7 @@ class ApplyPageInfo {
     json[r'retention_days'] = this.retentionDays;
     json[r'rounds'] = this.rounds;
     json[r'documents'] = this.documents;
+    json[r'trial'] = this.trial;
     return json;
   }
 
@@ -106,6 +112,10 @@ class ApplyPageInfo {
             'Required key "ApplyPageInfo[documents]" is missing from JSON.');
         assert(json[r'documents'] != null,
             'Required key "ApplyPageInfo[documents]" has a null value in JSON.');
+        assert(json.containsKey(r'trial'),
+            'Required key "ApplyPageInfo[trial]" is missing from JSON.');
+        assert(json[r'trial'] != null,
+            'Required key "ApplyPageInfo[trial]" has a null value in JSON.');
         return true;
       }());
 
@@ -116,6 +126,7 @@ class ApplyPageInfo {
         retentionDays: mapValueOfType<int>(json, r'retention_days')!,
         rounds: OpenRound.listFromJson(json[r'rounds']),
         documents: RequiredDocument.listFromJson(json[r'documents']),
+        trial: mapValueOfType<bool>(json, r'trial')!,
       );
     }
     return null;
@@ -178,5 +189,6 @@ class ApplyPageInfo {
     'retention_days',
     'rounds',
     'documents',
+    'trial',
   };
 }

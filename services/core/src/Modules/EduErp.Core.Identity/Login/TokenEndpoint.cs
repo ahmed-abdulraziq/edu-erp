@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using NpgsqlTypes;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -263,48 +262,18 @@ internal static class TokenEndpoint
             await consume.ExecuteNonQueryAsync(ct);
         }
 
-        // الرقم الموثّق يحدد الشخص. وإلا: رقم غير موثق لولي أمر واحد فقط، فيُوثَّق الآن.
-        await using var find = tx.CreateCommand("""
-            SELECT i.id, i.person_id, i.verified_at IS NOT NULL
-            FROM identity.person_identifier i
-            JOIN identity.person p ON p.id = i.person_id AND p.status = 'active'
-            WHERE i.kind = 'phone' AND i.value_normalized = $1::citext
-              AND (i.verified_at IS NOT NULL OR EXISTS (
-                    SELECT 1 FROM identity.profiles_of_person(i.person_id) pr
-                    WHERE pr.kind = 'guardian' AND pr.status IN ('invited', 'active')))
-            ORDER BY i.verified_at IS NOT NULL DESC
-            """);
-        find.Parameters.AddWithValue(phone);
-        var matches = new List<(Guid IdentifierId, Guid PersonId, bool Verified)>();
-        await using (var reader = await find.ExecuteReaderAsync(ct))
+        var owner = await PhoneOwner.FindAsync(tx, phone, ct);
+        if (owner is not null)
         {
-            while (await reader.ReadAsync(ct))
-            {
-                matches.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetBoolean(2)));
-            }
-        }
-
-        Guid? person = matches switch
-        {
-            [{ Verified: true } m, ..] => m.PersonId,
-            _ when matches.Select(m => m.PersonId).Distinct().Count() == 1 => matches[0].PersonId,
-            _ => null, // أكثر من شخص بالرقم نفسه غير موثق: دمج يقرره إنسان، لا الدخول
-        };
-        if (person is { } personId && !matches[0].Verified)
-        {
-            await using var verify = tx.CreateCommand("""
-                UPDATE identity.person_identifier SET verified_at = now(), usable_for_login = true WHERE id = $1
-                """);
-            verify.Parameters.AddWithValue(NpgsqlDbType.Uuid, matches.First(m => m.PersonId == personId).IdentifierId);
-            await verify.ExecuteNonQueryAsync(ct);
+            await owner.VerifyAsync(tx, ct);
         }
 
         await tx.CommitAsync(ct);
-        if (person is not null)
+        if (owner is not null)
         {
             await throttle.ResetAsync(failKey, ct);
         }
 
-        return person;
+        return owner?.Person;
     }
 }

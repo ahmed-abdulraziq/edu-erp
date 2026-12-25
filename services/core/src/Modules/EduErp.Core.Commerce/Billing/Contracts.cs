@@ -50,10 +50,11 @@ internal static class Contracts
     /// <summary>
     /// التجربة أو الاشتراك المنتهي يصير عقدًا على الاشتراك نفسه: بيانات المدرسة كما هي. والعقد القائم لا يُبدَّل بعقد فوقه.
     /// </summary>
-    public static async Task<Guid> SignAsync(TenantTransaction tx, Guid subscriptionId, Guid plan, ContractTerms terms, string? documentRef, Guid? by, DateTimeOffset now, CancellationToken ct)
+    /// <returns>الفاتورة الأولى. فارغ: لا شيء يُفوتر.</returns>
+    public static async Task<IssuedInvoice?> SignAsync(TenantTransaction tx, Guid subscriptionId, Guid plan, ContractTerms terms, string? documentRef, Guid? by, DateTimeOffset now, CancellationToken ct)
     {
         var subscription = await Subscription.LockAsync(tx, subscriptionId, ct) ?? throw new BillingException("no_subscription", "The school has no subscription.");
-        if (subscription.State == "terminated" || (subscription.State != "trial" && subscription.StateReason != "ended"))
+        if (!subscription.Signable)
         {
             throw new BillingException("already_contracted", "The school has a running contract.");
         }
@@ -94,8 +95,7 @@ internal static class Contracts
             : throw new BillingException("group_contract", "Group contracts are not signed here."), ct);
         await PeriodAsync(tx, subscription, terms.StartsOn, plan, subscription.Schools, terms.Installments, now, ct);
         await Lifecycle.MoveAsync(tx, subscription, "active", "contract", by, now, ct);
-        await InstallmentAsync(tx, subscription, terms.StartsOn, 1, FirstDue(terms.StartsOn, Days.Of(now)), terms.AssistedSetup, now, ct);
-        return contract;
+        return await InstallmentAsync(tx, subscription, terms.StartsOn, 1, FirstDue(terms.StartsOn, Days.Of(now)), terms.AssistedSetup, now, ct);
     }
 
     /// <summary>يثبّت سعر الفترة في أولها. ما يتغير بعدها (زيادة، ترقية) له فاتورته، ولا يعدّل هذه.</summary>

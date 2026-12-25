@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { expected, FEES, GUARDIAN_NAME, NATIONALITY, psql } from './school-fees.mjs';
-import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, json, messagesTo, nationalId, OPERATOR, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, goLive, guardianApp, HEADERS, json, messagesTo, nationalId, OPERATOR, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1b-stage5');
@@ -56,6 +56,7 @@ async function main() {
   const tenant = school.tenant_id;
   const campus = Object.fromEntries(school.campuses.map((c) => [c.code, c.id]));
   await post(`${CORE}/ops/schools/${tenant}/trial`, { plan: 'sis-complete', committed_quantity: COUNT }, op);
+  await goLive(tenant, op, COUNT);
   const email = `fees.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${tenant}/admins`, { email, display_name: { ar: 'خالد الزهراني', en: 'Khalid Alzahrani' } }, op);
   const admin = await (await browser.newContext(desktop)).newPage();

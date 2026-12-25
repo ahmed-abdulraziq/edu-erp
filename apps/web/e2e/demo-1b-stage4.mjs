@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, leave, messagesTo, nationalId, OPERATOR, post, press, schoolFile, shot, SIS, sleep, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, goLive, guardianApp, HEADERS, leave, messagesTo, nationalId, OPERATOR, post, press, schoolFile, shot, SIS, sleep, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { readSheet, writeSheet } from './xlsx.mjs';
 
 useShots('1b-stage4');
@@ -69,6 +69,7 @@ async function main() {
       campuses: [{ code: 'girls', name: { ar: 'فرع البنات', en: 'Girls campus' } }, { code: 'boys', name: { ar: 'فرع البنين', en: 'Boys campus' } }],
     }, op);
     await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan, committed_quantity: quantity }, op);
+    if (plan === 'sis-complete') await goLive(school.tenant_id, op, quantity);
     const email = `${short}.${suffix}@pilot.test`;
     await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email, display_name: { ar: 'منى الشهري', en: 'Mona Alshehri' } }, op);
     const page = await (await browser.newContext(desktop)).newPage();

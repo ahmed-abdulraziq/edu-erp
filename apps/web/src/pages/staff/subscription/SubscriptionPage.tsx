@@ -1,5 +1,5 @@
 import { Alert, Button, Grid, Group, Modal, NumberInput, Progress, SegmentedControl, Select, Stack, Table, Text } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { staffApi, unwrap, type CoreModel } from '../../../api/client';
@@ -12,7 +12,9 @@ import { tokens } from '../../../theme/tokens';
 import { daysFromNow, money } from '../money';
 import { useMe } from '../StaffShell';
 import { Card, CardTitle, formatDate, Ltr, PageHeader } from '../ui';
+import { isOpen, StartGuideCard, useGuide } from '../StartGuide';
 import { ExportCard } from './ExportCard';
+import { JustSubscribed, refreshSession, Subscribe } from './Subscribe';
 import { BillReason, BillStatus, dayBefore, PayModal, Row, StageBadge, unpaid, type Bill, type Subscription } from './shared';
 
 export function SubscriptionPage() {
@@ -26,6 +28,9 @@ function Page({ first }: { first: Subscription }) {
   const manage = useMe().permissions.includes('core.billing.manage');
   const [view, setView] = useState(first);
   const [paying, setPaying] = useState<Bill>();
+  const [params] = useSearchParams();
+  // دفعته هذه بدأت اشتراكه: رسالة واحدة تقول الأمرين
+  const justPaid = view.contracted && params.get('payment') === 'paid' && daysFromNow(view.period_start, locale).days >= -1;
   return (
     <>
       <PageHeader
@@ -33,12 +38,13 @@ function Page({ first }: { first: Subscription }) {
         subtitle={`${t('sub.planOf', { plan: localized(view.plan_name, locale) })} · ${t('sub.period', { from: formatDate(view.period_start, locale), to: formatDate(dayBefore(view.period_end), locale) })}`}
         actions={<StageBadge state={view.stage.state} />}
       />
-      <PaymentReturn />
-      <StageNotice view={view} onPay={manage ? setPaying : undefined} />
+      {view.contracted && <Started view={view} justPaid={justPaid} />}
+      {!justPaid && <PaymentReturn contracted={view.contracted} />}
+      {view.contracted ? <StageNotice view={view} onPay={manage ? setPaying : undefined} /> : <NotYet view={view} manage={manage} />}
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack gap="lg">
-            <Bills view={view} onPay={manage ? setPaying : undefined} />
+            {(view.contracted || view.invoices.length > 0) && <Bills view={view} onPay={manage ? setPaying : undefined} />}
             <Usage view={view} />
           </Stack>
         </Grid.Col>
@@ -56,15 +62,66 @@ function Page({ first }: { first: Subscription }) {
 }
 
 /** العودة من صفحة البوابة: النتيجة كما قالتها البوابة لخادمنا، لا كما في العنوان وحده؛ الفاتورة أدناه هي الحقيقة. */
-function PaymentReturn() {
+function PaymentReturn({ contracted }: { contracted: boolean }) {
   const { t } = useTranslation();
   const [params] = useSearchParams();
   const outcome = params.get('payment');
+  // دُفع طلب الاشتراك ولم يصل العقد بعد: الصفحة تسأل، ولا تقول «وصلت» وتحتها نموذج الدفع
+  const waiting = outcome === 'paid' && !contracted;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(async () => {
+      const { data } = await staffApi.core.GET('/subscription').catch(() => ({ data: undefined }));
+      if (data?.contracted) refreshSession();
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [waiting]);
   if (outcome !== 'paid' && outcome !== 'failed' && outcome !== 'pending') return null;
   return (
     <Alert variant="light" color={outcome === 'paid' ? 'teal' : outcome === 'failed' ? 'red' : 'yellow'} role="status">
       {t(`sub.return.${outcome}`)}
     </Alert>
+  );
+}
+
+/** بعد الدفع: من التجربة إلى العمل. القائمة تبقى حتى تكتمل أو يخفيها، ومن لم يمر بتجربة لا يراها. */
+function Started({ view, justPaid }: { view: Subscription; justPaid: boolean }) {
+  const { locale } = useLocale();
+  const guide = useGuide();
+  const moving = !!guide.data?.trial;
+  const { reload } = guide;
+  useEffect(() => {
+    if (!moving) return;
+    const timer = setTimeout(reload, 1500);
+    return () => clearTimeout(timer);
+  }, [moving, reload, guide.data]);
+  if (guide.loading && guide.data === undefined) return null; // لا نقول «حُذفت» قبل أن نعرف
+  return (
+    <>
+      {(moving || justPaid) && <JustSubscribed plan={localized(view.plan_name, locale)} until={formatDate(dayBefore(view.period_end), locale)} moving={moving} />}
+      {!moving && isOpen(guide.data) && <StartGuideCard guide={guide.data} onClosed={reload} />}
+    </>
+  );
+}
+
+/** بلا عقد بعد: تجربة قائمة أو انتهت. من يملك الدفع يشترك من هنا. */
+function NotYet({ view, manage }: { view: Subscription; manage: boolean }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const started = useCallback(() => refreshSession('/subscription?payment=paid'), []);
+  const running = view.stage.state === 'trial';
+  return (
+    <>
+      <Alert variant="light" color={running ? 'blue' : 'orange'} role="status">
+        <Text fz="sm">
+          <Text span fw={700} fz="sm">
+            {running ? t('sub.trial.title', { date: view.stage.until ? formatDate(dayBefore(view.stage.until), locale) : '' }) : t('trial.over')}
+          </Text>{' '}
+          {t(running ? 'trial.text' : 'trial.overText')}
+        </Text>
+      </Alert>
+      {manage && <Subscribe onStarted={started} />}
+    </>
   );
 }
 
@@ -90,7 +147,6 @@ function StageNotice({ view, onPay }: { view: Subscription; onPay?: (bill: Bill)
       </Group>
     </Alert>
   );
-  if (stage.state === 'trial') return notice('blue', t('sub.trial.title', { date: until }), t('sub.trial.text'));
   const why = stage.reason === 'ended' ? t('sub.ended', { date: formatDate(stage.since, locale) }) : due ? t('sub.late', { since: daysFromNow(due.due_on, locale).text }) : '';
   if (stage.hold_until && stage.state !== 'active') return notice('yellow', why, t('sub.held', { date: formatDate(stage.hold_until, locale) }), pay);
   if (stage.state === 'grace') return notice('yellow', why, t('sub.grace', { date: until }), pay);
@@ -189,7 +245,7 @@ function Usage({ view }: { view: Subscription }) {
         {meter(t('sub.usage.students'), view.student_usage)}
         {meter(t('sub.usage.messages'), view.messages)}
         <Text fz="xs" c="dimmed" lh={1.7}>
-          {t('sub.usage.never')} {view.contracted && (view.counted_on ? t('sub.usage.counted', { date: formatDate(view.counted_on, locale) }) : t('sub.usage.count', { date: formatDate(countDay(view.period_start), locale) }))}
+          {t(view.contracted ? 'sub.usage.never' : 'sub.usage.trial')} {view.contracted && (view.counted_on ? t('sub.usage.counted', { date: formatDate(view.counted_on, locale) }) : t('sub.usage.count', { date: formatDate(countDay(view.period_start), locale) }))}
         </Text>
       </Stack>
     </Card>

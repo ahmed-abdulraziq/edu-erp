@@ -21,6 +21,8 @@ class SchoolListItem {
     required this.campusCount,
     required this.subscription,
     required this.adminStatus,
+    required this.selfService,
+    required this.orderProblem,
   });
 
   String tenantId;
@@ -39,6 +41,10 @@ class SchoolListItem {
 
   String adminStatus;
 
+  bool selfService;
+
+  String? orderProblem;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -50,7 +56,9 @@ class SchoolListItem {
           other.createdAt == createdAt &&
           other.campusCount == campusCount &&
           other.subscription == subscription &&
-          other.adminStatus == adminStatus;
+          other.adminStatus == adminStatus &&
+          other.selfService == selfService &&
+          other.orderProblem == orderProblem;
 
   @override
   int get hashCode =>
@@ -62,11 +70,13 @@ class SchoolListItem {
       (createdAt.hashCode) +
       (campusCount.hashCode) +
       (subscription == null ? 0 : subscription!.hashCode) +
-      (adminStatus.hashCode);
+      (adminStatus.hashCode) +
+      (selfService.hashCode) +
+      (orderProblem == null ? 0 : orderProblem!.hashCode);
 
   @override
   String toString() =>
-      'SchoolListItem[tenantId=$tenantId, shortCode=$shortCode, name=$name, status=$status, createdAt=$createdAt, campusCount=$campusCount, subscription=$subscription, adminStatus=$adminStatus]';
+      'SchoolListItem[tenantId=$tenantId, shortCode=$shortCode, name=$name, status=$status, createdAt=$createdAt, campusCount=$campusCount, subscription=$subscription, adminStatus=$adminStatus, selfService=$selfService, orderProblem=$orderProblem]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -82,6 +92,12 @@ class SchoolListItem {
       json[r'subscription'] = null;
     }
     json[r'admin_status'] = this.adminStatus;
+    json[r'self_service'] = this.selfService;
+    if (this.orderProblem != null) {
+      json[r'order_problem'] = this.orderProblem;
+    } else {
+      json[r'order_problem'] = null;
+    }
     return json;
   }
 
@@ -126,6 +142,12 @@ class SchoolListItem {
             'Required key "SchoolListItem[admin_status]" is missing from JSON.');
         assert(json[r'admin_status'] != null,
             'Required key "SchoolListItem[admin_status]" has a null value in JSON.');
+        assert(json.containsKey(r'self_service'),
+            'Required key "SchoolListItem[self_service]" is missing from JSON.');
+        assert(json[r'self_service'] != null,
+            'Required key "SchoolListItem[self_service]" has a null value in JSON.');
+        assert(json.containsKey(r'order_problem'),
+            'Required key "SchoolListItem[order_problem]" is missing from JSON.');
         return true;
       }());
 
@@ -138,6 +160,8 @@ class SchoolListItem {
         campusCount: mapValueOfType<int>(json, r'campus_count')!,
         subscription: SchoolSubscription.fromJson(json[r'subscription']),
         adminStatus: mapValueOfType<String>(json, r'admin_status')!,
+        selfService: mapValueOfType<bool>(json, r'self_service')!,
+        orderProblem: mapValueOfType<String>(json, r'order_problem'),
       );
     }
     return null;
@@ -202,5 +226,7 @@ class SchoolListItem {
     'campus_count',
     'subscription',
     'admin_status',
+    'self_service',
+    'order_problem',
   };
 }

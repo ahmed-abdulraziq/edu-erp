@@ -114,9 +114,10 @@ internal static class InvoiceEndpoints
             return ApiProblems.NotFound();
         }
 
+        var trial = await SchoolTrial.IsOnAsync(tx, ct);
         await AuditTrail.RecordAsync(tx, user, "data_access", "fees.invoice.read", "invoice", invoiceId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
-        return Results.File(document.Render(DocumentModel.From(invoice, snapshot, qr)), Pdf, $"{invoice.Number}.pdf");
+        return Results.File(document.Render(DocumentModel.From(invoice, snapshot, qr, trial)), Pdf, $"{invoice.Number}.pdf");
     }
 
     private static async Task<IResult> CreditAsync(Guid invoiceId, CreditNoteRequest request, TenantDataSource db, CreditNotes creditNotes, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct)
@@ -214,7 +215,7 @@ internal static class InvoiceEndpoints
         }
 
         var qr = (await eInvoicing.GetStatusesAsync(tx, [creditNoteId], ct)).GetValueOrDefault(creditNoteId)?.QrPayload;
-        var full = DocumentModel.From(invoice, await DocumentCorrections.NoteSnapshotAsync(tx, creditNoteId, ct), qr);
+        var full = DocumentModel.From(invoice, await DocumentCorrections.NoteSnapshotAsync(tx, creditNoteId, ct), qr, await SchoolTrial.IsOnAsync(tx, ct));
         return full with
         {
             Kind = DocumentModel.CreditNote,

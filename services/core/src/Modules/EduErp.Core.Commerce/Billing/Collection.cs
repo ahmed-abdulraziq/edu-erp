@@ -10,13 +10,17 @@ namespace EduErp.Core.Commerce.Billing;
 /// تحصيل اشتراكاتنا: رقم سداد لكل فاتورة، وبطاقة، وسحب من البطاقة المحفوظة يوم الاستحقاق. لا دفعة إلا بعد جلبها من البوابة ومطابقة مبلغها.
 /// الإشعار، وعودة المتصفح، والمسح الدوري لكشف الحساب، كلها تنتهي إلى <see cref="CompleteAsync"/>. والسداد يعيد المدرسة في الحال.
 /// </summary>
-internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gateway, BillingEngine engine, IOptions<BillingOptions> options, ILogger<Collection> logger)
+internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gateway, BillingEngine engine, Orders orders, IOptions<BillingOptions> options, ILogger<Collection> logger)
 {
     /// <summary>محاولات السحب: يوم الاستحقاق، وبعد 3 أيام، وبعد 7.</summary>
     private const int ChargeAttempts = 3;
     private static readonly TimeSpan CardPageLifetime = TimeSpan.FromHours(1);
 
+    /// <summary>مهلة وصول رمز التأكيد. بعدها يُعاد التسجيل: الرمز ضاع.</summary>
+    private static readonly TimeSpan HookPatience = TimeSpan.FromMinutes(1);
+
     private bool _swept;
+    private bool _hooked;
 
     private string Key => Online ? options.Value.MoyasarSecretKey! : throw new BillingException("card_not_available", "Online payment is not configured.");
 
@@ -24,7 +28,7 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
 
     // ---------------------------------------------------------------- سداد
 
-    /// <summary>رقم سداد قائم لكل فاتورة بقي عليها ما يقبله سداد. انتهت مدته أو تغير المبلغ: يصدر غيره.</summary>
+    /// <summary>رقم سداد قائم لكل فاتورة بقي عليها ما يقبله سداد، ولكل طلب اشتراك ينتظر الدفع. انتهت مدته أو تغير المبلغ: يصدر غيره.</summary>
     public async Task<int> IssueNumbersAsync(DateTimeOffset now, CancellationToken ct)
     {
         if (!Online)
@@ -33,7 +37,7 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
         }
 
         var lastDay = Days.Of(now).AddDays(MoyasarGateway.SadadDays);
-        List<(Guid Checkout, Guid Invoice, decimal Amount, string Number, DateOnly LastDay)> waiting = [];
+        List<(Guid Checkout, decimal Amount, string Number, DateOnly LastDay)> waiting = [];
         await using (var tx = await db.BeginWithoutTenantAsync(ct))
         {
             await tx.Command("UPDATE commerce.saas_checkout SET status = 'expired' WHERE status = 'open' AND expires_at <= $1", now.ToUniversalTime()).RunAsync(ct);
@@ -43,11 +47,18 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
                 WHERE i.e_invoice_status = 'cleared' AND i.status IN ('issued', 'partially_paid', 'overdue') AND i.outstanding >= $3
                   AND NOT EXISTS (SELECT 1 FROM commerce.saas_checkout c WHERE c.invoice_id = i.id AND c.kind = 'sadad' AND c.status = 'open' AND c.amount = i.outstanding)
                 ON CONFLICT DO NOTHING
-                """, now.ToUniversalTime(), new DateTimeOffset(lastDay.AddDays(1), TimeOnly.MinValue, Days.Riyadh).ToUniversalTime(), MoyasarGateway.SadadMinimum).RunAsync(ct);
+                """, now.ToUniversalTime(), EndOf(lastDay), MoyasarGateway.SadadMinimum).RunAsync(ct);
+            await tx.Command("""
+                INSERT INTO commerce.saas_checkout (id, order_id, kind, amount, gateway, gateway_ref, expires_at, created_at)
+                SELECT n.id, o.id, 'sadad', o.amount, 'moyasar', n.id::text, $2, $1 FROM commerce.saas_order o, LATERAL (SELECT gen_random_uuid() AS id WHERE o.id IS NOT NULL) n
+                WHERE o.status = 'open' AND o.placed_at > $4 AND o.amount >= $3 AND NOT EXISTS (SELECT 1 FROM commerce.saas_checkout c WHERE c.order_id = o.id AND c.kind = 'sadad' AND c.status = 'open')
+                ON CONFLICT DO NOTHING
+                """, now.ToUniversalTime(), EndOf(lastDay), MoyasarGateway.SadadMinimum, now.AddDays(-Orders.ValidDays).ToUniversalTime()).RunAsync(ct);
             waiting = await tx.Command("""
-                SELECT c.id, c.invoice_id, c.amount, i.number, ((c.expires_at AT TIME ZONE 'Asia/Riyadh')::date - 1) FROM commerce.saas_checkout c JOIN commerce.saas_invoice i ON i.id = c.invoice_id
+                SELECT c.id, c.amount, coalesce(i.number, o.number), ((c.expires_at AT TIME ZONE 'Asia/Riyadh')::date - 1)
+                FROM commerce.saas_checkout c LEFT JOIN commerce.saas_invoice i ON i.id = c.invoice_id LEFT JOIN commerce.saas_order o ON o.id = c.order_id
                 WHERE c.kind = 'sadad' AND c.status = 'open' AND c.sadad_number IS NULL ORDER BY c.created_at LIMIT 100
-                """).ListAsync(r => (r.GetGuid(0), r.GetGuid(1), r.GetDecimal(2), r.GetString(3), r.GetFieldValue<DateOnly>(4)), ct);
+                """).ListAsync(r => (r.GetGuid(0), r.GetDecimal(1), r.GetString(2), r.GetFieldValue<DateOnly>(3)), ct);
             await tx.CommitAsync(ct);
         }
 
@@ -68,7 +79,7 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
             }
             catch (GatewayException e)
             {
-                LogGateway(logger, "sadad", bill.Invoice, e.Code, e.Message);
+                LogGateway(logger, "sadad", bill.Checkout, e.Code, e.Message);
                 if (e.Code != "gateway_refused")
                 {
                     break; // البوابة متعثرة أو المفتاح مرفوض: لا فائدة من البقية
@@ -78,6 +89,8 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
 
         return issued;
     }
+
+    private static DateTimeOffset EndOf(DateOnly day) => new DateTimeOffset(day.AddDays(1), TimeOnly.MinValue, Days.Riyadh).ToUniversalTime();
 
     // ---------------------------------------------------------------- بطاقة
 
@@ -100,15 +113,34 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
         return new Uri(options.Value.PublicApiUrl, $"billing/pay/{id}");
     }
 
-    internal sealed record CardPage(decimal Amount, string Number, bool Save);
+    /// <summary>بطاقة لطلب اشتراك لم يصر عقدًا بعد.</summary>
+    public async Task<Uri> StartOrderCardAsync(Guid order, bool save, Guid? by, DateTimeOffset now, CancellationToken ct)
+    {
+        _ = Key;
+        await using var tx = await db.BeginWithoutTenantAsync(ct);
+        var id = Guid.NewGuid();
+        if (await tx.Command("""
+            INSERT INTO commerce.saas_checkout (id, order_id, kind, amount, gateway, save_card, started_by, expires_at, created_at)
+            SELECT $1, o.id, 'card', o.amount, 'moyasar', $3, $4, $5, $6 FROM commerce.saas_order o WHERE o.id = $2 AND o.status = 'open'
+            """, id, order, save, Sql.Null(by), (now + CardPageLifetime).ToUniversalTime(), now.ToUniversalTime()).RunAsync(ct) == 0)
+        {
+            throw new BillingException("order_closed", "This order is no longer open.");
+        }
+
+        await tx.CommitAsync(ct);
+        return new Uri(options.Value.PublicApiUrl, $"billing/pay/{id}");
+    }
+
+    internal sealed record CardPage(decimal Amount, string Number, bool Save, bool Order);
 
     public async Task<CardPage?> PageAsync(Guid checkout, DateTimeOffset now, CancellationToken ct)
     {
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         return (await tx.Command("""
-            SELECT c.amount, i.number, c.save_card FROM commerce.saas_checkout c JOIN commerce.saas_invoice i ON i.id = c.invoice_id
-            WHERE c.id = $1 AND c.kind = 'card' AND c.status = 'open' AND c.expires_at > $2 AND i.outstanding >= c.amount
-            """, checkout, now.ToUniversalTime()).ListAsync(r => new CardPage(r.GetDecimal(0), r.GetString(1), r.GetBoolean(2)), ct)).FirstOrDefault();
+            SELECT c.amount, coalesce(i.number, o.number), c.save_card, i.id IS NULL
+            FROM commerce.saas_checkout c LEFT JOIN commerce.saas_invoice i ON i.id = c.invoice_id LEFT JOIN commerce.saas_order o ON o.id = c.order_id
+            WHERE c.id = $1 AND c.kind = 'card' AND c.status = 'open' AND c.expires_at > $2 AND (i.outstanding >= c.amount OR (i.id IS NULL AND o.status = 'open'))
+            """, checkout, now.ToUniversalTime()).ListAsync(r => new CardPage(r.GetDecimal(0), r.GetString(1), r.GetBoolean(2), r.GetBoolean(3)), ct)).FirstOrDefault();
     }
 
     // ---------------------------------------------------------------- وصل المال
@@ -124,29 +156,30 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
             return false;
         }
 
-        (Guid Invoice, string Kind, decimal Amount, bool Save, string Number, Guid Account, Guid Subscription, Guid Tenant, string Status, Guid? By) c;
-        await using (var tx = await db.BeginWithoutTenantAsync(ct))
+        if (await TargetAsync(id, ct) is not { } c)
         {
-            c = (await tx.Command("""
-                SELECT c.invoice_id, c.kind, c.amount, c.save_card, i.number, i.customer_account_id, l.subscription_id, v.tenant_id, c.status, c.started_by
-                FROM commerce.saas_checkout c JOIN commerce.saas_invoice i ON i.id = c.invoice_id
-                JOIN LATERAL (SELECT subscription_id FROM commerce.saas_invoice_line x WHERE x.invoice_id = i.id LIMIT 1) l ON true
-                JOIN LATERAL (SELECT tenant_id FROM commerce.subscription_coverage x WHERE x.subscription_id = l.subscription_id ORDER BY valid_from, x.id LIMIT 1) v ON true
-                WHERE c.id = $1 FOR UPDATE OF c
-                """, id).ListAsync(r => (r.GetGuid(0), r.GetString(1), r.GetDecimal(2), r.GetBoolean(3), r.GetString(4), r.GetGuid(5), r.GetGuid(6), r.GetGuid(7), r.GetString(8), r.Value<Guid>(9)), ct)).FirstOrDefault();
-            if (c.Number is null)
+            if (payment.Paid)
             {
-                if (payment.Paid)
-                {
-                    LogUnknown(logger, payment.Ref, payment.Amount); // مال وصل حسابنا ولا نعرف محاولته: يراه فريقنا
-                }
-
-                return false;
+                LogUnknown(logger, payment.Ref, payment.Amount); // مال وصل حسابنا ولا نعرف محاولته: يراه فريقنا
             }
 
+            return false;
+        }
+
+        if (payment.Paid && (payment.Amount != c.Amount || payment.Currency != Pricing.Currency))
+        {
+            LogMismatch(logger, payment.Ref, payment.Amount, c.Amount);
+            return false;
+        }
+
+        var started = false;
+        try
+        {
+            await using var tx = await db.BeginAsync(new TenantId(c.Tenant), ct);
+            var status = (await tx.Command("SELECT status FROM commerce.saas_checkout WHERE id = $1 FOR UPDATE", id).ListAsync(r => r.GetString(0), ct))[0];
             if (!payment.Paid)
             {
-                if (payment.Status is "failed" or "voided" or "expired" or "canceled" && c.Status == "open" && c.Kind != "card") // صفحة البطاقة تُعاد فيها المحاولة
+                if (payment.Status is "failed" or "voided" or "expired" or "canceled" && status == "open" && c.Kind != "card") // صفحة البطاقة تُعاد فيها المحاولة
                 {
                     await tx.Command("UPDATE commerce.saas_checkout SET status = $2, failure = $3 WHERE id = $1", id, payment.Status == "expired" ? "expired" : "failed", Sql.Null(payment.Problem)).RunAsync(ct);
                     await tx.CommitAsync(ct);
@@ -155,21 +188,33 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
                 return false;
             }
 
-            if (payment.Amount != c.Amount || payment.Currency != Pricing.Currency)
+            if (status == "paid")
             {
-                LogMismatch(logger, payment.Ref, payment.Amount, c.Amount);
+                return false; // إشعار ثانٍ للدفعة نفسها
+            }
+
+            (var invoice, started) = c.Order is { } order ? await Orders.InvoiceAsync(tx, order, now, ct) : (c.Invoice!.Value, false);
+            if (!await Invoices.PayAsync(tx, invoice, payment.Amount, c.Kind == "sadad" ? "sadad" : "card", MoyasarGateway.Name, payment.Ref, id, null, c.By, null, payment.ChangedAt, now, ct))
+            {
                 return false;
             }
 
-            var added = await Invoices.PayAsync(tx, c.Invoice, payment.Amount, c.Kind == "sadad" ? "sadad" : "card", MoyasarGateway.Name, payment.Ref, id, null, c.By, null, payment.ChangedAt, now, ct);
-            if (!added)
-            {
-                return false;
-            }
-
-            await tx.Command("UPDATE commerce.saas_checkout SET status = 'paid', gateway_ref = $2 WHERE id = $1", id, payment.Ref).RunAsync(ct);
-            await PaidNoticeAsync(tx, c.Subscription, c.Invoice, c.Number, payment.Amount, now, ct);
+            await tx.Command("UPDATE commerce.saas_checkout SET status = 'paid', gateway_ref = $2, invoice_id = $3 WHERE id = $1", id, payment.Ref, invoice).RunAsync(ct);
+            var number = (await tx.Command("SELECT number FROM commerce.saas_invoice WHERE id = $1", invoice).ListAsync(r => r.GetString(0), ct))[0];
+            await PaidNoticeAsync(tx, c.Subscription, invoice, number, payment.Amount, now, ct);
             await tx.CommitAsync(ct);
+        }
+        catch (BillingException e) when (c.Order is not null)
+        {
+            // المال وصل والعقد لم يتم: يراه فريقنا في قائمة المدارس، والكشف الدوري يعيد المحاولة
+            LogOrder(logger, c.Order.Value, payment.Ref, e.Code);
+            await orders.ReportAsync(c.Order.Value, e.Code, ct);
+            return false;
+        }
+
+        if (started)
+        {
+            await orders.StartedAsync(c.Order!.Value, new TenantId(c.Tenant), ct);
         }
 
         if (c.Kind == "card" && c.Save && payment.Token is { } token)
@@ -181,8 +226,63 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
         return true;
     }
 
+    private sealed record Target(Guid? Invoice, Guid? Order, string Kind, decimal Amount, bool Save, Guid Account, Guid Subscription, Guid Tenant, Guid? By);
+
+    private async Task<Target?> TargetAsync(Guid checkout, CancellationToken ct)
+    {
+        await using var tx = await db.BeginWithoutTenantAsync(ct);
+        return (await tx.Command("""
+            SELECT c.invoice_id, c.order_id, c.kind, c.amount, c.save_card, coalesce(i.customer_account_id, o.customer_account_id), s.id, coalesce(o.school_id, v.tenant_id), c.started_by
+            FROM commerce.saas_checkout c LEFT JOIN commerce.saas_invoice i ON i.id = c.invoice_id LEFT JOIN commerce.saas_order o ON o.id = c.order_id
+            JOIN LATERAL (SELECT coalesce(o.subscription_id, (SELECT x.subscription_id FROM commerce.saas_invoice_line x WHERE x.invoice_id = i.id LIMIT 1)) AS id) s ON true
+            JOIN LATERAL (SELECT tenant_id FROM commerce.subscription_coverage x WHERE x.subscription_id = s.id ORDER BY valid_from, x.id LIMIT 1) v ON true
+            WHERE c.id = $1
+            """, checkout).ListAsync(r => new Target(r.Value<Guid>(0), r.Value<Guid>(1), r.GetString(2), r.GetDecimal(3), r.GetBoolean(4), r.GetGuid(5), r.GetGuid(6), r.GetGuid(7), r.Value<Guid>(8)), ct)).FirstOrDefault();
+    }
+
     public static Task PaidNoticeAsync(DataTransaction tx, Guid subscription, Guid invoice, string number, decimal amount, DateTimeOffset now, CancellationToken ct) =>
         Notices.QueueAsync(tx, subscription, "state_changed", "billing.paid", new Dictionary<string, string> { ["number"] = number, ["amount"] = amount.Text() }, now, ct, invoice);
+
+    /// <summary>
+    /// يسجل إشعاراتنا في حسابنا عند البوابة، مرة: رقم سداد لا صفحة له، فمن اشترك به ينتظر هذا الإشعار. وبلا نجاح يجد الكشف الدوري الدفعة، متأخرة دقائق.
+    /// نسختان من الخدمة قد تسجلان إشعارين: الثاني لا يسجل دفعة مرتين.
+    /// </summary>
+    public async Task<int> RegisterHookAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        if (!Online || _hooked)
+        {
+            return 0;
+        }
+
+        var ours = (await gateway.HooksAsync(Key, ct)).Where(h => h.Url == options.Value.Hook).ToList();
+        if (ours.Exists(h => h.Active))
+        {
+            _hooked = true;
+            return 0;
+        }
+
+        if (ours.Exists(h => h.CreatedAt > now - HookPatience))
+        {
+            return 0; // رمزه في الطريق
+        }
+
+        foreach (var lost in ours)
+        {
+            await gateway.RemoveHookAsync(Key, lost.Ref, ct);
+        }
+
+        await gateway.AddHookAsync(Key, options.Value.Hook, ct);
+        return 1;
+    }
+
+    /// <summary>رمز التأكيد الذي أرسلته البوابة إلى عنواننا. رمز من غيرها ترفضه هي.</summary>
+    public async Task VerifyHookAsync(string hookRef, string code, CancellationToken ct)
+    {
+        if (Online)
+        {
+            await gateway.VerifyHookAsync(Key, hookRef, code, ct);
+        }
+    }
 
     /// <summary>إشعار البوابة أو عودة المتصفح: لا نثق بما فيهما، ونقرأ الدفعة بأنفسنا.</summary>
     public async Task<GatewayPayment?> CheckAsync(string paymentRef, DateTimeOffset now, CancellationToken ct)
@@ -334,6 +434,9 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The gateway holds a payment {Payment} of {Amount} that no checkout explains.")]
     private static partial void LogUnknown(ILogger logger, string payment, decimal amount);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Order {Order} was paid ({Payment}) but its contract could not start: {Code}. It will be tried again.")]
+    private static partial void LogOrder(ILogger logger, Guid order, string payment, string code);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Gateway payment {Payment} is {Paid}, the checkout was {Expected}; it was not recorded.")]
     private static partial void LogMismatch(ILogger logger, string payment, decimal paid, decimal expected);

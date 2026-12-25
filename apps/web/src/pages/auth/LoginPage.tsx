@@ -1,5 +1,4 @@
-import { Anchor, Button, Center, Group, Image, Loader, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
-import QRCode from 'qrcode';
+import { Anchor, Button, Center, Group, Loader, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -8,6 +7,8 @@ import { completeMfa, passwordStep, resendSms, totpSetup } from '../../auth/logi
 import type { App } from '../../auth/session';
 import { CodeInput } from '../../components/CodeInput';
 import { AuthLayout, ErrorAlert } from '../../components/common';
+import { totpImage, TotpSecret } from '../../components/TotpSecret';
+import { tokens } from '../../theme/tokens';
 
 type Step =
   | { step: 'password' }
@@ -66,7 +67,7 @@ export function LoginPage({ app }: { app: App }) {
       setPassword('');
       if (step.mode === 'enroll') {
         const setup = await totpSetup(step.mfaToken);
-        setState({ step: 'enroll', mfaToken: setup.mfaToken, secret: setup.secret, qr: await QRCode.toDataURL(setup.otpauthUri, { margin: 1, width: 200 }) });
+        setState({ step: 'enroll', mfaToken: setup.mfaToken, secret: setup.secret, qr: await totpImage(setup.otpauthUri) });
       } else if (step.mode === 'sms') {
         setState({ step: 'sms', mfaToken: step.mfaToken, phoneHint: step.phoneHint ?? '' });
         setResendIn(resendSeconds);
@@ -97,6 +98,14 @@ export function LoginPage({ app }: { app: App }) {
             <Anchor component={Link} to="/forgot-password" fz="sm">
               {t('auth.forgot')}
             </Anchor>
+            {app === 'staff' && (
+              <Text fz="sm" pt="md" style={{ borderTop: `1px solid ${tokens.color.divider}` }}>
+                {t('auth.newSchool')}{' '}
+                <Anchor component={Link} to="/signup" fz="sm">
+                  {t('auth.startTrial')}
+                </Anchor>
+              </Text>
+            )}
           </Stack>
         </form>
       </AuthLayout>
@@ -132,15 +141,7 @@ export function LoginPage({ app }: { app: App }) {
         <Stack gap="md">
           <ErrorAlert error={error} />
           {state.step === 'enroll' && (
-            <Stack gap="xs" align="center">
-              <Image src={state.qr} alt="QR" w={200} h={200} />
-              <Text fz="sm" c="dimmed">
-                {t('auth.mfa.secret')}
-              </Text>
-              <Text ff="monospace" fz="sm" dir="ltr" data-testid="totp-secret" style={{ letterSpacing: 1, wordBreak: 'break-all' }}>
-                {state.secret}
-              </Text>
-            </Stack>
+            <TotpSecret qr={state.qr} secret={state.secret} />
           )}
           <CodeInput value={code} onChange={setCode} onComplete={(value) => void finish(state.mfaToken, value)} error={Boolean(error)} />
           {state.step === 'sms' && (

@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, field, guardianApp, HEADERS, leave, messagesTo, OPERATOR, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, appBack, appInEnglish, check, COLUMN, CORE, COUNT, failed, field, goLive, guardianApp, HEADERS, leave, messagesTo, OPERATOR, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1b-stage1');
@@ -111,6 +111,7 @@ async function main() {
       campuses: [{ code: 'girls', name: { ar: 'فرع البنات', en: 'Girls campus' } }, { code: 'boys', name: { ar: 'فرع البنين', en: 'Boys campus' } }],
     }, op);
     await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan, committed_quantity: COUNT }, op);
+    if (plan === 'sis-complete') await goLive(school.tenant_id, op, COUNT);
     const email = `${code}.${suffix}@pilot.test`;
     await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email, display_name: { ar: 'منى الشهري', en: 'Mona Alshehri' } }, op);
     const page = await (await browser.newContext(desktop)).newPage();
@@ -227,6 +228,10 @@ async function main() {
     if (sheet.status === 'approved') return;
     learn(section, sheet);
     const marks = people[section.section_id].flatMap((s) => marksOf(s, sheet, term));
+    // نهائي ريم يُصحَّح بعد النشر بدرجة أعلى، فلا يبدأ من الدرجة الكاملة
+    const finals = sheet.items.find((i) => i.component === 'final');
+    const hers = marks.find((m) => m.item_id === finals?.item_id && m.score === finals.max && people[section.section_id].find((s) => s.id === m.student_id).name === reem.name);
+    if (hers) hers.score -= 1;
     const { version } = await mine('PUT', path, { version: sheet.version, marks }, 'save');
     remember(section, term, sheet, marks);
     await mine('POST', `${path}/submit`, { version });

@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { breakRows, expected, FEES, forOfficialTool, GUARDIAN_NAME, NATIONALITY, psql, ROOT } from './school-fees.mjs';
-import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, guardianApp, HEADERS, messagesTo, OPERATOR, pick, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
+import { acceptAndSignIn, apiSignIn, check, COLUMN, CORE, COUNT, failed, goLive, guardianApp, HEADERS, messagesTo, OPERATOR, pick, post, press, schoolFile, shot, SIS, switchLanguage, tokenOf, useShots, wait, WEB } from './support.mjs';
 import { readSheet, writeSheet } from './xlsx.mjs';
 
 const SHOTS = useShots('1a-exit');
@@ -61,6 +61,7 @@ async function main() {
     campuses: [{ code: 'girls', name: { ar: 'فرع البنات', en: 'Girls campus' } }, { code: 'boys', name: { ar: 'فرع البنين', en: 'Boys campus' } }],
   }, op);
   await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: COUNT }, op);
+  await goLive(school.tenant_id, op, COUNT);
   const adminEmail = `head.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email: adminEmail, display_name: { ar: 'منى الشهري', en: 'Mona Alshehri' } }, op);
   const admin = await (await browser.newContext(desktop)).newPage();

@@ -464,6 +464,8 @@ class ApiClient {
           return GuardianListItem.fromJson(value);
         case 'GuardianStatement':
           return GuardianStatement.fromJson(value);
+        case 'GuideStep':
+          return GuideStep.fromJson(value);
         case 'HeadcountReport':
           return HeadcountReport.fromJson(value);
         case 'HeadcountRow':
@@ -820,6 +822,8 @@ class ApiClient {
           return StageNode.fromJson(value);
         case 'StageRequest':
           return StageRequest.fromJson(value);
+        case 'StartGuide':
+          return StartGuide.fromJson(value);
         case 'StatementEntry':
           return StatementEntry.fromJson(value);
         case 'StatusCount':
@@ -902,6 +906,8 @@ class ApiClient {
           return Till.fromJson(value);
         case 'TransferRequest':
           return TransferRequest.fromJson(value);
+        case 'TrialDocuments':
+          return TrialDocuments.fromJson(value);
         case 'UpdateAttendanceSettingsRequest':
           return UpdateAttendanceSettingsRequest.fromJson(value);
         case 'UpdatePortalSettingsRequest':

@@ -33,6 +33,9 @@ internal sealed class BillingOptions
     /// <summary>صفحة الاشتراك في بوابة المدرسة.</summary>
     public Uri SubscriptionPageUrl { get; set; } = new("http://localhost:8080/subscription");
 
+    /// <summary>إصدار اتفاقية الاشتراك المعروض على من يشترك بنفسه. يُحفظ مع طلبه.</summary>
+    public string TermsVersion { get; set; } = "2026-12-draft";
+
     public TimeSpan JobsInterval { get; set; } = TimeSpan.FromMinutes(10);
 
     public Uri Hook => new(PublicApiUrl, "billing/gateway");

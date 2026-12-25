@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { goLive } from './support.mjs';
 
 const WEB = process.env.WEB_URL ?? 'http://localhost:8080';
 const GUARDIAN = process.env.GUARDIAN_URL ?? 'http://localhost:8083';
@@ -162,6 +163,7 @@ async function main() {
     campuses: [{ code: 'main', name: { ar: 'الفرع الرئيسي', en: 'Main campus' } }],
   }, op);
   await post(`${CORE}/ops/schools/${school.tenant_id}/trial`, { plan: 'sis-complete', committed_quantity: 420 }, op);
+  await goLive(school.tenant_id, op, 420);
   const adminEmail = `head.${suffix}@pilot.test`;
   await post(`${CORE}/ops/schools/${school.tenant_id}/admins`, { email: adminEmail, display_name: { ar: 'خالد العتيبي', en: 'Khalid Alotaibi' } }, op);
   check('المدرسة والاشتراك ودعوة المسؤول', true, school.tenant_id);
@@ -176,7 +178,7 @@ async function main() {
   await admin.getByRole('button', { name: 'إنشاء العام' }).click();
   await admin.getByText('العام الدراسي').first().waitFor();
   await admin.getByRole('button', { name: 'تطبيق الهيكل السعودي' }).click();
-  await admin.getByText('الخامس الابتدائي').waitFor();
+  await admin.getByText('الخامس الابتدائي').first().waitFor();
   check('العام مفتوح بفصلين، والهيكل السعودي: 4 مراحل و13 صفًا', await admin.getByText('مفتوح').first().isVisible());
 
   async function addSection(gradeCode, code, gender) {
@@ -322,9 +324,10 @@ async function main() {
   await guardian.getByLabel(/^رمز التحقق/).fill(code);
   await guardian.getByRole('button', { name: 'تأكيد والدخول' }).click();
   await guardian.getByText('أبنائي').waitFor({ timeout: 20000 });
-  await guardian.getByText('لمى عبدالله سعد القحطاني').waitFor({ timeout: 10000 });
-  const reem = await guardian.getByText(/الخامس الابتدائي · الشعبة \W*5A/).isVisible();
-  const lama = await guardian.getByText(/الأول المتوسط · الشعبة \W*7A/).isVisible();
+  const card = (text) => guardian.getByText(text).or(guardian.getByLabel(text)).first(); // البطاقة كلها عنصر واحد لقارئ الشاشة
+  await card(/لمى عبدالله سعد القحطاني/).waitFor({ timeout: 10000 });
+  const reem = await card(/الخامس الابتدائي · الشعبة \W*5A/).isVisible();
+  const lama = await card(/الأول المتوسط · الشعبة \W*7A/).isVisible();
   check('ولي الأمر يرى ابنتيه بصفيهما وشعبتيهما', reem && lama);
   await shot(guardian, '15-guardian-children-ar', false);
 

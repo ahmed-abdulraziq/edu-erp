@@ -39,6 +39,7 @@ internal static partial class ReportEndpoints
 
     private const string Note = """
         CASE WHEN r.status = 'failed' THEN 'not_accepted' WHEN r.status = 'waiting' THEN NULL WHEN r.error IS NOT NULL THEN r.error WHEN r.read_at IS NOT NULL THEN NULL
+             WHEN r.sms_status = 'trial' AND NOT r.joined THEN 'trial'
              WHEN r.joined AND r.sms_status IS DISTINCT FROM 'sent' THEN CASE WHEN r.muted THEN 'muted' END
              WHEN r.joined THEN NULL
              WHEN r.sms_status = 'no_phone' THEN 'no_phone' WHEN r.sms_status = 'muted' THEN 'sms_muted' WHEN r.sms_status = 'failed' THEN 'sms_failed' ELSE 'not_joined' END

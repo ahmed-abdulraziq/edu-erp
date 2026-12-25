@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -380,37 +379,6 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
     }
 
     // ------------------------------------------------------------- الأرصدة الافتتاحية
-
-    private async Task<HttpResponseMessage> UploadAsync(string url, Session session, IEnumerable<object[]> rows, string? dueOn = null)
-    {
-        using var workbook = new XLWorkbook();
-        var sheet = workbook.AddWorksheet("Sheet1");
-        var line = 1;
-        foreach (var row in rows.Prepend(["رقم الطالب", "الاسم", "الرصيد"]))
-        {
-            for (var i = 0; i < row.Length; i++)
-            {
-                sheet.Cell(line, i + 1).Value = row[i] is double n ? n : (string)row[i];
-            }
-
-            line++;
-        }
-
-        using var stream = new MemoryStream();
-        workbook.SaveAs(stream);
-        using var content = new MultipartFormDataContent();
-        var part = new ByteArrayContent(stream.ToArray());
-        part.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        content.Add(part, "file", "balances.xlsx");
-        if (dueOn is not null)
-        {
-            content.Add(new StringContent(dueOn), "due_on");
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        return await Api.Sis.SendAsync(request);
-    }
 
     [Fact]
     public async Task Opening_balances_are_checked_then_issued_once_and_are_not_reported()

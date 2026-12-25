@@ -39,7 +39,8 @@ internal sealed partial class NotificationSender(
             return before;
         }
 
-        if (options.Value.CaptureForDevelopment)
+        var stopped = await StoppedAsync(message, cancellationToken);
+        if (options.Value.CaptureForDevelopment && stopped is null)
         {
             await capture.SendAsync(message, cancellationToken);
         }
@@ -51,6 +52,13 @@ internal sealed partial class NotificationSender(
 
         string status, outcome;
         string? providerRef = null, error = null;
+        if (stopped is not null)
+        {
+            Sent.Add(1, new("channel", message.Channel), new("template", message.Template), new("outcome", "suppressed"));
+            await LogAsync(message, rendered, template.Version, "suppressed", null, stopped, cancellationToken);
+            return false;
+        }
+
         try
         {
             if (!_adapters.TryGetValue(message.Channel, out var adapter))
@@ -70,6 +78,21 @@ internal sealed partial class NotificationSender(
         Sent.Add(1, new("channel", message.Channel), new("template", message.Template), new("outcome", outcome));
         await LogAsync(message, rendered, template.Version, status, providerRef, error, cancellationToken);
         return status == "sent";
+    }
+
+    /// <summary>
+    /// مدرسة في تجربتها: لا يخرج منها شيء لغير موظفيها على وسيلة وثّقوها، من أي مسار جاء. القاعدة هنا لا في كل مرسل، فلا ينساها أحد.
+    /// </summary>
+    /// <returns>فارغ: تُرسل. وإلا trial، أو trial_limit لمن بلغ حد رسائل التجربة.</returns>
+    private async Task<string?> StoppedAsync(OutboundMessage message, CancellationToken ct)
+    {
+        if (message.Tenant is not { } tenant)
+        {
+            return null; // رسالة دخول أو تسجيل، ليست من مدرسة
+        }
+
+        await using var tx = await db.BeginAsync(new TenantId(tenant), ct);
+        return (await tx.Command("SELECT notify.trial_stops($1, $2, $3, $4, $5, $6)", tenant, message.Trial, Sql.Null(message.PersonId), message.Channel, message.To, message.Template).ListAsync(r => r.Str(0), ct))[0];
     }
 
     /// <returns>null: لم يُرسل شيء بهذا المفتاح على هذه القناة.</returns>

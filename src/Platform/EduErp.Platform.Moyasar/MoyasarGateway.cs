@@ -21,6 +21,9 @@ internal sealed record SadadNumber(string Number, string? BillerCode, string? Bi
 
 internal sealed record GatewayHook(string Ref, bool Active);
 
+/// <summary>إشعار مسجل في الحساب. غير مفعّل: لم يصلنا رمز تأكيده بعد.</summary>
+internal sealed record RegisteredHook(string Ref, Uri Url, bool Active, DateTimeOffset CreatedAt);
+
 /// <summary>
 /// دفعة كما تقول البوابة. Paid: وصل مالها، ولم يُرد منه شيء. ChangedAt: متى تغيرت آخر مرة (دُفعت أو رُدت).
 /// CheckoutId: محاولتنا التي بدأتها، من metadata. Problem: لماذا رفضها البنك.
@@ -71,6 +74,10 @@ internal interface IPaymentGateway
     Task<GatewayHook> AddHookAsync(string secretKey, Uri url, CancellationToken ct);
 
     Task VerifyHookAsync(string secretKey, string hookRef, string code, CancellationToken ct);
+
+    Task<IReadOnlyList<RegisteredHook>> HooksAsync(string secretKey, CancellationToken ct);
+
+    Task RemoveHookAsync(string secretKey, string hookRef, CancellationToken ct);
 }
 
 /// <summary>
@@ -112,7 +119,9 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, Uri baseUrl) : 
 
     internal sealed record NewHook(string HttpMethod, Uri Url, string SharedSecret, IReadOnlyList<string> Events);
 
-    internal sealed record Hook(string Id, bool? Verified);
+    internal sealed record Hook(string Id, bool? Verified, Uri? Url = null, DateTimeOffset? CreatedAt = null);
+
+    internal sealed record HookList(IReadOnlyList<Hook>? Webhooks);
 
     internal sealed record HookCode(string Code);
 
@@ -211,6 +220,12 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, Uri baseUrl) : 
 
     public Task VerifyHookAsync(string secretKey, string hookRef, string code, CancellationToken ct) =>
         SendAsync<Hook>(HttpMethod.Post, $"v1/webhooks/{Uri.EscapeDataString(hookRef)}/verify", secretKey, new HookCode(code), ct);
+
+    public async Task<IReadOnlyList<RegisteredHook>> HooksAsync(string secretKey, CancellationToken ct) =>
+        [.. from h in (await SendAsync<HookList>(HttpMethod.Get, "v1/webhooks", secretKey, null, ct)).Webhooks ?? [] where h.Url is not null select new RegisteredHook(h.Id, h.Url!, h.Verified ?? true, h.CreatedAt ?? default)];
+
+    public Task RemoveHookAsync(string secretKey, string hookRef, CancellationToken ct) =>
+        SendAsync<JsonElement?>(HttpMethod.Delete, $"v1/webhooks/{Uri.EscapeDataString(hookRef)}", secretKey, null, ct);
 
     private static GatewayPayment Map(Payment p, string? pageRef = null) =>
         new(p.Id, pageRef ?? p.InvoiceId, p.Status, p.Amount / 100m, (p.Refunded ?? 0) / 100m, p.Currency, Method(p.Source), p.CreatedAt, p.UpdatedAt ?? p.CreatedAt,

@@ -17,7 +17,7 @@ internal sealed partial class BillingJob(BillingEngine engine, Clearance clearan
         var often = daily > TimeSpan.FromMinutes(30) ? daily : daily < TimeSpan.FromSeconds(30) ? daily : TimeSpan.FromSeconds(30); // الاختبار يطيل المدة ليشغّلها بنفسه
         return Task.WhenAll(
             LoopAsync(daily, stoppingToken, ("engine", engine.RunAsync), ("sweep", collection.SweepAsync), ("charge", collection.ChargeDueAsync)),
-            LoopAsync(often, stoppingToken, ("clearance", clearance.RunAsync), ("sadad", collection.IssueNumbersAsync), ("notices", (_, ct) => notices.SendAsync(ct)), ("deletions", deletions.RunAsync)));
+            LoopAsync(often, stoppingToken, ("hook", collection.RegisterHookAsync), ("clearance", clearance.RunAsync), ("sadad", collection.IssueNumbersAsync), ("notices", (_, ct) => notices.SendAsync(ct)), ("deletions", deletions.RunAsync)));
     }
 
     private async Task LoopAsync(TimeSpan interval, CancellationToken ct, params (string Name, Func<DateTimeOffset, CancellationToken, Task<int>> Run)[] steps)

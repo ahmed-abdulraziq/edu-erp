@@ -128,7 +128,7 @@ public static class FieldEncryptionServiceCollectionExtensions
         }
 
         services.AddOptions<FieldEncryptionOptions>().Bind(configuration.GetSection(FieldEncryptionOptions.Section));
-        services.AddSingleton<FieldCipher>();
+        services.AddSingleton<FieldCipher>().AddSingleton<ProofOfWork>();
         return services;
     }
 }

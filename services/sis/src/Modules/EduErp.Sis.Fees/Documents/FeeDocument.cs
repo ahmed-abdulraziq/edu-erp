@@ -15,15 +15,15 @@ internal sealed record DocumentLine(LocalizedText Item, LocalizedText Student, s
 /// <summary>ما يُطبع: فاتورة، أو رصيد افتتاحي (بلا QR)، أو إشعار دائن على فاتورة بسببه.</summary>
 internal sealed record DocumentModel(
     string Kind, string Number, DateTimeOffset IssuedAt, DateOnly? DueOn, string Currency, SellerDetails? Seller, LocalizedText Guardian,
-    IReadOnlyList<DocumentLine> Lines, string? Qr, string? CorrectedNumber = null, string? Reason = null)
+    IReadOnlyList<DocumentLine> Lines, string? Qr, string? CorrectedNumber = null, string? Reason = null, bool Trial = false)
 {
     public const string Invoice = "invoice";
     public const string OpeningBalance = "opening_balance";
     public const string CreditNote = "credit_note";
 
-    public static DocumentModel From(InvoiceDetail invoice, InvoiceSnapshot snapshot, string? qr) => new(
+    public static DocumentModel From(InvoiceDetail invoice, InvoiceSnapshot snapshot, string? qr, bool trial) => new(
         invoice.IsOpeningBalance ? OpeningBalance : Invoice, invoice.Number, invoice.IssuedAt, invoice.DueOn, invoice.Currency, snapshot.Seller, invoice.Guardian,
-        [.. invoice.Lines.Select(l => new DocumentLine(l.Item, snapshot.Student(l.StudentId).Name, snapshot.Student(l.StudentId).Number, l.Amount, l.Discount, l.TaxCode, l.TaxRate, l.TaxAmount))], qr);
+        [.. invoice.Lines.Select(l => new DocumentLine(l.Item, snapshot.Student(l.StudentId).Name, snapshot.Student(l.StudentId).Number, l.Amount, l.Discount, l.TaxCode, l.TaxRate, l.TaxAmount))], qr, Trial: trial);
 }
 
 /// <summary>
@@ -262,9 +262,18 @@ internal sealed partial class FeeDocument : IDisposable
         Line(canvas, Height - 44);
         Text(canvas, model.Number, Margin, Height - 28, 8, SKTextAlign.Left, Muted);
         Text(canvas, string.Create(CultureInfo.InvariantCulture, $"صفحة {page} من {pages}"), Right, Height - 28, 8, SKTextAlign.Right, Muted);
+        Mark(canvas, model.Trial);
     }
 
     // ---------------------------------------------------------------- أدوات
+
+    private void Mark(SKCanvas canvas, bool trial)
+    {
+        if (trial)
+        {
+            PdfMark.Trial(canvas, _text, Width, Height);
+        }
+    }
 
     private void Field(SKCanvas canvas, string ar, string en, string value, string? second, float right, float y, float width)
     {

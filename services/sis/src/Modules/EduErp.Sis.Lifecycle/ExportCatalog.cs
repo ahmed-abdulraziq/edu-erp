@@ -118,6 +118,7 @@ internal static class ExportCatalog
         ["ref.entitlement"] = ("خطة الاشتراك، وتخرج من صفحته", "The subscription plan, available on its page"),
         ["ref.tenant_policy"] = ("إعداد منصة", "A platform setting"),
         ["platform.outbox"] = ("أحداث تشغيل بين الخدمات", "Messages between services"),
+        ["lifecycle.trial"] = ("بداية التجربة ونهايتها", "When the trial started and ended"),
         ["lifecycle.export"] = ("سجل التصدير نفسه", "The log of exports"),
         ["lifecycle.deletion"] = ("سجل الحذف", "The deletion log"),
         ["lifecycle.deletion_file"] = ("سجل الحذف", "The deletion log"),

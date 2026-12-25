@@ -157,13 +157,7 @@ internal static class OpsBilling
 
         await using (var tx = await db.BeginAsync(new TenantId(tenantId), ct))
         {
-            var address = JsonSerializer.SerializeToNode(request, PartyDetails.Json)!.AsObject();
-            address.Remove("name");
-            address.Remove("vat_number");
-            var saved = await tx.Command("""
-                UPDATE commerce.customer_account a SET billing_name = $2, tax_registration = $3, billing_address = $4, version = version + 1
-                WHERE id = (SELECT s.customer_account_id FROM commerce.subscription_coverage c JOIN commerce.subscription s ON s.id = c.subscription_id WHERE c.tenant_id = $1 ORDER BY c.source, c.valid_from DESC LIMIT 1)
-                """, tenantId, request.Name.Trim(), Sql.Null(string.IsNullOrEmpty(request.VatNumber) ? null : request.VatNumber), Sql.Json(address.ToJsonString())).RunAsync(ct);
+            var saved = await SaveAsync(tx, request, ct);
             if (saved == 0)
             {
                 return ApiProblems.NotFound();
@@ -174,6 +168,18 @@ internal static class OpsBilling
 
         await audit.WriteAsync(Audit(http, "billing.details_saved", tenantId), ct);
         return await ViewAsync(tenantId, db, options, ct);
+    }
+
+    /// <summary>بيانات المشتري في فواتيرنا القادمة. ما صدر يبقى بما كان.</summary>
+    internal static async Task<int> SaveAsync(TenantTransaction tx, PartyDetails details, CancellationToken ct)
+    {
+        var address = JsonSerializer.SerializeToNode(details, PartyDetails.Json)!.AsObject();
+        address.Remove("name");
+        address.Remove("vat_number");
+        return await tx.Command("""
+            UPDATE commerce.customer_account a SET billing_name = $2, tax_registration = $3, billing_address = $4, version = version + 1
+            WHERE id = (SELECT s.customer_account_id FROM commerce.subscription_coverage c JOIN commerce.subscription s ON s.id = c.subscription_id WHERE c.tenant_id = $1 ORDER BY c.source, c.valid_from DESC LIMIT 1)
+            """, tx.Tenant.Value, details.Name.Trim(), Sql.Null(string.IsNullOrEmpty(details.VatNumber) ? null : details.VatNumber), Sql.Json(address.ToJsonString())).RunAsync(ct);
     }
 
     // ---------------------------------------------------------------- العقد

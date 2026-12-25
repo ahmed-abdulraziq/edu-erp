@@ -19,8 +19,6 @@ public sealed partial class BillingTests(ApiHost host)
 {
     private Flows Api { get; } = new(host);
 
-    private static readonly SemaphoreSlim SellerGate = new(1, 1);
-    private static bool _seller;
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
 
@@ -45,23 +43,7 @@ public sealed partial class BillingTests(ApiHost host)
         postal_zone = "12211",
     };
 
-    private async Task SellerAsync()
-    {
-        await SellerGate.WaitAsync();
-        try
-        {
-            if (!_seller)
-            {
-                var status = await OpsAsync(HttpMethod.Put, "/ops/billing/seller", new { seller = Party(), otp = "123456" });
-                Assert.True(status.GetProperty("registered").GetBoolean());
-                _seller = true;
-            }
-        }
-        finally
-        {
-            SellerGate.Release();
-        }
-    }
+    private Task SellerAsync() => Api.PlatformSellerAsync();
 
     private async Task<JsonElement> OpsAsync(HttpMethod method, string url, object? body = null, HttpStatusCode status = HttpStatusCode.OK)
     {
@@ -78,7 +60,7 @@ public sealed partial class BillingTests(ApiHost host)
     private async Task<Client> SchoolAsync()
     {
         await SellerAsync();
-        var school = await Api.CreateSchoolAsync();
+        var school = await Api.CreateSchoolAsync(live: false);
         var (email, admin) = await Api.SchoolAdminAsync(school);
         await OpsAsync(HttpMethod.Put, $"/ops/schools/{school.TenantId}/billing-details", Party("مدارس النور الأهلية", null, "4030099999"));
         var id = await host.CoreDb.QueryAsync($"SELECT subscription_id FROM commerce.subscription_coverage WHERE tenant_id = '{school.TenantId}'", r => r.GetGuid(0));
@@ -143,7 +125,7 @@ public sealed partial class BillingTests(ApiHost host)
     [InlineData(3000, 70000, 105500)]
     public async Task Quotes_match_the_approved_price_list(int students, decimal essentials, decimal complete)
     {
-        var school = await Api.CreateSchoolAsync();
+        var school = await Api.CreateSchoolAsync(live: false);
         foreach (var (plan, net) in new[] { ("sis-essentials", essentials), ("sis-complete", complete) })
         {
             var quote = await OpsAsync(HttpMethod.Post, $"/ops/schools/{school.TenantId}/contract/quote", Terms(students, plan));
@@ -154,7 +136,7 @@ public sealed partial class BillingTests(ApiHost host)
     [Fact]
     public async Task Quotes_apply_term_pilot_negotiated_and_setup_and_split_two_installments()
     {
-        var school = await Api.CreateSchoolAsync();
+        var school = await Api.CreateSchoolAsync(live: false);
         async Task<JsonElement> Quote(object terms) => await OpsAsync(HttpMethod.Post, $"/ops/schools/{school.TenantId}/contract/quote", terms);
         Assert.Equal(26300m * 0.95m, (await Quote(Terms(600, years: 2))).GetProperty("net").GetDecimal());
         Assert.Equal(26300m * 0.90m, (await Quote(Terms(600, years: 3))).GetProperty("net").GetDecimal());
@@ -419,6 +401,11 @@ public sealed partial class BillingTests(ApiHost host)
     private async Task PayByCardAsync(Client c, Guid invoice, bool save, string outcome = "paid")
     {
         var url = (await Flows.ReadAsync(await Flows.PostAsync(Api.Core, $"/subscription/invoices/{invoice}/card", new { save_card = save }, c.Admin), HttpStatusCode.OK)).GetProperty("url").GetString()!;
+        await PayPageAsync(host, url, save, outcome);
+    }
+
+    internal static async Task PayPageAsync(ApiHost host, string url, bool save, string outcome = "paid")
+    {
         using var browser = host.Core.CreateClient(new() { AllowAutoRedirect = false });
         var init = JsonDocument.Parse(Form().Match(await browser.GetStringAsync(url)).Groups["init"].Value).RootElement;
         using var created = await browser.PostAsJsonAsync("/dev/moyasar/form/payments", new
@@ -490,12 +477,43 @@ public sealed partial class BillingTests(ApiHost host)
         await collection.IssueNumbersAsync(DateTimeOffset.UtcNow, CancellationToken.None);
         var number = (await SchoolGetAsync(c)).GetProperty("invoices")[0].GetProperty("sadad").GetProperty("number").GetString()!;
         Assert.Equal(1, await host.CoreDb.ScalarAsync($"SELECT count(*) FROM commerce.saas_checkout WHERE invoice_id = '{await BillAsync(c)}'"));
-        using var bank = await Api.Core.PostAsync("/dev/moyasar/bank", new FormUrlEncodedContent([new("number", number)]));
-        Assert.True(bank.IsSuccessStatusCode, $"{bank.StatusCode} {number}");
+        Core<TestGateway>().PaySilently(number);
         Assert.Equal(1, await collection.SweepAsync(DateTimeOffset.UtcNow, CancellationToken.None));
         await collection.SweepAsync(DateTimeOffset.UtcNow, CancellationToken.None);
         var bill = (await SchoolGetAsync(c)).GetProperty("invoices")[0];
         Assert.Equal(("paid", 10350m, 1), (bill.GetProperty("status").GetString(), bill.GetProperty("paid").GetDecimal(), bill.GetProperty("payments").GetArrayLength()));
+    }
+
+    [Fact]
+    public async Task A_payment_at_the_bank_reaches_us_by_the_gateways_notice()
+    {
+        var c = await SignedAsync(Terms(150));
+        var collection = Core<Collection>();
+        await collection.IssueNumbersAsync(DateTimeOffset.UtcNow, CancellationToken.None);
+        for (var i = 0; i < 40 && !await HookedAsync(); i++)
+        {
+            await collection.RegisterHookAsync(DateTimeOffset.UtcNow, CancellationToken.None);
+            await Task.Delay(50);
+        }
+
+        Assert.True(await HookedAsync());
+        Assert.Equal(0, await collection.RegisterHookAsync(DateTimeOffset.UtcNow.AddDays(1), CancellationToken.None)); // مسجل ومفعّل: لا يُسجل ثانيًا
+
+        // رمز من غير البوابة: لا يفعّل شيئًا، ولا يُطلب أن يُعاد
+        using var forged = await Api.Core.PostAsJsonAsync("/billing/gateway", new { type = "webhook_verification", data = new { webhook_id = "x", verification_code = "y" } });
+        Assert.Equal(HttpStatusCode.OK, forged.StatusCode);
+
+        var number = (await SchoolGetAsync(c)).GetProperty("invoices")[0].GetProperty("sadad").GetProperty("number").GetString()!;
+        using var bank = await Api.Core.PostAsync("/dev/moyasar/bank", new FormUrlEncodedContent([new("number", number)]));
+        Assert.True(bank.IsSuccessStatusCode);
+        Assert.Equal("paid", (await SchoolGetAsync(c)).GetProperty("invoices")[0].GetProperty("status").GetString()); // بلا كشف دوري
+
+        async Task<bool> HookedAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/dev/moyasar/v1/webhooks") { Headers = { Authorization = new("Basic", Convert.ToBase64String("sk_test_platform:"u8)) } };
+            using var response = await Api.Core.SendAsync(request);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("webhooks") is { } hooks && hooks.GetArrayLength() == 1 && hooks[0].GetProperty("verified").GetBoolean();
+        }
     }
 
     [Fact]

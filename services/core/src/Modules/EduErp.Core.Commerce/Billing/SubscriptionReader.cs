@@ -73,14 +73,14 @@ internal static class SubscriptionReader
         (await tx.Command("""
             SELECT coalesce(sum(value), 0), max(measured_on) FROM (
                 SELECT DISTINCT ON (tenant_id) value, measured_on FROM commerce.usage_snapshot WHERE tenant_id = ANY ($1) AND metric = 'enrolled_students' ORDER BY tenant_id, measured_on DESC) u
-            """, s.Schools.Select(c => c.Tenant).ToArray()).ListAsync(r => new UsageMeter(r.GetDecimal(0), s.Quantity, r.Value<DateOnly>(1)), ct)).Single();
+            """, s.Schools.Select(c => c.Tenant).ToArray()).ListAsync(r => new UsageMeter(r.GetDecimal(0), s.Contract is null ? s.Policy.TrialStudents : s.Quantity, r.Value<DateOnly>(1)), ct)).Single();
 
     private static async Task<UsageMeter> MessagesAsync(DataTransaction tx, Subscription s, DateOnly today, CancellationToken ct) =>
         (await tx.Command("""
             SELECT (SELECT coalesce(sum(commerce.sms_used(t, $2, $3)), 0) FROM unnest($1) t),
                    (SELECT coalesce(limit_value, 0) + coalesce(limit_per_unit, 0) * $5 FROM commerce.plan_feature WHERE plan_id = $4 AND feature_code = 'sis.sms_messages')
             """, s.Schools.Select(c => c.Tenant).ToArray(), s.Start, today.AddDays(1) < s.End ? today.AddDays(1) : s.End, s.Plan, s.Quantity)
-            .ListAsync(r => new UsageMeter(r.GetDecimal(0), r.IsDBNull(1) ? 0 : r.GetDecimal(1), today), ct)).Single();
+            .ListAsync(r => new UsageMeter(r.GetDecimal(0), s.Contract is null ? s.Policy.TrialMessages : r.IsDBNull(1) ? 0 : r.GetDecimal(1), today), ct)).Single();
 
     private static async Task<NextYear?> NextAsync(DataTransaction tx, Subscription s, DateOnly today, CancellationToken ct)
     {

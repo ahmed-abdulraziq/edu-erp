@@ -51,10 +51,18 @@ echo "  secrets: $(grep -c '^kind:' "$OUT/secrets.yaml") objects"
 
 echo "== Schemas (Kubernetes $K8S_VERSION and operator CRDs)"
 mkdir -p "$CACHE/schemas"
-"$KUBECONFORM" -strict -summary -kubernetes-version "$K8S_VERSION" -cache "$CACHE/schemas" \
-  -schema-location default \
-  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-  "$OUT/staging.yaml" "$OUT/production.yaml" "$OUT/secrets.yaml" infra/k8s/argocd/*.yaml
+# خادم المخططات يتعطل أحيانًا: نعيد عند تعذر التنزيل وحده، وما نُزّل محفوظ. أما كائن لا يوافق مخططه فيُفشل الفحص من أول مرة
+for wait in 20 60 120 0; do
+  if "$KUBECONFORM" -strict -summary -kubernetes-version "$K8S_VERSION" -cache "$CACHE/schemas" \
+    -schema-location default \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+    "$OUT/staging.yaml" "$OUT/production.yaml" "$OUT/secrets.yaml" infra/k8s/argocd/*.yaml > "$OUT/schemas.log" 2>&1; then break; fi
+  if [ "$wait" = 0 ] || grep -v "failed downloading schema" "$OUT/schemas.log" | grep -qE "is invalid|failed validation|error"; then
+    cat "$OUT/schemas.log"; exit 1
+  fi
+  echo "  schemas were not reachable, trying again in $wait s"; sleep "$wait"
+done
+cat "$OUT/schemas.log"
 
 echo "== Policies"
 python3 scripts/k8s_policy.py "$OUT/staging.yaml" "$OUT/production.yaml" "$OUT/secrets.yaml"

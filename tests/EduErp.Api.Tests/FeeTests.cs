@@ -119,7 +119,7 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
     [Fact]
     public async Task The_scheduled_job_issues_once_inside_the_window_from_six_in_the_morning()
     {
-        var s = await SetupAsync();
+        var s = await SetupAsync(autoIssue: true);
         await StudentAsync(s, "سارة", "G5", Father(Flows.UniquePhone()));
         var job = Service<IssueJob>();
         async Task<long> CountAsync() => await Host.SisDb.ScalarAsync($"SELECT count(*) FROM fees.invoice WHERE tenant_id = '{s.School.TenantId}'");

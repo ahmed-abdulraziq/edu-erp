@@ -35,14 +35,21 @@ public abstract class FeeTestBase(ApiHost host)
         RegistrationTests.Code(await Flows.ReadAsync(response, status));
 
     /// <summary>مدرسة بعام مفتوح ورسوم: دراسية 12,000 للخامس و15,000 للأول المتوسط و17,000 للثالث الثانوي، وكتب 500.</summary>
-    private protected async Task<Setup> SetupAsync(bool approve = true, bool seller = true, string? startsOn = null, string? endsOn = null, Action<JsonObject>? change = null)
+    /// <summary>
+    /// الإصدار الآلي مغلق إلا لمن يطلبه: اختباره يشغّل المهمة بيوم من يناير على كل مدارس القاعدة، فتصدر أقساط لمدارس اختبارات تعمل بجانبه.
+    /// </summary>
+    private protected async Task<Setup> SetupAsync(bool approve = true, bool seller = true, string? startsOn = null, string? endsOn = null, Action<JsonObject>? change = null, bool autoIssue = false)
     {
         var school = await Api.CreateSchoolAsync();
         var (_, admin) = await Api.SchoolAdminAsync(school);
         var (year, grades) = await Academy.OpenYearAsync(Api, admin, "2026-2027", startsOn, endsOn);
         var s = new Setup(school, admin, year, grades);
         await RegistrationTests.EventuallyAsync(() => GetAsync("/fees/settings", admin), x => x.GetProperty("configured").GetBoolean());
-        await Flows.ReadAsync(await SaveSetupAsync(s, approve, change), HttpStatusCode.OK);
+        await Flows.ReadAsync(await SaveSetupAsync(s, approve, x =>
+        {
+            x["options"]!["auto_issue"] = autoIssue;
+            change?.Invoke(x);
+        }), HttpStatusCode.OK);
         if (seller)
         {
             var status = await Flows.ReadAsync(await Flows.PutAsync(Api.Sis, "/einvoice/seller", Seller, admin), HttpStatusCode.OK);

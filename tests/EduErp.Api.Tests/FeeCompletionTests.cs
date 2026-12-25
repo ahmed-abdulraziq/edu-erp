@@ -26,7 +26,7 @@ public sealed class FeeCompletionTests(ApiHost host) : FeeTestBase(host)
     /// <summary>أسرة صدر قسطها الأول، ومدرسة اتصل حسابها عند البوابة.</summary>
     private async Task<(Setup School, Family Family, string Key)> OpenAsync(bool sadad = true, string? id = null)
     {
-        var s = await SetupAsync(change: x => x["options"]!["auto_issue"] = false); // اختبار الإصدار الآلي بوقت مُزاح يمر على كل المدارس
+        var s = await SetupAsync();
         var phone = Flows.UniquePhone();
         var student = await StudentAsync(s, "سارة", "G5", Father(phone), id);
         await IssueAsync(s, First);

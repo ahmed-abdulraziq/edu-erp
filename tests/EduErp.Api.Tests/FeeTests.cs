@@ -8,7 +8,7 @@ using EduErp.Platform;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
 using EduErp.Sis.EInvoice;
-using EduErp.Sis.EInvoice.Zatca;
+using EduErp.Platform.Zatca;
 using EduErp.Sis.Fees.Billing;
 using EduErp.Sis.Fees.Documents;
 using Microsoft.Extensions.DependencyInjection;
@@ -187,7 +187,7 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
             r => (Icv: r.GetInt64(0), Hash: r.GetString(1), Previous: r.GetString(2), Type: r.GetString(3), Xml: EInvoicing.Decompress(r.GetFieldValue<byte[]>(4))));
         Assert.Equal([1, 2, 3, 4], documents.Select(d => d.Icv));
         Assert.Equal(["invoice", "invoice", "invoice", "credit_note"], documents.Select(d => d.Type));
-        Assert.Equal([SimplifiedInvoice.FirstPreviousHash, .. documents.SkipLast(1).Select(d => d.Hash)], documents.Select(d => d.Previous));
+        Assert.Equal([TaxInvoice.FirstPreviousHash, .. documents.SkipLast(1).Select(d => d.Hash)], documents.Select(d => d.Previous));
         Assert.All(documents, d => Assert.Equal(d.Hash, ZatcaSigner.InvoiceHash(ZatcaSigner.Load(d.Xml))));
 
         // خانة المشتري لهوية واحدة (واجهة الهيئة ترفض غير ذلك)، وفي فاتورة الأختين يحمل كل سطر معفى هوية طالبته
@@ -260,6 +260,8 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
 
         public Task<SubmissionResult> ReportAsync(string token, string secret, OutgoingDocument document, CancellationToken ct) =>
             Task.FromResult(answers.Count > 0 ? answers.Dequeue() : new SubmissionResult(SubmissionResult.Reported, "{}", null));
+
+        public Task<SubmissionResult> ClearAsync(string token, string secret, OutgoingDocument document, CancellationToken ct) => throw new NotSupportedException();
     }
 
     // ------------------------------------------------------------- الإشعار الدائن

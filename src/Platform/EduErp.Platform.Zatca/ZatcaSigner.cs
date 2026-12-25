@@ -7,7 +7,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace EduErp.Sis.EInvoice.Zatca;
+namespace EduErp.Platform.Zatca;
 
 /// <summary>الفاتورة الموقعة: النص الكامل، وتجزئتها (تصير PIH للتالية)، ومحتوى رمز QR.</summary>
 internal sealed record SignedInvoice(string Xml, string InvoiceHash, string SignatureValue, string QrBase64);
@@ -30,7 +30,7 @@ internal sealed class ZatcaSigner(ECDsa key, X509Certificate2 certificate)
     private const string C14N11 = "http://www.w3.org/2006/12/xml-c14n11";
     private const string Sha256 = "http://www.w3.org/2001/04/xmlenc#sha256";
 
-    public SignedInvoice Sign(SimplifiedInvoice invoice, DateTime signingTimeUtc)
+    public SignedInvoice Sign(TaxInvoice invoice, DateTime signingTimeUtc)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var doc = Load(UblInvoiceWriter.Write(invoice));

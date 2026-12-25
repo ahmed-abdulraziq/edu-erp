@@ -1,3 +1,4 @@
+using EduErp.Platform.Moyasar;
 using System.Globalization;
 using System.Security.Cryptography;
 using EduErp.Platform;
@@ -49,12 +50,13 @@ internal static class MyInvoiceEndpoints
         endpoints.MapGet("/my/invoices", ListAsync).Returns<MyInvoices>("listMyInvoices", "Guardian").RequireFeature("sis.fees").RequirePermission(Permission);
         endpoints.MapGet("/my/invoices/{invoiceId:guid}", GetAsync).Returns<MyInvoiceDetail>("getMyInvoice", "Guardian").RequireFeature("sis.fees").RequirePermission(Permission);
         endpoints.MapPost("/my/invoices/{invoiceId:guid}/link", LinkAsync).Returns<DocumentLink>("createMyInvoiceLink", "Guardian")
-            .RequireFeature("sis.fees").RequirePermission(Permission);
+            .RequireFeature("sis.fees").RequirePermission(Permission).WritableWhenReadOnly("رابط مؤقت لعرض فاتورة صدرت؛ لا يكتب شيئًا");
         endpoints.MapGet("/my/payments", PaymentsAsync).Returns<MyPayments>("listMyPayments", "Guardian").RequireFeature("sis.fees").RequirePermission(Permission);
         endpoints.MapPost("/my/payments/{paymentId:guid}/link", ReceiptLinkAsync).Returns<DocumentLink>("createMyReceiptLink", "Guardian")
-            .RequireFeature("sis.fees").RequirePermission(Permission);
+            .RequireFeature("sis.fees").RequirePermission(Permission).WritableWhenReadOnly("رابط مؤقت لعرض إيصال صدر؛ لا يكتب شيئًا");
         // بلا دخول: الرابط نفسه هو الإذن، مشفّر وموثّق ومنتهٍ بعد دقائق
         endpoints.MapGet("/documents/{token}", OpenAsync).WithName("openDocument").WithTags("Guardian").AllowAnonymous()
+            .OpenInEveryState("رابط لدقائق أنشأه طلب مرّ على الفحص")
             .Produces<IFormFile>(StatusCodes.Status200OK, "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
     }
 

@@ -1,3 +1,4 @@
+using EduErp.Platform.Auth;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EduErp.Core.Audit;
@@ -51,6 +52,7 @@ var app = builder.Build();
 
 app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseAuthentication();
+app.UseSubscriptionGuard();
 app.UseAuthorization();
 app.UseTenantTelemetry();
 

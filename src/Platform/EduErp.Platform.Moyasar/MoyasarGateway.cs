@@ -6,9 +6,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Options;
 
-namespace EduErp.Sis.Fees.Collection.Gateway;
+namespace EduErp.Platform.Moyasar;
 
 /// <summary>صفحة دفع مستضافة عند البوابة: بيانات البطاقة لا تمر بنا.</summary>
 internal sealed record PageRequest(Guid CheckoutId, decimal Amount, string Currency, string Description, Uri Notifications, Uri Return, DateTimeOffset ExpiresAt);
@@ -22,12 +21,19 @@ internal sealed record SadadNumber(string Number, string? BillerCode, string? Bi
 
 internal sealed record GatewayHook(string Ref, bool Active);
 
-/// <summary>دفعة كما تقول البوابة. Paid: وصل مالها، ولم يُرد منه شيء. ChangedAt: متى تغيرت آخر مرة (دُفعت أو رُدت).</summary>
+/// <summary>
+/// دفعة كما تقول البوابة. Paid: وصل مالها، ولم يُرد منه شيء. ChangedAt: متى تغيرت آخر مرة (دُفعت أو رُدت).
+/// CheckoutId: محاولتنا التي بدأتها، من metadata. Problem: لماذا رفضها البنك.
+/// </summary>
 internal sealed record GatewayPayment(
-    string Ref, string? PageRef, string Status, decimal Amount, decimal Refunded, string Currency, string Method, DateTimeOffset CreatedAt, DateTimeOffset ChangedAt, SadadNumber? Sadad)
+    string Ref, string? PageRef, string Status, decimal Amount, decimal Refunded, string Currency, string Method, DateTimeOffset CreatedAt, DateTimeOffset ChangedAt, SadadNumber? Sadad,
+    Guid? CheckoutId = null, string? Problem = null)
 {
     public bool Paid => Status is "paid" or "captured";
 }
+
+/// <summary>بطاقة محفوظة عند البوابة برمز. الرقم نفسه لا يصلنا. Active: تحقق صاحبها منها فيُسحب منها دون حضوره.</summary>
+internal sealed record SavedCard(string Token, bool Active, string Brand, string LastFour, DateOnly ExpiresOn);
 
 internal sealed class GatewayException(string code, string message, Exception? inner = null) : Exception(message, inner)
 {
@@ -48,6 +54,14 @@ internal interface IPaymentGateway
     /// <summary>فارغ: لا تعرفها البوابة.</summary>
     Task<GatewayPayment?> ReadPaymentAsync(string secretKey, string paymentRef, CancellationToken ct);
 
+    /// <summary>سحب من بطاقة محفوظة، بلا حضور صاحبها. id معرّفنا، فتكراره لا يسحب مرتين.</summary>
+    Task<GatewayPayment> ChargeAsync(string secretKey, Guid id, string token, decimal amount, string currency, string description, CancellationToken ct);
+
+    /// <summary>فارغ: لا تعرفها البوابة.</summary>
+    Task<SavedCard?> ReadCardAsync(string secretKey, string token, CancellationToken ct);
+
+    Task ForgetCardAsync(string secretKey, string token, CancellationToken ct);
+
     Task<GatewayPayment> RefundAsync(string secretKey, string paymentRef, decimal amount, CancellationToken ct);
 
     /// <summary>كشف البوابة لمدة، للمطابقة اليومية: ما تغيّر فيها، فتظهر دفعة قديمة رُدت، ورقم سداد قديم دُفع.</summary>
@@ -63,7 +77,7 @@ internal interface IPaymentGateway
 /// محوّل ميسر: «الفواتير» (invoices) عندهم صفحات دفع مستضافة، والمبالغ بالهللة، والمفتاح السري اسم مستخدم في Basic.
 /// callback_url يصلنا غير موقّع، فلا نثق بما فيه: نجلب الصفحة ودفعاتها من البوابة بأنفسنا.
 /// </summary>
-internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<PaymentOptions> options) : IPaymentGateway
+internal sealed class MoyasarGateway(IHttpClientFactory clients, Uri baseUrl) : IPaymentGateway
 {
     public const string Name = "moyasar";
     public const string ClientName = "moyasar";
@@ -83,12 +97,16 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    internal sealed record Source(string? Type, string? Company, string? SadadNumber = null, string? BillerCode = null, string? ProviderName = null, [property: JsonPropertyName("expired_at")] string? ExpiredAt = null);
+    internal sealed record Source(string? Type, string? Company, string? SadadNumber = null, string? BillerCode = null, string? ProviderName = null, [property: JsonPropertyName("expired_at")] string? ExpiredAt = null,
+        string? Token = null, string? Number = null, string? Message = null, Uri? TransactionUrl = null);
 
     internal sealed record Payment(
-        string Id, string Status, long Amount, long? Refunded, string Currency, string? InvoiceId, DateTimeOffset CreatedAt, Source? Source, DateTimeOffset? UpdatedAt = null);
+        string Id, string Status, long Amount, long? Refunded, string Currency, string? InvoiceId, DateTimeOffset CreatedAt, Source? Source, DateTimeOffset? UpdatedAt = null,
+        IReadOnlyDictionary<string, string>? Metadata = null);
 
-    internal sealed record NewPayment(string GivenId, long Amount, string Currency, string Description, Source Source);
+    internal sealed record Card(string Id, string Status, string? Brand, string? LastFour, string? Month, string? Year);
+
+    internal sealed record NewPayment(string GivenId, long Amount, string Currency, string Description, Source Source, IReadOnlyDictionary<string, string>? Metadata = null);
 
     internal sealed record Refund(long Amount);
 
@@ -140,6 +158,29 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
         }
     }
 
+    public async Task<GatewayPayment> ChargeAsync(string secretKey, Guid id, string token, decimal amount, string currency, string description, CancellationToken ct) =>
+        Map(await SendAsync<Payment>(HttpMethod.Post, "v1/payments", secretKey, new NewPayment(id.ToString(), Minor(amount), currency, description, new Source("token", null, Token: token),
+            new Dictionary<string, string> { ["checkout_id"] = id.ToString() }), ct));
+
+    public async Task<SavedCard?> ReadCardAsync(string secretKey, string token, CancellationToken ct)
+    {
+        try
+        {
+            var card = await SendAsync<Card>(HttpMethod.Get, $"v1/tokens/{Uri.EscapeDataString(token)}", secretKey, null, ct);
+            return card is { LastFour.Length: 4 } && int.TryParse(card.Month, NumberStyles.None, CultureInfo.InvariantCulture, out var month) && month is >= 1 and <= 12
+                && int.TryParse(card.Year, NumberStyles.None, CultureInfo.InvariantCulture, out var year) && year is >= 2000 and < 2200
+                ? new SavedCard(card.Id, card.Status == "active", card.Brand ?? "card", card.LastFour, new DateOnly(year, month, 1).AddMonths(1).AddDays(-1))
+                : null;
+        }
+        catch (GatewayException e) when (e.Code == "gateway_not_found")
+        {
+            return null;
+        }
+    }
+
+    public Task ForgetCardAsync(string secretKey, string token, CancellationToken ct) =>
+        SendAsync<JsonElement?>(HttpMethod.Delete, $"v1/tokens/{Uri.EscapeDataString(token)}", secretKey, null, ct);
+
     public async Task<GatewayPayment> RefundAsync(string secretKey, string paymentRef, decimal amount, CancellationToken ct) =>
         Map(await SendAsync<Payment>(HttpMethod.Post, $"v1/payments/{Uri.EscapeDataString(paymentRef)}/refund", secretKey, new Refund(Minor(amount)), ct));
 
@@ -173,7 +214,8 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
 
     private static GatewayPayment Map(Payment p, string? pageRef = null) =>
         new(p.Id, pageRef ?? p.InvoiceId, p.Status, p.Amount / 100m, (p.Refunded ?? 0) / 100m, p.Currency, Method(p.Source), p.CreatedAt, p.UpdatedAt ?? p.CreatedAt,
-            p.Source?.SadadNumber is { Length: > 0 } number ? new SadadNumber(number, p.Source.BillerCode, p.Source.ProviderName) : null);
+            p.Source?.SadadNumber is { Length: > 0 } number ? new SadadNumber(number, p.Source.BillerCode, p.Source.ProviderName) : null,
+            p.Metadata?.GetValueOrDefault("checkout_id") is { } checkout && Guid.TryParse(checkout, out var id) ? id : null, p.Source?.Message);
 
     /// <summary>طرق عقد FeePaymentReceived. ما لا نعرفه من البطاقات والمحافظ «بطاقة».</summary>
     private static string Method(Source? source) => source switch
@@ -188,7 +230,7 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, string secretKey, object? body, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(method, new Uri(options.Value.MoyasarUrl, path));
+        using var request = new HttpRequestMessage(method, new Uri(baseUrl, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.ASCII.GetBytes(secretKey + ":")));
         if (body is not null)
         {
@@ -201,7 +243,7 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
             // 405 عند ميسر: مفتاح حساب لم يُفعَّل بعد
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.MethodNotAllowed)
             {
-                throw new GatewayException("gateway_key_rejected", "The gateway refused the school's key.");
+                throw new GatewayException("gateway_key_rejected", "The gateway refused the key.");
             }
 
             if (response.StatusCode == HttpStatusCode.NotFound)
@@ -218,6 +260,11 @@ internal sealed class MoyasarGateway(IHttpClientFactory clients, IOptions<Paymen
             if (!response.IsSuccessStatusCode)
             {
                 throw new GatewayException("gateway_unavailable", $"The gateway answered {(int)response.StatusCode}.");
+            }
+
+            if (method == HttpMethod.Delete)
+            {
+                return default!; // 204 بلا محتوى
             }
 
             return await response.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new GatewayException("gateway_unavailable", "The gateway answered nothing.");

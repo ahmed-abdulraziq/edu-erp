@@ -1,3 +1,4 @@
+using EduErp.Platform.Auth;
 using EduErp.Core.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +11,9 @@ public static class CommerceModule
     public const string Schema = "commerce";
 
     public static IServiceCollection AddCommerceModule(this IServiceCollection services) =>
-        services.AddSingleton<IEntitlementReader, EntitlementReader>();
+        services
+        .AddSingleton<IEntitlementReader, EntitlementReader>()
+        .AddSingleton<ISubscriptionStates, SubscriptionStates>();
 
     public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder endpoints)
     {

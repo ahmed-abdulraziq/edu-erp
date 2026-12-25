@@ -35,7 +35,8 @@ internal static class PreferenceEndpoints
             await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
             return Results.Ok(await ReadAsync(tx, person, ct));
         }).Returns<NotificationPreferences>("getMyNotificationPreferences", "Notifications").RequireAuthorization();
-        endpoints.MapPut("/me/notification-preferences", ChangeAsync).Returns<NotificationPreferences>("changeMyNotificationPreference", "Notifications").RequireAuthorization();
+        endpoints.MapPut("/me/notification-preferences", ChangeAsync).Returns<NotificationPreferences>("changeMyNotificationPreference", "Notifications").RequireAuthorization()
+            .OpenInEveryState("إعداد يخص الشخص وجهازه، لا بيانات مدرسة");
     }
 
     private static async Task<IResult> ChangeAsync(PreferenceChange request, TenantDataSource db, HttpContext http, CancellationToken ct)

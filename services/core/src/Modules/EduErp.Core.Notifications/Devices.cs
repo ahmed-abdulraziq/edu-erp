@@ -21,8 +21,10 @@ internal static class DeviceEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPut("/me/devices", RegisterAsync).ReturnsNothing("registerDevice", "Notifications", StatusCodes.Status204NoContent).RequireAuthorization();
-        endpoints.MapPost("/me/devices/forget", ForgetAsync).ReturnsNothing("forgetDevice", "Notifications", StatusCodes.Status204NoContent).RequireAuthorization();
+        endpoints.MapPut("/me/devices", RegisterAsync).ReturnsNothing("registerDevice", "Notifications", StatusCodes.Status204NoContent).RequireAuthorization()
+            .OpenInEveryState("إعداد يخص الشخص وجهازه، لا بيانات مدرسة");
+        endpoints.MapPost("/me/devices/forget", ForgetAsync).ReturnsNothing("forgetDevice", "Notifications", StatusCodes.Status204NoContent).RequireAuthorization()
+            .OpenInEveryState("إعداد يخص الشخص وجهازه، لا بيانات مدرسة");
     }
 
     /// <summary>عند كل دخول وكل تغيّر للرمز. رمز كان لشخص آخر ينتقل، فلا تصل رسائل السابق إلى جوال غيره.</summary>

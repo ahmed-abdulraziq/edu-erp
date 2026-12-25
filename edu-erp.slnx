@@ -35,7 +35,9 @@
   <Folder Name="/src/Platform/">
     <Project Path="src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
     <Project Path="src/Platform/EduErp.Platform.Files/EduErp.Platform.Files.csproj" />
+    <Project Path="src/Platform/EduErp.Platform.Moyasar/EduErp.Platform.Moyasar.csproj" />
     <Project Path="src/Platform/EduErp.Platform.Pdf/EduErp.Platform.Pdf.csproj" />
+    <Project Path="src/Platform/EduErp.Platform.Zatca/EduErp.Platform.Zatca.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EduErp.Api.Tests/EduErp.Api.Tests.csproj" />

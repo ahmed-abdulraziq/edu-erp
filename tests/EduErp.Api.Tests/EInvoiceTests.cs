@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Xml;
-using EduErp.Sis.EInvoice.Zatca;
+using EduErp.Platform.Zatca;
 
 namespace EduErp.Api.Tests;
 
@@ -26,7 +26,7 @@ public sealed class EInvoiceTests
         using var certificate = TestCertificate(key);
         var signer = new ZatcaSigner(key, certificate);
 
-        var first = signer.Sign(Invoice(1, SimplifiedInvoice.FirstPreviousHash), new DateTime(2026, 9, 1, 6, 0, 5, DateTimeKind.Utc));
+        var first = signer.Sign(Invoice(1, TaxInvoice.FirstPreviousHash), new DateTime(2026, 9, 1, 6, 0, 5, DateTimeKind.Utc));
         var second = signer.Sign(Invoice(2, first.InvoiceHash), new DateTime(2026, 9, 1, 6, 5, 5, DateTimeKind.Utc));
 
         foreach (var (signed, icv) in new[] { (first, 1), (second, 2) })
@@ -99,12 +99,12 @@ public sealed class EInvoiceTests
         using var certificate = TestCertificate(key);
         var signer = new ZatcaSigner(key, certificate);
         const string Education = "Private education to citizen";
-        SimplifiedLine Citizen(string name, decimal amount, decimal discount = 0) => new(name, 1, amount, discount, "Z", 0, "VATEX-SA-EDU", Education);
-        SimplifiedLine Taxed(string name, decimal amount, decimal discount = 0, decimal? tax = null) => new(name, 1, amount, discount, "S", 15, TaxAmount: tax);
+        TaxLine Citizen(string name, decimal amount, decimal discount = 0) => new(name, 1, amount, discount, "Z", 0, "VATEX-SA-EDU", Education);
+        TaxLine Taxed(string name, decimal amount, decimal discount = 0, decimal? tax = null) => new(name, 1, amount, discount, "S", 15, TaxAmount: tax);
         var family = new Buyer("عبدالله القحطاني", StudentNationalId);
         var at = new DateTime(2026, 9, 1, 9, 0, 0);
         var correction = new Correction("FEE-2026-000001", at, "تصحيح خصم التفوق");
-        (string Name, SimplifiedInvoice Invoice)[] documents =
+        (string Name, TaxInvoice Invoice)[] documents =
         [
             ("family", Document(family, [Citizen("الرسوم الدراسية - سارة", 6800), Taxed("الكتب - سارة", 1100), Citizen("الرسوم الدراسية - ريم - هوية الطالب 1000000016", 6000, 600), Taxed("الرسوم الدراسية - طالب مقيم", 5200, 780)])),
             ("line-rounding", Document(null, [Taxed("بند 1", 10.10m), Taxed("بند 2", 10.10m), Taxed("بند 3", 10.10m), Taxed("بند 4", 10.10m)])),
@@ -115,7 +115,7 @@ public sealed class EInvoiceTests
 
         var output = Path.Combine(RepoRoot(), "artifacts", "einvoice", "kinds");
         Directory.CreateDirectory(output);
-        var previous = SimplifiedInvoice.FirstPreviousHash;
+        var previous = TaxInvoice.FirstPreviousHash;
         for (var i = 0; i < documents.Length; i++)
         {
             var signed = signer.Sign(documents[i].Invoice with { Icv = i + 1, PreviousHash = previous }, at.AddHours(-3));
@@ -125,7 +125,7 @@ public sealed class EInvoiceTests
 
         File.WriteAllText(Path.Combine(output, "test-certificate.pem"), certificate.ExportCertificatePem());
 
-        SimplifiedInvoice Document(Buyer? buyer, SimplifiedLine[] lines) => new("FEE-2026-000001", Guid.CreateVersion7(), at, 1, SimplifiedInvoice.FirstPreviousHash, School, buyer, lines);
+        TaxInvoice Document(Buyer? buyer, TaxLine[] lines) => new("FEE-2026-000001", Guid.CreateVersion7(), at, 1, TaxInvoice.FirstPreviousHash, School, buyer, lines);
     }
 
     /// <summary>ردود واجهة الهيئة: ما أُبلغ من قبل نجاح، والمخالف لا يعاد، والعطل يعاد.</summary>
@@ -139,7 +139,7 @@ public sealed class EInvoiceTests
     public async Task Gateway_answers_become_outcomes(int status, string body, string outcome, string? error)
     {
         var handler = new FakeZatca(status, body);
-        var gateway = new ZatcaGateways(handler, Microsoft.Extensions.Options.Options.Create(new EduErp.Sis.EInvoice.EInvoiceOptions())).For("sandbox");
+        var gateway = new ZatcaGateways(handler, new Uri(new EduErp.Sis.EInvoice.EInvoiceOptions().GatewayUrl)).For("sandbox");
         var result = await gateway.ReportAsync("token", "secret", new OutgoingDocument(Guid.NewGuid(), "hash", "<Invoice/>"), TestContext.Current.CancellationToken);
 
         Assert.Equal((outcome, error), (result.Outcome, result.Error));
@@ -187,13 +187,13 @@ public sealed class EInvoiceTests
 
         foreach (var buyer in new Buyer?[] { null, new("ولي أمر", null), new("ولي أمر", "2000000006"), new("ولي أمر", "10000000") })
         {
-            var invoice = Invoice(1, SimplifiedInvoice.FirstPreviousHash) with { Buyer = buyer };
+            var invoice = Invoice(1, TaxInvoice.FirstPreviousHash) with { Buyer = buyer };
             var error = Assert.Throws<InvalidOperationException>(() => signer.Sign(invoice, DateTime.UtcNow));
             Assert.StartsWith("BR-KSA-49", error.Message, StringComparison.Ordinal);
         }
 
         // فاتورة بلا إعفاء للمواطن لا تشترط الهوية
-        var books = Invoice(1, SimplifiedInvoice.FirstPreviousHash) with { Buyer = null, Lines = [new SimplifiedLine("كتب", 1, 100, 0, "S", 15)] };
+        var books = Invoice(1, TaxInvoice.FirstPreviousHash) with { Buyer = null, Lines = [new TaxLine("كتب", 1, 100, 0, "S", 15)] };
         Assert.NotEmpty(signer.Sign(books, DateTime.UtcNow).Xml);
     }
 
@@ -202,7 +202,7 @@ public sealed class EInvoiceTests
     {
         using var key = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));
         using var certificate = TestCertificate(key);
-        var signed = new ZatcaSigner(key, certificate).Sign(Invoice(1, SimplifiedInvoice.FirstPreviousHash), DateTime.UtcNow);
+        var signed = new ZatcaSigner(key, certificate).Sign(Invoice(1, TaxInvoice.FirstPreviousHash), DateTime.UtcNow);
 
         var doc = ZatcaSigner.Load(signed.Xml);
         var ns = ZatcaSigner.Namespaces(doc);
@@ -216,12 +216,12 @@ public sealed class EInvoiceTests
         Assert.Equal(signed.InvoiceHash, ZatcaSigner.InvoiceHash(untouched));
     }
 
-    private static SimplifiedInvoice Invoice(long icv, string previousHash) => new(
+    private static TaxInvoice Invoice(long icv, string previousHash) => new(
         $"FEE-2026-{icv:000000}", Guid.CreateVersion7(), new DateTime(2026, 9, 1, 9, icv == 1 ? 0 : 5, 0), icv, previousHash, School,
         new Buyer("ولي أمر", StudentNationalId),
         [
-            new SimplifiedLine("كتب الصف الرابع", 1, 500, 10, "S", 15),
-            new SimplifiedLine("الرسوم الدراسية: القسط الأول", 1, 7000, 0, "Z", 0, "VATEX-SA-EDU", "Private education to citizen"),
+            new TaxLine("كتب الصف الرابع", 1, 500, 10, "S", 15),
+            new TaxLine("الرسوم الدراسية: القسط الأول", 1, 7000, 0, "Z", 0, "VATEX-SA-EDU", "Private education to citizen"),
         ]);
 
     /// <summary>شهادة اختبار ذاتية التوقيع، بشكل شهادة وحدة توقيع (EGS): الدولة والمنشأة والفرع.</summary>

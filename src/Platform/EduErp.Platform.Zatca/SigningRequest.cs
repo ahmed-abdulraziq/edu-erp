@@ -1,9 +1,8 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using EduErp.Sis.Contracts;
 
-namespace EduErp.Sis.EInvoice.Zatca;
+namespace EduErp.Platform.Zatca;
 
 /// <summary>
 /// طلب شهادة وحدة التوقيع بالشكل الذي تطلبه الهيئة: المنشأة في الاسم، وقالب الشهادة امتدادًا، وبيانات الوحدة
@@ -14,14 +13,17 @@ internal static class SigningRequest
     private const string TemplateName = "1.3.6.1.4.1.311.20.2";
     private const string AlternativeName = "2.5.29.17";
 
-    /// <summary>مبسطة وإشعاراتها فقط: الخانة الثانية (T=ضريبية، S=مبسطة).</summary>
-    private const string DocumentTypes = "0100";
+    /// <summary>المدرسة لأولياء الأمور: مبسطة وإشعاراتها فقط، الخانة الثانية (T=ضريبية، S=مبسطة).</summary>
+    public const string Simplified = "0100";
 
-    public static string Create(ECDsa key, SellerDetails seller, string serial, string environment)
+    /// <summary>نحن للمدارس: ضريبية وإشعاراتها فقط.</summary>
+    public const string Standard = "1000";
+
+    public static string Create(ECDsa key, Seller seller, string serial, string environment, string documentTypes, string industry)
     {
         var subject = new X500DistinguishedNameBuilder();
         subject.AddCountryOrRegion("SA");
-        subject.AddOrganizationalUnitName(Limit(seller.City));
+        subject.AddOrganizationalUnitName(Limit(seller.Address.City));
         subject.AddOrganizationName(Limit(seller.RegistrationName));
         subject.AddCommonName(Limit($"EDU-{seller.CommercialRegistration}-{seller.VatNumber}"));
         var request = new CertificateRequest(subject.Build(), key, HashAlgorithmName.SHA256);
@@ -33,19 +35,19 @@ internal static class SigningRequest
             _ => "TSTZATCA-Code-Signing",
         });
         request.CertificateExtensions.Add(new X509Extension(TemplateName, template.Encode(), critical: false));
-        request.CertificateExtensions.Add(new X509Extension(AlternativeName, UnitName(seller, serial), critical: false));
+        request.CertificateExtensions.Add(new X509Extension(AlternativeName, UnitName(seller, serial, documentTypes, industry), critical: false));
         return request.CreateSigningRequestPem();
     }
 
-    private static byte[] UnitName(SellerDetails seller, string serial)
+    private static byte[] UnitName(Seller seller, string serial, string documentTypes, string industry)
     {
         (string Oid, string Value)[] fields =
         [
             ("2.5.4.4", serial),
             ("0.9.2342.19200300.100.1.1", seller.VatNumber),
-            ("2.5.4.12", DocumentTypes),
-            ("2.5.4.26", Limit($"{seller.BuildingNumber} {seller.Street}, {seller.City}")),
-            ("2.5.4.15", "Education"),
+            ("2.5.4.12", documentTypes),
+            ("2.5.4.26", Limit($"{seller.Address.BuildingNumber} {seller.Address.Street}, {seller.Address.City}")),
+            ("2.5.4.15", industry),
         ];
         var writer = new AsnWriter(AsnEncodingRules.DER);
         using (writer.PushSequence())

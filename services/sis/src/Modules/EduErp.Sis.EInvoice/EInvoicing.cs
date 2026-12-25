@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
-using EduErp.Sis.EInvoice.Zatca;
+using EduErp.Platform.Zatca;
 using Microsoft.Extensions.Options;
 
 namespace EduErp.Sis.EInvoice;
@@ -151,20 +151,20 @@ internal sealed class EInvoicing(SigningUnits units, IOptions<EInvoiceOptions> o
     {
         await using var cmd = tx.CreateCommand("SELECT icv, invoice_hash FROM einvoice.zatca_document ORDER BY icv DESC LIMIT 1");
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        return await reader.ReadAsync(ct) ? (reader.GetInt64(0), reader.GetString(1)) : (0, SimplifiedInvoice.FirstPreviousHash);
+        return await reader.ReadAsync(ct) ? (reader.GetInt64(0), reader.GetString(1)) : (0, TaxInvoice.FirstPreviousHash);
     }
 
-    private static SimplifiedInvoice Convert(TaxDocument document, Seller seller, Guid uuid, long counter, string previous) => new(
+    private static TaxInvoice Convert(TaxDocument document, Seller seller, Guid uuid, long counter, string previous) => new(
         document.Number, uuid, Riyadh(document.IssuedAt), counter, previous, seller,
         new Buyer(document.BuyerName, document.Lines.FirstOrDefault(l => l.CitizenId is not null)?.CitizenId),
         [.. document.Lines.Select(ToLine)], document.Currency,
         document.Corrects is null ? null : new Correction(document.Corrects.Number, Riyadh(document.Corrects.IssuedAt), document.Reason ?? "Correction"));
 
     /// <summary>رموز ضريبة الرسوم إلى فئات الهيئة: 15% قياسية، وتعليم المواطن صفرية بسبب VATEX-SA-EDU.</summary>
-    private static SimplifiedLine ToLine(TaxDocumentLine line) => line.TaxCode switch
+    private static TaxLine ToLine(TaxDocumentLine line) => line.TaxCode switch
     {
-        "VAT_STANDARD" => new SimplifiedLine(line.Name, 1, line.Amount, line.Discount, "S", line.TaxRate, TaxAmount: line.TaxAmount),
-        "VAT_EDU_CITIZEN" => new SimplifiedLine($"{line.Name} - هوية الطالب {line.CitizenId}", 1, line.Amount, line.Discount, "Z", 0, "VATEX-SA-EDU", "Private education to citizen", line.TaxAmount),
+        "VAT_STANDARD" => new TaxLine(line.Name, 1, line.Amount, line.Discount, "S", line.TaxRate, TaxAmount: line.TaxAmount),
+        "VAT_EDU_CITIZEN" => new TaxLine($"{line.Name} - هوية الطالب {line.CitizenId}", 1, line.Amount, line.Discount, "Z", 0, "VATEX-SA-EDU", "Private education to citizen", line.TaxAmount),
         _ => throw new InvalidOperationException($"No e-invoice category for tax code {line.TaxCode}."),
     };
 

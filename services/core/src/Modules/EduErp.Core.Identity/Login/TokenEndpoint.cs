@@ -1,3 +1,4 @@
+using EduErp.Platform.Auth;
 using System.Security.Cryptography;
 using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Crypto;
@@ -24,7 +25,8 @@ internal static class TokenEndpoint
     public const string ProfileParameter = "profile_id";
 
     public static void Map(IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPost("/connect/token", ExchangeAsync);
+        endpoints.MapPost("/connect/token", ExchangeAsync)
+            .OpenInEveryState("الدخول: مالك الحساب يدخل بعد الإيقاف ليدفع أو يصدّر بياناته");
 
     private static async Task<IResult> ExchangeAsync(
         HttpContext http, PrincipalFactory factory, MfaTickets tickets, Throttle throttle, TenantDataSource db,

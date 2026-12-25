@@ -47,7 +47,7 @@ internal static class LoginEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        var auth = endpoints.MapGroup("/auth");
+        var auth = endpoints.MapGroup("/auth").OpenInEveryState("الدخول قبل اختيار المدرسة، ومالك الحساب يدخل بعد الإيقاف ليدفع أو يصدّر بياناته");
         auth.MapPost("/password", PasswordAsync).Returns<PasswordLoginResponse>("loginWithPassword", "Auth");
         auth.MapPost("/mfa/totp/setup", TotpSetupAsync).Returns<TotpSetupResponse>("setupTotp", "Auth");
         auth.MapPost("/mfa/sms/resend", ResendSmsAsync).Returns<PasswordLoginResponse>("resendSmsCode", "Auth");

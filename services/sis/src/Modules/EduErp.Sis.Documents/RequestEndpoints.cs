@@ -49,7 +49,8 @@ internal static class RequestEndpoints
         My(endpoints.MapGet("/my/children/{studentId:guid}/documents", ChildAsync).Returns<ChildDocuments>("getMyChildDocuments", "Guardian"));
         My(endpoints.MapPost("/my/children/{studentId:guid}/document-requests", CreateAsync).Returns<DocumentRequestRow>("requestDocument", "Guardian", StatusCodes.Status201Created));
         My(endpoints.MapPost("/my/document-requests/{requestId:guid}/cancel", CancelAsync).ReturnsNothing("cancelDocumentRequest", "Guardian", StatusCodes.Status204NoContent));
-        My(endpoints.MapPost("/my/children/{studentId:guid}/results/{releaseId:guid}/notice", NoticeAsync).Returns<FileLink>("openResultNotice", "Guardian"));
+        My(endpoints.MapPost("/my/children/{studentId:guid}/results/{releaseId:guid}/notice", NoticeAsync).Returns<FileLink>("openResultNotice", "Guardian")
+            .WritableWhenReadOnly("يفتح إشعار نتيجة نُشرت؛ عرض لا تسجيل"));
         My(endpoints.MapGet("/my/documents/{documentId:guid}/link", LinkAsync).Returns<FileLink>("getMyDocumentLink", "Guardian"));
 
         static void My(RouteHandlerBuilder endpoint) => endpoint.RequireFeature("sis.parent_app").RequireFeature(DocumentsModule.Feature).RequirePermission("sis.child.read");

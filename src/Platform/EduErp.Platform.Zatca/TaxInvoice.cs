@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 
-namespace EduErp.Sis.EInvoice.Zatca;
+namespace EduErp.Platform.Zatca;
 
 internal sealed record SellerAddress(string Street, string BuildingNumber, string District, string City, string PostalZone);
 
@@ -11,7 +11,7 @@ internal sealed record Seller(string RegistrationName, string VatNumber, string 
 /// <summary>
 /// سطر فاتورة. فئة الضريبة: S قياسية، أو Z صفرية ومعها سبب الإعفاء (مثل VATEX-SA-EDU: التعليم الأهلي للمواطن).
 /// </summary>
-internal sealed record SimplifiedLine(string Name, decimal Quantity, decimal UnitPrice, decimal Discount, string TaxCategory, decimal TaxPercent,
+internal sealed record TaxLine(string Name, decimal Quantity, decimal UnitPrice, decimal Discount, string TaxCategory, decimal TaxPercent,
     string? ExemptionCode = null, string? ExemptionReason = null, decimal? TaxAmount = null)
 {
     public decimal Net => Math.Round((Quantity * UnitPrice) - Discount, 2, MidpointRounding.AwayFromZero);
@@ -35,12 +35,22 @@ internal sealed record Buyer(string? Name, string? NationalId);
 internal sealed record Correction(string InvoiceNumber, DateTime InvoiceIssuedAtRiyadh, string Reason, bool IsDebit = false);
 
 /// <summary>
+/// ما تزيده الفاتورة الضريبية بين منشأتين: المشتري كاملًا (BR-KSA-42 و63)، وفترة الخدمة (BR-KSA-15)، وخصم على المستند كله.
+/// الخصم هنا لا سطر سالب: الهيئة ترفض السالب، والعميل يرى السعر الكامل وما خُصم منه.
+/// </summary>
+internal sealed record StandardDetails(BusinessBuyer Buyer, DateOnly SupplyFrom, DateOnly? SupplyTo, decimal Allowance = 0, string? AllowanceReason = null);
+
+/// <summary>المنشأة المشترية. VatNumber فارغ لمنشأة غير مسجلة، فيُعرَّف بها السجل التجاري وحده.</summary>
+internal sealed record BusinessBuyer(string RegistrationName, string? VatNumber, string CommercialRegistration, SellerAddress Address);
+
+/// <summary>
 /// فاتورة ضريبية مبسطة أو إشعار دائن عليها (لولي أمر فرد): تُبلَّغ للهيئة خلال 24 ساعة، ولا تنتظر اعتمادها.
+/// ومع <see cref="StandardDetails"/>: فاتورة ضريبية بين منشأتين، تُعتمد قبل تسليمها.
 /// ICV عدّاد المستندات المتتالي للمستأجر، وPIH تجزئة المستند السابق (السلسلة في einvoice.zatca_document).
 /// </summary>
-internal sealed record SimplifiedInvoice(
+internal sealed record TaxInvoice(
     string Number, Guid Uuid, DateTime IssuedAtRiyadh, long Icv, string PreviousHash, Seller Seller, Buyer? Buyer,
-    IReadOnlyList<SimplifiedLine> Lines, string Currency = "SAR", Correction? Corrects = null)
+    IReadOnlyList<TaxLine> Lines, string Currency = "SAR", Correction? Corrects = null, StandardDetails? Standard = null)
 {
     /// <summary>أسباب الإعفاء التي تشترط هوية المواطن المستفيد.</summary>
     public static readonly IReadOnlySet<string> CitizenExemptions = new HashSet<string>(StringComparer.Ordinal) { "VATEX-SA-EDU", "VATEX-SA-HEA" };
@@ -50,13 +60,22 @@ internal sealed record SimplifiedInvoice(
 
     public decimal LineTotal => Lines.Sum(l => l.Net);
 
+    public decimal Allowance => Standard?.Allowance ?? 0;
+
+    public decimal TaxExclusive => LineTotal - Allowance;
+
+    /// <summary>
+    /// المبسطة: ضريبة الفئة مجموع ضرائب سطورها كما صدرت. والضريبية: من وعاء الفئة بعد الخصم، كما تشترطه الهيئة (BR-S-09).
+    /// وخصم المستند يلزمه أن تكون السطور كلها من فئة واحدة.
+    /// </summary>
     public IEnumerable<(string Category, decimal Percent, string? Code, string? Reason, decimal Taxable, decimal Tax)> TaxSubtotals =>
         Lines.GroupBy(l => (l.TaxCategory, l.TaxPercent, l.ExemptionCode, l.ExemptionReason))
-            .Select(g => (g.Key.TaxCategory, g.Key.TaxPercent, g.Key.ExemptionCode, g.Key.ExemptionReason, g.Sum(l => l.Net), g.Sum(l => l.Tax)));
+            .Select(g => (g.Key.TaxCategory, g.Key.TaxPercent, g.Key.ExemptionCode, g.Key.ExemptionReason, g.Sum(l => l.Net) - Allowance,
+                Standard is null ? g.Sum(l => l.Tax) : Math.Round((g.Sum(l => l.Net) - Allowance) * g.Key.TaxPercent / 100m, 2, MidpointRounding.AwayFromZero)));
 
     public decimal TaxTotal => TaxSubtotals.Sum(t => t.Tax);
 
-    public decimal TotalWithTax => LineTotal + TaxTotal;
+    public decimal TotalWithTax => TaxExclusive + TaxTotal;
 }
 
 /// <summary>
@@ -71,15 +90,21 @@ internal static class UblInvoiceWriter
     public static readonly XNamespace Ext = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2";
 
     /// <summary>الفاتورة بلا توقيع وبلا رمز QR؛ يضيفهما <see cref="ZatcaSigner"/>.</summary>
-    public static XDocument Write(SimplifiedInvoice invoice)
+    public static XDocument Write(TaxInvoice invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var citizenId = invoice.Buyer?.NationalId;
-        if (invoice.Lines.Any(l => l.ExemptionCode is not null && SimplifiedInvoice.CitizenExemptions.Contains(l.ExemptionCode))
+        if (invoice.Lines.Any(l => l.ExemptionCode is not null && TaxInvoice.CitizenExemptions.Contains(l.ExemptionCode))
             && (citizenId is not { Length: 10 } || citizenId[0] != '1' || !citizenId.All(char.IsAsciiDigit)))
         {
             throw new InvalidOperationException(
                 "BR-KSA-49: an education or health exemption needs the citizen's national ID (10 digits starting with 1) as the buyer ID.");
+        }
+
+        var standard = invoice.Standard;
+        if (invoice.Allowance != 0 && invoice.TaxSubtotals.Count() != 1)
+        {
+            throw new InvalidOperationException("A document allowance needs all the lines in one tax category.");
         }
 
         var c = invoice.Currency;
@@ -91,7 +116,7 @@ internal static class UblInvoiceWriter
             new XElement(Cbc + "UUID", invoice.Uuid),
             new XElement(Cbc + "IssueDate", invoice.IssuedAtRiyadh.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             new XElement(Cbc + "IssueTime", invoice.IssuedAtRiyadh.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
-            new XElement(Cbc + "InvoiceTypeCode", new XAttribute("name", "0200000"), invoice.Corrects is null ? "388" : invoice.Corrects.IsDebit ? "383" : "381"),  // 02: مبسطة؛ 388: فاتورة، 381: إشعار دائن
+            new XElement(Cbc + "InvoiceTypeCode", new XAttribute("name", standard is null ? "0200000" : "0100000"), invoice.Corrects is null ? "388" : invoice.Corrects.IsDebit ? "383" : "381"),  // 01: ضريبية، 02: مبسطة؛ 388: فاتورة، 381: إشعار دائن
             new XElement(Cbc + "DocumentCurrencyCode", c),
             new XElement(Cbc + "TaxCurrencyCode", c),
             invoice.Corrects is not { } original ? null : new XElement(Cac + "BillingReference", new XElement(Cac + "InvoiceDocumentReference",
@@ -105,20 +130,28 @@ internal static class UblInvoiceWriter
                 new XElement(Cbc + "SignatureMethod", "urn:oasis:names:specification:ubl:dsig:enveloped:xades")),
             new XElement(Cac + "AccountingSupplierParty", new XElement(Cac + "Party",
                 new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "CRN"), seller.CommercialRegistration)),
-                new XElement(Cac + "PostalAddress",
-                    new XElement(Cbc + "StreetName", seller.Address.Street),
-                    new XElement(Cbc + "BuildingNumber", seller.Address.BuildingNumber),
-                    new XElement(Cbc + "CitySubdivisionName", seller.Address.District),
-                    new XElement(Cbc + "CityName", seller.Address.City),
-                    new XElement(Cbc + "PostalZone", seller.Address.PostalZone),
-                    new XElement(Cac + "Country", new XElement(Cbc + "IdentificationCode", "SA"))),
+                Address(seller.Address),
                 new XElement(Cac + "PartyTaxScheme", new XElement(Cbc + "CompanyID", seller.VatNumber), TaxScheme()),
                 new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", seller.RegistrationName)))),
-            new XElement(Cac + "AccountingCustomerParty", new XElement(Cac + "Party",
-                citizenId is null ? null : new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "NAT"), citizenId)),
-                invoice.Buyer?.Name is null ? null : new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", invoice.Buyer.Name)))),
+            new XElement(Cac + "AccountingCustomerParty", standard is null
+                ? new XElement(Cac + "Party",
+                    citizenId is null ? null : new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "NAT"), citizenId)),
+                    invoice.Buyer?.Name is null ? null : new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", invoice.Buyer.Name)))
+                : new XElement(Cac + "Party",
+                    new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", "CRN"), standard.Buyer.CommercialRegistration)),
+                    Address(standard.Buyer.Address),
+                    standard.Buyer.VatNumber is null ? null : new XElement(Cac + "PartyTaxScheme", new XElement(Cbc + "CompanyID", standard.Buyer.VatNumber), TaxScheme()),
+                    new XElement(Cac + "PartyLegalEntity", new XElement(Cbc + "RegistrationName", standard.Buyer.RegistrationName)))),
+            standard is null ? null : new XElement(Cac + "Delivery",
+                new XElement(Cbc + "ActualDeliveryDate", Date(standard.SupplyFrom)),
+                standard.SupplyTo is { } last ? new XElement(Cbc + "LatestDeliveryDate", Date(last)) : null),
             new XElement(Cac + "PaymentMeans", new XElement(Cbc + "PaymentMeansCode", "10"),
                 invoice.Corrects is null ? null : new XElement(Cbc + "InstructionNote", invoice.Corrects.Reason)),
+            invoice.Allowance == 0 ? null : new XElement(Cac + "AllowanceCharge",
+                new XElement(Cbc + "ChargeIndicator", "false"),
+                new XElement(Cbc + "AllowanceChargeReason", standard!.AllowanceReason ?? "discount"),
+                Amount("Amount", invoice.Allowance, c),
+                TaxCategory("TaxCategory", invoice.Lines[0].TaxCategory, invoice.Lines[0].TaxPercent, null, null)),
             new XElement(Cac + "TaxTotal", Amount("TaxAmount", invoice.TaxTotal, c)),
             new XElement(Cac + "TaxTotal", Amount("TaxAmount", invoice.TaxTotal, c),
                 invoice.TaxSubtotals.Select(t => new XElement(Cac + "TaxSubtotal",
@@ -126,9 +159,9 @@ internal static class UblInvoiceWriter
                     TaxCategory("TaxCategory", t.Category, t.Percent, t.Code, t.Reason)))),
             new XElement(Cac + "LegalMonetaryTotal",
                 Amount("LineExtensionAmount", invoice.LineTotal, c),
-                Amount("TaxExclusiveAmount", invoice.LineTotal, c),
+                Amount("TaxExclusiveAmount", invoice.TaxExclusive, c),
                 Amount("TaxInclusiveAmount", invoice.TotalWithTax, c),
-                Amount("AllowanceTotalAmount", 0, c),
+                Amount("AllowanceTotalAmount", invoice.Allowance, c),
                 Amount("PrepaidAmount", 0, c),
                 Amount("PayableAmount", invoice.TotalWithTax, c)),
             invoice.Lines.Select((l, i) => new XElement(Cac + "InvoiceLine",
@@ -146,6 +179,16 @@ internal static class UblInvoiceWriter
                         Amount("BaseAmount", l.UnitPrice, c))))));
         return new XDocument(new XDeclaration("1.0", "UTF-8", null), root);
     }
+
+    private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static XElement Address(SellerAddress address) => new(Cac + "PostalAddress",
+        new XElement(Cbc + "StreetName", address.Street),
+        new XElement(Cbc + "BuildingNumber", address.BuildingNumber),
+        new XElement(Cbc + "CitySubdivisionName", address.District),
+        new XElement(Cbc + "CityName", address.City),
+        new XElement(Cbc + "PostalZone", address.PostalZone),
+        new XElement(Cac + "Country", new XElement(Cbc + "IdentificationCode", "SA")));
 
     private static XElement TaxScheme() => new(Cac + "TaxScheme", new XElement(Cbc + "ID", "VAT"));
 

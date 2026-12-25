@@ -33,9 +33,6 @@ internal static class AudienceEndpoints
     private const int MaxProfiles = 20_000;
     private const int MaxMessages = 20_000;
 
-    /// <summary>رسائل التحقق على حسابنا، فلا تُحسب من باقة المدرسة (pricing-ar.md، 2.5).</summary>
-    internal const string NotCounted = "'auth.otp', 'auth.password_reset', 'admissions.code'";
-
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/notifications/audience", AudienceAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
@@ -61,13 +58,13 @@ internal static class AudienceEndpoints
     /// <summary>فترة الاشتراك بتوقيت المدرسة. قراءة من جداول الاشتراكات؛ الفوترة نفسها في وحدتها.</summary>
     private static async Task<SmsAllowance?> AllowanceAsync(TenantTransaction tx, CancellationToken ct)
     {
-        await using var cmd = tx.CreateCommand($"""
+        await using var cmd = tx.CreateCommand("""
             SELECT e.limit_value::int, coalesce(u.used, 0)::int, s.current_period_start, s.current_period_end, f.overage_unit_price
             FROM commerce.entitlement e JOIN commerce.subscription s ON s.id = e.subscription_id
             LEFT JOIN commerce.plan_feature f ON f.plan_id = s.plan_id AND f.feature_code = e.feature_code
             LEFT JOIN LATERAL (
                 SELECT sum(coalesce(m.sms_parts, 1)) AS used FROM notify.message m
-                WHERE m.tenant_id = e.tenant_id AND m.channel = 'sms' AND m.status IN ('sent', 'delivered') AND m.template_code NOT IN ({NotCounted})
+                WHERE m.tenant_id = e.tenant_id AND m.channel = 'sms' AND m.status IN ('sent', 'delivered') AND NOT notify.is_ours(m.template_code)
                   AND m.sent_at >= s.current_period_start::timestamp AT TIME ZONE 'Asia/Riyadh' AND m.sent_at < s.current_period_end::timestamp AT TIME ZONE 'Asia/Riyadh') u ON true
             WHERE e.tenant_id = $1 AND e.feature_code = 'sis.sms_messages' AND e.enabled
             """);

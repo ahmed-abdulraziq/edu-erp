@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using EduErp.Platform;
 using EduErp.Platform.Data;
-using EduErp.Sis.EInvoice.Zatca;
+using EduErp.Platform.Zatca;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

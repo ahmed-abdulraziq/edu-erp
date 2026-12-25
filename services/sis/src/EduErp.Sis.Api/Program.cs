@@ -59,6 +59,7 @@ var app = builder.Build();
 
 app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseAuthentication();
+app.UseSubscriptionGuard();
 app.UseAuthorization();
 app.UseTenantTelemetry();
 app.UseRateLimiter();
@@ -73,7 +74,7 @@ app.MapGet("/me", (HttpContext http) =>
     var user = CurrentUser.From(http.User);
     return Results.Ok(new EduErp.Sis.Api.SisMe(user.PersonId!.Value, user.ProfileId!.Value, user.Tenant!.Value.Value, user.ProfileKind!,
         [.. user.Permissions.Order(StringComparer.Ordinal)], [.. user.Features.Order(StringComparer.Ordinal)]));
-}).Returns<EduErp.Sis.Api.SisMe>("getSisMe", "Me").RequireTenantUser();
+}).Returns<EduErp.Sis.Api.SisMe>("getSisMe", "Me").RequireTenantUser().OpenInEveryState("من أنا: تحتاجه الشاشة لتعرض حالة الإيقاف");
 
 app.MapAcademicEndpoints();
 app.MapStudentsEndpoints();

@@ -1,3 +1,4 @@
+using EduErp.Platform.Auth;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
@@ -10,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 
-namespace EduErp.Sis.Fees.Collection.Gateway;
+namespace EduErp.Platform.Moyasar;
 
 /// <summary>
 /// بوابة تجريبية تتكلم واجهة ميسر، داخل هذه الخدمة في التطوير والاختبار وحدهما: نفس المسارات والحقول وBasic بالمفتاح،
@@ -63,6 +64,37 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
     private readonly ConcurrentDictionary<string, (string Id, Uri Url, string Code, bool Verified)> _hooks = new();
     private readonly ConcurrentQueue<string> _refundFaults = new();
 
+    private sealed class CardFile
+    {
+        public required string Key { get; init; }
+
+        public required MoyasarGateway.Card Card { get; set; }
+
+        /// <summary>البنك يرفض السحب منها: رصيد لا يكفي.</summary>
+        public bool Declines { get; set; }
+    }
+
+    private sealed class CardPayment
+    {
+        public required string Key { get; init; }
+
+        public Uri? Return { get; init; }
+
+        public required MoyasarGateway.Payment Payment { get; set; }
+    }
+
+    private readonly ConcurrentDictionary<string, CardFile> _cards = new();
+    private readonly ConcurrentDictionary<string, CardPayment> _cardPayments = new();
+
+    /// <summary>للاختبار: البنك يرفض السحب من البطاقات المنتهية بهذا الرقم، أو يقبله من جديد.</summary>
+    public void Decline(string lastFour, bool declines)
+    {
+        foreach (var card in _cards.Values.Where(c => c.Card.LastFour == lastFour))
+        {
+            card.Declines = declines;
+        }
+    }
+
     /// <summary>للاختبار: الرد التالي يتعثر. lost: يحدث ولا يصل ردّه. down: لا يحدث. refused: ترفضه البوابة.</summary>
     public void FailNextRefund(string how) => _refundFaults.Enqueue(how);
 
@@ -81,12 +113,20 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        var api = endpoints.MapGroup(Path).ExcludeFromDescription().AllowAnonymous();
+        var api = endpoints.MapGroup(Path).ExcludeFromDescription().AllowAnonymous().OpenInEveryState("بوابة الاختبار: لا مدرسة ولا بيانات، ولا تعمل في الإنتاج");
         api.MapPost("/v1/invoices", (HttpContext http, [FromBody] MoyasarGateway.NewInvoice body, TestGateway gateway) => gateway.Create(http, body));
         api.MapGet("/v1/invoices/{id}", (HttpContext http, string id, TestGateway gateway) => KeyOf(http) is { } key
             ? gateway._pages.TryGetValue(id, out var page) && page.Key == key ? Results.Json(Invoice(http, page)) : Results.NotFound() : Results.Unauthorized());
         api.MapGet("/v1/payments", (HttpContext http, TestGateway gateway) => gateway.List(http));
-        api.MapPost("/v1/payments", (HttpContext http, [FromBody] MoyasarGateway.NewPayment body, TestGateway gateway) => gateway.CreateBill(http, body));
+        api.MapPost("/v1/payments", (HttpContext http, [FromBody] MoyasarGateway.NewPayment body, TestGateway gateway) => body.Source.Type == "token" ? gateway.Charge(http, body) : gateway.CreateBill(http, body));
+        api.MapGet("/v1/tokens/{id}", (HttpContext http, string id, TestGateway gateway) => KeyOf(http) is { } key
+            ? gateway._cards.TryGetValue(id, out var card) && card.Key == key ? Results.Json(card.Card) : Results.NotFound() : Results.Unauthorized());
+        api.MapDelete("/v1/tokens/{id}", (HttpContext http, string id, TestGateway gateway) => KeyOf(http) is { } key && gateway._cards.TryGetValue(id, out var card) && card.Key == key
+            ? gateway._cards.TryRemove(id, out _) ? Results.NoContent() : Results.NotFound() : Results.NotFound());
+        api.MapGet("/form.js", () => Results.Text(CardForm, "text/javascript; charset=utf-8"));
+        api.MapPost("/form/payments", ([FromBody] FormPayment body, TestGateway gateway) => gateway.CreateCardPayment(body));
+        api.MapGet("/3ds/{id}", (string id, TestGateway gateway) => gateway.Challenge(id));
+        api.MapPost("/3ds/{id}", async (string id, [FromForm] string outcome, TestGateway gateway, CancellationToken ct) => await gateway.AnswerAsync(id, outcome, ct)).DisableAntiforgery();
         api.MapGet("/v1/payments/{id}", (HttpContext http, string id, TestGateway gateway) => KeyOf(http) is { } key
             ? gateway.Find(key, id) is { } payment ? Results.Json(payment) : Results.NotFound() : Results.Unauthorized());
         api.MapPost("/v1/payments/{id}/refund", (HttpContext http, string id, [FromBody] MoyasarGateway.Refund body, TestGateway gateway) => gateway.Refund(http, id, body.Amount));
@@ -152,6 +192,7 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
         var number = int.Parse(http.Request.Query["page"].FirstOrDefault() ?? "1", CultureInfo.InvariantCulture);
         const int size = 40;
         var all = _pages.Values.Where(p => p.Key == key).SelectMany(p => p.Payments).Concat(_bills.Values.Where(b => b.Key == key).Select(b => b.Payment))
+            .Concat(_cardPayments.Values.Where(c => c.Key == key).Select(c => c.Payment))
             .Where(p => (p.UpdatedAt ?? p.CreatedAt) is var at && (from is null || at > from) && (to is null || at < to))
             .OrderByDescending(p => p.CreatedAt).ToList();
         return Results.Json(new MoyasarGateway.PaymentList([.. all.Skip((number - 1) * size).Take(size)], new MoyasarGateway.Meta(number, number * size < all.Count ? number + 1 : null)));
@@ -226,7 +267,8 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
     private static IResult Refused(string type, string message) => Results.BadRequest(new { type, message });
 
     private MoyasarGateway.Payment? Find(string key, string id) =>
-        _pages.Values.Where(p => p.Key == key).SelectMany(p => p.Payments).FirstOrDefault(p => p.Id == id) ?? _bills.Values.FirstOrDefault(b => b.Key == key && b.Payment.Id == id)?.Payment;
+        _pages.Values.Where(p => p.Key == key).SelectMany(p => p.Payments).FirstOrDefault(p => p.Id == id) ?? _bills.Values.FirstOrDefault(b => b.Key == key && b.Payment.Id == id)?.Payment
+        ?? (_cardPayments.TryGetValue(id, out var card) && card.Key == key ? card.Payment : null);
 
     private IResult CreateBill(HttpContext http, MoyasarGateway.NewPayment body)
     {
@@ -296,6 +338,124 @@ internal sealed partial class TestGateway(IHttpClientFactory clients, ILogger<Te
         }
 
         return _bills.ContainsKey(id) ? Refused("unsupported_operation", "SADAD payments cannot be refunded.") : Results.NotFound();
+    }
+
+    // ---------------------------------------------------------------- البطاقات
+
+    internal sealed record FormPayment(string PublishableApiKey, long Amount, string Currency, string Description, Uri CallbackUrl, bool SaveCard, string Number, IReadOnlyDictionary<string, string>? Metadata);
+
+    /// <summary>
+    /// بديل نموذج ميسر في المتصفح: الواجهة نفسها (Moyasar.init) والترتيب نفسه: دفعة، ثم on_completed، ثم تحقق البنك، ثم العودة.
+    /// البطاقة تُختار ولا تُكتب: لا أرقام بطاقات في بيئة تطوير ولو تجريبية.
+    /// </summary>
+    private const string CardForm = """
+        window.Moyasar = { init(o) {
+          const el = document.querySelector(o.element);
+          el.innerHTML = '<p class="n">نموذج تجريبي للتطوير: لا بيانات بطاقة هنا.</p><label>البطاقة <select id="card"><option value="4111111111111111">فيزا تنتهي بـ 1111</option><option value="5043000000004242">مدى تنتهي بـ 4242</option></select></label><button type="button" id="go">ادفع</button>';
+          el.querySelector('#go').onclick = async () => {
+            const r = await window['fet' + 'ch']('/dev/moyasar/form/payments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+              publishable_api_key: o.publishable_api_key, amount: o.amount, currency: o.currency, description: o.description, callback_url: o.callback_url,
+              save_card: !!(o.credit_card && o.credit_card.save_card), number: el.querySelector('#card').value, metadata: o.metadata }) });
+            if (!r.ok) { el.querySelector('.n').textContent = 'رفضت البوابة الطلب.'; return; }
+            const payment = await r.json();
+            if (o.on_completed) await o.on_completed(payment);
+            location.href = payment.source.transaction_url;
+          };
+        } };
+        """;
+
+    private IResult CreateCardPayment(FormPayment body)
+    {
+        if (!body.PublishableApiKey.StartsWith("pk_test_", StringComparison.Ordinal) || body.Amount < 100 || body.Number.Length != 16)
+        {
+            return Refused("validation_error", "Validation Failed");
+        }
+
+        // المفتاحان لحساب واحد: ما بعد البادئة هو الحساب
+        var key = "sk_test_" + body.PublishableApiKey["pk_test_".Length..];
+        var (id, now, brand) = (Guid.CreateVersion7().ToString(), DateTimeOffset.UtcNow, body.Number[0] == '4' ? "visa" : "mada");
+        string? token = null;
+        if (body.SaveCard)
+        {
+            token = "token_" + RandomNumberGenerator.GetHexString(24, lowercase: true);
+            _cards[token] = new CardFile { Key = key, Card = new MoyasarGateway.Card(token, "initiated", brand, body.Number[^4..], "12", (now.Year + 4).ToString(CultureInfo.InvariantCulture)) };
+        }
+
+        var payment = new CardPayment
+        {
+            Key = key,
+            Return = body.CallbackUrl,
+            Payment = new MoyasarGateway.Payment(id, "initiated", body.Amount, 0, body.Currency, null, now, new MoyasarGateway.Source("creditcard", brand, Token: token,
+                Number: "XXXX-XXXX-XXXX-" + body.Number[^4..], TransactionUrl: new Uri($"{Path}/3ds/{id}", UriKind.Relative)), now, body.Metadata),
+        };
+        _cardPayments[id] = payment;
+        return Results.Json(payment.Payment, statusCode: StatusCodes.Status201Created);
+    }
+
+    private IResult Challenge(string id) => !_cardPayments.TryGetValue(id, out var payment) ? Results.NotFound() : Results.Content($$"""
+        <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تحقق البنك التجريبي</title>
+        <style>body{font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif;background:#f4f4f5;margin:0;padding:24px;color:#18181b}main{max-width:420px;margin:0 auto;background:#fff;
+        border:1px solid #e4e4e7;border-radius:12px;padding:24px}h1{font-size:18px}.a{font-size:28px;font-weight:600;margin:16px 0}button{width:100%;min-height:44px;border-radius:8px;border:1px solid #18181b;
+        background:#18181b;color:#fff;font:inherit;margin-top:8px}button.no{background:#fff;color:#18181b}.n{background:#fef3c7;border-radius:8px;padding:8px 12px;color:#713f12}</style></head><body><main>
+        <p class="n">تحقق تجريبي للتطوير: لا مال فيه.</p><h1>{{WebUtility.HtmlEncode(payment.Payment.Source!.Number)}}</h1>
+        <div class="a"><bdi>{{(payment.Payment.Amount / 100m).ToString("#,##0.00", CultureInfo.InvariantCulture)}} {{payment.Payment.Currency}}</bdi></div>
+        <form method="post"><button name="outcome" value="paid">أؤكد الدفع</button><button class="no" name="outcome" value="failed">ارفض</button></form></main></body></html>
+        """, "text/html; charset=utf-8");
+
+    private async Task<IResult> AnswerAsync(string id, string outcome, CancellationToken ct)
+    {
+        if (!_cardPayments.TryGetValue(id, out var payment))
+        {
+            return Results.NotFound();
+        }
+
+        lock (payment)
+        {
+            if (payment.Payment.Status == "initiated")
+            {
+                payment.Payment = payment.Payment with
+                {
+                    Status = outcome == "paid" ? "paid" : "failed",
+                    UpdatedAt = DateTimeOffset.UtcNow,
+                    Source = payment.Payment.Source! with { Message = outcome == "paid" ? "APPROVED" : "DECLINED" },
+                };
+                if (outcome == "paid" && payment.Payment.Source.Token is { } token && _cards.TryGetValue(token, out var card))
+                {
+                    card.Card = card.Card with { Status = "active" };
+                }
+            }
+        }
+
+        if (outcome == "paid" && _hooks.TryGetValue(payment.Key, out var hook) && hook.Verified)
+        {
+            await NotifyAsync(hook.Url, "payment_paid", payment.Payment, ct);
+        }
+
+        return Results.Redirect($"{payment.Return}?id={id}&status={payment.Payment.Status}");
+    }
+
+    private IResult Charge(HttpContext http, MoyasarGateway.NewPayment body)
+    {
+        if (KeyOf(http) is not { } key)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (_cardPayments.ContainsKey(body.GivenId))
+        {
+            return Refused("used_given_id", "The given id was used.");
+        }
+
+        if (body.Source.Token is not { } token || !_cards.TryGetValue(token, out var card) || card.Key != key || card.Card.Status != "active")
+        {
+            return Refused("invalid_request_error", "The token is not active.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var payment = new MoyasarGateway.Payment(body.GivenId, card.Declines ? "failed" : "paid", body.Amount, 0, body.Currency, null, now,
+            new MoyasarGateway.Source("token", card.Card.Brand, Token: token, Number: "XXXX-XXXX-XXXX-" + card.Card.LastFour, Message: card.Declines ? "INSUFFICIENT FUNDS" : "APPROVED"), now, body.Metadata);
+        _cardPayments[body.GivenId] = new CardPayment { Key = key, Payment = payment };
+        return Results.Json(payment, statusCode: StatusCodes.Status201Created);
     }
 
     /// <summary>كميسر: الإشعار غير مؤكد حتى نعيد إليها الرمز الذي أرسلته إلى عنوانه.</summary>

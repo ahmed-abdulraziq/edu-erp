@@ -28,9 +28,10 @@ internal static class MeEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/auth/me", GetAsync).Returns<MeResponse>("getMe", "Auth").RequireAuthorization();
+        endpoints.MapGet("/auth/me", GetAsync).Returns<MeResponse>("getMe", "Auth").RequireAuthorization()
+            .OpenInEveryState("من أنا: تحتاجه الشاشة لتعرض حالة الإيقاف");
         endpoints.MapPut("/auth/me/locale", SetLocaleAsync).ReturnsNothing("setMyLocale", "Auth", StatusCodes.Status204NoContent)
-            .RequireAuthorization();
+            .RequireAuthorization().OpenInEveryState("لغة الشخص نفسه، لا بيانات مدرسة");
     }
 
     private static async Task<IResult> GetAsync(TenantDataSource db, PrincipalFactory factory, HttpContext http, CancellationToken ct)

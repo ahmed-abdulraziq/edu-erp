@@ -1,10 +1,11 @@
 using EduErp.Platform.Security;
 using EduErp.Sis.Contracts;
-using EduErp.Sis.EInvoice.Zatca;
+using EduErp.Platform.Zatca;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace EduErp.Sis.EInvoice;
 
@@ -22,7 +23,8 @@ public static class EInvoiceModule
             .ValidateOnStart();
         services.AddHttpClient(HttpZatcaGateway.ClientName, c => c.Timeout = TimeSpan.FromSeconds(30));
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<IZatcaGateways, ZatcaGateways>();
+        services.AddSingleton<IZatcaGateways>(sp => sp.GetRequiredService<IOptions<EInvoiceOptions>>().Value is var o
+            ? new ZatcaGateways(sp.GetRequiredService<IHttpClientFactory>(), new Uri(o.GatewayUrl), o.StubLatency) : null!);
         services.AddSingleton<SigningUnits>();
         services.AddSingleton<IEInvoicing, EInvoicing>();
         services.AddSingleton<UploadQueue>();

@@ -33,7 +33,8 @@ internal static class InboxEndpoints
     {
         endpoints.MapGet("/me/notifications", ListAsync).Returns<Inbox>("listMyNotifications", "Notifications").RequireAuthorization();
         endpoints.MapGet("/me/notifications/unread", UnreadAsync).Returns<UnreadCount>("countUnreadNotifications", "Notifications").RequireAuthorization();
-        endpoints.MapPost("/me/notifications/read", ReadAsync).ReturnsNothing("markNotificationsRead", "Notifications", StatusCodes.Status204NoContent).RequireAuthorization();
+        endpoints.MapPost("/me/notifications/read", ReadAsync).ReturnsNothing("markNotificationsRead", "Notifications", StatusCodes.Status204NoContent).RequireAuthorization()
+            .OpenInEveryState("إعداد يخص الشخص وجهازه، لا بيانات مدرسة");
     }
 
     private static async Task<IResult> ListAsync(TenantDataSource db, HttpContext http, CancellationToken ct, Guid? before = null, int limit = 20)

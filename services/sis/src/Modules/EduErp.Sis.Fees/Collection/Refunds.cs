@@ -1,3 +1,4 @@
+using EduErp.Platform.Moyasar;
 using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Audit;

@@ -1,3 +1,4 @@
+using EduErp.Platform.Moyasar;
 using EduErp.Platform;
 using EduErp.Platform.Data;
 using EduErp.Platform.Security;

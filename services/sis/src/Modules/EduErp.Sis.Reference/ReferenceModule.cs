@@ -1,3 +1,4 @@
+using EduErp.Platform.Auth;
 using EduErp.Platform.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,6 +10,7 @@ public static class ReferenceModule
     public const string Schema = "ref";
 
     public static IServiceCollection AddReferenceModule(this IServiceCollection services) => services
+        .AddSingleton<ISubscriptionStates, SubscriptionStates>()
         .AddEventSubscriber<OrganizationUpdatedSubscriber>()
         .AddEventSubscriber<TenantPolicyChangedSubscriber>()
         .AddEventSubscriber<EntitlementChangedSubscriber>()

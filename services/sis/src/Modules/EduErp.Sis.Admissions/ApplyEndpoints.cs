@@ -1,4 +1,5 @@
 using EduErp.Platform;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Api;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -60,7 +61,8 @@ internal static class ApplyEndpoints
             await OpenAsync(access, slug, http, async tx => Results.Ok(proofs.Create(tx.Tenant, await ApplicantAccess.BusyAsync(tx, ct))), ct)).Returns<ProofChallenge>("createApplyChallenge", AdmissionsModule.PublicTag));
         apply.MapPost("/code", async (string slug, CodeRequest request, ApplicantAccess access, HttpContext http, CancellationToken ct) =>
             await OpenAsync(access, slug, http, tx => access.SendCodeAsync(tx, request, ct), ct)).ReturnsNothing("sendApplyCode", AdmissionsModule.PublicTag, StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests).AllowAnonymous().RequireRateLimiting(PublicLimits.ApplyCode);
+            .ProducesProblem(StatusCodes.Status429TooManyRequests).AllowAnonymous().RequireRateLimiting(PublicLimits.ApplyCode)
+            .ChecksSubscriptionItself("admission.tenant_of لا تفتح الصفحة إلا لمدرسة تعمل كاملة");
         Public(apply.MapPost("/session", async (string slug, SignInRequest request, ApplicantAccess access, HttpContext http, CancellationToken ct) =>
             await OpenAsync(access, slug, http, tx => ApplicantAccess.SignInAsync(tx, request, ct), ct)).Returns<ApplicantSession>("startApplicantSession", AdmissionsModule.PublicTag));
 
@@ -91,7 +93,8 @@ internal static class ApplyEndpoints
         Mine(apply.MapPost("/applications/{id:guid}/withdraw", WithdrawAsync).Returns<MyApplication>("withdrawApplication", AdmissionsModule.PublicTag));
 
         static void Public(RouteHandlerBuilder endpoint) => endpoint.ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .AllowAnonymous().RequireRateLimiting(PublicLimits.Apply);
+            .AllowAnonymous().RequireRateLimiting(PublicLimits.Apply)
+            .ChecksSubscriptionItself("admission.tenant_of لا تفتح الصفحة إلا لمدرسة تعمل كاملة");
         static void Mine(RouteHandlerBuilder endpoint) => Public(endpoint.ProducesProblem(StatusCodes.Status401Unauthorized));
     }
 

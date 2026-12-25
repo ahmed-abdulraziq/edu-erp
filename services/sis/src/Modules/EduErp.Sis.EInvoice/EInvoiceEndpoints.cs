@@ -5,7 +5,7 @@ using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
-using EduErp.Sis.EInvoice.Zatca;
+using EduErp.Platform.Zatca;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;

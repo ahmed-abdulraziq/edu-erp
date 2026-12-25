@@ -1,3 +1,4 @@
+using EduErp.Platform.Moyasar;
 using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Platform.Api;
@@ -34,12 +35,18 @@ internal static class PayEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/pay/{token}", PageAsync).Returns<PayPage>("getPayPage", "Pay").AllowAnonymous();
-        endpoints.MapPost("/pay/{token}/checkout", LinkCheckoutAsync).Returns<CheckoutLink>("startLinkCheckout", "Pay").AllowAnonymous();
-        endpoints.MapPost("/pay/{token}/sadad", LinkSadadAsync).Returns<SadadBill>("getLinkSadadNumber", "Pay").AllowAnonymous();
-        endpoints.MapPost("/pay/{token}/refresh", RefreshAsync).Returns<PayPage>("refreshPayPage", "Pay").AllowAnonymous();
-        endpoints.MapPost("/pay/notifications/{checkoutId:guid}", NotifiedAsync).ExcludeFromDescription().AllowAnonymous();
-        endpoints.MapPost("/pay/gateway/{hookId:guid}", HookAsync).ExcludeFromDescription().AllowAnonymous();
+        endpoints.MapGet("/pay/{token}", PageAsync).Returns<PayPage>("getPayPage", "Pay").AllowAnonymous()
+            .OpenInEveryState("ولي الأمر يرى فاتورته، وزر الدفع يختفي إن توقفت الكتابة");
+        endpoints.MapPost("/pay/{token}/checkout", LinkCheckoutAsync).Returns<CheckoutLink>("startLinkCheckout", "Pay").AllowAnonymous()
+            .ChecksSubscriptionItself("المدرسة من رابط الرسالة: لا دفعة جديدة في القراءة فقط");
+        endpoints.MapPost("/pay/{token}/sadad", LinkSadadAsync).Returns<SadadBill>("getLinkSadadNumber", "Pay").AllowAnonymous()
+            .ChecksSubscriptionItself("المدرسة من رابط الرسالة: لا دفعة جديدة في القراءة فقط");
+        endpoints.MapPost("/pay/{token}/refresh", RefreshAsync).Returns<PayPage>("refreshPayPage", "Pay").AllowAnonymous()
+            .OpenInEveryState("يسأل البوابة عن دفعة بدأت: مال وصل حساب المدرسة يُسجَّل دائمًا");
+        endpoints.MapPost("/pay/notifications/{checkoutId:guid}", NotifiedAsync).ExcludeFromDescription().AllowAnonymous()
+            .OpenInEveryState("إشعار البوابة: مال وصل حساب المدرسة يُسجَّل دائمًا");
+        endpoints.MapPost("/pay/gateway/{hookId:guid}", HookAsync).ExcludeFromDescription().AllowAnonymous()
+            .OpenInEveryState("إشعار البوابة: مال وصل حساب المدرسة يُسجَّل دائمًا");
         endpoints.MapPost("/my/invoices/{invoiceId:guid}/sadad", MySadadAsync).Returns<SadadBill>("getMySadadNumber", "Guardian")
             .RequireFeature(Feature).RequirePermission("sis.fees.pay_own");
         endpoints.MapPost("/fees/invoices/{invoiceId:guid}/sadad", SchoolSadadAsync).Returns<SadadBill>("getSadadNumber", "Collection")
@@ -57,10 +64,11 @@ internal static class PayEndpoints
         return await ReadAsync(db, token, ct) is { } page ? Results.Ok(page) : ApiProblems.NotFound("link_unknown");
     }
 
-    private static async Task<IResult> LinkCheckoutAsync(string token, TenantDataSource db, Checkouts checkouts, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> LinkCheckoutAsync(string token, TenantDataSource db, ISubscriptionStates states, Checkouts checkouts, HttpContext http, CancellationToken ct)
     {
         Private(http);
-        return await TargetAsync(db, token, ct) is var (tenant, invoice) ? await StartAsync(checkouts, tenant, invoice, null, ct) : ApiProblems.NotFound("link_unknown");
+        return await TargetAsync(db, token, ct) is var (tenant, invoice)
+            ? await RefusalAsync(db, states, tenant, ct) ?? await StartAsync(checkouts, tenant, invoice, null, ct) : ApiProblems.NotFound("link_unknown");
     }
 
     private static Task<IResult> MyCheckoutAsync(Guid invoiceId, Checkouts checkouts, HttpContext http, CancellationToken ct)
@@ -81,10 +89,11 @@ internal static class PayEndpoints
         }
     }
 
-    private static async Task<IResult> LinkSadadAsync(string token, TenantDataSource db, Checkouts checkouts, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> LinkSadadAsync(string token, TenantDataSource db, ISubscriptionStates states, Checkouts checkouts, HttpContext http, CancellationToken ct)
     {
         Private(http);
-        return await TargetAsync(db, token, ct) is var (tenant, invoice) ? await SadadAsync(checkouts, tenant, invoice, null, ct) : ApiProblems.NotFound("link_unknown");
+        return await TargetAsync(db, token, ct) is var (tenant, invoice)
+            ? await RefusalAsync(db, states, tenant, ct) ?? await SadadAsync(checkouts, tenant, invoice, null, ct) : ApiProblems.NotFound("link_unknown");
     }
 
     private static Task<IResult> MySadadAsync(Guid invoiceId, Checkouts checkouts, HttpContext http, CancellationToken ct)
@@ -190,6 +199,12 @@ internal static class PayEndpoints
         return await reader.ReadAsync(ct) ? (new TenantId(reader.GetGuid(0)), reader.GetGuid(1)) : null;
     }
 
+    private static async Task<IResult?> RefusalAsync(TenantDataSource db, ISubscriptionStates states, TenantId tenant, CancellationToken ct)
+    {
+        await using var tx = await db.BeginAsync(tenant, ct);
+        return await states.RefusalAsync(tx, ct);
+    }
+
     private static async Task<PayPage?> ReadAsync(TenantDataSource db, string token, CancellationToken ct)
     {
         if (await TargetAsync(db, token, ct) is not var (tenant, invoice))
@@ -202,8 +217,8 @@ internal static class PayEndpoints
         PayPage page;
         await using (var cmd = tx.CreateCommand("""
             SELECT o.name::text, i.number, i.installment_seq, i.is_opening_balance, i.due_on, i.snapshot::text, i.currency, i.total, b.credited, b.paid, b.outstanding,
-                   EXISTS (SELECT 1 FROM fees.gateway_account), EXISTS (SELECT 1 FROM fees.checkout c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id AND c.status = 'open' AND c.kind = 'page'), i.is_final,
-                   coalesce((SELECT sadad_enabled FROM fees.gateway_account), false)
+                   EXISTS (SELECT 1 FROM fees.gateway_account) AND ref.writable(i.tenant_id), EXISTS (SELECT 1 FROM fees.checkout c WHERE c.tenant_id = i.tenant_id AND c.invoice_id = i.id AND c.status = 'open' AND c.kind = 'page'), i.is_final,
+                   coalesce((SELECT sadad_enabled FROM fees.gateway_account), false) AND ref.writable(i.tenant_id)
             FROM fees.invoice i JOIN fees.v_invoice_balance b ON b.tenant_id = i.tenant_id AND b.invoice_id = i.id JOIN ref.organization o ON o.tenant_id = i.tenant_id
             WHERE i.id = $1
             """))

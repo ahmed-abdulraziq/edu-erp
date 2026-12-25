@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using EduErp.Platform;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Api;
 using EduErp.Platform.Data;
 using EduErp.Platform.Security;
@@ -46,7 +47,8 @@ internal static class FileEndpoints
     public static void Map(IEndpointRouteBuilder endpoints) =>
         // بلا دخول: الرابط نفسه هو الإذن، لملف واحد ولدقائق
         endpoints.MapGet("/files/{token}", OpenAsync).WithName("openFile").WithTags("Files").Produces<IFormFile>(StatusCodes.Status200OK, "application/pdf", "image/png", "image/jpeg")
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status429TooManyRequests).AllowAnonymous().RequireRateLimiting(PublicLimits.Files);
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status429TooManyRequests).AllowAnonymous().RequireRateLimiting(PublicLimits.Files)
+            .OpenInEveryState("رابط لدقائق أنشأه طلب مرّ على الفحص، ومنه تنزيل التصدير بعد الإيقاف");
 
     private static async Task<IResult> OpenAsync(string token, TenantDataSource db, FieldCipher cipher, FileStore files, HttpContext http, CancellationToken ct)
     {

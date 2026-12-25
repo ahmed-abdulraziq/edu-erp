@@ -1,3 +1,4 @@
+using EduErp.Platform.Moyasar;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -295,6 +296,14 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         }
 
         Assert.DoesNotContain(spans, a => a.TagObjects.Any(tag => tag.Value is string v && v.Contains(token, StringComparison.Ordinal)));
+
+        // اشتراك المدرسة في «قراءة فقط»: الفاتورة تُعرض، ولا دفعة جديدة، ولا يُقال لولي الأمر سبب
+        Task State(string state) => Host.SisDb.ExecuteAsync($"UPDATE ref.entitlement SET lifecycle_state = '{state}' WHERE tenant_id = '{s.School.TenantId}'");
+        await State("read_only");
+        Assert.False((await Flows.ReadAsync(await Flows.GetAsync(Api.Sis, $"/pay/{token}"), HttpStatusCode.OK)).GetProperty("can_pay_online").GetBoolean());
+        Assert.Equal("service_paused", await RefusedAsync(await Flows.PostAsync(Api.Sis, $"/pay/{token}/checkout", new { }), HttpStatusCode.Forbidden));
+        Assert.Equal("service_paused", await RefusedAsync(await Flows.PostAsync(Api.Sis, $"/pay/{token}/sadad", new { }), HttpStatusCode.Forbidden));
+        await State("active");
 
         // صفحة واحدة لمن ضغط مرتين
         var url = (await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, $"/pay/{token}/checkout", new { }), HttpStatusCode.OK)).GetProperty("url").GetString()!;

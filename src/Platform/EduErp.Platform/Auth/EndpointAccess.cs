@@ -3,6 +3,12 @@ using Microsoft.AspNetCore.Http;
 
 namespace EduErp.Platform.Auth;
 
+/// <summary>النقطة لفريق التشغيل أو لخدمة أخرى: لا يصلها مستخدم مدرسة، فلا يحكمها اشتراكه.</summary>
+public sealed record OutsideSchools
+{
+    public static OutsideSchools Instance { get; } = new();
+}
+
 /// <summary>
 /// قيود نقاط النهاية. كل قيد يشترط رمزًا صالحًا (401 بدونه)، ثم يرفض بـ 403 وسبب مقروء.
 /// </summary>
@@ -31,12 +37,12 @@ public static class EndpointAccess
     /// <summary>موظف تشغيل المنصة.</summary>
     public static TBuilder RequireOperator<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.Require("operator_only", u => u.IsOperator && !u.IsService);
+        builder.WithMetadata(OutsideSchools.Instance).Require("operator_only", u => u.IsOperator && !u.IsService);
 
     /// <summary>رمز خدمة بالنطاق المطلوب؛ رموز المستخدمين لا تصل واجهات الخدمات.</summary>
     public static TBuilder RequireServiceScope<TBuilder>(this TBuilder builder, string scope)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.Require("service_scope_required", u => u.HasScope(scope));
+        builder.WithMetadata(OutsideSchools.Instance).Require("service_scope_required", u => u.HasScope(scope));
 
     private static TBuilder Require<TBuilder>(this TBuilder builder, string code, Func<CurrentUser, bool> allowed)
         where TBuilder : IEndpointConventionBuilder

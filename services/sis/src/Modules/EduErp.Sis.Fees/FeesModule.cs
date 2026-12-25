@@ -1,3 +1,4 @@
+using EduErp.Platform.Moyasar;
 using EduErp.Platform.Messaging;
 using EduErp.Sis.Contracts;
 using EduErp.Sis.Fees.Billing;
@@ -7,6 +8,7 @@ using EduErp.Sis.Fees.Documents;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace EduErp.Sis.Fees;
 
@@ -23,9 +25,7 @@ public static class FeesModule
         services.AddSingleton<IssueJob>();
         services.AddHostedService(sp => sp.GetRequiredService<IssueJob>());
         services.AddOptions<PaymentOptions>().Bind(configuration.GetSection(PaymentOptions.Section));
-        services.AddHttpClient(MoyasarGateway.ClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
-        services.AddSingleton<IPaymentGateway, MoyasarGateway>();
-        services.AddSingleton<TestGateway>(); // تُربط مساراته في التطوير والاختبار وحدهما
+        services.AddMoyasar(sp => sp.GetRequiredService<IOptions<PaymentOptions>>().Value.MoyasarUrl);
         services.AddSingleton<Checkouts>();
         services.AddSingleton<Refunds>();
         services.AddSingleton<DocumentCorrections>();

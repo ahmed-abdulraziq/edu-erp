@@ -3,7 +3,7 @@ using System.Security.Cryptography.X509Certificates;
 using EduErp.Platform.Data;
 using EduErp.Platform.Security;
 using EduErp.Sis.Contracts;
-using EduErp.Sis.EInvoice.Zatca;
+using EduErp.Platform.Zatca;
 using Microsoft.Extensions.Options;
 using NpgsqlTypes;
 
@@ -40,7 +40,7 @@ internal sealed class SigningUnits(IZatcaGateways gateways, FieldCipher cipher, 
         var gateway = gateways.For(environment);
         var serial = $"1-EduErp|2-SIS|3-{Guid.NewGuid()}";
         using var key = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));
-        var compliance = await gateway.RequestComplianceAsync(SigningRequest.Create(key, seller, serial, environment), otp, ct);
+        var compliance = await gateway.RequestComplianceAsync(SigningRequest.Create(key, EInvoicing.ToSeller(seller), serial, environment, SigningRequest.Simplified, "Education"), otp, ct);
         using (var certificate = X509CertificateLoader.LoadCertificate(compliance.Certificate))
         {
             var signer = new ZatcaSigner(key, certificate);
@@ -118,11 +118,11 @@ internal sealed class SigningUnits(IZatcaGateways gateways, FieldCipher cipher, 
     private static byte[] Context(Guid tenant, string field) => FieldCipher.Context(tenant, tenant, "einvoice." + field);
 
     /// <summary>مستند من كل نوع مبسط لفحص الالتزام: فاتورة، وإشعار دائن، وإشعار مدين. أرقام فحص، ولا طالب فيها.</summary>
-    internal static IEnumerable<SimplifiedInvoice> Samples(SellerDetails seller)
+    internal static IEnumerable<TaxInvoice> Samples(SellerDetails seller)
     {
         var now = EInvoicing.Riyadh(DateTimeOffset.UtcNow);
-        var invoice = new SimplifiedInvoice("CHECK-1", Guid.NewGuid(), now, 1, SimplifiedInvoice.FirstPreviousHash, EInvoicing.ToSeller(seller), null,
-            [new SimplifiedLine("Compliance check", 1, 100, 0, "S", 15)]);
+        var invoice = new TaxInvoice("CHECK-1", Guid.NewGuid(), now, 1, TaxInvoice.FirstPreviousHash, EInvoicing.ToSeller(seller), null,
+            [new TaxLine("Compliance check", 1, 100, 0, "S", 15)]);
         yield return invoice;
         yield return invoice with { Number = "CHECK-2", Uuid = Guid.NewGuid(), Corrects = new Correction("CHECK-1", now, "Compliance check") };
         yield return invoice with { Number = "CHECK-3", Uuid = Guid.NewGuid(), Corrects = new Correction("CHECK-1", now, "Compliance check", IsDebit: true) };

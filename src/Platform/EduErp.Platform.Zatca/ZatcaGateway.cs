@@ -5,9 +5,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Options;
 
-namespace EduErp.Sis.EInvoice.Zatca;
+namespace EduErp.Platform.Zatca;
 
 /// <summary>اعتماد لدى الهيئة: رمز الأمان (وهو الشهادة) وسره، ومعرّف الطلب لترقيته.</summary>
 internal sealed record ZatcaCredential(string RequestId, string Token, string Secret)
@@ -16,10 +15,11 @@ internal sealed record ZatcaCredential(string RequestId, string Token, string Se
     public byte[] Certificate => Convert.FromBase64String(Encoding.UTF8.GetString(Convert.FromBase64String(Token)));
 }
 
-/// <summary>reported، أو rejected (المستند مخالف ولا تنفع إعادته)، أو retry (عطل أو انشغال).</summary>
-internal sealed record SubmissionResult(string Outcome, string Response, string? Error)
+/// <summary>reported أو cleared، أو rejected (المستند مخالف ولا تنفع إعادته)، أو retry (عطل أو انشغال).</summary>
+internal sealed record SubmissionResult(string Outcome, string Response, string? Error, string? ClearedXml = null)
 {
     public const string Reported = "reported";
+    public const string Cleared = "cleared";
     public const string Rejected = "rejected";
     public const string Retry = "retry";
 }
@@ -36,7 +36,11 @@ internal interface IZatcaGateway
 
     Task<ZatcaCredential> RequestProductionAsync(ZatcaCredential compliance, CancellationToken ct);
 
+    /// <summary>المستند المبسط: يُبلَّغ به بعد تسليمه.</summary>
     Task<SubmissionResult> ReportAsync(string token, string secret, OutgoingDocument document, CancellationToken ct);
+
+    /// <summary>المستند الضريبي بين منشأتين: يُعتمد قبل تسليمه، وتعيده الهيئة بختمها في <see cref="SubmissionResult.ClearedXml"/>.</summary>
+    Task<SubmissionResult> ClearAsync(string token, string secret, OutgoingDocument document, CancellationToken ct);
 }
 
 internal interface IZatcaGateways
@@ -44,9 +48,9 @@ internal interface IZatcaGateways
     IZatcaGateway For(string environment);
 }
 
-internal sealed class ZatcaGateways(IHttpClientFactory http, IOptions<EInvoiceOptions> options) : IZatcaGateways
+internal sealed class ZatcaGateways(IHttpClientFactory http, Uri gatewayUrl, TimeSpan stubLatency = default) : IZatcaGateways
 {
-    private readonly StubGateway _stub = new(options.Value.StubLatency);
+    private readonly StubGateway _stub = new(stubLatency);
 
     public IZatcaGateway For(string environment) => environment switch
     {
@@ -57,7 +61,7 @@ internal sealed class ZatcaGateways(IHttpClientFactory http, IOptions<EInvoiceOp
         _ => throw new InvalidOperationException($"Unknown e-invoice environment {environment}."),
     };
 
-    private HttpZatcaGateway Http(string path) => new(http, new Uri(new Uri(options.Value.GatewayUrl), path + "/"));
+    private HttpZatcaGateway Http(string path) => new(http, new Uri(gatewayUrl, path + "/"));
 }
 
 /// <summary>واجهة الهيئة (Fatoora API، الإصدار V2): التسجيل، والإبلاغ عن المستند المبسط خلال 24 ساعة.</summary>
@@ -88,16 +92,38 @@ internal sealed class HttpZatcaGateway(IHttpClientFactory factory, Uri baseUri) 
         return await CredentialAsync(request, ct);
     }
 
-    public async Task<SubmissionResult> ReportAsync(string token, string secret, OutgoingDocument document, CancellationToken ct)
+    public Task<SubmissionResult> ReportAsync(string token, string secret, OutgoingDocument document, CancellationToken ct) =>
+        SubmitAsync("invoices/reporting/single", clearance: false, token, secret, document, ct);
+
+    public async Task<SubmissionResult> ClearAsync(string token, string secret, OutgoingDocument document, CancellationToken ct)
     {
-        using var request = Request("invoices/reporting/single", Body(document), token, secret);
-        request.Headers.Add("Clearance-Status", "0"); // المبسطة تُبلَّغ ولا تُعتمد مسبقًا
+        var result = await SubmitAsync("invoices/clearance/single", clearance: true, token, secret, document, ct);
+        if (result.Outcome != ClearanceOff)
+        {
+            return result;
+        }
+
+        // الهيئة أوقفت الاعتماد المسبق مؤقتًا (303): يُبلَّغ بالمستند، ونسخته الموقعة منا هي النهائية
+        var reported = await ReportAsync(token, secret, document, ct);
+        return reported.Outcome == SubmissionResult.Reported ? reported with { Outcome = SubmissionResult.Cleared, ClearedXml = document.Xml } : reported;
+    }
+
+    private const string ClearanceOff = "clearance_off";
+
+    private async Task<SubmissionResult> SubmitAsync(string path, bool clearance, string token, string secret, OutgoingDocument document, CancellationToken ct)
+    {
+        using var request = Request(path, Body(document), token, secret);
+        request.Headers.Add("Clearance-Status", clearance ? "1" : "0");
         try
         {
             var (status, text) = await SendAsync(request, ct);
             return status switch
             {
+                HttpStatusCode.OK or HttpStatusCode.Accepted when clearance => ClearedXml(text) is { } xml
+                    ? new(SubmissionResult.Cleared, WithoutInvoice(text), null, xml) : new(SubmissionResult.Retry, AsJson(text), "No cleared invoice in the answer."),
                 HttpStatusCode.OK or HttpStatusCode.Accepted => new(SubmissionResult.Reported, AsJson(text), null),
+                HttpStatusCode.SeeOther when clearance => new(ClearanceOff, AsJson(text), null),
+                HttpStatusCode.Conflict when clearance => new(SubmissionResult.Retry, AsJson(text), "HTTP 409"), // الختم في الرد وحده، فلا اعتماد بلا نسخته
                 HttpStatusCode.Conflict => new(SubmissionResult.Reported, AsJson(text), null), // أُبلغ من قبل، وضاع الرد
                 HttpStatusCode.BadRequest => new(SubmissionResult.Rejected, AsJson(text), Errors(text) ?? "Rejected."),
                 _ => new(SubmissionResult.Retry, AsJson(text), $"HTTP {(int)status}"),
@@ -111,6 +137,21 @@ internal sealed class HttpZatcaGateway(IHttpClientFactory factory, Uri baseUri) 
         {
             return new(SubmissionResult.Retry, "{}", "Timeout");
         }
+    }
+
+    private static string? ClearedXml(string text)
+    {
+        using var json = JsonDocument.Parse(text);
+        return json.RootElement.TryGetProperty("clearedInvoice", out var invoice) && invoice.ValueKind == JsonValueKind.String && invoice.GetString() is { Length: > 0 } base64
+            ? Encoding.UTF8.GetString(Convert.FromBase64String(base64)) : null;
+    }
+
+    /// <summary>النسخة المعتمدة تُحفظ وحدها، فلا تتكرر داخل الرد.</summary>
+    private static string WithoutInvoice(string text)
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(text)!.AsObject();
+        json.Remove("clearedInvoice");
+        return json.ToJsonString();
     }
 
     private static object Body(OutgoingDocument d) => new { invoiceHash = d.InvoiceHash, uuid = d.Uuid, invoice = Convert.ToBase64String(Encoding.UTF8.GetBytes(d.Xml)) };
@@ -201,6 +242,9 @@ internal sealed class StubGateway(TimeSpan latency = default) : IZatcaGateway
     /// <summary>هوية وهمية يصح رقم تحققها: ما يكتبه من لا يعرف الهوية بعد.</summary>
     private const string PlaceholderId = "1000000008";
 
+    /// <summary>ومثلها للمنشأة: رقم ضريبي صحيح الشكل بلا صاحب.</summary>
+    private const string PlaceholderVat = "300000000000003";
+
     public Task<ZatcaCredential> RequestComplianceAsync(string csrPem, string otp, CancellationToken ct)
     {
         using var issuerKey = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));
@@ -227,6 +271,15 @@ internal sealed class StubGateway(TimeSpan latency = default) : IZatcaGateway
             : new SubmissionResult(SubmissionResult.Reported, "{\"reportingStatus\":\"REPORTED\"}", null);
     }
 
+    /// <summary>يعيد النص نفسه: ختم الهيئة الحقيقي لا يُقلَّد هنا.</summary>
+    public async Task<SubmissionResult> ClearAsync(string token, string secret, OutgoingDocument document, CancellationToken ct)
+    {
+        await Task.Delay(latency, ct);
+        return Verify(document) is { } error
+            ? new SubmissionResult(SubmissionResult.Rejected, "{\"clearanceStatus\":\"NOT_CLEARED\"}", error)
+            : new SubmissionResult(SubmissionResult.Cleared, "{\"clearanceStatus\":\"CLEARED\"}", null, document.Xml);
+    }
+
     private static string? Verify(OutgoingDocument document)
     {
         var doc = ZatcaSigner.Load(document.Xml);
@@ -245,6 +298,11 @@ internal sealed class StubGateway(TimeSpan latency = default) : IZatcaGateway
         if (doc.SelectSingleNode("//cac:AccountingCustomerParty//cac:PartyIdentification/cbc:ID[@schemeID='NAT']", ns)?.InnerText == PlaceholderId)
         {
             return $"stub-buyer-id: The national id {PlaceholderId} is not a real one."; // ليُجرَّب مسار التصحيح كاملًا
+        }
+
+        if (doc.SelectSingleNode("//cac:AccountingCustomerParty//cac:PartyTaxScheme/cbc:CompanyID", ns)?.InnerText == PlaceholderVat)
+        {
+            return $"stub-buyer-vat: The VAT number {PlaceholderVat} is not a real one.";
         }
 
         using var certificate = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(doc.SelectSingleNode("//ds:X509Certificate", ns)!.InnerText));

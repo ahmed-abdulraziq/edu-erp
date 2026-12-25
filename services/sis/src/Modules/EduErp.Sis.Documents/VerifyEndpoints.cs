@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using EduErp.Platform;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Api;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -25,9 +26,11 @@ internal static class VerifyEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/verify/{code}", VerifyAsync).Returns<VerifiedDocument>("verifyDocument", "Verify").ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .AllowAnonymous().RequireRateLimiting(PublicLimits.Verify);
+            .AllowAnonymous().RequireRateLimiting(PublicLimits.Verify)
+            .OpenInEveryState("وثيقة صدرت بيد صاحبها: التحقق منها لا يتوقف على اشتراك مدرسته");
         endpoints.MapPost("/verify/{code}/check", CheckAsync).Returns<CheckResult>("checkDocument", "Verify").ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .AllowAnonymous().RequireRateLimiting(PublicLimits.Check);
+            .AllowAnonymous().RequireRateLimiting(PublicLimits.Check)
+            .OpenInEveryState("وثيقة صدرت بيد صاحبها: التحقق منها لا يتوقف على اشتراك مدرسته");
     }
 
     private static async Task<TenantTransaction?> OpenAsync(TenantDataSource db, string code, CancellationToken ct)

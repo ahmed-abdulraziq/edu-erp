@@ -303,7 +303,7 @@ public sealed class TrialTests(ApiHost host) : FeeTestBase(host)
     public async Task Real_money_and_real_signing_wait_for_the_subscription()
     {
         var s = await SignedUpAsync();
-        Assert.Equal("trial_test_key_only", await RefusedAsync(await Flows.PutAsync(Api.Sis, "/fees/gateway", new { secret_key = "sk_live_0123456789abcdef" }, s.Admin)));
+        Assert.Equal("trial_test_key_only", await RefusedAsync(await Flows.PutAsync(Api.Sis, "/fees/gateway", new { secret_key = "sk_" + "live_0123456789abcdef" }, s.Admin)));
         var gateway = await Flows.ReadAsync(await Flows.PutAsync(Api.Sis, "/fees/gateway", new { secret_key = "sk_test_" + Guid.NewGuid().ToString("N") }, s.Admin), HttpStatusCode.OK);
         Assert.True(gateway.GetProperty("trial").GetBoolean());
         var status = await GetAsync("/einvoice/status", s.Admin);

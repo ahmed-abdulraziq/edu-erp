@@ -34,6 +34,11 @@ internal sealed partial class NotificationSender(
     public async Task<bool> SendAsync(OutboundMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
+        if (message.Request is { Once: true } request && await LoggedAsync(message, request, cancellationToken) is { } before)
+        {
+            return before;
+        }
+
         if (options.Value.CaptureForDevelopment)
         {
             await capture.SendAsync(message, cancellationToken);
@@ -65,6 +70,17 @@ internal sealed partial class NotificationSender(
         Sent.Add(1, new("channel", message.Channel), new("template", message.Template), new("outcome", outcome));
         await LogAsync(message, rendered, template.Version, status, providerRef, error, cancellationToken);
         return status == "sent";
+    }
+
+    /// <returns>null: لم يُرسل شيء بهذا المفتاح على هذه القناة.</returns>
+    private async Task<bool?> LoggedAsync(OutboundMessage message, MessageRequest request, CancellationToken ct)
+    {
+        await using var tx = message.Tenant is { } tenant ? await db.BeginAsync(new TenantId(tenant), ct) : await db.BeginWithoutTenantAsync(ct);
+        await using var cmd = tx.CreateCommand("SELECT status IN ('sent', 'delivered') FROM notify.message WHERE source_product = $1::identity.product_code AND idempotency_key = $2 AND channel = $3::notify.channel");
+        cmd.Parameters.AddWithValue(request.SourceProduct);
+        cmd.Parameters.AddWithValue(request.IdempotencyKey);
+        cmd.Parameters.AddWithValue(message.Channel);
+        return (bool?)await cmd.ExecuteScalarAsync(ct);
     }
 
     private sealed record Template(string? Subject, string Body, string Locale, int Version);

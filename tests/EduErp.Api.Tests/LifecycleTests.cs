@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using EduErp.Core.Commerce.Billing;
+using EduErp.Core.Notifications;
 using EduErp.Platform;
 using EduErp.Platform.Data;
 using EduErp.Sis.Lifecycle;
@@ -231,6 +232,7 @@ public sealed class LifecycleTests(ApiHost host) : FeeTestBase(host)
         Assert.Equal(2, files); // الوثيقة وملف التصدير
 
         await DeletionAsync(first, tenant, "", code, HttpStatusCode.Created);
+        var owner = Assert.Single(await CoreText($"SELECT DISTINCT i.value_normalized::text FROM identity.person_identifier i JOIN identity.profile p USING (person_id) JOIN identity.role_assignment a ON a.profile_id = p.id JOIN identity.role_permission r USING (role_id) WHERE p.tenant_id = '{tenant}' AND r.permission_code = 'core.billing.manage' AND i.kind = 'email'"));
         await DeletionAsync(second, tenant, "/approve", code);
         await RegistrationTests.EventuallyAsync(() => SisAsync(tenant, "SELECT count(*) FROM lifecycle.deletion WHERE tenant_id = $T"), n => n == 1);
         await Service<LifecycleJob>().RunAsync(tenant, DateTimeOffset.UtcNow, CancellationToken.None);
@@ -241,7 +243,8 @@ public sealed class LifecycleTests(ApiHost host) : FeeTestBase(host)
             return (await DeletionAsync(first, tenant)).GetProperty("request");
         }, r => r.GetProperty("status").GetString() == "done");
 
-        // الشهادة بأعدادها، والرسالة الأخيرة سبقت حذف العنوان
+        // الشهادة بأعدادها، والرسالة الأخيرة خرجت بالبريد قبل حذف العنوان
+        Assert.Equal("billing.deleting", NotificationsModule.LastMessageTo(Host.Core.Services, owner)?.Template);
         Assert.Matches(@"^DEL-\d{4}-\d{4}$", done.GetProperty("certificate_number").GetString());
         Assert.Equal((2, files, 1), (done.GetProperty("students").GetInt32(), done.GetProperty("files").GetInt32(), done.GetProperty("archived_documents").GetInt32()));
         Assert.Equal(new DateOnly(DateTime.UtcNow.AddHours(3).Year + 7, 1, 1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), done.GetProperty("archive_until").GetString());

@@ -17,8 +17,8 @@ public sealed record OutboundMessage(
     Guid? PersonId = null,
     MessageRequest? Request = null);
 
-/// <summary>رسالة طلبها منتج آخر بمفتاح تكرار، لملف بعينه أو لجوال بلا ملف: معرّفها معروف قبل إرسالها، ولا تُرسل بالمفتاح نفسه مرتين. Quiet: تبقى في صندوقه بلا تنبيه.</summary>
-public sealed record MessageRequest(Guid MessageId, string SourceProduct, string IdempotencyKey, Guid? ProfileId, bool Quiet = false);
+/// <summary>رسالة طلبها منتج آخر بمفتاح تكرار، لملف بعينه أو لجوال بلا ملف: معرّفها معروف قبل إرسالها، ولا تُرسل بالمفتاح نفسه مرتين. Quiet: تبقى في صندوقه بلا تنبيه. Once: المرسل نفسه يتحقق من المفتاح، لمن يعيد المحاولة ولم يتحقق قبلها.</summary>
+public sealed record MessageRequest(Guid MessageId, string SourceProduct, string IdempotencyKey, Guid? ProfileId, bool Quiet = false, bool Once = false);
 
 /// <summary>
 /// تقدمه وحدة الإشعارات: يعرض القالب بلغة المستلم، ويرسل عبر محوّل القناة، ويسجّل الإرسال.

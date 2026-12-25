@@ -564,6 +564,50 @@ public sealed partial class BillingTests(ApiHost host)
     }
 
     [Fact]
+    public async Task A_message_that_fails_is_tried_again_later_and_never_sent_twice()
+    {
+        var c = await SignedAsync(Terms(150));
+        var template = $"billing.late_{c.Tenant:N}"; // نصه لم يصل بعد: تفشل كما يفشل انقطاع عابر
+        await host.CoreDb.ExecuteAsync($"INSERT INTO commerce.collection_step (subscription_id, step, template, day, outcome, params) SELECT subscription_id, 'reminder', '{template}', current_date, 'queued', '{{}}' FROM commerce.subscription_coverage WHERE tenant_id = '{c.Tenant}'");
+        Task<string> StepAsync() => One($"SELECT outcome || ' ' || attempts || ' ' || (try_after > now()) FROM commerce.collection_step WHERE template = '{template}'");
+        async Task<string> One(string sql) => (await host.CoreDb.QueryAsync(sql, r => r.GetString(0))).Single();
+        Task SendAsync() => Core<Notices>().SendAsync(CancellationToken.None);
+        Task DueAsync(string more = "") => host.CoreDb.ExecuteAsync($"UPDATE commerce.collection_step SET try_after = now() - interval '1 second'{more} WHERE template = '{template}'");
+        Task<string> SentAsync() => One($"SELECT coalesce(string_agg(channel::text, ',' ORDER BY channel::text), '') FROM notify.message WHERE template_code = '{template}'");
+
+        await SendAsync();
+        Assert.Equal("queued 1 true", await StepAsync());
+        await SendAsync(); // قبل موعدها لا تُعاد
+        Assert.Equal("queued 1 true", await StepAsync());
+
+        // وصل نص صندوقه وحده: يصله التنبيه، ويفشل البريد، فتعود الخطوة من غير أن يتكرر التنبيه
+        Task WriteAsync(string channel) => host.CoreDb.ExecuteAsync($"INSERT INTO notify.template (tenant_id, code, channel, locale, subject, body) VALUES ('{c.Tenant}', '{template}', '{channel}', 'ar', 'عنوان', 'نص')");
+        await WriteAsync("in_app");
+        await DueAsync();
+        await SendAsync();
+        Assert.Equal(("queued 2 true", "in_app"), (await StepAsync(), await SentAsync()));
+        await WriteAsync("email");
+        await DueAsync(", outcome = 'sending'"); // توقفت الخدمة وهي ترسلها، وانتهت مهلتها
+        await SendAsync();
+        Assert.Equal(("sent", "email,in_app"), ((await StepAsync()).Split(' ')[0], await SentAsync()));
+
+        // ولا تعود بلا نهاية
+        await host.CoreDb.ExecuteAsync($"DELETE FROM notify.message WHERE template_code = '{template}'; DELETE FROM notify.template WHERE code = '{template}'");
+        await DueAsync($", outcome = 'queued', attempts = {Notices.MaxAttempts - 1}");
+        await SendAsync();
+        Assert.StartsWith($"failed {Notices.MaxAttempts}", await StepAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Every_subscription_message_has_its_text_on_every_channel_it_goes_out_on()
+    {
+        var written = (await host.CoreDb.QueryAsync("SELECT code || ' ' || channel || ' ' || locale FROM notify.template WHERE tenant_id IS NULL AND code LIKE 'billing.%'", r => r.GetString(0))).ToHashSet();
+        var codes = written.Select(w => w.Split(' ')[0]).Distinct().ToList();
+        Assert.Contains("billing.deleting", codes);
+        Assert.Empty(codes.SelectMany(code => Notices.ChannelsOf(code).SelectMany(channel => new[] { $"{code} {channel} ar", $"{code} {channel} en" })).Except(written));
+    }
+
+    [Fact]
     public async Task Owners_are_told_in_their_language_and_guardians_and_teachers_never()
     {
         var c = await SignedAsync(Terms(150));

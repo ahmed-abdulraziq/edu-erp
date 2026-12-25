@@ -16,6 +16,15 @@ internal sealed partial class Notices(OpsDataSource db, IRecipientDirectory dire
     /// <summary>النصية لما يوقف عمل المدرسة وحده.</summary>
     private static readonly HashSet<string> BySms = new(StringComparer.Ordinal) { "billing.read_only", "billing.suspended", "billing.ended" };
 
+    /// <summary>بدأ حذف المدرسة: لم يعد لها دخول ولا صندوق، فالبريد وحده.</summary>
+    private static readonly HashSet<string> ByEmailAlone = new(StringComparer.Ordinal) { "billing.deleting" };
+
+    /// <summary>بمهل تتضاعف حتى نصف ساعة: نحو ثلاث ساعات، ثم تُعلن فاشلة.</summary>
+    internal const int MaxAttempts = 10;
+
+    internal static IEnumerable<string> ChannelsOf(string template) =>
+        [.. ByEmailAlone.Contains(template) ? Array.Empty<string>() : [MessageChannels.InApp], MessageChannels.Email, .. BySms.Contains(template) ? [MessageChannels.Sms] : Array.Empty<string>()];
+
     public static Task QueueAsync(DataTransaction tx, Guid subscription, string step, string template, object parameters, DateTimeOffset now, CancellationToken ct, Guid? invoice = null) =>
         tx.Command("""
             INSERT INTO commerce.collection_step (subscription_id, invoice_id, step, template, day, occurred_at, outcome, params) VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7)
@@ -28,6 +37,7 @@ internal sealed partial class Notices(OpsDataSource db, IRecipientDirectory dire
         while (await ClaimAsync(ct) is { } step)
         {
             var outcome = "sent";
+            var wait = TimeSpan.Zero;
             try
             {
                 outcome = await DeliverAsync(step, ct) ? "sent" : "nobody";
@@ -37,27 +47,36 @@ internal sealed partial class Notices(OpsDataSource db, IRecipientDirectory dire
             catch (Exception e) when (!ct.IsCancellationRequested)
 #pragma warning restore CA1031
             {
-                outcome = "failed";
-                LogFailed(logger, step.Template, step.Subscription, e);
+                if (step.Attempt < MaxAttempts)
+                {
+                    (outcome, wait) = ("queued", TimeSpan.FromMinutes(Math.Min(30, 1 << (step.Attempt - 1))));
+                    LogRetrying(logger, step.Template, step.Subscription, step.Attempt, e);
+                }
+                else
+                {
+                    outcome = "failed";
+                    LogFailed(logger, step.Template, step.Subscription, e);
+                }
             }
 
             await using var tx = await db.BeginWithoutTenantAsync(ct);
-            await tx.Command("UPDATE commerce.collection_step SET outcome = $2 WHERE id = $1", step.Id, outcome).RunAsync(ct);
+            await tx.Command("UPDATE commerce.collection_step SET outcome = $2, try_after = now() + $3 WHERE id = $1", step.Id, outcome, wait).RunAsync(ct);
             await tx.CommitAsync(ct);
         }
 
         return sent;
     }
 
-    private sealed record Step(long Id, Guid Subscription, string Template, string Params);
+    private sealed record Step(long Id, Guid Subscription, string Template, string Params, int Attempt);
 
     private async Task<Step?> ClaimAsync(CancellationToken ct)
     {
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         var step = (await tx.Command("""
-            UPDATE commerce.collection_step SET outcome = 'sending' WHERE id = (SELECT id FROM commerce.collection_step WHERE outcome = 'queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-            RETURNING id, subscription_id, template, params::text
-            """).ListAsync(r => new Step(r.GetInt64(0), r.GetGuid(1), r.GetString(2), r.GetString(3)), ct)).FirstOrDefault();
+            UPDATE commerce.collection_step SET outcome = 'sending', attempts = attempts + 1, try_after = now() + interval '10 minutes'
+            WHERE id = (SELECT id FROM commerce.collection_step WHERE outcome IN ('queued', 'sending') AND (try_after IS NULL OR try_after <= now()) ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+            RETURNING id, subscription_id, template, params::text, attempts
+            """).ListAsync(r => new Step(r.GetInt64(0), r.GetGuid(1), r.GetString(2), r.GetString(3), r.GetInt16(4)), ct)).FirstOrDefault();
         await tx.CommitAsync(ct);
         return step;
     }
@@ -85,12 +104,12 @@ internal sealed partial class Notices(OpsDataSource db, IRecipientDirectory dire
             };
             foreach (var person in await directory.FindAsync(new TenantId(school.Key), [.. school.Select(p => p.Profile)], ct))
             {
-                foreach (var (channel, to) in new[] { (MessageChannels.InApp, person.ProfileId.ToString()), (MessageChannels.Email, person.Email), (MessageChannels.Sms, BySms.Contains(step.Template) ? person.Phone : null) })
+                foreach (var channel in ChannelsOf(step.Template))
                 {
-                    if (to is not null)
+                    if ((channel switch { MessageChannels.InApp => person.ProfileId.ToString(), MessageChannels.Email => person.Email, _ => person.Phone }) is { } to)
                     {
                         any |= await sender.SendAsync(new OutboundMessage(channel, to, step.Template, person.Locale, parameters, school.Key, person.PersonId,
-                            new MessageRequest(Guid.CreateVersion7(), "core", $"billing:{step.Id}:{person.ProfileId}", person.ProfileId)), ct);
+                            new MessageRequest(Guid.CreateVersion7(), "core", $"billing:{step.Id}:{person.ProfileId}", person.ProfileId, Once: true)), ct);
                     }
                 }
             }
@@ -98,6 +117,9 @@ internal sealed partial class Notices(OpsDataSource db, IRecipientDirectory dire
 
         return any;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The {Template} message of subscription {Subscription} failed (attempt {Attempt}); retrying later.")]
+    private static partial void LogRetrying(ILogger logger, string template, Guid subscription, int attempt, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The {Template} message of subscription {Subscription} failed.")]
     private static partial void LogFailed(ILogger logger, string template, Guid subscription, Exception exception);

@@ -6,7 +6,7 @@ import { writeSheet } from '../../apps/web/e2e/xlsx.mjs';
 
 export const CORE = `http://localhost:${process.env.SEM_CORE_PORT}`;
 export const SIS = `http://localhost:${process.env.SEM_SIS_PORT}`;
-const MAIL = `http://localhost:${process.env.SEM_MAIL_PORT}`;
+export const MAIL = `http://localhost:${process.env.SEM_MAIL_PORT}`;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

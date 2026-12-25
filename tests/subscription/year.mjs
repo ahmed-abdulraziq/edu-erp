@@ -5,7 +5,7 @@ import { closeSync, mkdirSync, openSync, readSync, writeFileSync } from 'node:fs
 import { join } from 'node:path';
 import { addDays, EXAMPLES, price, riyals, Subscription, withTax } from './ledger.mjs';
 import { Families } from '../stack/school.mjs';
-import { clockTo, CORE, hire, http, pg, Person, setToday, SIS, sis, sleep, today, until } from '../stack/world.mjs';
+import { clockTo, CORE, hire, http, MAIL, pg, Person, setToday, SIS, sis, sleep, today, until } from '../stack/world.mjs';
 
 const OUT = process.env.SEM_OUT;
 const core = (sql) => pg('edu_core', sql);
@@ -303,10 +303,10 @@ async function main() {
     await shoot('04-grace', '/subscription', late.owner, { act: async (page) => { await page.getByRole('button', { name: /^ادفع .*ر\.س$/ }).first().click(); await page.getByRole('dialog').waitFor(); } });
   });
   plan(stage.read_only, async () => {
-    // يومان قد يخرجان معًا لأن اليوم هنا أقل من ثانية: الأيام من سجل الخطوات، والرسائل بعددها
+    // يومان قد يخرجان معًا لأن اليوم هنا أقل من ثانية: الأيام من سجل الخطوات، والرسائل بعددها. ورسالة تعثرت تعود بعد دقيقة
     const reminders = () => core(`SELECT (SELECT count(DISTINCT c.day) FROM commerce.collection_step c JOIN commerce.subscription_coverage v USING (subscription_id) WHERE v.tenant_id = '${late.id}' AND c.template = 'billing.overdue'),
       (SELECT count(*) FROM notify.message WHERE tenant_id = '${late.id}' AND template_code = 'billing.overdue' AND channel = 'email')`);
-    await until('رسائل السماح', () => reminders() === '30|30', 10).catch(() => {});
+    await until('رسائل السماح', () => reminders() === '30|30', 80).catch(() => {});
     same('تذكير كل يوم في السماح', reminders(), '30|30');
     await late.arrived('read_only');
     same('تسجيل طالب ممنوع', await late.register(late.people.family(1).children[0]), 'subscription_read_only');
@@ -417,6 +417,8 @@ async function main() {
     const { request } = await until('الحذف', async () => { const v = await op.ops('GET', `/schools/${ends.id}/deletion`); return v.request.status === 'done' && v; }, 60);
     ends.sub.stages.push({ on: today, state: 'terminated' });
     same('الشهادة بأعدادها', [request.students, request.files, request.archived_documents, request.people], [ends.children.length, files, taxDocuments, people]);
+    const last = (await http('GET', `${MAIL}/api/v1/search?query=${encodeURIComponent('to:"owner@rowad.test"')}`)).messages[0];
+    same('آخر بريد للمالك: بدأ حذف البيانات', last.Subject.startsWith('بدأ حذف بيانات') || last.Subject.startsWith('Deletion of'), true);
     const pdf = Buffer.from(await (await http('GET', `${CORE}/ops/schools/${ends.id}/deletion/certificate`, { token: await op.token(), raw: true })).arrayBuffer());
     check('شهادة الحذف PDF', pdf.subarray(0, 4).toString() === '%PDF', '');
     writeFileSync(join(OUT, 'certificate.pdf'), pdf);

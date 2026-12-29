@@ -8,7 +8,7 @@ namespace EduErp.Core.Audit;
 
 /// <summary>
 /// سطر تدقيق من إدارة الطلاب (اطلاع على بيانات صحية أو مالية) يُلحق بسجل النواة، في معاملة سطر الـ Inbox نفسها،
-/// فالحدث المكرر لا يكتب سطرين. مستأجر البيانات ومستأجر الفاعل هما مستأجر الحدث.
+/// فالحدث المكرر لا يكتب سطرين. مستأجر البيانات هو مستأجر الحدث، ومستأجر الفاعل مثله إلا موظف مجموعة قرأ في مدرسة منها.
 /// </summary>
 internal sealed class DataAccessedSubscriber : IEventSubscriber
 {
@@ -32,7 +32,7 @@ internal sealed class DataAccessedSubscriber : IEventSubscriber
         await using var cmd = tx.CreateCommand("""
             INSERT INTO audit.event (occurred_at, product, category, action, outcome, actor_person_id, actor_profile_id,
                                      acting_tenant_id, data_tenant_id, resource_type, resource_id, trace_id, details)
-            VALUES ($1, $2::identity.product_code, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12)
+            VALUES ($1, $2::identity.product_code, $3, $4, $5, $6, $7, $13, $8, $9, $10, $11, $12)
             """);
         cmd.Parameters.AddWithValue(entry.OccurredAt);
         cmd.Parameters.AddWithValue(envelope.Producer);
@@ -46,6 +46,7 @@ internal sealed class DataAccessedSubscriber : IEventSubscriber
         cmd.Parameters.AddWithValue(entry.ResourceId);
         cmd.Parameters.AddWithValue(TraceId(envelope.Traceparent));
         cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, JsonSerializer.Serialize(new Dictionary<string, string> { ["event_id"] = envelope.EventId.ToString() }));
+        cmd.Parameters.AddWithValue(entry.ActingTenantId ?? tx.Tenant.Value);
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 

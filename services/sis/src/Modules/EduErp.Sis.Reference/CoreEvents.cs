@@ -31,17 +31,17 @@ internal sealed class OrganizationUpdatedSubscriber : IEventSubscriber
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentNullException.ThrowIfNull(tx);
         var data = envelope.DataAs<OrganizationData>();
-        if (data.OrganizationId == Guid.Empty || data.Timezone is null || data.Calendar is null || data.Name.ValueKind != JsonValueKind.Object)
+        if (data.OrganizationId == Guid.Empty || data.Kind is null || data.Timezone is null || data.Calendar is null || data.Name.ValueKind != JsonValueKind.Object)
         {
             throw new EventRejectedException("OrganizationUpdated: required data is missing.");
         }
 
         await using var cmd = tx.CreateCommand("""
-            INSERT INTO ref.organization (tenant_id, organization_id, name, timezone, calendar, version)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            INSERT INTO ref.organization (tenant_id, organization_id, name, timezone, calendar, version, kind)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             ON CONFLICT (tenant_id) DO UPDATE
                 SET organization_id = EXCLUDED.organization_id, name = EXCLUDED.name, timezone = EXCLUDED.timezone,
-                    calendar = EXCLUDED.calendar, version = EXCLUDED.version
+                    calendar = EXCLUDED.calendar, version = EXCLUDED.version, kind = EXCLUDED.kind
                 WHERE ref.organization.version < EXCLUDED.version
             """);
         cmd.Parameters.AddWithValue(tx.Tenant.Value);
@@ -50,6 +50,7 @@ internal sealed class OrganizationUpdatedSubscriber : IEventSubscriber
         cmd.Parameters.AddWithValue(data.Timezone);
         cmd.Parameters.AddWithValue(data.Calendar);
         cmd.Parameters.AddWithValue(envelope.Aggregate.Version);
+        cmd.Parameters.AddWithValue(data.Kind);
         if (await cmd.ExecuteNonQueryAsync(cancellationToken) == 0 || data.Campuses is not { } campuses)
         {
             return;

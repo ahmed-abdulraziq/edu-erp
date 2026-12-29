@@ -16,6 +16,8 @@ public static class TenancyModule
     {
         SchoolEndpoints.Map(endpoints);
         CampusEndpoints.Map(endpoints);
+        GroupEndpoints.Map(endpoints);
+        SchoolGroupEndpoints.Map(endpoints);
         return endpoints;
     }
 }

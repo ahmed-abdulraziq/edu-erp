@@ -11,7 +11,7 @@ namespace EduErp.Platform.Audit;
 /// </summary>
 public sealed record DataAccessed(
     string Category, string Action, string Outcome, Guid? ActorPersonId, Guid? ActorProfileId,
-    string ResourceType, string ResourceId, DateTimeOffset OccurredAt);
+    string ResourceType, string ResourceId, DateTimeOffset OccurredAt, Guid? ActingTenantId = null);
 
 public static class AuditTrail
 {
@@ -24,7 +24,7 @@ public static class AuditTrail
         string outcome = "success", CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var entry = new DataAccessed(category, action, outcome, user.PersonId, user.ProfileId, resourceType, resourceId, DateTimeOffset.UtcNow);
+        var entry = new DataAccessed(category, action, outcome, user.PersonId, user.ProfileId, resourceType, resourceId, DateTimeOffset.UtcNow, user.ActingTenant?.Value);
         return Outbox.AddAsync(tx, new OutboxEvent(RoutingGroup, EventType, 1, "AuditEntry", Guid.CreateVersion7().ToString(), 1, entry), cancellationToken);
     }
 

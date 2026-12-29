@@ -48,7 +48,7 @@ internal static class StaffRoleEndpoints
 
     private static async Task<(Member? Member, List<Held> Held)> FindAsync(TenantTransaction tx, Guid profile, CancellationToken ct)
     {
-        var member = await tx.Command("SELECT person_id, kind::text, version FROM identity.profile WHERE id = $1 AND kind IN ('staff', 'teacher') AND status <> 'ended' FOR UPDATE", profile)
+        var member = await tx.Command("SELECT person_id, kind::text, version FROM identity.profile WHERE id = $1 AND kind IN ('staff', 'teacher', 'group_staff') AND status <> 'ended' FOR UPDATE", profile)
             .ListAsync(r => new Member(r.GetGuid(0), r.GetString(1), r.GetInt32(2)), ct);
         return member is [var found]
             ? (found, await tx.Command($"SELECT a.id, a.role_id, a.scope_unit_id FROM identity.role_assignment a WHERE a.profile_id = $1 AND {Live}", profile).ListAsync(r => new Held(r.GetGuid(0), r.GetGuid(1), r.Value<Guid>(2)), ct))
@@ -57,11 +57,11 @@ internal static class StaffRoleEndpoints
 
     /// <summary>بعد التغيير وقبل حفظه: مسؤول على المدرسة كلها قبل الدعوة ودخل.</summary>
     private static async Task<bool> HasAdminAsync(TenantTransaction tx, CancellationToken ct) => (await tx.Command($"""
-        SELECT 1 FROM identity.role_assignment a JOIN identity.role r ON r.id = a.role_id AND r.code = 'school_admin' AND r.tenant_id IS NULL
+        SELECT 1 FROM identity.role_assignment a JOIN identity.role r ON r.id = a.role_id AND r.code IN ('school_admin', 'group_admin') AND r.tenant_id IS NULL
         JOIN identity.profile p ON p.id = a.profile_id AND p.status = 'active' WHERE a.scope_unit_id IS NULL AND {Live} LIMIT 1
         """).ListAsync(_ => true, ct)).Count > 0;
 
-    private static IResult LastAdmin() => ApiProblems.Conflict("last_admin", "The school needs one administrator. Make another employee an administrator first.");
+    private static IResult LastAdmin() => ApiProblems.Conflict("last_admin", "One administrator must stay. Make another employee an administrator first.");
 
     private static IResult Own() => ApiProblems.Conflict("own_roles", "Another administrator changes your roles.");
 

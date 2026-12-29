@@ -16,7 +16,7 @@ public sealed partial class ModuleBoundaryTests
     public void Every_service_has_modules()
     {
         Assert.Equal(6, ModuleProjects().Count(m => m.Service == "Core"));
-        Assert.Equal(12, ModuleProjects().Count(m => m.Service == "Sis"));
+        Assert.Equal(13, ModuleProjects().Count(m => m.Service == "Sis"));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed partial class ModuleBoundaryTests
             var created = Directory.GetFiles(Path.Combine(RepoPaths.Root, "services", service.ToLowerInvariant(), "db", "migrations"), "*.sql")
                 .SelectMany(f => CreateSchema().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
                 .Except(["platform"])          // مشتركة: Outbox وInbox والترقيم
-                .Except(["family"])        // من 1ب، بلا كود بعد
+                .Except(["family"])            // فهرس العائلات: تكتبه وتقرؤه دوال القاعدة وحدها
                 .Order()
                 .ToList();
 

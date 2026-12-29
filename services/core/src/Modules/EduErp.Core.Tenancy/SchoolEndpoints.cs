@@ -118,5 +118,5 @@ internal static partial class SchoolEndpoints
     }
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]{2,31}$")]
-    private static partial Regex ShortCodePattern();
+    internal static partial Regex ShortCodePattern();
 }

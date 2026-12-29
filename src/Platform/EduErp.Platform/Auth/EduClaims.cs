@@ -12,6 +12,12 @@ public static class EduClaims
     /// <summary>مستأجر الملف النشط. منه تأخذ الخدمة المستأجر، لا من الطلب.</summary>
     public const string Tenant = "tid";
 
+    /// <summary>
+    /// مستأجر من يقرأ حين يقرأ بيانات مستأجر آخر (موظف مجموعة في مدرسة منها). لا يحمله رمز: تضعه الخدمة نفسها بعد أن
+    /// تتحقق من الرابط والموافقة، ومعه يصير <see cref="Tenant"/> مستأجر البيانات.
+    /// </summary>
+    public const string ActingTenant = "atid";
+
     /// <summary>نوع الملف: staff، teacher، guardian، ...</summary>
     public const string ProfileKind = "pkd";
 

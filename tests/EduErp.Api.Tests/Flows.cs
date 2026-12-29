@@ -298,6 +298,26 @@ public sealed class Flows(ApiHost host)
         return (email, await PasswordLoginAsync(email, "admin-password-1"));
     }
 
+    // ------------------------------------------------------------- المجموعات
+
+    /// <returns>مستأجر المجموعة.</returns>
+    public async Task<Guid> CreateGroupAsync() => (await ReadAsync(await PostAsync(Core, "/ops/groups",
+        new { name = new { ar = "مجموعة الاختبار", en = "Test Group" }, short_code = "g-" + Guid.NewGuid().ToString("N")[..12] }, await OperatorAsync()), HttpStatusCode.Created)).GetProperty("tenant_id").GetGuid();
+
+    public async Task<(string Email, Session Session)> GroupAdminAsync(Guid group)
+    {
+        var email = UniqueEmail("group");
+        await ReadAsync(await PostAsync(Core, $"/ops/groups/{group}/admins", new { email, display_name = new { ar = "مدير المجموعة", en = "Group admin" } }, await OperatorAsync()), HttpStatusCode.Created);
+        await AcceptAsync(LastToken(email), "admin-password-1");
+        return (email, await PasswordLoginAsync(email, "admin-password-1"));
+    }
+
+    public async Task<JsonElement> LinkAsync(Guid group, School school) => await ReadAsync(await PostAsync(Core, $"/ops/groups/{group}/schools",
+        new { school_tenant_id = school.TenantId, link_type = "owned", document_ref = "خطاب الانضمام" }, await OperatorAsync()), HttpStatusCode.Created);
+
+    public async Task<JsonElement> UnlinkAsync(Guid group, School school) => await ReadAsync(await PostAsync(Core, $"/ops/groups/{group}/schools/{school.TenantId}/end",
+        new { document_ref = "خطاب المغادرة", short_code = school.ShortCode }, await OperatorAsync()), HttpStatusCode.OK);
+
     /// <summary>موظف بدور (وفرع وجوال اختياريين)، يدعوه مسؤول المدرسة.</summary>
     public async Task<Session> StaffAsync(Session admin, string role, Guid? campusId = null, string kind = "staff") =>
         (await InvitedStaffAsync(admin, role, campusId, kind)).Session;

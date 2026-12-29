@@ -21,12 +21,13 @@ public sealed class CurrentUser
     private readonly HashSet<string> _scopes;
 
     private CurrentUser(
-        Guid? personId, Guid? profileId, TenantId? tenant, string? profileKind, bool isOperator, bool isService,
+        Guid? personId, Guid? profileId, TenantId? tenant, TenantId? actingTenant, string? profileKind, bool isOperator, bool isService,
         Dictionary<string, PermissionScope> permissions, HashSet<string> features, HashSet<string> scopes)
     {
         PersonId = personId;
         ProfileId = profileId;
         Tenant = tenant;
+        ActingTenant = actingTenant;
         ProfileKind = profileKind;
         IsOperator = isOperator;
         IsService = isService;
@@ -40,6 +41,9 @@ public sealed class CurrentUser
     public Guid? ProfileId { get; }
 
     public TenantId? Tenant { get; }
+
+    /// <summary>من مستأجر آخر (المجموعة) يقرأ في هذا المستأجر. فارغ: من أهله.</summary>
+    public TenantId? ActingTenant { get; }
 
     public string? ProfileKind { get; }
 
@@ -83,6 +87,7 @@ public sealed class CurrentUser
             ParseGuid(principal, EduClaims.Subject),
             ParseGuid(principal, EduClaims.Profile),
             ParseGuid(principal, EduClaims.Tenant) is { } t ? new TenantId(t) : null,
+            ParseGuid(principal, EduClaims.ActingTenant) is { } a ? new TenantId(a) : null,
             principal.FindFirst(EduClaims.ProfileKind)?.Value,
             principal.FindFirst(EduClaims.Operator)?.Value == "1",
             principal.FindFirst(EduClaims.Service)?.Value == "1",

@@ -14,6 +14,7 @@ using EduErp.Sis.Documents;
 using EduErp.Sis.EInvoice;
 using EduErp.Sis.Fees;
 using EduErp.Sis.Files;
+using EduErp.Sis.Groups;
 using EduErp.Sis.Lifecycle;
 using EduErp.Sis.Reference;
 using EduErp.Sis.Students;
@@ -55,13 +56,15 @@ builder.Services
     .AddCommunicationModule()
     .AddFeesModule(builder.Configuration)
     .AddEInvoiceModule(builder.Configuration)
-    .AddLifecycleModule(builder.Configuration);
+    .AddLifecycleModule(builder.Configuration)
+    .AddGroupsModule();
 
 var app = builder.Build();
 
 app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseAuthentication();
 app.RefuseOperatorsElsewhere();
+app.UseGroupView();
 app.UseSubscriptionGuard();
 app.UseCampusScope();
 app.UseAuthorization();
@@ -91,6 +94,7 @@ app.MapCommunicationEndpoints();
 app.MapFeesEndpoints();
 app.MapEInvoiceEndpoints();
 app.MapLifecycleEndpoints();
+app.MapGroupsEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapEduErpOpenApi();

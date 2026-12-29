@@ -224,6 +224,8 @@ class ApiClient {
           return ContractRequest.fromJson(value);
         case 'ContractView':
           return ContractView.fromJson(value);
+        case 'CreateGroupRequest':
+          return CreateGroupRequest.fromJson(value);
         case 'CreateSchoolRequest':
           return CreateSchoolRequest.fromJson(value);
         case 'CreditNoteItem':
@@ -240,8 +242,18 @@ class ApiClient {
           return DeviceRequest.fromJson(value);
         case 'DeviceToken':
           return DeviceToken.fromJson(value);
+        case 'EndLinkRequest':
+          return EndLinkRequest.fromJson(value);
         case 'ForgotPasswordRequest':
           return ForgotPasswordRequest.fromJson(value);
+        case 'GroupAccess':
+          return GroupAccess.fromJson(value);
+        case 'GroupAdmin':
+          return GroupAdmin.fromJson(value);
+        case 'GroupItem':
+          return GroupItem.fromJson(value);
+        case 'GroupSchoolItem':
+          return GroupSchoolItem.fromJson(value);
         case 'HoldRequest':
           return HoldRequest.fromJson(value);
         case 'HttpValidationProblemDetails':
@@ -250,10 +262,14 @@ class ApiClient {
           return Inbox.fromJson(value);
         case 'InboxItem':
           return InboxItem.fromJson(value);
+        case 'InviteOperatorRequest':
+          return InviteOperatorRequest.fromJson(value);
         case 'InviteResponse':
           return InviteResponse.fromJson(value);
         case 'InviteStaffRequest':
           return InviteStaffRequest.fromJson(value);
+        case 'LinkSchoolRequest':
+          return LinkSchoolRequest.fromJson(value);
         case 'LocaleRequest':
           return LocaleRequest.fromJson(value);
         case 'LocalizedText':
@@ -264,12 +280,18 @@ class ApiClient {
           return MeResponse.fromJson(value);
         case 'MfaTokenRequest':
           return MfaTokenRequest.fromJson(value);
+        case 'MyGroup':
+          return MyGroup.fromJson(value);
+        case 'MyGroupSchool':
+          return MyGroupSchool.fromJson(value);
         case 'NextYear':
           return NextYear.fromJson(value);
         case 'NotificationPreference':
           return NotificationPreference.fromJson(value);
         case 'NotificationPreferences':
           return NotificationPreferences.fromJson(value);
+        case 'OperatorItem':
+          return OperatorItem.fromJson(value);
         case 'OpsSubscription':
           return OpsSubscription.fromJson(value);
         case 'OrderPage':
@@ -326,6 +348,10 @@ class ApiClient {
           return RoleAt.fromJson(value);
         case 'RoleItem':
           return RoleItem.fromJson(value);
+        case 'RoleTemplateItem':
+          return RoleTemplateItem.fromJson(value);
+        case 'RoleTemplateList':
+          return RoleTemplateList.fromJson(value);
         case 'SadadInfo':
           return SadadInfo.fromJson(value);
         case 'SaveCampusRequest':
@@ -336,6 +362,10 @@ class ApiClient {
           return SavedCardInfo.fromJson(value);
         case 'SchoolCreated':
           return SchoolCreated.fromJson(value);
+        case 'SchoolGroup':
+          return SchoolGroup.fromJson(value);
+        case 'SchoolGroupState':
+          return SchoolGroupState.fromJson(value);
         case 'SchoolListItem':
           return SchoolListItem.fromJson(value);
         case 'SchoolSubscription':
@@ -344,6 +374,8 @@ class ApiClient {
           return SellerRequest.fromJson(value);
         case 'SellerStatus':
           return SellerStatus.fromJson(value);
+        case 'SharingRequest':
+          return SharingRequest.fromJson(value);
         case 'SignupCodeRequest':
           return SignupCodeRequest.fromJson(value);
         case 'SignupCompleted':
@@ -376,6 +408,8 @@ class ApiClient {
           return SubscriptionRow.fromJson(value);
         case 'SubscriptionView':
           return SubscriptionView.fromJson(value);
+        case 'TemplatePermission':
+          return TemplatePermission.fromJson(value);
         case 'TokenError':
           return TokenError.fromJson(value);
         case 'TokenResponse':

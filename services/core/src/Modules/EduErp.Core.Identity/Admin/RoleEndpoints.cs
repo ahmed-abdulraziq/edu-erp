@@ -62,16 +62,16 @@ internal static class RoleEndpoints
             SELECT r.id, r.name::text, CASE WHEN r.tenant_id IS NULL THEN 'system' WHEN r.template_role_id IS NOT NULL THEN 'group' ELSE 'school' END, r.detached_at IS NOT NULL, r.version,
                    (SELECT count(DISTINCT a.profile_id)::int FROM identity.role_assignment a JOIN identity.profile p ON p.id = a.profile_id AND p.status <> 'ended'
                     WHERE a.role_id = r.id AND a.tenant_id = platform.current_tenant() AND (a.valid_to IS NULL OR a.valid_to > now()))
-            FROM identity.role r WHERE NOT r.is_template AND r.retired_at IS NULL AND r.allowed_profile_kinds && '{staff,teacher}' AND ($1::uuid IS NULL OR r.id = $1)
+            FROM identity.role r WHERE NOT r.is_template AND r.retired_at IS NULL AND r.allowed_profile_kinds && $2::identity.profile_kind[] AND ($1::uuid IS NULL OR r.id = $1)
             ORDER BY r.tenant_id IS NULL, r.created_at DESC, r.id
-            """, Sql.Null(only)).ListAsync(r =>
+            """, Sql.Null(only), StaffEndpoints.Kinds(user)).ListAsync(r =>
         {
             var row = rows[r.GetGuid(0)];
             return new RoleItem(row.Id, row.Code, r.Text(1), r.GetString(2), r.GetBoolean(3), row.Kinds, row.Permissions, r.GetInt32(5), r.GetInt32(4), places.Any(p => mine.CanAssign(row, p)));
         }, ct);
     }
 
-    private static async Task<IResult> SaveAsync(Guid? id, SaveRoleRequest request, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
+    public static IResult? Invalid(SaveRoleRequest request)
     {
         var errors = new Dictionary<string, string[]>();
         if (request.Name is not { IsValid: true } || (request.Name.Ar?.Trim().Length ?? 0) > 60 || (request.Name.En?.Trim().Length ?? 0) > 60)
@@ -84,9 +84,14 @@ internal static class RoleEndpoints
             errors["permissions"] = ["At least one permission."];
         }
 
-        if (errors.Count > 0)
+        return errors.Count > 0 ? ApiProblems.Invalid(errors) : null;
+    }
+
+    private static async Task<IResult> SaveAsync(Guid? id, SaveRoleRequest request, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
+    {
+        if (Invalid(request) is { } invalid)
         {
-            return ApiProblems.Invalid(errors);
+            return invalid;
         }
 
         var user = CurrentUser.From(http.User);
@@ -132,7 +137,7 @@ internal static class RoleEndpoints
                 extensions: new Dictionary<string, object?> { ["code"] = "permission_not_yours", ["permissions"] = beyond });
         }
 
-        var name = new LocalizedText(Clean(request.Name!.Ar), Clean(request.Name.En));
+        var name = Clean(request.Name!);
         if ((await tx.Command("""
             SELECT 1 FROM identity.role WHERE NOT is_template AND retired_at IS NULL AND id IS DISTINCT FROM $1 AND allowed_profile_kinds && '{staff,teacher}'
               AND (lower(name->>'ar') = lower($2) OR lower(name->>'en') = lower($3)) LIMIT 1
@@ -158,6 +163,8 @@ internal static class RoleEndpoints
             }), ct);
         return id is null ? Results.Created($"/roles/{saved}", item) : Results.Ok(item);
     }
+
+    public static LocalizedText Clean(LocalizedText name) => new(Clean(name.Ar), Clean(name.En));
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

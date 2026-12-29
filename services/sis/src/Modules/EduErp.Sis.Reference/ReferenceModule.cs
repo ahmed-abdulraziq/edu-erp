@@ -16,5 +16,8 @@ public static class ReferenceModule
         .AddEventSubscriber<EntitlementChangedSubscriber>()
         .AddEventSubscriber<ProfileActivatedSubscriber>()
         .AddEventSubscriber<ProfileEndedSubscriber>()
-        .AddEventSubscriber<PersonUpdatedSubscriber>();
+        .AddEventSubscriber<PersonUpdatedSubscriber>()
+        .AddEventSubscriber<GroupLinkStartedSubscriber>()
+        .AddEventSubscriber<GroupLinkUpdatedSubscriber>()
+        .AddEventSubscriber<GroupLinkEndedSubscriber>();
 }

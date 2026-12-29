@@ -38,6 +38,7 @@ public static class IdentityModule
             .AddScoped<StaffOtp>()
             .AddScoped<StudentLogin>()
             .AddSingleton<Invitations>()
+            .AddSingleton<IRoleTemplates, RoleTemplates>()
             .AddSingleton<IRecipientDirectory, RecipientDirectory>()
             .AddScoped<PrincipalFactory>();
         services.Configure<SignupOptions>(configuration.GetSection(SignupOptions.Section));
@@ -114,6 +115,8 @@ public static class IdentityModule
         StaffEndpoints.Map(endpoints);
         StaffRoleEndpoints.Map(endpoints);
         RoleEndpoints.Map(endpoints);
+        RoleTemplateEndpoints.Map(endpoints);
+        OperatorEndpoints.Map(endpoints);
         ResolveProfileEndpoint.Map(endpoints);
         CreateProfileEndpoint.Map(endpoints);
         StudentLogin.Map(endpoints);

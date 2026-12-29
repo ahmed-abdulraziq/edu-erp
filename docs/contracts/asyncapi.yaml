@@ -3351,6 +3351,11 @@ components:
                 occurred_at:
                   type: string
                   format: date-time
+                acting_tenant_id:
+                  description: مستأجر من قرأ، حين يكون غير مستأجر البيانات (موظف مجموعة في مدرسة منها). فارغ أو غائب، من أهل المدرسة.
+                  oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
       examples:
       - name: example
         payload:

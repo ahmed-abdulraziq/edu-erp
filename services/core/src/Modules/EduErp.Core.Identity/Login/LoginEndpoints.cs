@@ -1,4 +1,5 @@
 using EduErp.Core.Contracts;
+using EduErp.Core.Identity.Admin;
 using EduErp.Core.Identity.Crypto;
 using EduErp.Core.Identity.Storage;
 using EduErp.Platform;
@@ -59,7 +60,7 @@ internal static class LoginEndpoints
         auth.MapGet("/profiles", ProfilesAsync).Returns<IReadOnlyList<ProfileItem>>("listMyProfiles", "Auth").RequireAuthorization();
     }
 
-    private static IResult Problem(int status, string code) =>
+    internal static IResult Problem(int status, string code) =>
         Results.Problem(statusCode: status, title: code.Replace('_', ' '), type: $"https://errors.eduerp.internal/{code.Replace('_', '-')}",
             extensions: new Dictionary<string, object?> { ["code"] = code });
 
@@ -327,10 +328,32 @@ internal static class LoginEndpoints
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    /// <summary>شخص له حساب (في مدرسة أخرى مثلًا) يثبت نفسه بكلمة مروره، ولا تُستبدل. ومن لا حساب له يختار كلمة.</summary>
+    internal static async Task<IResult?> ProveAsync(DataTransaction tx, Guid person, string? existingHash, string? password, CancellationToken ct)
+    {
+        if (existingHash is not null)
+        {
+            return PasswordHasher.Verify(password ?? string.Empty, existingHash) ? null : Problem(StatusCodes.Status400BadRequest, "invalid_credentials");
+        }
+
+        if (PasswordHasher.Validate(password) is { } error)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = [error] });
+        }
+
+        await SetPasswordAsync(tx, person, password!, ct);
+        return null;
+    }
+
     private static async Task<IResult> AcceptInvitationAsync(
         AcceptInvitationRequest request, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         var parts = request.Token?.Split('.', 2);
+        if (parts is [OperatorEndpoints.TokenPrefix, var operatorSecret])
+        {
+            return await OperatorEndpoints.AcceptAsync(operatorSecret, request.Password, db, audit, http, ct);
+        }
+
         if (parts is not [var tenantPart, var secret] || !Guid.TryParseExact(tenantPart, "N", out var tenantId) || tenantId == Guid.Empty)
         {
             return Problem(StatusCodes.Status400BadRequest, "invalid_token");
@@ -360,21 +383,9 @@ internal static class LoginEndpoints
             existingHash = reader.IsDBNull(4) ? null : reader.GetString(4);
         }
 
-        if (existingHash is not null)
+        if (await ProveAsync(tx, personId, existingHash, request.Password, ct) is { } refused)
         {
-            // شخص له حساب (في مدرسة أخرى مثلًا): يثبت نفسه بكلمة مروره، ولا تُستبدل
-            if (!PasswordHasher.Verify(request.Password ?? string.Empty, existingHash))
-            {
-                return Problem(StatusCodes.Status400BadRequest, "invalid_credentials");
-            }
-        }
-        else if (PasswordHasher.Validate(request.Password) is { } error)
-        {
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = [error] });
-        }
-        else
-        {
-            await SetPasswordAsync(tx, personId, request.Password!, ct);
+            return refused;
         }
 
         await using (var cmd = tx.CreateCommand("""

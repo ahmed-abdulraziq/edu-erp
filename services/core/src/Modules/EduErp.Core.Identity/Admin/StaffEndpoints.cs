@@ -31,6 +31,8 @@ internal static class StaffEndpoints
     {
         endpoints.MapPost("/ops/schools/{tenantId:guid}/admins", InviteAdminAsync)
             .Returns<InviteResponse>("inviteSchoolAdmin", "Ops", StatusCodes.Status201Created).RequireOperator();
+        endpoints.MapPost("/ops/groups/{tenantId:guid}/admins", InviteAdminAsync)
+            .Returns<InviteResponse>("inviteGroupAdmin", "Ops", StatusCodes.Status201Created).RequireOperator();
         endpoints.MapPost("/staff/invitations", InviteStaffAsync)
             .Returns<InviteResponse>("inviteStaff", "Staff", StatusCodes.Status201Created)
             .RequirePermission("core.users.invite")
@@ -62,12 +64,15 @@ internal static class StaffEndpoints
                     WHERE i.person_id = p.person_id AND i.kind = 'email' ORDER BY i.is_primary DESC, i.created_at LIMIT 1),
                    coalesce(h.roles, '[]')::text, p.valid_from
             FROM identity.profile p JOIN identity.person pe ON pe.id = p.person_id LEFT JOIN held h ON h.profile_id = p.id
-            WHERE p.kind IN ('staff', 'teacher') AND p.status <> 'ended' AND ($1::uuid[] IS NULL OR h.profile_id IS NOT NULL) AND ($2::uuid IS NULL OR p.id = $2)
+            WHERE p.kind = ANY($3::identity.profile_kind[]) AND p.status <> 'ended' AND ($1::uuid[] IS NULL OR h.profile_id IS NOT NULL) AND ($2::uuid IS NULL OR p.id = $2)
             ORDER BY p.kind, pe.display_name->>'ar', p.id
-            """, Sql.Null(scope.WholeTenant ? null : [.. scope.Units]), Sql.Null(only)).ListAsync(r => new StaffMember(
+            """, Sql.Null(scope.WholeTenant ? null : [.. scope.Units]), Sql.Null(only), Kinds(user)).ListAsync(r => new StaffMember(
             r.GetGuid(0), r.GetGuid(1), r.Text(2), r.GetString(3), r.GetString(4), r.Str(5), [.. JsonDocument.Parse(r.GetString(6)).RootElement.EnumerateArray().Select(Role)],
             r.GetFieldValue<DateOnly>(7), r.GetGuid(0) == user.ProfileId), ct);
     }
+
+    /// <summary>موظفو المجموعة في مستأجرها نوع وحدهم: لا يُدعى موظف مدرسة إليها، ولا موظف مجموعة إلى مدرسة.</summary>
+    internal static string[] Kinds(CurrentUser user) => user.ProfileKind == "group_staff" ? ["group_staff"] : ["staff", "teacher"];
 
     private static StaffRole Role(JsonElement r) => new(r.GetProperty("role_id").GetGuid(), r.GetProperty("code").GetString()!, LocalizedText.FromJson(r.GetProperty("name").GetRawText()),
         r.GetProperty("campus_id").ValueKind == JsonValueKind.Null ? null : r.GetProperty("campus_id").GetGuid(), DateOnly.Parse(r.GetProperty("since").GetString()!, CultureInfo.InvariantCulture));
@@ -78,16 +83,14 @@ internal static class StaffEndpoints
     {
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(new TenantId(tenantId), ct);
-        await using (var exists = tx.CreateCommand("SELECT 1 FROM org.tenant WHERE id = $1 AND status = 'active'"))
+        var group = http.Request.Path.StartsWithSegments("/ops/groups", StringComparison.Ordinal);
+        if ((await tx.Command("SELECT 1 FROM org.tenant t JOIN org.organization o ON o.id = t.organization_id WHERE t.id = $1 AND t.status = 'active' AND o.kind = $2::org.organization_kind",
+            tenantId, group ? "education_group" : "school").ListAsync(_ => true, ct)).Count == 0)
         {
-            exists.Parameters.AddWithValue(tenantId);
-            if (await exists.ExecuteScalarAsync(ct) is null)
-            {
-                return Results.NotFound();
-            }
+            return Results.NotFound();
         }
 
-        return await InviteAsync(tx, request with { Role = "school_admin", Kind = "staff", CampusId = null },
+        return await InviteAsync(tx, request with { Role = group ? "group_admin" : "school_admin", Kind = group ? "group_staff" : "staff", CampusId = null }, group ? ["group_staff"] : ["staff"],
             user.PersonId, null, invitations, audit, http, ct);
     }
 
@@ -106,15 +109,15 @@ internal static class StaffEndpoints
 
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         await RoleEndpoints.LockAsync(tx, ct);
-        return await InviteAsync(tx, request, user.PersonId, user.ProfileId, invitations, audit, http, ct);
+        return await InviteAsync(tx, request with { Kind = request.Kind ?? Kinds(user)[0] }, Kinds(user), user.PersonId, user.ProfileId, invitations, audit, http, ct);
     }
 
     private static async Task<IResult> InviteAsync(
-        TenantTransaction tx, InviteStaffRequest request, Guid? actorPerson, Guid? actorProfile,
+        TenantTransaction tx, InviteStaffRequest request, string[] kinds, Guid? actorPerson, Guid? actorProfile,
         Invitations invitations, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         var email = Identifiers.NormalizeEmail(request.Email);
-        var kind = request.Kind ?? "staff";
+        var kind = request.Kind!;
         var errors = new Dictionary<string, string[]>();
         if (email is null)
         {
@@ -132,9 +135,9 @@ internal static class StaffEndpoints
             errors["display_name"] = ["Arabic or English name is required."];
         }
 
-        if (kind is not ("staff" or "teacher"))
+        if (!kinds.Contains(kind))
         {
-            errors["kind"] = ["staff or teacher."];
+            errors["kind"] = [string.Join(" or ", kinds) + "."];
         }
 
         var role = request.Role is null ? null : (await Delegation.RolesAsync(tx, ct)).Find(r => r.Code == request.Role);

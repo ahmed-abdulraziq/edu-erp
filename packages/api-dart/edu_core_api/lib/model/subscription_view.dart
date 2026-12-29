@@ -14,6 +14,7 @@ class SubscriptionView {
   /// Returns a new [SubscriptionView] instance.
   SubscriptionView({
     required this.id,
+    required this.coveredBy,
     required this.stage,
     required this.plan,
     required this.planName,
@@ -30,10 +31,13 @@ class SubscriptionView {
     required this.next,
     required this.card,
     required this.onlinePayment,
+    this.schools = const [],
     this.invoices = const [],
   });
 
   String id;
+
+  Payer? coveredBy;
 
   StageInfo stage;
 
@@ -67,6 +71,8 @@ class SubscriptionView {
 
   bool onlinePayment;
 
+  List<SchoolShare> schools;
+
   List<BillItem> invoices;
 
   @override
@@ -74,6 +80,7 @@ class SubscriptionView {
       identical(this, other) ||
       other is SubscriptionView &&
           other.id == id &&
+          other.coveredBy == coveredBy &&
           other.stage == stage &&
           other.plan == plan &&
           other.planName == planName &&
@@ -90,12 +97,14 @@ class SubscriptionView {
           other.next == next &&
           other.card == card &&
           other.onlinePayment == onlinePayment &&
+          _deepEquality.equals(other.schools, schools) &&
           _deepEquality.equals(other.invoices, invoices);
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (id.hashCode) +
+      (coveredBy == null ? 0 : coveredBy!.hashCode) +
       (stage.hashCode) +
       (plan.hashCode) +
       (planName.hashCode) +
@@ -112,15 +121,21 @@ class SubscriptionView {
       (next == null ? 0 : next!.hashCode) +
       (card == null ? 0 : card!.hashCode) +
       (onlinePayment.hashCode) +
+      (schools.hashCode) +
       (invoices.hashCode);
 
   @override
   String toString() =>
-      'SubscriptionView[id=$id, stage=$stage, plan=$plan, planName=$planName, students=$students, periodStart=$periodStart, periodEnd=$periodEnd, installments=$installments, contracted=$contracted, countedOn=$countedOn, discountPercent=$discountPercent, discountReason=$discountReason, studentUsage=$studentUsage, messages=$messages, next=$next, card=$card, onlinePayment=$onlinePayment, invoices=$invoices]';
+      'SubscriptionView[id=$id, coveredBy=$coveredBy, stage=$stage, plan=$plan, planName=$planName, students=$students, periodStart=$periodStart, periodEnd=$periodEnd, installments=$installments, contracted=$contracted, countedOn=$countedOn, discountPercent=$discountPercent, discountReason=$discountReason, studentUsage=$studentUsage, messages=$messages, next=$next, card=$card, onlinePayment=$onlinePayment, schools=$schools, invoices=$invoices]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'id'] = this.id;
+    if (this.coveredBy != null) {
+      json[r'covered_by'] = this.coveredBy;
+    } else {
+      json[r'covered_by'] = null;
+    }
     json[r'stage'] = this.stage;
     json[r'plan'] = this.plan;
     json[r'plan_name'] = this.planName;
@@ -153,6 +168,7 @@ class SubscriptionView {
       json[r'card'] = null;
     }
     json[r'online_payment'] = this.onlinePayment;
+    json[r'schools'] = this.schools;
     json[r'invoices'] = this.invoices;
     return json;
   }
@@ -172,6 +188,8 @@ class SubscriptionView {
             'Required key "SubscriptionView[id]" is missing from JSON.');
         assert(json[r'id'] != null,
             'Required key "SubscriptionView[id]" has a null value in JSON.');
+        assert(json.containsKey(r'covered_by'),
+            'Required key "SubscriptionView[covered_by]" is missing from JSON.');
         assert(json.containsKey(r'stage'),
             'Required key "SubscriptionView[stage]" is missing from JSON.');
         assert(json[r'stage'] != null,
@@ -228,6 +246,10 @@ class SubscriptionView {
             'Required key "SubscriptionView[online_payment]" is missing from JSON.');
         assert(json[r'online_payment'] != null,
             'Required key "SubscriptionView[online_payment]" has a null value in JSON.');
+        assert(json.containsKey(r'schools'),
+            'Required key "SubscriptionView[schools]" is missing from JSON.');
+        assert(json[r'schools'] != null,
+            'Required key "SubscriptionView[schools]" has a null value in JSON.');
         assert(json.containsKey(r'invoices'),
             'Required key "SubscriptionView[invoices]" is missing from JSON.');
         assert(json[r'invoices'] != null,
@@ -237,6 +259,7 @@ class SubscriptionView {
 
       return SubscriptionView(
         id: mapValueOfType<String>(json, r'id')!,
+        coveredBy: Payer.fromJson(json[r'covered_by']),
         stage: StageInfo.fromJson(json[r'stage'])!,
         plan: mapValueOfType<String>(json, r'plan')!,
         planName: LocalizedText.fromJson(json[r'plan_name'])!,
@@ -253,6 +276,7 @@ class SubscriptionView {
         next: NextYear.fromJson(json[r'next']),
         card: SavedCardInfo.fromJson(json[r'card']),
         onlinePayment: mapValueOfType<bool>(json, r'online_payment')!,
+        schools: SchoolShare.listFromJson(json[r'schools']),
         invoices: BillItem.listFromJson(json[r'invoices']),
       );
     }
@@ -311,6 +335,7 @@ class SubscriptionView {
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
     'id',
+    'covered_by',
     'stage',
     'plan',
     'plan_name',
@@ -327,6 +352,7 @@ class SubscriptionView {
     'next',
     'card',
     'online_payment',
+    'schools',
     'invoices',
   };
 }

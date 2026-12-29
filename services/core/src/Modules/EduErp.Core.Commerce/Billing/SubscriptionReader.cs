@@ -24,30 +24,57 @@ internal sealed record NextYear(bool Renews, DateOnly On, string Plan, Localized
 
 internal sealed record StageInfo(string State, string Reason, DateOnly Since, DateOnly? Until, DateOnly? HoldUntil, string? HoldReason, decimal Overdue, DateOnly? DataKeptUntil);
 
+/// <summary>من يدفع الاشتراك الذي يعمل به المستأجر الآن. Own هو نفسه، وإلا فمجموعته.</summary>
+internal sealed record Serving(Guid Id, bool Own, Payer Payer);
+
+internal sealed record Payer(Guid TenantId, LocalizedText Name);
+
+/// <summary>
+/// مدرسة في عقد المجموعة. Share ما فُوتر أو يُفوتر عنها في هذه السنة بعد الخصم وقبل الضريبة، وAlone ما كانت تدفعه وحدها بالخطة والخصم نفسيهما.
+/// </summary>
+internal sealed record SchoolShare(Guid TenantId, LocalizedText Name, DateOnly Since, decimal Students, decimal? Enrolled, decimal Share, decimal Alone);
+
+/// <summary>
+/// CoveredBy: يغطيها عقد مجموعتها، فلا مبلغ هنا ولا فاتورة إلا فواتيرها هي من قبل. وSchools مدارس عقد المجموعة بحصصها، وفارغة لغيرها.
+/// </summary>
 internal sealed record SubscriptionView(
-    Guid Id, StageInfo Stage, string Plan, LocalizedText PlanName, decimal Students, DateOnly PeriodStart, DateOnly PeriodEnd, int Installments, bool Contracted, DateOnly? CountedOn, decimal DiscountPercent, string? DiscountReason,
-    UsageMeter StudentUsage, UsageMeter Messages, NextYear? Next, SavedCardInfo? Card, bool OnlinePayment, IReadOnlyList<BillItem> Invoices);
+    Guid Id, Payer? CoveredBy, StageInfo Stage, string Plan, LocalizedText PlanName, decimal Students, DateOnly PeriodStart, DateOnly PeriodEnd, int Installments, bool Contracted, DateOnly? CountedOn, decimal DiscountPercent, string? DiscountReason,
+    UsageMeter StudentUsage, UsageMeter Messages, NextYear? Next, SavedCardInfo? Card, bool OnlinePayment, IReadOnlyList<SchoolShare> Schools, IReadOnlyList<BillItem> Invoices);
 
 /// <summary>
 /// اشتراك مدرسة وفواتيره، للمدرسة ولفريقنا. المدرسة تقرأ فواتيرها بأمان الصفوف (المعتمدة وحدها)، وفريقنا يرى ما لم يُعتمد أيضًا.
 /// </summary>
 internal static class SubscriptionReader
 {
-    public static async Task<Guid?> OfSchoolAsync(DataTransaction tx, Guid tenant, CancellationToken ct)
+    /// <summary>للمدرسة: ما يغطيها الآن. وللمجموعة: عقدها. فارغ: لم يشترك بعد.</summary>
+    public static async Task<Serving?> OfAsync(DataTransaction tx, Guid tenant, CancellationToken ct) => (await tx.Command("""
+        SELECT s.id, a.organization_id = t.organization_id, p.id, o.name::text
+        FROM org.tenant t JOIN LATERAL (
+                SELECT c.subscription_id AS id, 0 AS rank FROM commerce.subscription_coverage c WHERE c.tenant_id = t.id AND c.product = 'sis' AND c.valid_to IS NULL
+                UNION ALL SELECT x.id, 1 FROM commerce.subscription x JOIN commerce.customer_account y ON y.id = x.customer_account_id WHERE y.organization_id = t.organization_id AND x.product = 'sis') f ON true
+        JOIN commerce.subscription s ON s.id = f.id JOIN commerce.customer_account a ON a.id = s.customer_account_id
+        JOIN org.organization o ON o.id = a.organization_id JOIN org.tenant p ON p.organization_id = o.id
+        WHERE t.id = $1 ORDER BY f.rank, s.state = 'terminated', s.created_at DESC, s.id LIMIT 1
+        """, tenant).ListAsync(r => new Serving(r.GetGuid(0), r.GetBoolean(1), new Payer(r.GetGuid(2), r.Text(3))), ct)).FirstOrDefault();
+
+    /// <summary>اشتراك صاحبه وحده: من هنا يُدفع ويُجدد ويُوقَّع. ومدرسة يغطيها عقد مجموعتها لا تغيّر فيه شيئًا.</summary>
+    public static async Task<Guid?> OwnAsync(DataTransaction tx, Guid tenant, CancellationToken ct) => await OfAsync(tx, tenant, ct) switch
     {
-        await using var cmd = tx.Command("SELECT subscription_id FROM commerce.subscription_coverage WHERE tenant_id = $1 AND product = 'sis' ORDER BY source, valid_from DESC LIMIT 1", tenant);
-        return await cmd.ExecuteScalarAsync(ct) as Guid?;
-    }
+        null => null,
+        { Own: true } own => own.Id,
+        _ => throw new BillingException("covered_by_group", "The group's contract covers this school."),
+    };
 
     public static async Task<SubscriptionView?> ReadAsync(DataTransaction ops, DataTransaction invoices, Guid tenant, bool online, DateTimeOffset now, CancellationToken ct)
     {
-        if (await OfSchoolAsync(ops, tenant, ct) is not { } id || await Subscription.ReadAsync(ops, id, ct) is not { } s)
+        if (await OfAsync(ops, tenant, ct) is not { } serving || await Subscription.ReadAsync(ops, serving.Id, ct) is not { } s)
         {
             return null;
         }
 
+        var id = serving.Id;
         var today = Days.Of(now);
-        var debt = await Lifecycle.DebtAsync(ops, s, today, ct);
+        var debt = serving.Own ? await Lifecycle.DebtAsync(ops, s, today, ct) : new Debt(0, null, 0);
         var extra = (await ops.Command("""
             SELECT p.name::text, s.hold_reason, (SELECT b.detail->>'counted_on' FROM commerce.billing_step b WHERE b.subscription_id = s.id AND b.kind = 'count' AND b.period_start = s.current_period_start)
             FROM commerce.subscription s JOIN commerce.plan p ON p.id = s.plan_id WHERE s.id = $1
@@ -62,25 +89,60 @@ internal static class SubscriptionReader
             _ => null,
         };
         var period = (await Contracts.PeriodsAsync(ops, id, ct)).FirstOrDefault(p => p.Start == s.Start);
-        return new SubscriptionView(id,
+        if (!serving.Own)
+        {
+            // تعمل بعقد مجموعتها: ترى خطتها وعددها ومرحلتها، ولا ترى مبلغًا ولا أخواتها. وفواتيرها هي من قبل تبقى لها
+            var mine = s.Schools.Single(c => c.Tenant == tenant);
+            s = s with { Schools = [mine], Sold = mine.Quantity };
+            var account = (await ops.Command("SELECT a.id FROM commerce.customer_account a JOIN org.tenant t ON t.organization_id = a.organization_id WHERE t.id = $1 ORDER BY a.created_at DESC, a.id LIMIT 1", tenant)
+                .ListAsync(r => (Guid?)r.GetGuid(0), ct)).FirstOrDefault();
+            return new SubscriptionView(id, serving.Payer, new StageInfo(s.State, s.StateReason, s.StateSince, until, s.HoldUntil, null, 0, null), s.PlanCode, extra.Name, mine.Quantity, s.Start, s.End, 1, true, null, 0, null,
+                await StudentsAsync(ops, s, ct), await MessagesAsync(ops, s, today, ct), null, null, online, [], account is { } own ? await InvoicesAsync(invoices, own, invoices == ops, now, ct) : []);
+        }
+
+        return new SubscriptionView(id, null,
             new StageInfo(s.State, s.StateReason, s.StateSince, until, s.HoldUntil, extra.Hold, debt.Overdue, s.State == "cancelled" ? until : null),
-            s.PlanCode, extra.Name, s.Quantity, s.Start, s.End, s.Installments, s.Contract is not null, extra.Counted is null ? null : DateOnly.ParseExact(extra.Counted, "yyyy-MM-dd"),
+            s.PlanCode, extra.Name, s.Sold, s.Start, s.End, s.Installments, s.Contract is not null, extra.Counted is null ? null : DateOnly.ParseExact(extra.Counted, "yyyy-MM-dd"),
             period?.DiscountPercent ?? 0, period?.DiscountReason, await StudentsAsync(ops, s, ct), await MessagesAsync(ops, s, today, ct), await NextAsync(ops, s, today, ct),
-            await CardAsync(ops, s.Account, ct), online, await InvoicesAsync(invoices, s.Account, invoices == ops, now, ct));
+            await CardAsync(ops, s.Account, ct), online, s.Group ? await SharesAsync(ops, s, period, ct) : [], await InvoicesAsync(invoices, s.Account, invoices == ops, now, ct));
+    }
+
+    private static async Task<IReadOnlyList<SchoolShare>> SharesAsync(DataTransaction tx, Subscription s, Contracts.Period? period, CancellationToken ct)
+    {
+        var tenants = s.Schools.Select(c => c.Tenant).ToArray();
+        var names = (await tx.Command("""
+            SELECT t.id, o.name::text, (SELECT u.value FROM commerce.usage_snapshot u WHERE u.tenant_id = t.id AND u.metric = 'enrolled_students' ORDER BY u.measured_on DESC LIMIT 1)
+            FROM org.tenant t JOIN org.organization o ON o.id = t.organization_id WHERE t.id = ANY ($1)
+            """, tenants).ListAsync(r => (Tenant: r.GetGuid(0), Name: r.Text(1), Enrolled: r.Value<decimal>(2)), ct)).ToDictionary(n => n.Tenant);
+        // ما زاد بعد أول الفترة: انضمام، وعد، وترقية. وما أُلغي بإشعار دائن كامل خرج منه
+        var later = (await tx.Command("""
+            SELECT l.tenant_id, sum(l.amount) FROM commerce.saas_invoice_line l JOIN commerce.saas_invoice i ON i.id = l.invoice_id
+            WHERE l.subscription_id = $1 AND NOT l.voided AND i.reason IN ('count', 'upgrade', 'school_added') AND l.service_start >= $2 AND l.service_start < $3 GROUP BY 1
+            """, s.Id, s.Start, s.End).ListAsync(r => (Tenant: r.GetGuid(0), Amount: r.GetDecimal(1)), ct)).ToDictionary(x => x.Tenant, x => x.Amount);
+        var sold = period is null ? [] : Pricing.Split(period.List - period.Discount, [.. period.Schools.Select(c => c.Quantity)]);
+        var shares = new List<SchoolShare>();
+        foreach (var school in s.Schools)
+        {
+            var at = period?.Schools.ToList().FindIndex(c => c.Tenant == school.Tenant) ?? -1;
+            var alone = Pricing.Apply(await Pricing.ListAsync(tx, s.Plan, school.Quantity, ct), new Discount("", period?.DiscountPercent ?? 0, ""));
+            shares.Add(new SchoolShare(school.Tenant, names[school.Tenant].Name, school.Since!.Value, school.Quantity, names[school.Tenant].Enrolled, (at < 0 ? 0 : sold[at]) + later.GetValueOrDefault(school.Tenant), alone.Net));
+        }
+
+        return shares;
     }
 
     private static async Task<UsageMeter> StudentsAsync(DataTransaction tx, Subscription s, CancellationToken ct) =>
         (await tx.Command("""
             SELECT coalesce(sum(value), 0), max(measured_on) FROM (
                 SELECT DISTINCT ON (tenant_id) value, measured_on FROM commerce.usage_snapshot WHERE tenant_id = ANY ($1) AND metric = 'enrolled_students' ORDER BY tenant_id, measured_on DESC) u
-            """, s.Schools.Select(c => c.Tenant).ToArray()).ListAsync(r => new UsageMeter(r.GetDecimal(0), s.Contract is null ? s.Policy.TrialStudents : s.Quantity, r.Value<DateOnly>(1)), ct)).Single();
+            """, s.Schools.Select(c => c.Tenant).ToArray()).ListAsync(r => new UsageMeter(r.GetDecimal(0), s.Contract is null && !s.LeftGroup ? s.Policy.TrialStudents : s.Sold, r.Value<DateOnly>(1)), ct)).Single();
 
     private static async Task<UsageMeter> MessagesAsync(DataTransaction tx, Subscription s, DateOnly today, CancellationToken ct) =>
         (await tx.Command("""
             SELECT (SELECT coalesce(sum(commerce.sms_used(t, $2, $3)), 0) FROM unnest($1) t),
                    (SELECT coalesce(limit_value, 0) + coalesce(limit_per_unit, 0) * $5 FROM commerce.plan_feature WHERE plan_id = $4 AND feature_code = 'sis.sms_messages')
-            """, s.Schools.Select(c => c.Tenant).ToArray(), s.Start, today.AddDays(1) < s.End ? today.AddDays(1) : s.End, s.Plan, s.Quantity)
-            .ListAsync(r => new UsageMeter(r.GetDecimal(0), s.Contract is null ? s.Policy.TrialMessages : r.IsDBNull(1) ? 0 : r.GetDecimal(1), today), ct)).Single();
+            """, s.Schools.Select(c => c.Tenant).ToArray(), s.Start, today.AddDays(1) < s.End ? today.AddDays(1) : s.End, s.Plan, s.Sold)
+            .ListAsync(r => new UsageMeter(r.GetDecimal(0), s.Contract is null && !s.LeftGroup ? s.Policy.TrialMessages : r.IsDBNull(1) ? 0 : r.GetDecimal(1), today), ct)).Single();
 
     private static async Task<NextYear?> NextAsync(DataTransaction tx, Subscription s, DateOnly today, CancellationToken ct)
     {

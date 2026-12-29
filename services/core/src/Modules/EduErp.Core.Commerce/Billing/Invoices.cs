@@ -36,6 +36,14 @@ internal static class Invoices
         DataTransaction tx, Subscription subscription, string reason, DateOnly from, DateOnly to, DateOnly due, IReadOnlyList<BillLine> lines, DateTimeOffset now, CancellationToken ct)
     {
         lines = [.. lines.Where(l => l.Amount != 0)];
+        if (subscription.Group && lines.Count > 0)
+        {
+            // فاتورة المجموعة: كل سطر باسم مدرسته
+            var names = (await tx.Command("SELECT t.id, COALESCE(o.name->>'ar', o.name->>'en'), COALESCE(o.name->>'en', o.name->>'ar') FROM org.tenant t JOIN org.organization o ON o.id = t.organization_id WHERE t.id = ANY ($1)",
+                lines.Select(l => l.Tenant).Distinct().ToArray()).ListAsync(r => (Tenant: r.GetGuid(0), Ar: r.GetString(1), En: r.GetString(2)), ct)).ToDictionary(n => n.Tenant);
+            lines = [.. lines.Select(l => l with { Ar = $"{names[l.Tenant].Ar}: {l.Ar}", En = $"{names[l.Tenant].En}: {l.En}" })];
+        }
+
         var net = lines.Sum(l => l.Amount);
         if (net <= 0)
         {

@@ -16,6 +16,7 @@ class SubscriptionRow {
     required this.tenantId,
     required this.shortCode,
     required this.school,
+    required this.schools,
     required this.plan,
     required this.planName,
     required this.students,
@@ -38,6 +39,8 @@ class SubscriptionRow {
   String shortCode;
 
   LocalizedText school;
+
+  int? schools;
 
   String plan;
 
@@ -76,6 +79,7 @@ class SubscriptionRow {
           other.tenantId == tenantId &&
           other.shortCode == shortCode &&
           other.school == school &&
+          other.schools == schools &&
           other.plan == plan &&
           other.planName == planName &&
           other.students == students &&
@@ -98,6 +102,7 @@ class SubscriptionRow {
       (tenantId.hashCode) +
       (shortCode.hashCode) +
       (school.hashCode) +
+      (schools == null ? 0 : schools!.hashCode) +
       (plan.hashCode) +
       (planName.hashCode) +
       (students.hashCode) +
@@ -116,13 +121,18 @@ class SubscriptionRow {
 
   @override
   String toString() =>
-      'SubscriptionRow[tenantId=$tenantId, shortCode=$shortCode, school=$school, plan=$plan, planName=$planName, students=$students, state=$state, reason=$reason, since=$since, periodEnd=$periodEnd, contracted=$contracted, holdUntil=$holdUntil, overdue=$overdue, unpaid=$unpaid, rejected=$rejected, refundable=$refundable, deletion=$deletion, retentionOver=$retentionOver]';
+      'SubscriptionRow[tenantId=$tenantId, shortCode=$shortCode, school=$school, schools=$schools, plan=$plan, planName=$planName, students=$students, state=$state, reason=$reason, since=$since, periodEnd=$periodEnd, contracted=$contracted, holdUntil=$holdUntil, overdue=$overdue, unpaid=$unpaid, rejected=$rejected, refundable=$refundable, deletion=$deletion, retentionOver=$retentionOver]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     json[r'tenant_id'] = this.tenantId;
     json[r'short_code'] = this.shortCode;
     json[r'school'] = this.school;
+    if (this.schools != null) {
+      json[r'schools'] = this.schools;
+    } else {
+      json[r'schools'] = null;
+    }
     json[r'plan'] = this.plan;
     json[r'plan_name'] = this.planName;
     json[r'students'] = this.students;
@@ -172,6 +182,8 @@ class SubscriptionRow {
             'Required key "SubscriptionRow[school]" is missing from JSON.');
         assert(json[r'school'] != null,
             'Required key "SubscriptionRow[school]" has a null value in JSON.');
+        assert(json.containsKey(r'schools'),
+            'Required key "SubscriptionRow[schools]" is missing from JSON.');
         assert(json.containsKey(r'plan'),
             'Required key "SubscriptionRow[plan]" is missing from JSON.');
         assert(json[r'plan'] != null,
@@ -235,6 +247,7 @@ class SubscriptionRow {
         tenantId: mapValueOfType<String>(json, r'tenant_id')!,
         shortCode: mapValueOfType<String>(json, r'short_code')!,
         school: LocalizedText.fromJson(json[r'school'])!,
+        schools: mapValueOfType<int>(json, r'schools'),
         plan: mapValueOfType<String>(json, r'plan')!,
         planName: LocalizedText.fromJson(json[r'plan_name'])!,
         students: mapValueOfType<double>(json, r'students')!,
@@ -309,6 +322,7 @@ class SubscriptionRow {
     'tenant_id',
     'short_code',
     'school',
+    'schools',
     'plan',
     'plan_name',
     'students',

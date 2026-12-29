@@ -25,8 +25,8 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
         await using (var tx = await db.BeginWithoutTenantAsync(ct))
         {
             subscriptions = await tx.Command("""
-                SELECT DISTINCT ON (s.id) s.id, c.tenant_id FROM commerce.subscription s JOIN commerce.subscription_coverage c ON c.subscription_id = s.id
-                WHERE s.state <> 'terminated' ORDER BY s.id, c.valid_from, c.id
+                SELECT s.id, t.id FROM commerce.subscription s JOIN commerce.customer_account a ON a.id = s.customer_account_id JOIN org.tenant t ON t.organization_id = a.organization_id
+                WHERE s.state <> 'terminated' ORDER BY s.id
                 """).ListAsync(r => (r.GetGuid(0), r.GetGuid(1)), ct);
         }
 
@@ -47,6 +47,7 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
         return subscriptions.Count;
     }
 
+    /// <summary>دور اشتراك واحد. مستأجره صاحب الحساب: المدرسة، أو المجموعة، ثم ميزات كل مدرسة يغطيها.</summary>
     public async Task RunOneAsync(Guid id, TenantId tenant, DateTimeOffset now, CancellationToken ct)
     {
         IReadOnlyList<Covered> schools;
@@ -88,7 +89,7 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
             var middle = period.Start.AddMonths(6);
             if (current && s.Running && period.Installments == 2 && today >= middle.AddDays(-SecondInstallmentDays) && today < period.End)
             {
-                await Contracts.InstallmentAsync(tx, s, period.Start, 2, middle > today.AddDays(Pricing.DueDays) ? middle : today.AddDays(Pricing.DueDays), false, now, ct);
+                await Contracts.InstallmentAsync(tx, s, period.Start, 2, middle > today.AddDays(Pricing.DueDays) ? middle : today.AddDays(Pricing.DueDays), [], now, ct);
             }
 
             if (current && s.Running && today > period.Start.AddDays(Pricing.CountAfterDays) && today < period.End)
@@ -130,7 +131,7 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
             return s;
         }
 
-        var (counted, committed) = (readings.Sum(r => r.Quantity), s.Quantity);
+        var (counted, committed) = (readings.Sum(r => r.Quantity), s.Sold);
         var lines = new List<BillLine>();
         if (counted > committed)
         {
@@ -177,16 +178,16 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
         var terms = (await tx.Command("""
             SELECT COALESCE(limit_value, 0) + COALESCE(limit_per_unit, 0) * $2, overage_unit_price FROM commerce.plan_feature
             WHERE plan_id = $1 AND feature_code = 'sis.sms_messages' AND overage = 'bill' AND overage_unit_price IS NOT NULL
-            """, s.Plan, s.Quantity).ListAsync(r => (Included: r.GetDecimal(0), Price: r.GetDecimal(1)), ct)).FirstOrDefault();
+            """, s.Plan, s.Sold).ListAsync(r => (Included: r.GetDecimal(0), Price: r.GetDecimal(1)), ct)).FirstOrDefault();
         var used = new List<decimal>();
         foreach (var school in s.Schools)
         {
-            await using var cmd = tx.Command("SELECT commerce.sms_used($1, $2, $3)", school.Tenant, period.Start, until);
+            await using var cmd = tx.Command("SELECT commerce.sms_used($1, $2, $3)", school.Tenant, school.Since > period.Start ? school.Since.Value : period.Start, until); // ما أرسلته قبل أن تنضم ليس على المجموعة
             used.Add((long)(await cmd.ExecuteScalarAsync(ct))!);
         }
 
         var extra = Math.Max(used.Sum() - terms.Included, 0) - billedBefore;
-        if (terms.Price == 0 || extra <= 0)
+        if (terms.Price == 0 || extra <= 0 || used.Count == 0)
         {
             return new MessageBill(used.Sum(), terms.Included, 0, []);
         }
@@ -221,6 +222,16 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
     {
         var today = Days.Of(now);
         var end = s.End;
+        if (s.Group && today < end)
+        {
+            await FollowSchoolsAsync(tx, s, now, ct);
+        }
+
+        if (s.Schools.Count == 0)
+        {
+            return s; // غادرتها مدارسها كلها: ينتهي العقد في يومه
+        }
+
         if (s.Running && !s.CancelAtEnd && today >= end.AddDays(-RenewalOfferDays) && today < end && !await Steps.DoneAsync(tx, s.Id, "renewal_offer", end, 1, ct))
         {
             var next = await NextAsync(tx, s, today, null, ct);
@@ -237,7 +248,7 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
         {
             var next = await NextAsync(tx, s, today, await OfferedAsync(tx, s, ct), ct);
             await Contracts.PeriodAsync(tx, s, end, next.Plan, next.Schools, s.Installments, now, ct);
-            await Contracts.InstallmentAsync(tx, s, end, 1, end > today ? end : today.AddDays(Pricing.DueDays), false, now, ct);
+            await Contracts.InstallmentAsync(tx, s, end, 1, end > today ? end : today.AddDays(Pricing.DueDays), [], now, ct);
         }
 
         if (today < end || (await Contracts.PeriodsAsync(tx, s.Id, ct)).FirstOrDefault(p => p.Start == end) is not { } period)
@@ -254,6 +265,16 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
         return s;
     }
 
+    /// <summary>فاتورة تجديد صدرت ثم تغيرت مدارس العقد قبل أن تُدفع: تُلغى، وتصدر بمدارسه الآن. وما دُفع يبقى كما دُفع.</summary>
+    private static async Task FollowSchoolsAsync(TenantTransaction tx, Subscription s, DateTimeOffset now, CancellationToken ct)
+    {
+        if ((await Contracts.PeriodsAsync(tx, s.Id, ct)).FirstOrDefault(p => p.Start == s.End) is { } next && !next.Schools.Select(c => c.Tenant).ToHashSet().SetEquals(s.Schools.Select(c => c.Tenant))
+            && await RenewalInvoiceAsync(tx, s, ct) is null or { Paid: 0, Clearance: "cleared" })
+        {
+            await WithdrawRenewalAsync(tx, s, "تغيّرت مدارس العقد قبل التجديد: يصدر بمدارسه الآن", "The schools in the contract changed before renewal: reissued", null, now, ct);
+        }
+    }
+
     internal sealed record Next(Guid Plan, IReadOnlyList<Covered> Schools, PeriodPrice Price);
 
     /// <summary>الفترة التالية كما ستُباع: ما طلبته المدرسة، وإلا ما عُرض عليها، وإلا آخر قراءة، وإلا العدد الحالي. وقبل يوم العد العدد المتعاقد عليه: ما زالت تُدخل طلابها.</summary>
@@ -261,6 +282,7 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
     {
         var plan = s.NextPlan ?? s.Plan;
         var schools = offered ?? (today < s.Start.AddDays(Pricing.CountAfterDays) ? null : await ReadingsAsync(tx, s, today.AddDays(-30), today, ct)) ?? s.Schools;
+        schools = [.. s.Schools.Select(c => schools.FirstOrDefault(o => o.Tenant == c.Tenant) ?? c)]; // العرض قد يسبق مدرسة انضمت أو غادرت
         if (schools.Any(c => c.Quantity < 1))
         {
             schools = s.Schools; // مدرسة لم تُدخل طلابها بعد: لا نجدد على صفر
@@ -288,7 +310,7 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
     {
         var period = (await Contracts.PeriodsAsync(tx, s.Id, ct)).Single(p => p.Start == s.Start);
         var months = Pricing.MonthsLeft(s.Start, s.End, today);
-        var difference = await Pricing.ListAsync(tx, plan, s.Quantity, ct) - await Pricing.ListAsync(tx, s.Plan, s.Quantity, ct);
+        var difference = await Pricing.ListAsync(tx, plan, s.Sold, ct) - await Pricing.ListAsync(tx, s.Plan, s.Sold, ct);
         return difference <= 0 ? throw new BillingException("not_an_upgrade", "A smaller plan starts at renewal.")
             : (months, Pricing.Apply(Pricing.Round(difference * months / 12m), new Discount("", period.DiscountPercent, period.DiscountReason ?? "")));
     }
@@ -299,6 +321,11 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
         if (s.State != "active" || s.Contract is null)
         {
             throw new BillingException("subscription_not_active", "Pay what is due before upgrading.");
+        }
+
+        if (s.Schools.Count == 0)
+        {
+            throw new BillingException("subscription_not_active", "No school is covered.");
         }
 
         var (months, price) = await UpgradePriceAsync(tx, s, plan, today, ct);
@@ -348,20 +375,20 @@ internal sealed partial class BillingEngine(OpsDataSource db, ILogger<BillingEng
         await tx.Command("UPDATE commerce.subscription SET next_plan_id = $2, next_quantity = $3, version = version + 1 WHERE id = $1", s.Id, Sql.Null(plan == s.Plan ? null : plan), Sql.Null(quantity)).RunAsync(ct);
     }
 
+    internal sealed record RenewalInvoice(Guid Id, decimal Paid, string Clearance);
+
+    /// <summary>فاتورة الفترة التالية إن صدرت.</summary>
+    internal static async Task<RenewalInvoice?> RenewalInvoiceAsync(DataTransaction tx, Subscription s, CancellationToken ct) => (await tx.Command("""
+        SELECT i.id, i.amount_paid, i.e_invoice_status FROM commerce.billing_step b JOIN commerce.saas_invoice i ON i.id = b.invoice_id
+        WHERE b.subscription_id = $1 AND b.kind = 'installment' AND b.period_start = $2
+        """, s.Id, s.End).ListAsync(r => new RenewalInvoice(r.GetGuid(0), r.GetDecimal(1), r.GetString(2)), ct)).FirstOrDefault();
+
     private static async Task WithdrawRenewalAsync(TenantTransaction tx, Subscription s, string reason, string reasonEn, Guid? by, DateTimeOffset now, CancellationToken ct)
     {
-        var issued = (await tx.Command("""
-                SELECT i.id, i.amount_paid, i.e_invoice_status FROM commerce.billing_step b JOIN commerce.saas_invoice i ON i.id = b.invoice_id
-                WHERE b.subscription_id = $1 AND b.kind = 'installment' AND b.period_start = $2
-                """, s.Id, s.End).ListAsync(r => (Id: r.GetGuid(0), Paid: r.GetDecimal(1), Clearance: r.GetString(2)), ct)).FirstOrDefault();
-        if (issued.Paid > 0)
+        if (await RenewalInvoiceAsync(tx, s, ct) is { } issued)
         {
-            throw new BillingException("renewal_paid", "The renewal is already paid; contact us to cancel it.");
-        }
-
-        if (issued.Id != Guid.Empty)
-        {
-            await Invoices.CreditAsync(tx, issued.Id, null, reason, reasonEn, by, now, ct);
+            await (issued.Paid > 0 ? throw new BillingException("renewal_paid", "The renewal is already paid; contact us to cancel it.")
+                : Invoices.CreditAsync(tx, issued.Id, null, reason, reasonEn, by, now, ct));
         }
 
         await tx.Command("DELETE FROM commerce.billing_step WHERE subscription_id = $1 AND kind = 'installment' AND period_start = $2", s.Id, s.End).RunAsync(ct);

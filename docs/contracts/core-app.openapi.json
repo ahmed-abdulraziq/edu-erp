@@ -8286,6 +8286,630 @@
           }
         ]
       }
+    },
+    "/ops/groups/{groupId}/contract": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "operationId": "getGroupContract",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupContractPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "operationId": "signGroupContract",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupContractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupContractPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ops/groups/{groupId}/billing-details": {
+      "put": {
+        "tags": [
+          "Billing"
+        ],
+        "operationId": "saveGroupBillingDetails",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupContractPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ops/groups/{groupId}/contract/quote": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "operationId": "quoteGroupContract",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupContractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ops/groups/{groupId}/contract/schools/quote": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "operationId": "quoteGroupSchool",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSchoolTerms"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinOffer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ops/groups/{groupId}/contract/schools": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "operationId": "coverGroupSchool",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSchoolTerms"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupContractPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -9011,6 +9635,130 @@
           }
         }
       },
+      "GroupContractPage": {
+        "required": [
+          "billing",
+          "subscription",
+          "contract",
+          "history",
+          "schools"
+        ],
+        "type": "object",
+        "properties": {
+          "billing": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/PartyDetails"
+              }
+            ]
+          },
+          "subscription": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/SubscriptionView"
+              }
+            ]
+          },
+          "contract": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/ContractView"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageChange"
+            }
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupMember"
+            }
+          }
+        }
+      },
+      "GroupContractRequest": {
+        "required": [
+          "plan",
+          "schools",
+          "starts_on",
+          "term_years",
+          "installments",
+          "discount_kind",
+          "discount_percent",
+          "discount_reason",
+          "approved_by",
+          "document_ref"
+        ],
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "nullable": true
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupSchoolTerms"
+            },
+            "nullable": true
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "term_years": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "installments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "discount_kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "discount_percent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "discount_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "approved_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_ref": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "GroupItem": {
         "required": [
           "tenant_id",
@@ -9051,6 +9799,71 @@
             "items": {
               "$ref": "#/components/schemas/GroupSchoolItem"
             }
+          }
+        }
+      },
+      "GroupMember": {
+        "required": [
+          "tenant_id",
+          "short_code",
+          "name",
+          "status",
+          "enrolled",
+          "expected",
+          "own_contract_until"
+        ],
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "short_code": {
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "status": {
+            "type": "string"
+          },
+          "enrolled": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "expected": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "own_contract_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "GroupQuote": {
+        "required": [
+          "quote",
+          "schools",
+          "alone_total"
+        ],
+        "type": "object",
+        "properties": {
+          "quote": {
+            "$ref": "#/components/schemas/Quote"
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotedSchool"
+            }
+          },
+          "alone_total": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -9109,6 +9922,28 @@
           "end_document_ref": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "GroupSchoolTerms": {
+        "required": [
+          "tenant_id",
+          "students",
+          "assisted_setup"
+        ],
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "students": {
+            "type": "number",
+            "format": "double"
+          },
+          "assisted_setup": {
+            "type": "boolean"
           }
         }
       },
@@ -9335,6 +10170,48 @@
           "phone": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "JoinOffer": {
+        "required": [
+          "students",
+          "total_before",
+          "total_after",
+          "months_left",
+          "net",
+          "tax",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "students": {
+            "type": "number",
+            "format": "double"
+          },
+          "total_before": {
+            "type": "number",
+            "format": "double"
+          },
+          "total_after": {
+            "type": "number",
+            "format": "double"
+          },
+          "months_left": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "tax": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -9939,6 +10816,22 @@
           }
         }
       },
+      "Payer": {
+        "required": [
+          "tenant_id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        }
+      },
       "PaymentItem": {
         "required": [
           "amount",
@@ -10293,6 +11186,33 @@
             "items": {
               "$ref": "#/components/schemas/PlannedInvoice"
             }
+          }
+        }
+      },
+      "QuotedSchool": {
+        "required": [
+          "tenant_id",
+          "students",
+          "share",
+          "alone"
+        ],
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "students": {
+            "type": "number",
+            "format": "double"
+          },
+          "share": {
+            "type": "number",
+            "format": "double"
+          },
+          "alone": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -10767,6 +11687,48 @@
           "order_problem": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "SchoolShare": {
+        "required": [
+          "tenant_id",
+          "name",
+          "since",
+          "students",
+          "enrolled",
+          "share",
+          "alone"
+        ],
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "since": {
+            "type": "string",
+            "format": "date"
+          },
+          "students": {
+            "type": "number",
+            "format": "double"
+          },
+          "enrolled": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "share": {
+            "type": "number",
+            "format": "double"
+          },
+          "alone": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -11277,6 +12239,7 @@
           "tenant_id",
           "short_code",
           "school",
+          "schools",
           "plan",
           "plan_name",
           "students",
@@ -11304,6 +12267,11 @@
           },
           "school": {
             "$ref": "#/components/schemas/LocalizedText"
+          },
+          "schools": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           },
           "plan": {
             "type": "string"
@@ -11363,6 +12331,7 @@
       "SubscriptionView": {
         "required": [
           "id",
+          "covered_by",
           "stage",
           "plan",
           "plan_name",
@@ -11379,6 +12348,7 @@
           "next",
           "card",
           "online_payment",
+          "schools",
           "invoices"
         ],
         "type": "object",
@@ -11386,6 +12356,19 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "covered_by": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/Payer"
+              }
+            ]
           },
           "stage": {
             "$ref": "#/components/schemas/StageInfo"
@@ -11462,6 +12445,12 @@
           },
           "online_payment": {
             "type": "boolean"
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolShare"
+            }
           },
           "invoices": {
             "type": "array",

@@ -250,10 +250,20 @@ class ApiClient {
           return GroupAccess.fromJson(value);
         case 'GroupAdmin':
           return GroupAdmin.fromJson(value);
+        case 'GroupContractPage':
+          return GroupContractPage.fromJson(value);
+        case 'GroupContractRequest':
+          return GroupContractRequest.fromJson(value);
         case 'GroupItem':
           return GroupItem.fromJson(value);
+        case 'GroupMember':
+          return GroupMember.fromJson(value);
+        case 'GroupQuote':
+          return GroupQuote.fromJson(value);
         case 'GroupSchoolItem':
           return GroupSchoolItem.fromJson(value);
+        case 'GroupSchoolTerms':
+          return GroupSchoolTerms.fromJson(value);
         case 'HoldRequest':
           return HoldRequest.fromJson(value);
         case 'HttpValidationProblemDetails':
@@ -268,6 +278,8 @@ class ApiClient {
           return InviteResponse.fromJson(value);
         case 'InviteStaffRequest':
           return InviteStaffRequest.fromJson(value);
+        case 'JoinOffer':
+          return JoinOffer.fromJson(value);
         case 'LinkSchoolRequest':
           return LinkSchoolRequest.fromJson(value);
         case 'LocaleRequest':
@@ -310,6 +322,8 @@ class ApiClient {
           return PayByCardRequest.fromJson(value);
         case 'PayPage':
           return PayPage.fromJson(value);
+        case 'Payer':
+          return Payer.fromJson(value);
         case 'PaymentItem':
           return PaymentItem.fromJson(value);
         case 'PermissionItem':
@@ -334,6 +348,8 @@ class ApiClient {
           return ProofChallenge.fromJson(value);
         case 'Quote':
           return Quote.fromJson(value);
+        case 'QuotedSchool':
+          return QuotedSchool.fromJson(value);
         case 'ReadRequest':
           return ReadRequest.fromJson(value);
         case 'RefundTransferRequest':
@@ -368,6 +384,8 @@ class ApiClient {
           return SchoolGroupState.fromJson(value);
         case 'SchoolListItem':
           return SchoolListItem.fromJson(value);
+        case 'SchoolShare':
+          return SchoolShare.fromJson(value);
         case 'SchoolSubscription':
           return SchoolSubscription.fromJson(value);
         case 'SellerRequest':

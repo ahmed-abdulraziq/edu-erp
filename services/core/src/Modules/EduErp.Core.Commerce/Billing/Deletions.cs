@@ -34,7 +34,7 @@ internal sealed partial class Deletions(OpsDataSource db, Collection collection,
         }
 
         var (id, requestedBy, ended) = approved[0];
-        foreach (var subscription in await tx.Command("SELECT DISTINCT s.id FROM commerce.subscription_coverage c JOIN commerce.subscription s ON s.id = c.subscription_id WHERE c.tenant_id = $1 AND s.state <> 'terminated'", tx.Tenant.Value)
+        foreach (var subscription in await tx.Command("SELECT DISTINCT s.id FROM commerce.subscription_coverage c JOIN commerce.subscription s ON s.id = c.subscription_id WHERE c.tenant_id = $1 AND c.valid_to IS NULL AND s.state <> 'terminated'", tx.Tenant.Value)
             .ListAsync(r => r.GetGuid(0), ct))
         {
             var s = (await Subscription.LockAsync(tx, subscription, ct))!;
@@ -95,7 +95,7 @@ internal sealed partial class Deletions(OpsDataSource db, Collection collection,
         List<Guid> accounts;
         await using (var tx = await db.BeginWithoutTenantAsync(ct))
         {
-            accounts = await tx.Command("SELECT DISTINCT s.customer_account_id FROM commerce.subscription_coverage c JOIN commerce.subscription s ON s.id = c.subscription_id WHERE c.tenant_id = $1", tenant).ListAsync(r => r.GetGuid(0), ct);
+            accounts = await tx.Command("SELECT a.id FROM commerce.customer_account a JOIN org.tenant t ON t.organization_id = a.organization_id WHERE t.id = $1", tenant).ListAsync(r => r.GetGuid(0), ct);
         }
 
         foreach (var account in accounts)

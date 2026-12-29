@@ -3,9 +3,9 @@ using EduErp.Platform.Data;
 
 namespace EduErp.Core.Commerce.Billing;
 
-/// <summary>ما يُتفق عليه في العقد. Percent للخصم المتفاوض عليه وحده؛ التجريبي والمدة نسبهما ثابتة في نموذج التسعير.</summary>
+/// <summary>ما يُتفق عليه في العقد. Students مجموع المدارس، وSetups كم مدرسة نجهزها نحن. Percent للخصم المتفاوض عليه وحده؛ التجريبي والمدة نسبهما ثابتة في نموذج التسعير.</summary>
 internal sealed record ContractTerms(
-    string Plan, decimal Students, DateOnly StartsOn, int TermYears, int Installments, bool AssistedSetup, string? DiscountKind, decimal? DiscountPercent, string? DiscountReason, string? ApprovedBy);
+    string Plan, decimal Students, DateOnly StartsOn, int TermYears, int Installments, int Setups, string? DiscountKind, decimal? DiscountPercent, string? DiscountReason, string? ApprovedBy);
 
 internal sealed record PlannedInvoice(string Kind, DateOnly DueOn, decimal Net, decimal Tax, decimal Total);
 
@@ -30,7 +30,7 @@ internal static class Contracts
     public static async Task<Quote> QuoteAsync(DataTransaction tx, Guid plan, ContractTerms terms, DateOnly today, CancellationToken ct)
     {
         var price = Pricing.Apply(await Pricing.ListAsync(tx, plan, terms.Students, ct), Discounts(terms).Select(d => d.Discount).FirstOrDefault());
-        var setup = terms.AssistedSetup ? Pricing.AssistedSetup : 0;
+        var setup = terms.Setups * Pricing.AssistedSetup;
         var invoices = Enumerable.Range(1, terms.Installments).Select(n =>
         {
             var net = Pricing.Installment(price.List, terms.Installments, n) - Pricing.Installment(price.DiscountAmount, terms.Installments, n) + (n == 1 ? setup : 0);
@@ -49,9 +49,10 @@ internal static class Contracts
 
     /// <summary>
     /// التجربة أو الاشتراك المنتهي يصير عقدًا على الاشتراك نفسه: بيانات المدرسة كما هي. والعقد القائم لا يُبدَّل بعقد فوقه.
+    /// schools مدارس عقد المجموعة بأعدادها، وكلها مغطاة من قبل، وفارغ لعقد مدرسة واحدة بعدد الشروط. وsetups من نجهزها نحن.
     /// </summary>
     /// <returns>الفاتورة الأولى. فارغ: لا شيء يُفوتر.</returns>
-    public static async Task<IssuedInvoice?> SignAsync(TenantTransaction tx, Guid subscriptionId, Guid plan, ContractTerms terms, string? documentRef, Guid? by, DateTimeOffset now, CancellationToken ct)
+    public static async Task<IssuedInvoice?> SignAsync(TenantTransaction tx, Guid subscriptionId, Guid plan, ContractTerms terms, IReadOnlyList<Covered>? schools, IReadOnlyList<Guid> setups, string? documentRef, Guid? by, DateTimeOffset now, CancellationToken ct)
     {
         var subscription = await Subscription.LockAsync(tx, subscriptionId, ct) ?? throw new BillingException("no_subscription", "The school has no subscription.");
         if (!subscription.Signable)
@@ -59,7 +60,9 @@ internal static class Contracts
             throw new BillingException("already_contracted", "The school has a running contract.");
         }
 
-        await using (var deleting = tx.Command("SELECT 1 FROM commerce.deletion_request WHERE tenant_id = $1 AND status NOT IN ('rejected', 'requested')", tx.Tenant.Value))
+        schools ??= [new Covered(subscription.Schools[0].Tenant, terms.Students)];
+        var tenants = schools.Select(s => s.Tenant).ToArray();
+        await using (var deleting = tx.Command("SELECT 1 FROM commerce.deletion_request WHERE tenant_id = ANY ($1) AND status NOT IN ('rejected', 'requested')", tenants))
         {
             if (await deleting.ExecuteScalarAsync(ct) is not null)
             {
@@ -68,13 +71,13 @@ internal static class Contracts
         }
 
         // طلب حذف لم يُوافق عليه يسقط: المدرسة عادت
-        await tx.Command("UPDATE commerce.deletion_request SET status = 'rejected' WHERE tenant_id = $1 AND status = 'requested'", tx.Tenant.Value).RunAsync(ct);
+        await tx.Command("UPDATE commerce.deletion_request SET status = 'rejected' WHERE tenant_id = ANY ($1) AND status = 'requested'", tenants).RunAsync(ct);
         var contract = Guid.CreateVersion7();
         await tx.Command("""
             INSERT INTO commerce.contract (id, customer_account_id, reference, starts_on, ends_on, document_ref, term_years, installments, assisted_setup, signed_by)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             """, contract, subscription.Account, await Invoices.NextNumberAsync(tx, "contract", "CON", now, ct), terms.StartsOn, terms.StartsOn.AddYears(terms.TermYears), Sql.Null(documentRef),
-            (short)terms.TermYears, (short)terms.Installments, terms.AssistedSetup, Sql.Null(by)).RunAsync(ct);
+            (short)terms.TermYears, (short)terms.Installments, setups.Count > 0, Sql.Null(by)).RunAsync(ct);
         await tx.Command("DELETE FROM commerce.subscription_discount WHERE subscription_id = $1 AND valid_from >= $2", subscriptionId, terms.StartsOn).RunAsync(ct);
         await tx.Command("UPDATE commerce.subscription_discount SET valid_to = $2 WHERE subscription_id = $1 AND (valid_to IS NULL OR valid_to > $2)", subscriptionId, terms.StartsOn).RunAsync(ct);
         foreach (var (discount, from, to) in Discounts(terms))
@@ -91,11 +94,10 @@ internal static class Contracts
             WHERE id = $1
             """, subscriptionId, contract, plan, (short)terms.Installments, terms.StartsOn, terms.StartsOn.AddYears(1)).RunAsync(ct);
         subscription = (await Subscription.LockAsync(tx, subscriptionId, ct))!;
-        subscription = await subscription.CommitToAsync(tx, subscription.Schools.Count == 1 ? [new Covered(subscription.Schools[0].Tenant, terms.Students)]
-            : throw new BillingException("group_contract", "Group contracts are not signed here."), ct);
+        subscription = await subscription.CommitToAsync(tx, schools, ct);
         await PeriodAsync(tx, subscription, terms.StartsOn, plan, subscription.Schools, terms.Installments, now, ct);
         await Lifecycle.MoveAsync(tx, subscription, "active", "contract", by, now, ct);
-        return await InstallmentAsync(tx, subscription, terms.StartsOn, 1, FirstDue(terms.StartsOn, Days.Of(now)), terms.AssistedSetup, now, ct);
+        return await InstallmentAsync(tx, subscription, terms.StartsOn, 1, FirstDue(terms.StartsOn, Days.Of(now)), setups, now, ct);
     }
 
     /// <summary>يثبّت سعر الفترة في أولها. ما يتغير بعدها (زيادة، ترقية) له فاتورته، ولا يعدّل هذه.</summary>
@@ -122,7 +124,7 @@ internal static class Contracts
                 [.. JsonSerializer.Deserialize<Dictionary<Guid, decimal>>(r.GetString(5))!.Select(s => new Covered(s.Key, s.Value))], r.GetDecimal(6), r.GetDecimal(7), r.GetDecimal(8), r.Str(9), r.GetInt16(10)), ct);
 
     /// <summary>فاتورة قسط: سطر لكل مدرسة، وسطر خصم لها إن وُجد، والتجهيز المدفوع مع القسط الأول.</summary>
-    public static async Task<IssuedInvoice?> InstallmentAsync(DataTransaction tx, Subscription subscription, DateOnly start, int number, DateOnly due, bool setup, DateTimeOffset now, CancellationToken ct)
+    public static async Task<IssuedInvoice?> InstallmentAsync(DataTransaction tx, Subscription subscription, DateOnly start, int number, DateOnly due, IReadOnlyList<Guid> setups, DateTimeOffset now, CancellationToken ct)
     {
         if (await Steps.DoneAsync(tx, subscription.Id, "installment", start, number, ct))
         {
@@ -145,9 +147,9 @@ internal static class Contracts
                 -Pricing.Installment(off[i], period.Installments, number)));
         }
 
-        if (setup)
+        foreach (var school in setups)
         {
-            lines.Add(new BillLine(period.Schools[0].Tenant, "one_time", "تجهيز بمساعدة فريقنا، مرة واحدة", "Assisted setup, one time", start, start.AddDays(1), 1, Pricing.AssistedSetup));
+            lines.Add(new BillLine(school, "one_time", "تجهيز بمساعدة فريقنا، مرة واحدة", "Assisted setup, one time", start, start.AddDays(1), 1, Pricing.AssistedSetup));
         }
 
         var invoice = await Invoices.IssueAsync(tx, subscription, "installment", from, to, due, lines, now, ct);

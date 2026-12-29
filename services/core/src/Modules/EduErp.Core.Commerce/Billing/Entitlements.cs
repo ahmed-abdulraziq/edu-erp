@@ -12,8 +12,8 @@ internal static class Entitlements
                 SELECT s.id, s.product, s.plan_id, s.state, COALESCE(c.committed_quantity, s.committed_quantity, 0) AS quantity,
                        CASE WHEN s.live_since IS NULL THEN jsonb_build_object('sis.enrolled_students', s.lifecycle_policy->'trial_students', 'sis.sms_messages', s.lifecycle_policy->'trial_sms_parts') ELSE '{}' END AS trial
                 FROM commerce.subscription_coverage c JOIN commerce.subscription s ON s.id = c.subscription_id
-                WHERE c.tenant_id = $1 AND s.product = (SELECT product FROM commerce.subscription WHERE id = $2)
-                ORDER BY c.source, c.valid_from DESC LIMIT 1 -- اشتراك المدرسة يتقدم على اشتراك المجموعة
+                WHERE c.tenant_id = $1 AND c.valid_to IS NULL AND s.product = (SELECT product FROM commerce.subscription WHERE id = $2)
+                LIMIT 1 -- تغطية جارية واحدة: اشتراكها أو اشتراك مجموعتها
             ), wanted AS (
                 SELECT pf.feature_code, s.product, s.id AS subscription_id, s.state,
                        CASE WHEN s.trial ? pf.feature_code THEN (s.trial->>pf.feature_code)::numeric

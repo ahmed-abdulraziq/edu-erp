@@ -14,7 +14,12 @@ namespace EduErp.Core.Commerce.Billing;
 internal sealed partial class Notices(OpsDataSource db, IRecipientDirectory directory, IMessageSender sender, IOptions<BillingOptions> options, ILogger<Notices> logger)
 {
     /// <summary>النصية لما يوقف عمل المدرسة وحده.</summary>
-    private static readonly HashSet<string> BySms = new(StringComparer.Ordinal) { "billing.read_only", "billing.suspended", "billing.ended" };
+    private static readonly HashSet<string> BySms = new(StringComparer.Ordinal) { "billing.read_only", "billing.suspended", "billing.ended", GroupStage };
+
+    /// <summary>لمسؤولي المدارس المغطاة: توقف اشتراك مجموعتهم. بلا مبلغ، فالحساب للمجموعة.</summary>
+    public const string GroupStage = "billing.group_stage";
+    public const string Covered = "billing.covered";
+    public const string LeftGroup = "billing.left_group";
 
     /// <summary>بدأ حذف المدرسة: لم يعد لها دخول ولا صندوق، فالبريد وحده.</summary>
     private static readonly HashSet<string> ByEmailAlone = new(StringComparer.Ordinal) { "billing.deleting" };
@@ -86,8 +91,8 @@ internal sealed partial class Notices(OpsDataSource db, IRecipientDirectory dire
         List<(Guid Tenant, Guid Profile, LocalizedText School)> people;
         await using (var tx = await db.BeginWithoutTenantAsync(ct))
         {
-            people = await tx.Command("""
-                SELECT p.tenant_id, p.profile_id, o.name FROM commerce.billing_people($1) p JOIN org.tenant t ON t.id = p.tenant_id JOIN org.organization o ON o.id = t.organization_id
+            people = await tx.Command($"""
+                SELECT p.tenant_id, p.profile_id, o.name FROM commerce.{(step.Template == GroupStage ? "covered_people" : "billing_people")}($1) p JOIN org.tenant t ON t.id = p.tenant_id JOIN org.organization o ON o.id = t.organization_id
                 """, step.Subscription).ListAsync(r => (r.GetGuid(0), r.GetGuid(1), r.Text(2)), ct);
         }
 

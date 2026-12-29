@@ -7,6 +7,7 @@ duplicate guardian profile in same tenant
 role scope unit from another tenant
 profile/tenant mismatch in assignment
 subscription for core product
+own subscription beside the group contract that covers the school
 two group subscriptions covering same school/product
 second overlapping active relationship same pair
 school_owned with external provider

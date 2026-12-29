@@ -142,7 +142,7 @@ internal static class MySubscription
 
     private static async Task<(Subscription Subscription, Guid Plan, LocalizedText Name)> TargetAsync(TenantTransaction tx, string? plan, CancellationToken ct)
     {
-        var s = await SubscriptionReader.OfSchoolAsync(tx, tx.Tenant.Value, ct) is { } id ? await Subscription.LockAsync(tx, id, ct) : null;
+        var s = await SubscriptionReader.OwnAsync(tx, tx.Tenant.Value, ct) is { } id ? await Subscription.LockAsync(tx, id, ct) : null;
         if (s is null)
         {
             throw new BillingException("no_subscription", "The school has no subscription.");
@@ -153,7 +153,7 @@ internal static class MySubscription
             : (s, target, (await tx.Command("SELECT name::text FROM commerce.plan WHERE id = $1", target).ListAsync(r => r.Text(0), ct)).Single());
     }
 
-    private static async Task<IResult> UpgradeAsync(UpgradeRequest request, HttpContext http, OpsDataSource ops, TenantDataSource db, IAuditLog audit, IOptions<BillingOptions> options, CancellationToken ct)
+    private static async Task<IResult> UpgradeAsync(UpgradeRequest request, HttpContext http, OpsDataSource ops, TenantDataSource db, BillingEngine engine, IAuditLog audit, IOptions<BillingOptions> options, CancellationToken ct)
     {
         var tenant = TenantOf(http);
         try
@@ -164,6 +164,10 @@ internal static class MySubscription
             await tx.CommitAsync(ct);
             await audit.WriteAsync(new AuditEntry("billing", "subscription.upgraded", "success", CurrentUser.From(http.User).PersonId, Tenant: tenant, ResourceType: "subscription", ResourceId: s.Id.ToString(),
                 Details: new Dictionary<string, string> { ["plan"] = request.Plan ?? "", ["invoice"] = invoice?.Number ?? "" }), ct);
+            if (s.Group)
+            {
+                await engine.RunOneAsync(s.Id, tenant, DateTimeOffset.UtcNow, ct); // الميزات في كل مدرسة يغطيها، الآن
+            }
         }
         catch (BillingException e)
         {
@@ -185,8 +189,13 @@ internal static class MySubscription
         try
         {
             await using var tx = await ops.BeginAsync(tenant, ct);
-            var id = await SubscriptionReader.OfSchoolAsync(tx, tenant.Value, ct) ?? throw new BillingException("no_subscription", "The school has no subscription.");
+            var id = await SubscriptionReader.OwnAsync(tx, tenant.Value, ct) ?? throw new BillingException("no_subscription", "The school has no subscription.");
             var s = (await Subscription.LockAsync(tx, id, ct))!;
+            if (s.Group && request.Students is not null)
+            {
+                return ApiProblems.Invalid(new() { ["students"] = ["Each school's number comes from its enrolled students."] });
+            }
+
             Guid? plan = request.Plan is null ? null : await Contracts.PlanAsync(tx, s.Product, request.Plan, ct) ?? throw new BillingException("unknown_plan", "Unknown plan.");
             if (request.Renew)
             {
@@ -299,14 +308,14 @@ internal static class MySubscription
     private static async Task<IResult> OrderCardAsync(PayByCardRequest request, HttpContext http, OpsDataSource ops, Collection collection, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
-        Guid? order;
-        await using (var tx = await ops.BeginAsync(TenantOf(http), ct))
-        {
-            order = await Orders.OpenIdAsync(tx, now, ct);
-        }
-
         try
         {
+            Guid? order;
+            await using (var tx = await ops.BeginAsync(TenantOf(http), ct))
+            {
+                order = await Orders.OpenIdAsync(tx, now, ct);
+            }
+
             return order is { } id ? Results.Ok(new PayPage(await collection.StartOrderCardAsync(id, request.SaveCard, CurrentUser.From(http.User).PersonId, now, ct))) : ApiProblems.NotFound();
         }
         catch (BillingException e)

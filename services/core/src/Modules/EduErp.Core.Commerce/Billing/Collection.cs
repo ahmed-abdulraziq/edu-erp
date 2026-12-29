@@ -232,10 +232,10 @@ internal sealed partial class Collection(OpsDataSource db, IPaymentGateway gatew
     {
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         return (await tx.Command("""
-            SELECT c.invoice_id, c.order_id, c.kind, c.amount, c.save_card, coalesce(i.customer_account_id, o.customer_account_id), s.id, coalesce(o.school_id, v.tenant_id), c.started_by
+            SELECT c.invoice_id, c.order_id, c.kind, c.amount, c.save_card, coalesce(i.customer_account_id, o.customer_account_id), s.id, t.id, c.started_by
             FROM commerce.saas_checkout c LEFT JOIN commerce.saas_invoice i ON i.id = c.invoice_id LEFT JOIN commerce.saas_order o ON o.id = c.order_id
             JOIN LATERAL (SELECT coalesce(o.subscription_id, (SELECT x.subscription_id FROM commerce.saas_invoice_line x WHERE x.invoice_id = i.id LIMIT 1)) AS id) s ON true
-            JOIN LATERAL (SELECT tenant_id FROM commerce.subscription_coverage x WHERE x.subscription_id = s.id ORDER BY valid_from, x.id LIMIT 1) v ON true
+            JOIN commerce.customer_account a ON a.id = coalesce(i.customer_account_id, o.customer_account_id) JOIN org.tenant t ON t.organization_id = a.organization_id
             WHERE c.id = $1
             """, checkout).ListAsync(r => new Target(r.Value<Guid>(0), r.Value<Guid>(1), r.GetString(2), r.GetDecimal(3), r.GetBoolean(4), r.GetGuid(5), r.GetGuid(6), r.GetGuid(7), r.Value<Guid>(8)), ct)).FirstOrDefault();
     }

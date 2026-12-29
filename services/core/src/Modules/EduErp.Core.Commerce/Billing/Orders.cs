@@ -10,7 +10,7 @@ namespace EduErp.Core.Commerce.Billing;
 internal sealed record OrderView(Guid Id, string Number, string Plan, LocalizedText PlanName, int Students, int TermYears, int Installments, decimal Amount, DateOnly PlacedOn, DateOnly ValidUntil, SadadInfo? Sadad);
 
 /// <summary>
-/// الاشتراك من داخل المنتج. Obstacle فارغ: يمكنه الاشتراك الآن. وإلا: contracted له عقد قائم، أو being_deleted، أو not_available لا دفع إلكترونيًا عندنا بعد، أو group.
+/// الاشتراك من داخل المنتج. Obstacle فارغ: يمكنه الاشتراك الآن. وإلا: contracted له عقد قائم، أو being_deleted، أو not_available لا دفع إلكترونيًا عندنا بعد، أو group عقد المجموعة يُوقَّع معنا.
 /// Registration سجله التجاري الذي سجّل به، قبل أن يكمل بياناته.
 /// </summary>
 internal sealed record OrderPage(string? Obstacle, string TermsVersion, int Enrolled, int Expected, PartyDetails? Details, string? Registration, string SchoolName, OrderView? Order);
@@ -28,7 +28,7 @@ internal sealed class Orders(OpsDataSource db, IAuditLog audit, IOptions<Billing
 
     private static readonly string[] Plans = ["sis-essentials", "sis-complete"];
 
-    private static ContractTerms Terms(string plan, int students, DateOnly start, int years, int installments) => new(plan, students, start, years, installments, false, null, null, null, null);
+    private static ContractTerms Terms(string plan, int students, DateOnly start, int years, int installments) => new(plan, students, start, years, installments, 0, null, null, null, null);
 
     // ---------------------------------------------------------------- قبل الدفع
 
@@ -47,10 +47,17 @@ internal sealed class Orders(OpsDataSource db, IAuditLog audit, IOptions<Billing
 
     public async Task<OrderPage?> PageAsync(TenantTransaction tx, DateTimeOffset now, CancellationToken ct)
     {
-        if (await SubscriptionReader.OfSchoolAsync(tx, tx.Tenant.Value, ct) is not { } id || await Subscription.ReadAsync(tx, id, ct) is not { } s)
+        if (await SubscriptionReader.OfAsync(tx, tx.Tenant.Value, ct) is not { } serving || await Subscription.ReadAsync(tx, serving.Id, ct) is not { } s)
         {
             return null;
         }
+
+        if (!serving.Own)
+        {
+            return new OrderPage("group", options.Value.TermsVersion, 0, 0, null, null, "", null); // لا يُعرض للمدرسة شيء من حساب مجموعتها
+        }
+
+        var id = serving.Id;
 
         var row = (await tx.Command("""
             SELECT a.billing_name, a.tax_registration, a.billing_address::text, a.billing_address ? 'commercial_registration',
@@ -64,7 +71,7 @@ internal sealed class Orders(OpsDataSource db, IAuditLog audit, IOptions<Billing
 
     private async Task<string?> ObstacleAsync(TenantTransaction tx, Subscription s, CancellationToken ct) =>
         !s.Signable ? "contracted"
-        : s.Schools.Count != 1 ? "group"
+        : s.Group ? "group"
         : await tx.Command("SELECT 1 FROM commerce.deletion_request WHERE tenant_id = $1 AND status NOT IN ('rejected', 'requested')", tx.Tenant.Value).ListAsync(_ => true, ct) is { Count: > 0 } ? "being_deleted"
         : !options.Value.Online || await tx.Command("SELECT 1 FROM commerce.signing_unit WHERE status = 'active'").ListAsync(_ => true, ct) is not { Count: > 0 } ? "not_available"
         : null;
@@ -79,7 +86,7 @@ internal sealed class Orders(OpsDataSource db, IAuditLog audit, IOptions<Billing
                 r.GetFieldValue<DateOnly>(8), r.GetFieldValue<DateOnly>(8).AddDays(ValidDays), r.IsDBNull(9) ? null : new SadadInfo(r.GetString(9), r.Str(10), r.Str(11), r.GetFieldValue<DateOnly>(12))), ct)).FirstOrDefault();
 
     public static async Task<Guid?> OpenIdAsync(TenantTransaction tx, DateTimeOffset now, CancellationToken ct) =>
-        await SubscriptionReader.OfSchoolAsync(tx, tx.Tenant.Value, ct) is { } id ? (await OpenAsync(tx, id, now, ct))?.Id : null;
+        await SubscriptionReader.OwnAsync(tx, tx.Tenant.Value, ct) is { } id ? (await OpenAsync(tx, id, now, ct))?.Id : null;
 
     /// <summary>طلب واحد مفتوح: الجديد يستبدل ما قبله.</summary>
     public async Task<Guid> PlaceAsync(TenantTransaction tx, string plan, int students, int years, int installments, string? terms, Guid? by, DateTimeOffset now, CancellationToken ct)
@@ -89,7 +96,7 @@ internal sealed class Orders(OpsDataSource db, IAuditLog audit, IOptions<Billing
             throw new BillingException("terms_changed", "The agreement changed; read it again.");
         }
 
-        var subscription = await SubscriptionReader.OfSchoolAsync(tx, tx.Tenant.Value, ct) ?? throw new BillingException("no_subscription", "The school has no subscription.");
+        var subscription = await SubscriptionReader.OwnAsync(tx, tx.Tenant.Value, ct) ?? throw new BillingException("no_subscription", "The school has no subscription.");
         var s = (await Subscription.LockAsync(tx, subscription, ct))!;
         if (await ObstacleAsync(tx, s, ct) is { } obstacle)
         {
@@ -135,7 +142,7 @@ internal sealed class Orders(OpsDataSource db, IAuditLog audit, IOptions<Billing
         if (s.Signable)
         {
             var today = Days.Of(now);
-            invoice = (await Contracts.SignAsync(tx, s.Id, o.Plan, Terms(o.Code, o.Students, today, o.Years, o.Installments), $"{o.Number} / {o.Agreement}", o.By, now, ct)
+            invoice = (await Contracts.SignAsync(tx, s.Id, o.Plan, Terms(o.Code, o.Students, today, o.Years, o.Installments), null, [], $"{o.Number} / {o.Agreement}", o.By, now, ct)
                 ?? throw new BillingException("nothing_to_bill", "The order has no amount.")).Id;
         }
         else

@@ -31,6 +31,7 @@ public static class CommerceModule
             .AddEventSubscriber<SchoolDataDeletedSubscriber>()
             .AddSingleton<IEntitlementReader, EntitlementReader>()
             .AddSingleton<ITrialStarter, Trials>()
+            .AddSingleton<IGroupCoverage, GroupCoverage>()
             .AddSingleton<ISubscriptionStates, SubscriptionStates>();
     }
 
@@ -41,6 +42,7 @@ public static class CommerceModule
         UsageEndpoints.Map(endpoints);
         MySubscription.Map(endpoints);
         OpsBilling.Map(endpoints);
+        OpsGroupBilling.Map(endpoints);
         OpsDeletion.Map(endpoints);
         return endpoints;
     }

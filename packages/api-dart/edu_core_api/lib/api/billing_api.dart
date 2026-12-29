@@ -83,6 +83,73 @@ class BillingApi {
     return null;
   }
 
+  /// Performs an HTTP 'POST /ops/groups/{groupId}/contract/schools' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupSchoolTerms] groupSchoolTerms (required):
+  Future<Response> coverGroupSchoolWithHttpInfo(
+    String groupId,
+    GroupSchoolTerms groupSchoolTerms, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/ops/groups/{groupId}/contract/schools'
+        .replaceAll('{groupId}', groupId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = groupSchoolTerms;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupSchoolTerms] groupSchoolTerms (required):
+  Future<GroupContractPage?> coverGroupSchool(
+    String groupId,
+    GroupSchoolTerms groupSchoolTerms, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await coverGroupSchoolWithHttpInfo(
+      groupId,
+      groupSchoolTerms,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'GroupContractPage',
+      ) as GroupContractPage;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /ops/schools/{tenantId}/invoices/{id}/credit' operation and returns the [Response].
   /// Parameters:
   ///
@@ -255,6 +322,66 @@ class BillingApi {
     if (response.statusCode >= HttpStatus.badRequest) {
       throw ApiException(response.statusCode, await _decodeBodyBytes(response));
     }
+  }
+
+  /// Performs an HTTP 'GET /ops/groups/{groupId}/contract' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  Future<Response> getGroupContractWithHttpInfo(
+    String groupId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/ops/groups/{groupId}/contract'.replaceAll('{groupId}', groupId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  Future<GroupContractPage?> getGroupContract(
+    String groupId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getGroupContractWithHttpInfo(
+      groupId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'GroupContractPage',
+      ) as GroupContractPage;
+    }
+    return null;
   }
 
   /// Performs an HTTP 'GET /ops/schools/{tenantId}/deletion' operation and returns the [Response].
@@ -626,6 +753,140 @@ class BillingApi {
         await _decodeBodyBytes(response),
         'Quote',
       ) as Quote;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /ops/groups/{groupId}/contract/quote' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupContractRequest] groupContractRequest (required):
+  Future<Response> quoteGroupContractWithHttpInfo(
+    String groupId,
+    GroupContractRequest groupContractRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/ops/groups/{groupId}/contract/quote'
+        .replaceAll('{groupId}', groupId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = groupContractRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupContractRequest] groupContractRequest (required):
+  Future<GroupQuote?> quoteGroupContract(
+    String groupId,
+    GroupContractRequest groupContractRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await quoteGroupContractWithHttpInfo(
+      groupId,
+      groupContractRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'GroupQuote',
+      ) as GroupQuote;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /ops/groups/{groupId}/contract/schools/quote' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupSchoolTerms] groupSchoolTerms (required):
+  Future<Response> quoteGroupSchoolWithHttpInfo(
+    String groupId,
+    GroupSchoolTerms groupSchoolTerms, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/ops/groups/{groupId}/contract/schools/quote'
+        .replaceAll('{groupId}', groupId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = groupSchoolTerms;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupSchoolTerms] groupSchoolTerms (required):
+  Future<JoinOffer?> quoteGroupSchool(
+    String groupId,
+    GroupSchoolTerms groupSchoolTerms, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await quoteGroupSchoolWithHttpInfo(
+      groupId,
+      groupSchoolTerms,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'JoinOffer',
+      ) as JoinOffer;
     }
     return null;
   }
@@ -1108,6 +1369,73 @@ class BillingApi {
     return null;
   }
 
+  /// Performs an HTTP 'PUT /ops/groups/{groupId}/billing-details' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [PartyDetails] partyDetails (required):
+  Future<Response> saveGroupBillingDetailsWithHttpInfo(
+    String groupId,
+    PartyDetails partyDetails, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/ops/groups/{groupId}/billing-details'
+        .replaceAll('{groupId}', groupId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = partyDetails;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'PUT',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [PartyDetails] partyDetails (required):
+  Future<GroupContractPage?> saveGroupBillingDetails(
+    String groupId,
+    PartyDetails partyDetails, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await saveGroupBillingDetailsWithHttpInfo(
+      groupId,
+      partyDetails,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'GroupContractPage',
+      ) as GroupContractPage;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /ops/schools/{tenantId}/contract' operation and returns the [Response].
   /// Parameters:
   ///
@@ -1171,6 +1499,73 @@ class BillingApi {
         await _decodeBodyBytes(response),
         'OpsSubscription',
       ) as OpsSubscription;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /ops/groups/{groupId}/contract' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupContractRequest] groupContractRequest (required):
+  Future<Response> signGroupContractWithHttpInfo(
+    String groupId,
+    GroupContractRequest groupContractRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/ops/groups/{groupId}/contract'.replaceAll('{groupId}', groupId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = groupContractRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] groupId (required):
+  ///
+  /// * [GroupContractRequest] groupContractRequest (required):
+  Future<GroupContractPage?> signGroupContract(
+    String groupId,
+    GroupContractRequest groupContractRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await signGroupContractWithHttpInfo(
+      groupId,
+      groupContractRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'GroupContractPage',
+      ) as GroupContractPage;
     }
     return null;
   }

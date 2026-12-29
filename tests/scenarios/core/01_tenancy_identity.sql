@@ -73,7 +73,7 @@ SELECT pg_temp.expect_fail('profile/tenant mismatch in assignment',
 INSERT INTO identity.role_assignment (tenant_id, profile_id, role_id) VALUES
  ('00000000-0000-0000-0000-0000000001b2','00000000-0000-0000-0000-0000000003f3','00000000-0000-0000-0000-0000000005b1');
 
--- اشتراكات: عقد مجموعة يغطي المدرسة أ، واشتراك خاص للمدرسة أ يتقدم عليه
+-- اشتراكات: عقد مجموعة يغطي المدرسة أ. يغطي المدرسة عقد واحد في كل وقت
 INSERT INTO commerce.customer_account (id, organization_id, billing_name, billing_address, currency) VALUES
  ('00000000-0000-0000-0000-0000000006c1','00000000-0000-0000-0000-0000000000a1','مجموعة النور','{}','EGP'),
  ('00000000-0000-0000-0000-0000000006c2','00000000-0000-0000-0000-0000000000b1','مدرسة أ','{}','EGP');
@@ -87,8 +87,10 @@ SELECT pg_temp.expect_fail('subscription for core product',
  $q$INSERT INTO commerce.subscription (customer_account_id, product, plan_id, state, lifecycle_policy, current_period_start, current_period_end) VALUES
  ('00000000-0000-0000-0000-0000000006c1','core','00000000-0000-0000-0000-0000000007d1','active','{}','2026-09-01','2027-08-31')$q$);
 INSERT INTO commerce.subscription_coverage (subscription_id, tenant_id, product, source, valid_from) VALUES
- ('00000000-0000-0000-0000-0000000008e1','00000000-0000-0000-0000-0000000001b1','sis','group','2026-09-01'),
- ('00000000-0000-0000-0000-0000000008e2','00000000-0000-0000-0000-0000000001b1','sis','own','2026-09-01');
+ ('00000000-0000-0000-0000-0000000008e1','00000000-0000-0000-0000-0000000001b1','sis','group','2026-09-01');
+SELECT pg_temp.expect_fail('own subscription beside the group contract that covers the school',
+ $q$INSERT INTO commerce.subscription_coverage (subscription_id, tenant_id, product, source, valid_from) VALUES
+ ('00000000-0000-0000-0000-0000000008e2','00000000-0000-0000-0000-0000000001b1','sis','own','2026-09-01')$q$);
 SELECT pg_temp.expect_fail('two group subscriptions covering same school/product',
  $q$INSERT INTO commerce.subscription_coverage (subscription_id, tenant_id, product, source, valid_from) VALUES
  ('00000000-0000-0000-0000-0000000008e3','00000000-0000-0000-0000-0000000001b1','sis','group','2027-01-01')$q$);

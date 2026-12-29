@@ -1222,6 +1222,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/groups/{groupId}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGroupContract"];
+        put?: never;
+        post: operations["signGroupContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/groups/{groupId}/billing-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveGroupBillingDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/groups/{groupId}/contract/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["quoteGroupContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/groups/{groupId}/contract/schools/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["quoteGroupSchool"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/groups/{groupId}/contract/schools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["coverGroupSchool"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1417,6 +1497,29 @@ export interface components {
             status: string;
             email: string | null;
         };
+        GroupContractPage: {
+            billing: (null) | components["schemas"]["PartyDetails"];
+            subscription: (null) | components["schemas"]["SubscriptionView"];
+            contract: (null) | components["schemas"]["ContractView"];
+            history: components["schemas"]["StageChange"][];
+            schools: components["schemas"]["GroupMember"][];
+        };
+        GroupContractRequest: {
+            plan: string | null;
+            schools: components["schemas"]["GroupSchoolTerms"][] | null;
+            /** Format: date */
+            starts_on: string;
+            /** Format: int32 */
+            term_years: number;
+            /** Format: int32 */
+            installments: number;
+            discount_kind: string | null;
+            /** Format: double */
+            discount_percent: number | null;
+            discount_reason: string | null;
+            approved_by: string | null;
+            document_ref: string | null;
+        };
         GroupItem: {
             /** Format: uuid */
             tenant_id: string;
@@ -1427,6 +1530,25 @@ export interface components {
             created_at: string;
             admins: components["schemas"]["GroupAdmin"][];
             schools: components["schemas"]["GroupSchoolItem"][];
+        };
+        GroupMember: {
+            /** Format: uuid */
+            tenant_id: string;
+            short_code: string;
+            name: components["schemas"]["LocalizedText"];
+            status: string;
+            /** Format: double */
+            enrolled: number | null;
+            /** Format: double */
+            expected: number | null;
+            /** Format: date */
+            own_contract_until: string | null;
+        };
+        GroupQuote: {
+            quote: components["schemas"]["Quote"];
+            schools: components["schemas"]["QuotedSchool"][];
+            /** Format: double */
+            alone_total: number;
         };
         GroupSchoolItem: {
             /** Format: uuid */
@@ -1444,6 +1566,13 @@ export interface components {
             family_index: boolean;
             document_ref: string | null;
             end_document_ref: string | null;
+        };
+        GroupSchoolTerms: {
+            /** Format: uuid */
+            tenant_id: string | null;
+            /** Format: double */
+            students: number;
+            assisted_setup: boolean;
         };
         HoldRequest: {
             /** Format: date */
@@ -1504,6 +1633,22 @@ export interface components {
             kind: string | null;
             locale: string | null;
             phone?: string | null;
+        };
+        JoinOffer: {
+            /** Format: double */
+            students: number;
+            /** Format: double */
+            total_before: number;
+            /** Format: double */
+            total_after: number;
+            /** Format: int32 */
+            months_left: number;
+            /** Format: double */
+            net: number;
+            /** Format: double */
+            tax: number;
+            /** Format: double */
+            total: number;
         };
         LinkSchoolRequest: {
             /** Format: uuid */
@@ -1657,6 +1802,11 @@ export interface components {
         PayByCardRequest: {
             save_card: boolean;
         };
+        Payer: {
+            /** Format: uuid */
+            tenant_id: string;
+            name: components["schemas"]["LocalizedText"];
+        };
         PaymentItem: {
             /** Format: double */
             amount: number;
@@ -1763,6 +1913,16 @@ export interface components {
             /** Format: double */
             total: number;
             invoices: components["schemas"]["PlannedInvoice"][];
+        };
+        QuotedSchool: {
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: double */
+            students: number;
+            /** Format: double */
+            share: number;
+            /** Format: double */
+            alone: number;
         };
         ReadRequest: {
             ids: string[] | null;
@@ -1883,6 +2043,21 @@ export interface components {
             admin_status: string;
             self_service: boolean;
             order_problem: string | null;
+        };
+        SchoolShare: {
+            /** Format: uuid */
+            tenant_id: string;
+            name: components["schemas"]["LocalizedText"];
+            /** Format: date */
+            since: string;
+            /** Format: double */
+            students: number;
+            /** Format: double */
+            enrolled: number | null;
+            /** Format: double */
+            share: number;
+            /** Format: double */
+            alone: number;
         };
         SchoolSubscription: {
             plan: string;
@@ -2017,6 +2192,8 @@ export interface components {
             tenant_id: string;
             short_code: string;
             school: components["schemas"]["LocalizedText"];
+            /** Format: int32 */
+            schools: number | null;
             plan: string;
             plan_name: components["schemas"]["LocalizedText"];
             /** Format: double */
@@ -2042,6 +2219,7 @@ export interface components {
         SubscriptionView: {
             /** Format: uuid */
             id: string;
+            covered_by: (null) | components["schemas"]["Payer"];
             stage: components["schemas"]["StageInfo"];
             plan: string;
             plan_name: components["schemas"]["LocalizedText"];
@@ -2064,6 +2242,7 @@ export interface components {
             next: (null) | components["schemas"]["NextYear"];
             card: (null) | components["schemas"]["SavedCardInfo"];
             online_payment: boolean;
+            schools: components["schemas"]["SchoolShare"][];
             invoices: components["schemas"]["BillItem"][];
         };
         TemplatePermission: {
@@ -2195,8 +2374,13 @@ export type EndLinkRequest = components['schemas']['EndLinkRequest'];
 export type ForgotPasswordRequest = components['schemas']['ForgotPasswordRequest'];
 export type GroupAccess = components['schemas']['GroupAccess'];
 export type GroupAdmin = components['schemas']['GroupAdmin'];
+export type GroupContractPage = components['schemas']['GroupContractPage'];
+export type GroupContractRequest = components['schemas']['GroupContractRequest'];
 export type GroupItem = components['schemas']['GroupItem'];
+export type GroupMember = components['schemas']['GroupMember'];
+export type GroupQuote = components['schemas']['GroupQuote'];
 export type GroupSchoolItem = components['schemas']['GroupSchoolItem'];
+export type GroupSchoolTerms = components['schemas']['GroupSchoolTerms'];
 export type HoldRequest = components['schemas']['HoldRequest'];
 export type HttpValidationProblemDetails = components['schemas']['HttpValidationProblemDetails'];
 export type Inbox = components['schemas']['Inbox'];
@@ -2204,6 +2388,7 @@ export type InboxItem = components['schemas']['InboxItem'];
 export type InviteOperatorRequest = components['schemas']['InviteOperatorRequest'];
 export type InviteResponse = components['schemas']['InviteResponse'];
 export type InviteStaffRequest = components['schemas']['InviteStaffRequest'];
+export type JoinOffer = components['schemas']['JoinOffer'];
 export type LinkSchoolRequest = components['schemas']['LinkSchoolRequest'];
 export type LocaleRequest = components['schemas']['LocaleRequest'];
 export type LocalizedText = components['schemas']['LocalizedText'];
@@ -2224,6 +2409,7 @@ export type PartyDetails = components['schemas']['PartyDetails'];
 export type PasswordLoginRequest = components['schemas']['PasswordLoginRequest'];
 export type PasswordLoginResponse = components['schemas']['PasswordLoginResponse'];
 export type PayByCardRequest = components['schemas']['PayByCardRequest'];
+export type Payer = components['schemas']['Payer'];
 export type PaymentItem = components['schemas']['PaymentItem'];
 export type PayPage = components['schemas']['PayPage'];
 export type PermissionItem = components['schemas']['PermissionItem'];
@@ -2237,6 +2423,7 @@ export type ProfileItem = components['schemas']['ProfileItem'];
 export type ProofAnswer = components['schemas']['ProofAnswer'];
 export type ProofChallenge = components['schemas']['ProofChallenge'];
 export type Quote = components['schemas']['Quote'];
+export type QuotedSchool = components['schemas']['QuotedSchool'];
 export type ReadRequest = components['schemas']['ReadRequest'];
 export type RefundTransferRequest = components['schemas']['RefundTransferRequest'];
 export type RejectDeletion = components['schemas']['RejectDeletion'];
@@ -2254,6 +2441,7 @@ export type SchoolCreated = components['schemas']['SchoolCreated'];
 export type SchoolGroup = components['schemas']['SchoolGroup'];
 export type SchoolGroupState = components['schemas']['SchoolGroupState'];
 export type SchoolListItem = components['schemas']['SchoolListItem'];
+export type SchoolShare = components['schemas']['SchoolShare'];
 export type SchoolSubscription = components['schemas']['SchoolSubscription'];
 export type SellerRequest = components['schemas']['SellerRequest'];
 export type SellerStatus = components['schemas']['SellerStatus'];
@@ -8953,6 +9141,482 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getGroupContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupContractPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    signGroupContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupContractRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupContractPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    saveGroupBillingDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyDetails"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupContractPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    quoteGroupContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupContractRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupQuote"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    quoteGroupSchool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupSchoolTerms"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinOffer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    coverGroupSchool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupSchoolTerms"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupContractPage"];
                 };
             };
             /** @description Bad Request */

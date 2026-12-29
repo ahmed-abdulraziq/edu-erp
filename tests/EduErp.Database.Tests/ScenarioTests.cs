@@ -4,7 +4,7 @@ namespace EduErp.Database.Tests;
 public sealed class ScenarioTests
 {
     [Theory]
-    [InlineData("core", 35)]
+    [InlineData("core", 36)]
     [InlineData("sis", 51)]
     public async Task Every_expected_rejection_happens_and_nothing_wrong_is_accepted(string product, int expectedCount)
     {

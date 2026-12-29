@@ -172,10 +172,11 @@ internal static class GroupEndpoints
     }
 
     /// <summary>تغادر المدرسة ببياناتها كلها: لم تكن عند المجموعة أصلًا. يتوقف ما كانت تراه من لحظتها، وتبقى لها مجاميع الأيام الماضية.</summary>
-    private static async Task<IResult> EndAsync(Guid groupId, Guid schoolId, EndLinkRequest request, OpsDataSource db, IRoleTemplates templates, IAuditLog audit, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> EndAsync(Guid groupId, Guid schoolId, EndLinkRequest request, OpsDataSource db, IRoleTemplates templates, IGroupCoverage coverage, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         var school = new TenantId(schoolId);
         GroupLink ended;
+        bool wasCovered;
         await using (var tx = await db.BeginAsync(school, ct))
         {
             if (await Groups.OfSchoolAsync(tx, true, ct) is not { } link || link.GroupTenant != groupId)
@@ -207,10 +208,11 @@ internal static class GroupEndpoints
                 .ListAsync(r => link with { ValidTo = r.GetFieldValue<DateOnly>(0), Version = r.GetInt32(1), Detailed = false, FamilyIndex = false }, ct)).Single();
             await Groups.PublishAsync(tx, "Ended", ended, ct);
             await templates.DetachAsync(tx, ct);
+            wasCovered = await coverage.LeaveAsync(tx, CurrentUser.From(http.User).PersonId, ct);
             await tx.CommitAsync(ct);
         }
 
-        await AuditAsync(audit, http, "group.school_left", school, "group_link", ended.Id, new() { ["group"] = groupId.ToString() }, ct);
+        await AuditAsync(audit, http, "group.school_left", school, "group_link", ended.Id, new() { ["group"] = groupId.ToString(), ["was_covered"] = wasCovered ? "yes" : "no" }, ct);
         return Results.Ok((await ReadAsync(db, groupId, ct)).Single());
     }
 }

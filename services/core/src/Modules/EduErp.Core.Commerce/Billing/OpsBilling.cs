@@ -34,8 +34,9 @@ internal sealed record CreditRequest(decimal? Amount, string? Reason, string? Re
 
 internal sealed record RefundTransferRequest(decimal Amount, string? Reference, DateOnly TransferredOn);
 
+/// <summary>صف لكل حساب. Schools عدد مدارس عقد المجموعة، وفارغ لمدرسة وحدها.</summary>
 internal sealed record SubscriptionRow(
-    Guid TenantId, string ShortCode, LocalizedText School, string Plan, LocalizedText PlanName, decimal Students, string State, string Reason, DateOnly Since, DateOnly PeriodEnd, bool Contracted, DateOnly? HoldUntil,
+    Guid TenantId, string ShortCode, LocalizedText School, int? Schools, string Plan, LocalizedText PlanName, decimal Students, string State, string Reason, DateOnly Since, DateOnly PeriodEnd, bool Contracted, DateOnly? HoldUntil,
     decimal Overdue, decimal Unpaid, bool Rejected, bool Refundable, string? Deletion, bool RetentionOver);
 
 /// <summary>اللوحة الداخلية: عقود المدارس وفواتيرها ومراحلها، وتسجيلنا لدى الهيئة. كل فعل في سجل التدقيق باسم صاحبه.</summary>
@@ -113,15 +114,17 @@ internal static class OpsBilling
                        bool_or(i.amount_paid + i.credited_amount > i.subtotal_amount + i.tax_amount) AS refundable
                 FROM commerce.saas_invoice i JOIN LATERAL (SELECT subscription_id FROM commerce.saas_invoice_line l WHERE l.invoice_id = i.id LIMIT 1) x ON true WHERE i.status <> 'draft' GROUP BY 1
             )
-            SELECT c.tenant_id, o.short_code, o.name::text, p.code, p.name::text, COALESCE(c.committed_quantity, s.committed_quantity, 0), s.state::text, s.state_reason, (s.state_since AT TIME ZONE 'Asia/Riyadh')::date,
+            SELECT t.id, o.short_code, o.name::text, CASE WHEN o.kind = 'education_group' THEN (SELECT count(*)::int FROM commerce.subscription_coverage c WHERE c.subscription_id = s.id AND c.valid_to IS NULL) END,
+                   p.code, p.name::text, COALESCE(s.committed_quantity, 0), s.state::text, s.state_reason, (s.state_since AT TIME ZONE 'Asia/Riyadh')::date,
                    s.current_period_end, s.contract_id IS NOT NULL, s.hold_until, COALESCE(m.overdue, 0), COALESCE(m.unpaid, 0), COALESCE(m.rejected, false), COALESCE(m.refundable, false),
-                   (SELECT d.status FROM commerce.deletion_request d WHERE d.tenant_id = c.tenant_id AND d.status <> 'rejected'),
-                   COALESCE(commerce.retention_ends_on(c.tenant_id) <= (now() AT TIME ZONE 'Asia/Riyadh')::date, false)
-            FROM commerce.subscription s JOIN commerce.subscription_coverage c ON c.subscription_id = s.id JOIN commerce.plan p ON p.id = s.plan_id
-            JOIN org.tenant t ON t.id = c.tenant_id JOIN org.organization o ON o.id = t.organization_id LEFT JOIN money m ON m.subscription_id = s.id
+                   (SELECT d.status FROM commerce.deletion_request d WHERE d.tenant_id = t.id AND d.status <> 'rejected'),
+                   COALESCE(commerce.retention_ends_on(t.id) <= (now() AT TIME ZONE 'Asia/Riyadh')::date, false)
+            FROM commerce.subscription s JOIN commerce.plan p ON p.id = s.plan_id JOIN commerce.customer_account a ON a.id = s.customer_account_id
+            JOIN org.organization o ON o.id = a.organization_id JOIN org.tenant t ON t.organization_id = o.id LEFT JOIN money m ON m.subscription_id = s.id
+            WHERE s.state <> 'terminated' OR s.state_reason <> 'covered' OR m.unpaid > 0 -- ما حل محله عقد المجموعة لا يظهر إلا إن بقي عليه شيء
             ORDER BY COALESCE(m.rejected, false) DESC, s.state <> 'active' DESC, COALESCE(m.overdue, 0) DESC, s.current_period_end, o.short_code
-            """).ListAsync(r => new SubscriptionRow(r.GetGuid(0), r.GetString(1), r.Text(2), r.GetString(3), r.Text(4), r.GetDecimal(5), r.GetString(6), r.GetString(7), r.GetFieldValue<DateOnly>(8), r.GetFieldValue<DateOnly>(9),
-                r.GetBoolean(10), r.Value<DateOnly>(11), r.GetDecimal(12), r.GetDecimal(13), r.GetBoolean(14), r.GetBoolean(15), r.Str(16), r.GetBoolean(17)), ct));
+            """).ListAsync(r => new SubscriptionRow(r.GetGuid(0), r.GetString(1), r.Text(2), r.Value<int>(3), r.GetString(4), r.Text(5), r.GetDecimal(6), r.GetString(7), r.GetString(8), r.GetFieldValue<DateOnly>(9), r.GetFieldValue<DateOnly>(10),
+                r.GetBoolean(11), r.Value<DateOnly>(12), r.GetDecimal(13), r.GetDecimal(14), r.GetBoolean(15), r.GetBoolean(16), r.Str(17), r.GetBoolean(18)), ct));
     }
 
     private static Task<IResult> GetAsync(Guid tenantId, OpsDataSource db, IOptions<BillingOptions> options, CancellationToken ct) => ViewAsync(tenantId, db, options, ct);
@@ -135,18 +138,24 @@ internal static class OpsBilling
             return ApiProblems.NotFound();
         }
 
-        var contract = (await tx.Command("""
-            SELECT c.reference, c.starts_on, c.ends_on, c.term_years, c.installments, c.assisted_setup, c.document_ref FROM commerce.subscription s JOIN commerce.contract c ON c.id = s.contract_id WHERE s.id = $1
-            """, view.Id).ListAsync(r => new ContractView(r.GetString(0), r.GetFieldValue<DateOnly>(1), r.Value<DateOnly>(2), r.GetInt16(3), r.GetInt16(4), r.GetBoolean(5), r.Str(6)), ct)).FirstOrDefault();
-        var billing = (await tx.Command("""
-            SELECT (jsonb_build_object('name', a.billing_name, 'vat_number', a.tax_registration) || a.billing_address)::text FROM commerce.subscription s JOIN commerce.customer_account a ON a.id = s.customer_account_id
-            WHERE s.id = $1 AND a.billing_address ? 'commercial_registration'
-            """, view.Id).ListAsync(r => PartyDetails.Read(r.GetString(0)), ct)).FirstOrDefault();
-        var history = await tx.Command("SELECT from_state::text, to_state::text, reason, occurred_at FROM commerce.subscription_state_history WHERE subscription_id = $1 ORDER BY id", view.Id)
-            .ListAsync(r => new StageChange(r.Str(0), r.GetString(1), r.GetString(2), r.GetFieldValue<DateTimeOffset>(3)), ct);
+        var (contract, history) = await ContractAsync(tx, view.Id, ct);
+        var billing = await BillingAsync(tx, tenantId, ct);
         var body = new OpsSubscription(school[0].Name, school[0].Code, view, contract, billing, history);
         return Results.Json(body, statusCode: status);
     }
+
+    internal static async Task<(ContractView? Contract, IReadOnlyList<StageChange> History)> ContractAsync(DataTransaction tx, Guid subscription, CancellationToken ct) => (
+        (await tx.Command("""
+            SELECT c.reference, c.starts_on, c.ends_on, c.term_years, c.installments, c.assisted_setup, c.document_ref FROM commerce.subscription s JOIN commerce.contract c ON c.id = s.contract_id WHERE s.id = $1
+            """, subscription).ListAsync(r => new ContractView(r.GetString(0), r.GetFieldValue<DateOnly>(1), r.Value<DateOnly>(2), r.GetInt16(3), r.GetInt16(4), r.GetBoolean(5), r.Str(6)), ct)).FirstOrDefault(),
+        await tx.Command("SELECT from_state::text, to_state::text, reason, occurred_at FROM commerce.subscription_state_history WHERE subscription_id = $1 ORDER BY id", subscription)
+            .ListAsync(r => new StageChange(r.Str(0), r.GetString(1), r.GetString(2), r.GetFieldValue<DateTimeOffset>(3)), ct));
+
+    /// <summary>بيانات المشتري في حساب المستأجر نفسه. فارغ: لم تكتمل.</summary>
+    internal static async Task<PartyDetails?> BillingAsync(DataTransaction tx, Guid tenant, CancellationToken ct) => (await tx.Command("""
+        SELECT (jsonb_build_object('name', a.billing_name, 'vat_number', a.tax_registration) || a.billing_address)::text FROM commerce.customer_account a JOIN org.tenant t ON t.organization_id = a.organization_id
+        WHERE t.id = $1 AND a.billing_address ? 'commercial_registration' ORDER BY a.created_at DESC, a.id LIMIT 1
+        """, tenant).ListAsync(r => PartyDetails.Read(r.GetString(0)), ct)).FirstOrDefault();
 
     private static async Task<IResult> SaveDetailsAsync(Guid tenantId, PartyDetails request, HttpContext http, OpsDataSource db, IAuditLog audit, IOptions<BillingOptions> options, CancellationToken ct)
     {
@@ -178,13 +187,13 @@ internal static class OpsBilling
         address.Remove("vat_number");
         return await tx.Command("""
             UPDATE commerce.customer_account a SET billing_name = $2, tax_registration = $3, billing_address = $4, version = version + 1
-            WHERE id = (SELECT s.customer_account_id FROM commerce.subscription_coverage c JOIN commerce.subscription s ON s.id = c.subscription_id WHERE c.tenant_id = $1 ORDER BY c.source, c.valid_from DESC LIMIT 1)
+            WHERE id = (SELECT x.id FROM commerce.customer_account x JOIN org.tenant t ON t.organization_id = x.organization_id WHERE t.id = $1 ORDER BY x.created_at DESC, x.id LIMIT 1)
             """, tx.Tenant.Value, details.Name.Trim(), Sql.Null(string.IsNullOrEmpty(details.VatNumber) ? null : details.VatNumber), Sql.Json(address.ToJsonString())).RunAsync(ct);
     }
 
     // ---------------------------------------------------------------- العقد
 
-    private static Dictionary<string, string[]> Problems(ContractRequest r, DateOnly today)
+    internal static Dictionary<string, string[]> Problems(ContractRequest r, DateOnly today)
     {
         var errors = new Dictionary<string, string[]>();
         void Check(bool valid, string field, string message)
@@ -216,7 +225,7 @@ internal static class OpsBilling
     }
 
     private static ContractTerms Terms(ContractRequest r) =>
-        new(r.Plan!, r.Students, r.StartsOn, r.TermYears, r.Installments, r.AssistedSetup, r.DiscountKind, r.DiscountPercent, r.DiscountReason, string.IsNullOrWhiteSpace(r.ApprovedBy) ? null : r.ApprovedBy.Trim());
+        new(r.Plan!, r.Students, r.StartsOn, r.TermYears, r.Installments, r.AssistedSetup ? 1 : 0, r.DiscountKind, r.DiscountPercent, r.DiscountReason, string.IsNullOrWhiteSpace(r.ApprovedBy) ? null : r.ApprovedBy.Trim());
 
     private static async Task<IResult> QuoteAsync(Guid tenantId, ContractRequest request, OpsDataSource db, CancellationToken ct)
     {
@@ -242,7 +251,12 @@ internal static class OpsBilling
         try
         {
             await using var tx = await db.BeginAsync(new TenantId(tenantId), ct);
-            var subscription = await SubscriptionReader.OfSchoolAsync(tx, tenantId, ct) ?? throw new BillingException("no_subscription", "Start a trial first.");
+            var subscription = await SubscriptionReader.OwnAsync(tx, tenantId, ct) ?? throw new BillingException("no_subscription", "Start a trial first.");
+            if ((await Subscription.LockAsync(tx, subscription, ct))!.Group)
+            {
+                throw new BillingException("group_contract", "A group's contract names its schools.");
+            }
+
             if (await Contracts.PlanAsync(tx, "sis", request.Plan ?? "", ct) is not { } plan)
             {
                 return ApiProblems.Invalid(new() { ["plan"] = ["Unknown plan."] });
@@ -258,7 +272,7 @@ internal static class OpsBilling
                 }
             }
 
-            await Contracts.SignAsync(tx, subscription, plan, Terms(request), request.DocumentRef, CurrentUser.From(http.User).PersonId, now, ct);
+            await Contracts.SignAsync(tx, subscription, plan, Terms(request), null, request.AssistedSetup ? [tenantId] : [], request.DocumentRef, CurrentUser.From(http.User).PersonId, now, ct);
             await tx.CommitAsync(ct);
         }
         catch (BillingException e)
@@ -292,9 +306,14 @@ internal static class OpsBilling
 
         await using (var tx = await db.BeginAsync(new TenantId(tenantId), ct))
         {
-            if (await SubscriptionReader.OfSchoolAsync(tx, tenantId, ct) is not { } id)
+            if (await SubscriptionReader.OfAsync(tx, tenantId, ct) is not { Id: var id } serving)
             {
                 return ApiProblems.NotFound();
+            }
+
+            if (!serving.Own)
+            {
+                return ApiProblems.Conflict("covered_by_group", "The group's contract covers this school.");
             }
 
             await tx.Command("UPDATE commerce.subscription SET hold_until = $2, hold_reason = $3, version = version + 1 WHERE id = $1", id, Sql.Null(request.Until), Sql.Null(request.Until is null ? null : request.Reason!.Trim())).RunAsync(ct);
@@ -318,7 +337,7 @@ internal static class OpsBilling
         try
         {
             await using var tx = await db.BeginAsync(tenant, ct);
-            subscription = await SubscriptionReader.OfSchoolAsync(tx, tenantId, ct) ?? throw new BillingException("not_found", "Unknown school.");
+            subscription = await SubscriptionReader.OwnAsync(tx, tenantId, ct) ?? throw new BillingException("not_found", "Unknown school.");
             await Subscription.LockAsync(tx, subscription, ct);
             var number = (await tx.Command("SELECT i.number FROM commerce.saas_invoice i JOIN commerce.subscription s ON s.customer_account_id = i.customer_account_id WHERE i.id = $1 AND s.id = $2 AND i.status <> 'draft'", id, subscription)
                 .ListAsync(r => r.GetString(0), ct)).FirstOrDefault() ?? throw new BillingException("not_found", "Unknown invoice.");

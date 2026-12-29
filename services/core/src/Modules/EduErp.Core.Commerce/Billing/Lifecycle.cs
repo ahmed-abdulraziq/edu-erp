@@ -28,7 +28,7 @@ internal static class Lifecycle
             await tx.Command("""
                 INSERT INTO commerce.subscription_state_history (subscription_id, from_state, to_state, reason, occurred_at, actor_person_id)
                 VALUES ($1, $2::commerce.lifecycle_state, $3::commerce.lifecycle_state, $4, $5, $6)
-                """, subscription.Id, subscription.State, to, reason, now.ToUniversalTime(), Sql.Null(by)).RunAsync(ct);
+                """, subscription.Id, Sql.Null(subscription.StateReason == Subscription.New ? null : subscription.State), to, reason, now.ToUniversalTime(), Sql.Null(by)).RunAsync(ct);
         }
 
         await tx.Command("""
@@ -60,6 +60,11 @@ internal static class Lifecycle
                 }, now, ct);
             }
 
+            if (s.Group && state is "read_only" or "suspended" or "cancelled")
+            {
+                await Notices.QueueAsync(tx, s.Id, "state_changed", Notices.GroupStage, new Dictionary<string, string> { ["until"] = moved.StageEnds(lasts).Text() }, now, ct);
+            }
+
             return moved;
         }
 
@@ -67,6 +72,8 @@ internal static class Lifecycle
         {
             case "trial" when today >= s.End:
                 return await To("read_only", "ended", "billing.read_only", s.Policy.ReadOnly);
+            case "grace" when s.LeftGroup: // غادرت مجموعتها: مهلة كاملة حتى تشترك وحدها
+                return today >= s.StageEnds(s.Policy.Grace) ? await To("read_only", "ended", "billing.read_only", s.Policy.ReadOnly) : s;
             case "active" or "grace" when today >= s.End: // لا فترة تالية: أُوقف التجديد
                 return await To("read_only", "ended", "billing.read_only", s.Policy.ReadOnly);
             case "active" when debt.Overdue > 0 && !(s.HoldUntil >= today):
@@ -120,6 +127,13 @@ internal static class Lifecycle
         {
             case "trial" when Left(s.End, today) is 7 or 3 or 1:
                 await Queue("warning", "billing.trial_ending", 0, s.End);
+                break;
+            case "grace" when s.LeftGroup:
+                if (Left(s.StageEnds(s.Policy.Grace), today) is 14 or 7 or 3 or 1)
+                {
+                    await Queue("warning", Notices.LeftGroup, 0, s.StageEnds(s.Policy.Grace));
+                }
+
                 break;
             case "grace":
                 await Queue("reminder", "billing.overdue", debt.Overdue, s.StageEnds(s.Policy.Grace));

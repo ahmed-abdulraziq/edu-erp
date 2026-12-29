@@ -92,6 +92,19 @@ public sealed partial class ModuleBoundaryTests
         }
     }
 
+    /// <summary>معاملة تكتب في مدرستين استثناء من العزل، ومكانها واحد. من يحتاج مكانًا ثانيًا يراجعه إنسان هنا.</summary>
+    [Fact]
+    public void Only_a_student_move_writes_in_two_schools_at_once()
+    {
+        string[] sources = ["services", "src"];
+        var users = sources
+            .SelectMany(d => Directory.GetFiles(Path.Combine(RepoPaths.Root, d), "*.cs", SearchOption.AllDirectories))
+            .Where(f => File.ReadAllText(f).Contains(".ActAsAsync(", StringComparison.Ordinal))
+            .Select(Path.GetFileName);
+
+        Assert.Equal("StudentMoves.cs", Assert.Single(users));
+    }
+
     private static IEnumerable<Assembly> ModuleAssemblies() =>
         ModuleProjects().Select(m => Assembly.Load(m.Project));
 

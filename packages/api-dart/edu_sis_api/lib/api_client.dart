@@ -214,6 +214,8 @@ class ApiClient {
           return AcademicRecord.fromJson(value);
         case 'AcademicStructure':
           return AcademicStructure.fromJson(value);
+        case 'AcceptMoveRequest':
+          return AcceptMoveRequest.fromJson(value);
         case 'AccountInvoice':
           return AccountInvoice.fromJson(value);
         case 'AccountListItem':
@@ -308,6 +310,8 @@ class ApiClient {
           return CampusRef.fromJson(value);
         case 'CampusSignatory':
           return CampusSignatory.fromJson(value);
+        case 'CancelMoveRequest':
+          return CancelMoveRequest.fromJson(value);
         case 'CanceledInstallment':
           return CanceledInstallment.fromJson(value);
         case 'CashReceipt':
@@ -382,6 +386,8 @@ class ApiClient {
           return CumulativeYear.fromJson(value);
         case 'DecisionRequest':
           return DecisionRequest.fromJson(value);
+        case 'DeclineMoveRequest':
+          return DeclineMoveRequest.fromJson(value);
         case 'DeclineRequest':
           return DeclineRequest.fromJson(value);
         case 'Difference':
@@ -456,6 +462,34 @@ class ApiClient {
           return GrantDiscountRequest.fromJson(value);
         case 'GrantableDiscount':
           return GrantableDiscount.fromJson(value);
+        case 'GroupAdmission':
+          return GroupAdmission.fromJson(value);
+        case 'GroupAttendance':
+          return GroupAttendance.fromJson(value);
+        case 'GroupAttendanceDay':
+          return GroupAttendanceDay.fromJson(value);
+        case 'GroupAttendanceReport':
+          return GroupAttendanceReport.fromJson(value);
+        case 'GroupAttendanceRow':
+          return GroupAttendanceRow.fromJson(value);
+        case 'GroupDashboard':
+          return GroupDashboard.fromJson(value);
+        case 'GroupFees':
+          return GroupFees.fromJson(value);
+        case 'GroupFigures':
+          return GroupFigures.fromJson(value);
+        case 'GroupInstallment':
+          return GroupInstallment.fromJson(value);
+        case 'GroupInstallmentSchool':
+          return GroupInstallmentSchool.fromJson(value);
+        case 'GroupSchoolDay':
+          return GroupSchoolDay.fromJson(value);
+        case 'GroupStage':
+          return GroupStage.fromJson(value);
+        case 'GroupStageSchool':
+          return GroupStageSchool.fromJson(value);
+        case 'GroupStudents':
+          return GroupStudents.fromJson(value);
         case 'GuardianAccount':
           return GuardianAccount.fromJson(value);
         case 'GuardianChild':
@@ -494,6 +528,14 @@ class ApiClient {
           return ImportMappingEntry.fromJson(value);
         case 'ImportMappingRequest':
           return ImportMappingRequest.fromJson(value);
+        case 'IncomingGuardian':
+          return IncomingGuardian.fromJson(value);
+        case 'IncomingMove':
+          return IncomingMove.fromJson(value);
+        case 'IncomingMoveDetail':
+          return IncomingMoveDetail.fromJson(value);
+        case 'IncomingStudent':
+          return IncomingStudent.fromJson(value);
         case 'InstallmentCollection':
           return InstallmentCollection.fromJson(value);
         case 'InstallmentOption':
@@ -574,6 +616,10 @@ class ApiClient {
           return MethodTotal.fromJson(value);
         case 'MissingSection':
           return MissingSection.fromJson(value);
+        case 'MoveSchool':
+          return MoveSchool.fromJson(value);
+        case 'MovedStudent':
+          return MovedStudent.fromJson(value);
         case 'MyApplication':
           return MyApplication.fromJson(value);
         case 'MyInvoice':
@@ -612,6 +658,8 @@ class ApiClient {
           return OpeningBalanceIssue.fromJson(value);
         case 'OpeningBalanceRow':
           return OpeningBalanceRow.fromJson(value);
+        case 'OutgoingMove':
+          return OutgoingMove.fromJson(value);
         case 'OverviewRelease':
           return OverviewRelease.fromJson(value);
         case 'OverviewSection':
@@ -708,6 +756,8 @@ class ApiClient {
           return RegistrationPreview.fromJson(value);
         case 'RemindTeachersRequest':
           return RemindTeachersRequest.fromJson(value);
+        case 'RequestMoveRequest':
+          return RequestMoveRequest.fromJson(value);
         case 'RequiredDocument':
           return RequiredDocument.fromJson(value);
         case 'ResultDetail':
@@ -862,6 +912,8 @@ class ApiClient {
           return StudentItem.fromJson(value);
         case 'StudentListItem':
           return StudentListItem.fromJson(value);
+        case 'StudentMoveList':
+          return StudentMoveList.fromJson(value);
         case 'StudentPage':
           return StudentPage.fromJson(value);
         case 'StudentPlanRequest':

@@ -387,7 +387,8 @@ public sealed partial class CampusTests(ApiHost host) : ResultsTestBase(host)
         Assert.True(problems.Count == 0, string.Join("\n", problems));
         Assert.True(unread.Count == 0, "Not tested, so not proven:\n" + string.Join("\n", unread));
         Assert.True(seen > 30, $"Only {seen} screens show the other campus to the principal.");
-        Assert.Equal(["/einvoice/documents/{documentId:guid}/xml", "/einvoice/status", "/fees/reconciliation", "/fees/years/{yearId:guid}/issuing", "/fees/years/{yearId:guid}/issuing/preview"],
+        Assert.Equal(["/einvoice/documents/{documentId:guid}/xml", "/einvoice/status", "/fees/reconciliation", "/fees/years/{yearId:guid}/issuing", "/fees/years/{yearId:guid}/issuing/preview", "/student-moves",
+            "/student-moves/{moveId:guid}"],
             wholeSchool.Where(p => !p.StartsWith("/imports/", StringComparison.Ordinal)));
     }
 

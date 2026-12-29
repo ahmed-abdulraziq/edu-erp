@@ -1,3 +1,4 @@
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,7 @@ public static class AttendanceModule
         services.AddSingleton<AbsenceNotices>();
         services.AddHostedService(sp => sp.GetRequiredService<AbsenceNotices>());
         services.AddHostedService<AutomaticReminders>();
+        services.AddSingleton<IAttendanceNumbers, AttendanceForGroup>();
         return services;
     }
 

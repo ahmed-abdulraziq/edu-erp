@@ -1,3 +1,4 @@
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,7 @@ public static class AdmissionsModule
         services.AddHostedService(sp => sp.GetRequiredService<AdmissionNotices>());
         services.AddSingleton<AdmissionRetention>();
         services.AddHostedService(sp => sp.GetRequiredService<AdmissionRetention>());
+        services.AddSingleton<IAdmissionNumbers, AdmissionsForGroup>();
         return services;
     }
 

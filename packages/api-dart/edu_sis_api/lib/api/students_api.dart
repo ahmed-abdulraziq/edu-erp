@@ -16,6 +16,73 @@ class StudentsApi {
 
   final ApiClient apiClient;
 
+  /// Performs an HTTP 'POST /student-moves/{moveId}/accept' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  ///
+  /// * [AcceptMoveRequest] acceptMoveRequest (required):
+  Future<Response> acceptStudentMoveWithHttpInfo(
+    String moveId,
+    AcceptMoveRequest acceptMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/student-moves/{moveId}/accept'.replaceAll('{moveId}', moveId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = acceptMoveRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  ///
+  /// * [AcceptMoveRequest] acceptMoveRequest (required):
+  Future<MovedStudent?> acceptStudentMove(
+    String moveId,
+    AcceptMoveRequest acceptMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await acceptStudentMoveWithHttpInfo(
+      moveId,
+      acceptMoveRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MovedStudent',
+      ) as MovedStudent;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'POST /placements/auto' operation and returns the [Response].
   /// Parameters:
   ///
@@ -71,6 +138,73 @@ class StudentsApi {
         await _decodeBodyBytes(response),
         'PlacementResult',
       ) as PlacementResult;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /student-moves/{moveId}/cancel' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  ///
+  /// * [CancelMoveRequest] cancelMoveRequest (required):
+  Future<Response> cancelStudentMoveWithHttpInfo(
+    String moveId,
+    CancelMoveRequest cancelMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/student-moves/{moveId}/cancel'.replaceAll('{moveId}', moveId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = cancelMoveRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  ///
+  /// * [CancelMoveRequest] cancelMoveRequest (required):
+  Future<OutgoingMove?> cancelStudentMove(
+    String moveId,
+    CancelMoveRequest cancelMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await cancelStudentMoveWithHttpInfo(
+      moveId,
+      cancelMoveRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'OutgoingMove',
+      ) as OutgoingMove;
     }
     return null;
   }
@@ -197,6 +331,132 @@ class StudentsApi {
         await _decodeBodyBytes(response),
         'StudentProfile',
       ) as StudentProfile;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /student-moves/{moveId}/decline' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  ///
+  /// * [DeclineMoveRequest] declineMoveRequest (required):
+  Future<Response> declineStudentMoveWithHttpInfo(
+    String moveId,
+    DeclineMoveRequest declineMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/student-moves/{moveId}/decline'.replaceAll('{moveId}', moveId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = declineMoveRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  ///
+  /// * [DeclineMoveRequest] declineMoveRequest (required):
+  Future<StudentMoveList?> declineStudentMove(
+    String moveId,
+    DeclineMoveRequest declineMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await declineStudentMoveWithHttpInfo(
+      moveId,
+      declineMoveRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'StudentMoveList',
+      ) as StudentMoveList;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /student-moves/{moveId}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  Future<Response> getIncomingMoveWithHttpInfo(
+    String moveId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/student-moves/{moveId}'.replaceAll('{moveId}', moveId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] moveId (required):
+  Future<IncomingMoveDetail?> getIncomingMove(
+    String moveId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await getIncomingMoveWithHttpInfo(
+      moveId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'IncomingMoveDetail',
+      ) as IncomingMoveDetail;
     }
     return null;
   }
@@ -501,6 +761,56 @@ class StudentsApi {
     return null;
   }
 
+  /// Performs an HTTP 'GET /student-moves' operation and returns the [Response].
+  Future<Response> listStudentMovesWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/student-moves';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<StudentMoveList?> listStudentMoves({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await listStudentMovesWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'StudentMoveList',
+      ) as StudentMoveList;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /students' operation and returns the [Response].
   /// Parameters:
   ///
@@ -689,6 +999,73 @@ class StudentsApi {
         await _decodeBodyBytes(response),
         'PlacementResult',
       ) as PlacementResult;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /students/{studentId}/move' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [RequestMoveRequest] requestMoveRequest (required):
+  Future<Response> requestStudentMoveWithHttpInfo(
+    String studentId,
+    RequestMoveRequest requestMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/students/{studentId}/move'.replaceAll('{studentId}', studentId);
+
+    // ignore: prefer_final_locals
+    Object? postBody = requestMoveRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] studentId (required):
+  ///
+  /// * [RequestMoveRequest] requestMoveRequest (required):
+  Future<OutgoingMove?> requestStudentMove(
+    String studentId,
+    RequestMoveRequest requestMoveRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await requestStudentMoveWithHttpInfo(
+      studentId,
+      requestMoveRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'OutgoingMove',
+      ) as OutgoingMove;
     }
     return null;
   }

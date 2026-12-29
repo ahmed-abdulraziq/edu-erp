@@ -33,6 +33,7 @@ public static class StudentsModule
         services.AddSingleton<ISchoolDirectory, SchoolDirectory>();
         services.AddSingleton<ISpreadsheets, Spreadsheets>();
         services.AddSingleton<IEnrollmentPlans, EnrollmentPlans>();
+        services.AddSingleton<IStudentNumbers, StudentsForGroup>();
         services.AddSingleton<StudentJobs>();
         services.AddHostedService(sp => sp.GetRequiredService<StudentJobs>());
         services.AddSingleton<HealthKeyRotation>();
@@ -49,6 +50,7 @@ public static class StudentsModule
         PlacementEndpoints.Map(endpoints);
         ImportEndpoints.Map(endpoints);
         LeavingEndpoints.Map(endpoints);
+        StudentMoves.Map(endpoints);
         RolloverEndpoints.Map(endpoints);
         PortalEndpoints.Map(endpoints);
         return endpoints;

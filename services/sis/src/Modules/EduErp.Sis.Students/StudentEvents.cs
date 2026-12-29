@@ -56,9 +56,9 @@ internal static class StudentEvents
     public static OutboxEvent Withdrawn(Guid studentId, int version, DateOnly effective, string reasonCode, string feePolicy) =>
         Event("StudentWithdrawn", studentId, version, new { student_id = studentId, effective_date = Date(effective), reason_code = reasonCode, fee_policy = feePolicy });
 
-    /// <summary>إلى مدرسة خارج المنصة. النقل بين مدارس المجموعة (group_school) مع روابط المجموعات في 1ب.</summary>
-    public static OutboxEvent TransferredOut(Guid studentId, int version, DateOnly effective) =>
-        Event("StudentTransferred", studentId, version, new { student_id = studentId, effective_date = Date(effective), destination = "external", destination_tenant_id = (Guid?)null });
+    /// <summary>toSchool: مدرسة من المجموعة نفسها، وفارغ: مدرسة خارج المنصة.</summary>
+    public static OutboxEvent TransferredOut(Guid studentId, int version, DateOnly effective, Guid? toSchool = null) =>
+        Event("StudentTransferred", studentId, version, new { student_id = studentId, effective_date = Date(effective), destination = toSchool is null ? "external" : "group_school", destination_tenant_id = toSchool });
 
     public static OutboxEvent Graduated(Guid studentId, int version, DateOnly effective) =>
         Event("StudentGraduated", studentId, version, new { student_id = studentId, effective_date = Date(effective) });

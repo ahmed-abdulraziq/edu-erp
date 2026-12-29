@@ -33,6 +33,7 @@ public static class FeesModule
         services.AddSingleton<Reconciliation>();
         services.AddSingleton<ILeavingFees, LeavingFees>();
         services.AddSingleton<IEnrollmentFees, EnrollmentFees>();
+        services.AddSingleton<IFeeNumbers, Reports.FeesForGroup>();
         services.AddHostedService<CollectionJob>();
         return services.AddEventSubscriber<SchoolProvisioning>();
     }

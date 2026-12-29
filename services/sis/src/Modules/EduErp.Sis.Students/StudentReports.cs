@@ -65,7 +65,7 @@ internal static class StudentReportEndpoints
         return Results.Ok(new StudentSummary(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4)));
     }
 
-    private static async Task<HeadcountReport> ReadAsync(TenantTransaction tx, Guid? yearId, CancellationToken ct)
+    internal static async Task<HeadcountReport> ReadAsync(TenantTransaction tx, Guid? yearId, CancellationToken ct)
     {
         var year = yearId ?? await StudentEndpoints.ShownYearAsync(tx, ct);
         await using var cmd = tx.CreateCommand("""

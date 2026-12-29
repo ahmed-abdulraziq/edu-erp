@@ -33,11 +33,15 @@ internal static class DayEndpoints
             await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
             var day = await SchoolDay.ReadAsync(tx, date, ct);
             var sections = await ReadAsync(tx, day, user, null, ct);
-            var recorded = sections.Where(s => s.Recorded).ToList();
-            return Results.Ok(new AttendanceDay(day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay, day.Holiday, day.RecordBy,
-                new AttendanceTotals(sections.Count, recorded.Count, recorded.Sum(s => s.Present + s.Absent + s.Late + s.Excused), recorded.Sum(s => s.Present + s.Late),
-                    recorded.Sum(s => s.Absent), recorded.Sum(s => s.Late), recorded.Sum(s => s.Excused)), sections));
+            return Results.Ok(new AttendanceDay(day.Date, day.Today, DualDate.HijriLocalized(day.Date), day.InYear, day.IsSchoolDay, day.Holiday, day.RecordBy, Totals(sections), sections));
         }).Returns<AttendanceDay>("listAttendanceSections", "Attendance").RequireFeature(AttendanceModule.Feature).RequireAnyPermission(AttendanceModule.Write, AttendanceModule.ReadAll);
+
+    public static AttendanceTotals Totals(List<SectionDay> sections)
+    {
+        var recorded = sections.Where(s => s.Recorded).ToList();
+        return new AttendanceTotals(sections.Count, recorded.Count, recorded.Sum(s => s.Present + s.Absent + s.Late + s.Excused), recorded.Sum(s => s.Present + s.Late),
+            recorded.Sum(s => s.Absent), recorded.Sum(s => s.Late), recorded.Sum(s => s.Excused));
+    }
 
     /// <summary>شعب اليوم في متناول المستخدم، أو واحدة منها. شعبة بلا طلاب ولا جلسة لا تُعرض.
     /// كل شعبة تُقرأ بفهرسها (LATERAL): الصباح أول كتابة في اليوم، وإحصاءات القاعدة لا تعرفه بعد، فخطة تعتمد عليها تبطئ عشر مرات.</summary>

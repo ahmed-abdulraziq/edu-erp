@@ -96,6 +96,15 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
         return results;
     }
 
+    private sealed record MovedItem(Guid FromProfileId, Guid PersonId, Guid ProfileId);
+
+    private sealed record MovedResponse(IReadOnlyList<MovedItem> Items);
+
+    /// <summary>moveProfiles: ملفات الأشخاص أنفسهم في مدرسة أخرى من المجموعة، بملفاتهم في الأولى. والإعادة تعيدها نفسها.</summary>
+    public async Task<Dictionary<Guid, CoreProfile>> MoveAsync(Guid tenant, Guid from, IReadOnlyCollection<Guid> profiles, CancellationToken ct) =>
+        (await SendAsync<MovedResponse>($"tenants/{tenant}/profiles/move", new { from_tenant_id = from, profile_ids = profiles }, null, ct))
+            .Items.ToDictionary(i => i.FromProfileId, i => new CoreProfile(i.PersonId, i.ProfileId));
+
     /// <summary>reportUsage: عدد الطلاب المسجلين في يوم. الإعادة لليوم نفسه تستبدل.</summary>
     public async Task ReportEnrolledAsync(Guid tenant, DateOnly day, int value, CancellationToken ct)
     {

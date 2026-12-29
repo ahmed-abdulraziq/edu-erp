@@ -119,6 +119,7 @@ public static class IdentityModule
         RoleTemplateEndpoints.Map(endpoints);
         OperatorEndpoints.Map(endpoints);
         ResolveProfileEndpoint.Map(endpoints);
+        MoveProfilesEndpoint.Map(endpoints);
         CreateProfileEndpoint.Map(endpoints);
         StudentLogin.Map(endpoints);
         ImportProfilesEndpoint.Map(endpoints);

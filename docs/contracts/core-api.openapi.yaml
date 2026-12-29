@@ -288,6 +288,45 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /tenants/{tenantId}/profiles/move:
+    post:
+      tags: [identity]
+      operationId: moveProfiles
+      summary: طالب ينتقل بين مدرستين من مجموعة، ومعه أولياء أمره
+      description: >-
+        المستأجر في المسار المدرسة التي ينتقل إليها. الأشخاص أنفسهم، ولكل منهم ملف فيها: ينشأ، أو يعود إن كان له ملف.
+        ترفض النواة إن لم تكن المدرستان في مجموعة واحدة الآن، أو كانت إحداهما في التجربة. والإعادة لا تنشئ شيئًا مرتين.
+      security:
+        - service: [core.profiles.write]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/TraceParent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveProfilesRequest'
+            example:
+              from_tenant_id: 00000000-0000-7000-8000-000000000101
+              profile_ids:
+                - 00000000-0000-7000-8000-0000000003f9
+                - 00000000-0000-7000-8000-0000000003f1
+      responses:
+        '200':
+          description: ملف كل منهم في المدرسة الجديدة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MoveProfilesResponse'
+              example:
+                items:
+                  - from_profile_id: 00000000-0000-7000-8000-0000000003f9
+                    person_id: 00000000-0000-7000-8000-0000000002d9
+                    profile_id: 00000000-0000-7000-8000-0000000004a1
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /tenants/{tenantId}/usage/{metric}/{measuredOn}:
     put:
       tags: [tenancy]
@@ -581,6 +620,32 @@ components:
       properties:
         person_id: { $ref: '#/components/schemas/Uuid' }
         profile_id: { $ref: '#/components/schemas/Uuid' }
+    MoveProfilesRequest:
+      type: object
+      additionalProperties: false
+      required: [from_tenant_id, profile_ids]
+      properties:
+        from_tenant_id: { $ref: '#/components/schemas/Uuid' }
+        profile_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Uuid' }
+    MoveProfilesResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [from_profile_id, person_id, profile_id]
+            properties:
+              from_profile_id: { $ref: '#/components/schemas/Uuid' }
+              person_id: { $ref: '#/components/schemas/Uuid' }
+              profile_id: { $ref: '#/components/schemas/Uuid' }
     ImportProfilesRequest:
       type: object
       additionalProperties: false

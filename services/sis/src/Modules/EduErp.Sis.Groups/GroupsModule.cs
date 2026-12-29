@@ -9,10 +9,19 @@ public static class GroupsModule
 {
     public const string Schema = "groups";
 
-    public static IServiceCollection AddGroupsModule(this IServiceCollection services) => services;
+    public static IServiceCollection AddGroupsModule(this IServiceCollection services)
+    {
+        services.AddSingleton<SchoolFeed>();
+        services.AddHostedService(sp => sp.GetRequiredService<SchoolFeed>());
+        return services;
+    }
 
     /// <summary>بعد معرفة المستخدم وقبل كل فحص: من هنا فصاعدًا يُعامل قارئ المجموعة كقارئ في المدرسة، بأذونات القراءة وحدها.</summary>
     public static IApplicationBuilder UseGroupView(this IApplicationBuilder app) => app.Use(GroupView.RunAsync);
 
-    public static IEndpointRouteBuilder MapGroupsEndpoints(this IEndpointRouteBuilder endpoints) => endpoints;
+    public static IEndpointRouteBuilder MapGroupsEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        GroupReportEndpoints.Map(endpoints);
+        return endpoints;
+    }
 }

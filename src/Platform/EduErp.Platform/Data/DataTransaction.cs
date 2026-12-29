@@ -34,7 +34,25 @@ public class DataTransaction : IAsyncDisposable
 public sealed class TenantTransaction : DataTransaction
 {
     internal TenantTransaction(TenantId tenant, NpgsqlConnection connection, NpgsqlTransaction transaction)
-        : base(connection, transaction) => Tenant = tenant;
+        : base(connection, transaction)
+    {
+        (Tenant, _connection, _transaction) = (tenant, connection, transaction);
+    }
+
+    private readonly NpgsqlConnection _connection;
+    private readonly NpgsqlTransaction _transaction;
 
     public TenantId Tenant { get; }
+
+    /// <summary>
+    /// المعاملة نفسها بمستأجر آخر: لعمل واحد في مدرستين، كله أو لا شيء. الاستعلامات بعدها على الآخر، ولو من الأصل، حتى يُستدعى ثانية.
+    /// لا تُنهى ولا يُتخلص إلا من الأصل. ولمكان واحد في النظام: نقل طالب بين مدرستي مجموعة (اختبار معماري).
+    /// </summary>
+    public async Task<TenantTransaction> ActAsAsync(TenantId other, CancellationToken cancellationToken)
+    {
+        await using var command = CreateCommand("SELECT set_config('app.tenant_id', $1, true)");
+        command.Parameters.Add(new NpgsqlParameter { Value = other.Value.ToString() });
+        await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return new TenantTransaction(other, _connection, _transaction);
+    }
 }

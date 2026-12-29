@@ -165,4 +165,32 @@ public abstract class FeeTestBase(ApiHost host)
     private protected T Service<T>() where T : notnull => Host.Sis.Services.GetRequiredService<T>();
 
     private protected static decimal Num(JsonElement e, string name) => e.GetProperty(name).GetDecimal();
+
+    private protected static readonly DateOnly RiyadhToday = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+
+    /// <summary>عائلة بابنتين وعائلة غير سعودية، بقسطين فات أحدهما، ومدفوعات بكسور، وإشعار دائن.</summary>
+    private protected async Task<(Guid Family, Guid Other, Session Cashier)> BusySchoolAsync(Setup s)
+    {
+        var father = Father(Flows.UniquePhone());
+        var elder = await StudentAsync(s, "سارة القحطاني", "G7", father);
+        await StudentAsync(s, "ريم القحطاني", "G5", father);
+        var foreign = await StudentAsync(s, "منى حسن", "G5", Father(Flows.UniquePhone(), "حسن علي"), id: RegistrationTests.ValidId('2'));
+        await IssueAsync(s, First);
+        await IssueAsync(s, Second);
+        await Host.SisDb.ExecuteAsync($"SET session_replication_role = replica; UPDATE fees.invoice SET due_on = '{RiyadhToday.AddDays(-45):yyyy-MM-dd}' WHERE tenant_id = '{s.School.TenantId}' AND installment_seq = 1; UPDATE fees.invoice SET due_on = '{RiyadhToday.AddDays(20):yyyy-MM-dd}' WHERE tenant_id = '{s.School.TenantId}' AND installment_seq = 2");
+        async Task<Guid> PayerAsync(Guid student) => (await Host.SisDb.QueryAsync($"SELECT guardian_profile_id FROM student.guardian_link WHERE student_id = '{student}'", r => r.GetGuid(0)))[0];
+        var (family, other) = (await PayerAsync(elder), await PayerAsync(foreign));
+        var cashier = await Api.StaffAsync(s.Admin, "cashier");
+        await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, "/fees/till", new { opening_float = 500 }, cashier), HttpStatusCode.Created);
+        // مبلغ لا ينقسم على الابنين بلا كسور
+        await ReceiveAsync(cashier, family, 3333.33m, "cash");
+        await ReceiveAsync(cashier, other, 1000, "mada");
+        var invoice = (await GetAsync($"/fees/accounts/{other}", s.Admin)).GetProperty("invoices")[0].GetProperty("id").GetGuid();
+        var line = (await GetAsync($"/fees/invoices/{invoice}", s.Admin)).GetProperty("lines")[0].GetProperty("id").GetGuid();
+        await Flows.ReadAsync(await CreditAsync(s, invoice, new[] { new { invoice_line_id = line, amount = 200 } }), HttpStatusCode.Created);
+        return (family, other, cashier);
+    }
+
+    private protected async Task ReceiveAsync(Session cashier, Guid guardian, decimal amount, string method) =>
+        await Flows.ReadAsync(await Flows.PostAsync(Api.Sis, "/fees/payments", new { request_id = Guid.NewGuid(), guardian_id = guardian, amount, method, reference = method == "cash" ? null : "TX-1" }, cashier), HttpStatusCode.Created);
 }

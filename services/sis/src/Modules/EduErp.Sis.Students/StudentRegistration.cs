@@ -63,57 +63,14 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
             return (null, ApiProblems.Invalid(errors));
         }
 
-        var guardians = request.Guardians ?? [];
         var tenant = user.RequireTenant();
-        var idNumber = request.IdNumber!.Trim();
-
-        // ما يُرفض قبل أي استدعاء للنواة: عام مفتوح، وطالب غير مسجّل، وشعبة تقبله
-        Guid yearId;
-        string yearCode;
-        DateOnly enrolledOn;
-        Guid? campus;
-        Dictionary<Guid, Guid> existing;
+        Checked known;
         await using (var check = await db.BeginAsync(tenant, ct))
         {
-            await using (var cmd = check.CreateCommand("SELECT id, code, starts_on FROM academic.academic_year WHERE status = 'open'"))
-            await using (var reader = await cmd.ExecuteReaderAsync(ct))
-            {
-                if (!await reader.ReadAsync(ct))
-                {
-                    return (null, ApiProblems.Conflict("no_open_year", "Open the academic year before registering students.", "grade_id"));
-                }
-
-                (yearId, yearCode) = (reader.GetGuid(0), reader.GetString(1));
-                var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت السعودية
-                var starts = reader.GetFieldValue<DateOnly>(2);
-                enrolledOn = request.EnrolledOn ?? (today > starts ? today : starts);
-            }
-
-            if ((await check.Command("SELECT student.id_taken($1, $2)", request.IdType!, idNumber).ListAsync(r => r.GetBoolean(0), ct))[0])
-            {
-                return (null, ApiProblems.Conflict("student_exists", "A student with this ID is already registered.", "id_number"));
-            }
-
-            if (await StudentLimit.RefusalAsync(check, 1, ct) is { } full)
-            {
-                return (null, full);
-            }
-
-            if (await PlacementEndpoints.CheckSectionAsync(check, request.SectionId, request.GradeId!.Value, yearId, request.Gender!, ct) is { } refused)
+            (var refused, known) = await CheckAsync(check, request, ct);
+            if (refused is not null)
             {
                 return (null, refused);
-            }
-
-            (var elsewhere, campus) = await PlacementEndpoints.CampusAsync(check, request.SectionId, request.CampusId, ct);
-            if (elsewhere is not null)
-            {
-                return (null, elsewhere);
-            }
-
-            (var unknown, existing) = await GuardianEndpoints.CheckExistingAsync(check, guardians, ct);
-            if (unknown is not null)
-            {
-                return (null, unknown);
             }
         }
 
@@ -122,105 +79,166 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
         try
         {
             studentProfile = await core.CreateStudentAsync(tenant.Value, request.LegalName!, $"{key}:student", ct);
-            resolved = await GuardianEndpoints.ResolveAsync(core, tenant.Value, guardians, existing, key, ct);
+            resolved = await GuardianEndpoints.ResolveAsync(core, tenant.Value, request.Guardians ?? [], known.Guardians, key, ct);
         }
         catch (CoreRejectedException ex)
         {
             return (null, GuardianEndpoints.FromCore(ex));
         }
 
-        var studentId = Guid.CreateVersion7();
-        RegisteredStudent registered;
-        await using (var tx = await db.BeginAsync(tenant, ct))
+        await using var tx = await db.BeginAsync(tenant, ct);
+        try
         {
-            try
+            var registered = await InsertAsync(tx, request, known, studentProfile, resolved, new Origin("registered", null), user, ct);
+            if (within is not null)
             {
-                // رقم الطالب يُؤخذ في آخر المعاملة: قفل صف السلسلة يرتّب التسجيلات المتزامنة في المدرسة، فكلما قصر
-                // قلّ انتظارها. حتى ذلك الحين يحمل الصف رقمًا مؤقتًا فريدًا لا يراه أحد خارج المعاملة.
-                await GuardianEndpoints.UpsertReferenceAsync(tx, studentProfile, "student", request.LegalName!, ct);
-                foreach (var (input, profile) in resolved.Where(r => r.Input.Name is { IsValid: true }))
-                {
-                    await GuardianEndpoints.UpsertReferenceAsync(tx, profile, "guardian", input.Name!, ct);
-                }
-
-                await using (var cmd = tx.CreateCommand("""
-                INSERT INTO student.student (id, tenant_id, profile_id, person_id, student_number, legal_name, birth_date, gender,
-                                             nationality, id_type, id_number, home_address, campus_unit_id, version)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0)
-                """))
-                {
-                    cmd.Parameters.AddWithValue(studentId);
-                    cmd.Parameters.AddWithValue(tenant.Value);
-                    cmd.Parameters.AddWithValue(studentProfile.ProfileId);
-                    cmd.Parameters.AddWithValue(studentProfile.PersonId);
-                    cmd.Parameters.AddWithValue($"pending-{studentId:N}");
-                    cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, request.LegalName!.ToJson());
-                    cmd.Parameters.AddWithValue(request.BirthDate!.Value);
-                    cmd.Parameters.AddWithValue(request.Gender!);
-                    cmd.Parameters.AddWithValue(request.Nationality!);
-                    cmd.Parameters.AddWithValue(request.IdType!);
-                    cmd.Parameters.AddWithValue(idNumber);
-                    cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, string.IsNullOrWhiteSpace(request.Address)
-                        ? DBNull.Value : JsonSerializer.Serialize(new { text = request.Address.Trim() }));
-                    cmd.Parameters.Add(Sql.Null(campus));
-                    await cmd.ExecuteNonQueryAsync(ct);
-                }
-
-                var enrollmentId = Guid.CreateVersion7();
-                await using (var cmd = tx.CreateCommand("""
-                INSERT INTO student.enrollment (id, tenant_id, student_id, academic_year_id, enrolled_on) VALUES ($1, $2, $3, $4, $5)
-                """))
-                {
-                    cmd.Parameters.AddWithValue(enrollmentId);
-                    cmd.Parameters.AddWithValue(tenant.Value);
-                    cmd.Parameters.AddWithValue(studentId);
-                    cmd.Parameters.AddWithValue(yearId);
-                    cmd.Parameters.AddWithValue(enrolledOn);
-                    await cmd.ExecuteNonQueryAsync(ct);
-                }
-
-                var placement = await PlacementEndpoints.InsertAsync(tx, enrollmentId, yearId, request.GradeId!.Value, request.SectionId, campus, enrolledOn, "initial", ct);
-                await using (var cmd = tx.CreateCommand("""
-                INSERT INTO student.status_history (tenant_id, student_id, from_status, to_status, effective_date, reason_code, recorded_by)
-                VALUES ($1, $2, NULL, 'enrolled', $3, 'registered', $4)
-                """))
-                {
-                    cmd.Parameters.AddWithValue(tenant.Value);
-                    cmd.Parameters.AddWithValue(studentId);
-                    cmd.Parameters.AddWithValue(enrolledOn);
-                    cmd.Parameters.AddWithValue(user.ProfileId!.Value);
-                    await cmd.ExecuteNonQueryAsync(ct);
-                }
-
-                var number = await NextNumberAsync(tx, yearCode[..4], ct);
-                await using (var cmd = tx.CreateCommand("UPDATE student.student SET student_number = $2 WHERE id = $1"))
-                {
-                    cmd.Parameters.AddWithValue(studentId);
-                    cmd.Parameters.AddWithValue(number);
-                    await cmd.ExecuteNonQueryAsync(ct);
-                }
-
-                await StudentEvents.RegisteredAsync(tx, studentId, studentProfile.ProfileId, studentProfile.PersonId, number, placement, enrolledOn, ct);
-                foreach (var (input, profile) in GuardianEndpoints.WithPrimary(resolved))
-                {
-                    await GuardianEndpoints.LinkAsync(tx, studentId, input, profile, ct);
-                }
-
-                registered = new RegisteredStudent(studentId, number, enrollmentId, yearId);
-                if (within is not null)
-                {
-                    await within(tx, registered);
-                }
-            }
-            catch (PostgresException ex) when (ApiProblems.IsConstraint(ex))
-            {
-                return (null, ApiProblems.FromConstraint(ex, StudentEndpoints.Constraints));
+                await within(tx, registered);
             }
 
             await tx.CommitAsync(ct);
+            return (registered, null);
+        }
+        catch (PostgresException ex) when (ApiProblems.IsConstraint(ex))
+        {
+            return (null, ApiProblems.FromConstraint(ex, StudentEndpoints.Constraints));
+        }
+    }
+
+    /// <summary>ما عُرف قبل الكتابة: العام المفتوح، ويوم التسجيل، والفرع، وأشخاص أولياء الأمور المختارين من المدرسة.</summary>
+    internal sealed record Checked(Guid YearId, string YearCode, DateOnly EnrolledOn, Guid? Campus, Dictionary<Guid, Guid> Guardians);
+
+    /// <summary>أول سطر في سجل حالات الطالب.</summary>
+    internal sealed record Origin(string Reason, string? Note);
+
+    /// <summary>ما يُرفض قبل أي استدعاء للنواة: عام مفتوح، وطالب غير مسجّل، وشعبة تقبله.</summary>
+    internal static async Task<(IResult? Refused, Checked Known)> CheckAsync(TenantTransaction tx, CreateStudentRequest request, CancellationToken ct)
+    {
+        Guid yearId;
+        string yearCode;
+        DateOnly enrolledOn;
+        await using (var cmd = tx.CreateCommand("SELECT id, code, starts_on FROM academic.academic_year WHERE status = 'open'"))
+        await using (var reader = await cmd.ExecuteReaderAsync(ct))
+        {
+            if (!await reader.ReadAsync(ct))
+            {
+                return (ApiProblems.Conflict("no_open_year", "Open the academic year before registering students.", "grade_id"), null!);
+            }
+
+            (yearId, yearCode) = (reader.GetGuid(0), reader.GetString(1));
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت السعودية
+            var starts = reader.GetFieldValue<DateOnly>(2);
+            enrolledOn = request.EnrolledOn ?? (today > starts ? today : starts);
         }
 
-        return (registered, null);
+        if ((await tx.Command("SELECT student.id_taken($1, $2)", request.IdType!, request.IdNumber!.Trim()).ListAsync(r => r.GetBoolean(0), ct))[0])
+        {
+            return (ApiProblems.Conflict("student_exists", "A student with this ID is already registered.", "id_number"), null!);
+        }
+
+        if (await StudentLimit.RefusalAsync(tx, 1, ct) is { } full)
+        {
+            return (full, null!);
+        }
+
+        if (await PlacementEndpoints.CheckSectionAsync(tx, request.SectionId, request.GradeId!.Value, yearId, request.Gender!, ct) is { } refused)
+        {
+            return (refused, null!);
+        }
+
+        var (elsewhere, campus) = await PlacementEndpoints.CampusAsync(tx, request.SectionId, request.CampusId, ct);
+        if (elsewhere is not null)
+        {
+            return (elsewhere, null!);
+        }
+
+        var (unknown, existing) = await GuardianEndpoints.CheckExistingAsync(tx, request.Guardians ?? [], ct);
+        if (unknown is not null)
+        {
+            return (unknown, null!);
+        }
+
+        return (null, new Checked(yearId, yearCode, enrolledOn, campus, existing));
+    }
+
+    /// <summary>الطالب وتسجيله وتسكينه وروابطه وأحداثه، في معاملة من يستدعيه. رفض القاعدة (<see cref="PostgresException"/>) له.</summary>
+    internal static async Task<RegisteredStudent> InsertAsync(
+        TenantTransaction tx, CreateStudentRequest request, Checked known, CoreProfile studentProfile, List<(GuardianInput Input, CoreProfile Profile)> resolved, Origin origin, CurrentUser user, CancellationToken ct)
+    {
+        var studentId = Guid.CreateVersion7();
+        // رقم الطالب يُؤخذ في آخر المعاملة: قفل صف السلسلة يرتّب التسجيلات المتزامنة في المدرسة، فكلما قصر
+        // قلّ انتظارها. حتى ذلك الحين يحمل الصف رقمًا مؤقتًا فريدًا لا يراه أحد خارج المعاملة.
+        await GuardianEndpoints.UpsertReferenceAsync(tx, studentProfile, "student", request.LegalName!, ct);
+        foreach (var (input, profile) in resolved.Where(r => r.Input.Name is { IsValid: true }))
+        {
+            await GuardianEndpoints.UpsertReferenceAsync(tx, profile, "guardian", input.Name!, ct);
+        }
+
+        await using (var cmd = tx.CreateCommand("""
+            INSERT INTO student.student (id, tenant_id, profile_id, person_id, student_number, legal_name, birth_date, gender,
+                                         nationality, id_type, id_number, home_address, campus_unit_id, version)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0)
+            """))
+        {
+            cmd.Parameters.AddWithValue(studentId);
+            cmd.Parameters.AddWithValue(tx.Tenant.Value);
+            cmd.Parameters.AddWithValue(studentProfile.ProfileId);
+            cmd.Parameters.AddWithValue(studentProfile.PersonId);
+            cmd.Parameters.AddWithValue($"pending-{studentId:N}");
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, request.LegalName!.ToJson());
+            cmd.Parameters.AddWithValue(request.BirthDate!.Value);
+            cmd.Parameters.AddWithValue(request.Gender!);
+            cmd.Parameters.AddWithValue(request.Nationality!);
+            cmd.Parameters.AddWithValue(request.IdType!);
+            cmd.Parameters.AddWithValue(request.IdNumber!.Trim());
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, string.IsNullOrWhiteSpace(request.Address)
+                ? DBNull.Value : JsonSerializer.Serialize(new { text = request.Address.Trim() }));
+            cmd.Parameters.Add(Sql.Null(known.Campus));
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        var enrollmentId = Guid.CreateVersion7();
+        await using (var cmd = tx.CreateCommand("""
+            INSERT INTO student.enrollment (id, tenant_id, student_id, academic_year_id, enrolled_on) VALUES ($1, $2, $3, $4, $5)
+            """))
+        {
+            cmd.Parameters.AddWithValue(enrollmentId);
+            cmd.Parameters.AddWithValue(tx.Tenant.Value);
+            cmd.Parameters.AddWithValue(studentId);
+            cmd.Parameters.AddWithValue(known.YearId);
+            cmd.Parameters.AddWithValue(known.EnrolledOn);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        var placement = await PlacementEndpoints.InsertAsync(tx, enrollmentId, known.YearId, request.GradeId!.Value, request.SectionId, known.Campus, known.EnrolledOn, "initial", ct);
+        await using (var cmd = tx.CreateCommand("""
+            INSERT INTO student.status_history (tenant_id, student_id, from_status, to_status, effective_date, reason_code, recorded_by, note)
+            VALUES ($1, $2, NULL, 'enrolled', $3, $5, $4, $6)
+            """))
+        {
+            cmd.Parameters.AddWithValue(tx.Tenant.Value);
+            cmd.Parameters.AddWithValue(studentId);
+            cmd.Parameters.AddWithValue(known.EnrolledOn);
+            cmd.Parameters.AddWithValue(user.ProfileId!.Value);
+            cmd.Parameters.AddWithValue(origin.Reason);
+            cmd.Parameters.Add(Sql.Null(origin.Note));
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        var number = await NextNumberAsync(tx, known.YearCode[..4], ct);
+        await using (var cmd = tx.CreateCommand("UPDATE student.student SET student_number = $2 WHERE id = $1"))
+        {
+            cmd.Parameters.AddWithValue(studentId);
+            cmd.Parameters.AddWithValue(number);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await StudentEvents.RegisteredAsync(tx, studentId, studentProfile.ProfileId, studentProfile.PersonId, number, placement, known.EnrolledOn, ct);
+        foreach (var (input, profile) in GuardianEndpoints.WithPrimary(resolved))
+        {
+            await GuardianEndpoints.LinkAsync(tx, studentId, input, profile, ct);
+        }
+
+        return new RegisteredStudent(studentId, number, enrollmentId, known.YearId);
     }
 
     /// <summary>رقم الطالب التالي في سلسلة السنة. يبقى صف السلسلة مقفلًا حتى نهاية المعاملة، فلا يُستدعى إلا في آخرها.</summary>

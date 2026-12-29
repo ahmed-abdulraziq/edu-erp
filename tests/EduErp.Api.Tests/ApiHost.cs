@@ -138,6 +138,7 @@ public sealed class ApiHost : IAsyncLifetime
             b.UseSetting("EInvoice:Environment", "stub");
             b.UseSetting("EInvoice:PollInterval", "01:00:00"); // الاختبارات تشغّل الإصدار والرفع بنفسها
             b.UseSetting("Fees:JobsInterval", "01:00:00");
+            b.UseSetting("Groups:JobInterval", "01:00:00");
             // بوابة الدفع التجريبية داخل الخدمة نفسها، وإشعارها يعود إليها
             b.UseSetting("Payments:MoyasarUrl", "http://sis.test/dev/moyasar/");
             b.UseSetting("Payments:PublicApiUrl", "http://sis.test/");

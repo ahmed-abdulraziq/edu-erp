@@ -27,6 +27,24 @@ internal static class AttendanceReports
     private const int Shown = 50;
     private const int Notable = 3;
 
+    // من انتقل بين شعبتين فسُجّل فيهما في اليوم نفسه يُحسب مرة: الأحدث تسجيلًا، كما في ملفه.
+    // وموظف الفرع لا يرى شعبة الفرع الآخر، ويرى أيام من انتقل منها إليه: تُحسب أيامه ولا يُحسب كشفها.
+    internal const string Marks = """
+        WITH sheets AS MATERIALIZED (
+            SELECT x.id, x.session_date, x.recorded_at, coalesce(s.grade_id, academic.grade_of_section(x.section_id)) AS grade_id, s.id IS NOT NULL AS own
+            FROM attendance.session x LEFT JOIN academic.section s ON s.id = x.section_id
+            WHERE x.period IS NULL AND x.session_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR coalesce(s.grade_id, academic.grade_of_section(x.section_id)) = $3) AND ($4::uuid[] IS NULL OR s.id IS NULL OR s.campus_unit_id = ANY($4))
+              AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = x.tenant_id AND x.session_date BETWEEN h.starts_on AND h.ends_on)
+        ), movers AS MATERIALIZED (
+            SELECT e.student_id FROM student.placement p JOIN student.enrollment e ON e.id = p.enrollment_id WHERE p.section_id IS NOT NULL GROUP BY e.student_id HAVING count(*) > 1
+        ), marks AS (
+            SELECT n.student_id, n.status, x.id AS sheet_id, x.session_date, x.grade_id FROM sheets x JOIN attendance.entry n ON n.session_id = x.id LEFT JOIN movers m ON m.student_id = n.student_id
+            WHERE m.student_id IS NULL OR NOT EXISTS (
+                SELECT 1 FROM attendance.entry o JOIN attendance.session y ON y.id = o.session_id
+                WHERE o.student_id = n.student_id AND y.session_date = x.session_date AND y.period IS NULL AND (y.recorded_at, y.id) > (x.recorded_at, x.id))
+        )
+        """;
+
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/reports/attendance", async (DateOnly? from, DateOnly? to, [FromQuery(Name = "grade_id")] Guid? gradeId, TenantDataSource db, HttpContext http, CancellationToken ct) =>
@@ -65,23 +83,6 @@ internal static class AttendanceReports
             return null;
         }
 
-        // من انتقل بين شعبتين فسُجّل فيهما في اليوم نفسه يُحسب مرة: الأحدث تسجيلًا، كما في ملفه.
-        // وموظف الفرع لا يرى شعبة الفرع الآخر، ويرى أيام من انتقل منها إليه: تُحسب أيامه ولا يُحسب كشفها.
-        const string Marks = """
-            WITH sheets AS MATERIALIZED (
-                SELECT x.id, x.session_date, x.recorded_at, coalesce(s.grade_id, academic.grade_of_section(x.section_id)) AS grade_id, s.id IS NOT NULL AS own
-                FROM attendance.session x LEFT JOIN academic.section s ON s.id = x.section_id
-                WHERE x.period IS NULL AND x.session_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR coalesce(s.grade_id, academic.grade_of_section(x.section_id)) = $3) AND ($4::uuid[] IS NULL OR s.id IS NULL OR s.campus_unit_id = ANY($4))
-                  AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = x.tenant_id AND x.session_date BETWEEN h.starts_on AND h.ends_on)
-            ), movers AS MATERIALIZED (
-                SELECT e.student_id FROM student.placement p JOIN student.enrollment e ON e.id = p.enrollment_id WHERE p.section_id IS NOT NULL GROUP BY e.student_id HAVING count(*) > 1
-            ), marks AS (
-                SELECT n.student_id, n.status, x.id AS sheet_id, x.grade_id FROM sheets x JOIN attendance.entry n ON n.session_id = x.id LEFT JOIN movers m ON m.student_id = n.student_id
-                WHERE m.student_id IS NULL OR NOT EXISTS (
-                    SELECT 1 FROM attendance.entry o JOIN attendance.session y ON y.id = o.session_id
-                    WHERE o.student_id = n.student_id AND y.session_date = x.session_date AND y.period IS NULL AND (y.recorded_at, y.id) > (x.recorded_at, x.id))
-            )
-            """;
         void Parameters(Npgsql.NpgsqlCommand cmd)
         {
             cmd.Parameters.AddWithValue(start);

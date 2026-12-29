@@ -83,6 +83,22 @@ internal static class LeavingEndpoints
 
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        if (await ApplyAsync(tx, studentId, new Leaving(effective!.Value, status, reasonCode, feePolicy, note, null, leaving), fees, user, ct) is { } refused)
+        {
+            return refused;
+        }
+
+        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
+        await tx.CommitAsync(ct);
+        return Results.Ok(profile);
+    }
+
+    /// <summary>ToSchool: مدرسة من المجموعة انتقل إليها. وEvent بإصدار الطالب والسياسة التي طُبّقت.</summary>
+    internal sealed record Leaving(DateOnly Effective, string Status, string? ReasonCode, string? FeePolicy, string? Note, Guid? ToSchool, Func<int, string, OutboxEvent> Event);
+
+    /// <summary>الخروج كله في معاملة من يستدعيه. يعيد ما منعه، أو فارغ.</summary>
+    internal static async Task<IResult?> ApplyAsync(TenantTransaction tx, Guid studentId, Leaving leaving, ILeavingFees fees, CurrentUser user, CancellationToken ct)
+    {
         string? current;
         await using (var cmd = tx.CreateCommand("SELECT status FROM student.student WHERE id = $1 FOR UPDATE"))
         {
@@ -107,7 +123,7 @@ internal static class LeavingEndpoints
             var enrolledOn = await cmd.ExecuteScalarAsync(ct) is DateOnly d ? d : (DateOnly?)null;
             var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)); // توقيت السعودية
             var latest = enrolledOn > today ? enrolledOn.Value : today;
-            if (effective < enrolledOn || effective > latest)
+            if (leaving.Effective < enrolledOn || leaving.Effective > latest)
             {
                 return ApiProblems.Conflict("invalid_effective_date", "The date is between the enrollment date and today.", "effective_date");
             }
@@ -117,7 +133,7 @@ internal static class LeavingEndpoints
         string applied;
         try
         {
-            applied = await fees.ApplyAsync(tx, studentId, effective!.Value, feePolicy, user, ct);
+            applied = await fees.ApplyAsync(tx, studentId, leaving.Effective, leaving.FeePolicy, user, ct);
         }
         catch (LeavingFeesException e)
         {
@@ -133,8 +149,8 @@ internal static class LeavingEndpoints
             """))
         {
             cmd.Parameters.AddWithValue(studentId);
-            cmd.Parameters.AddWithValue(effective!.Value);
-            cmd.Parameters.AddWithValue(status);
+            cmd.Parameters.AddWithValue(leaving.Effective);
+            cmd.Parameters.AddWithValue(leaving.Status);
             cmd.Parameters.AddWithValue(applied);
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -143,30 +159,29 @@ internal static class LeavingEndpoints
         await using (var cmd = tx.CreateCommand("UPDATE student.student SET status = $2, version = version + 1 WHERE id = $1 RETURNING version"))
         {
             cmd.Parameters.AddWithValue(studentId);
-            cmd.Parameters.AddWithValue(status);
+            cmd.Parameters.AddWithValue(leaving.Status);
             version = (int)(await cmd.ExecuteScalarAsync(ct))!;
         }
 
         await using (var cmd = tx.CreateCommand("""
-            INSERT INTO student.status_history (tenant_id, student_id, from_status, to_status, effective_date, reason_code, destination, note, recorded_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            INSERT INTO student.status_history (tenant_id, student_id, from_status, to_status, effective_date, reason_code, destination, note, recorded_by, destination_tenant_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             """))
         {
             cmd.Parameters.AddWithValue(tx.Tenant.Value);
             cmd.Parameters.AddWithValue(studentId);
             cmd.Parameters.AddWithValue(current);
-            cmd.Parameters.AddWithValue(status);
-            cmd.Parameters.AddWithValue(effective!.Value);
-            cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)reasonCode ?? DBNull.Value);
-            cmd.Parameters.AddWithValue(NpgsqlDbType.Text, status == "transferred_out" ? "external" : DBNull.Value);
-            cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)note ?? DBNull.Value);
+            cmd.Parameters.AddWithValue(leaving.Status);
+            cmd.Parameters.AddWithValue(leaving.Effective);
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)leaving.ReasonCode ?? DBNull.Value);
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Text, leaving.Status != "transferred_out" ? DBNull.Value : leaving.ToSchool is null ? "external" : "group_school");
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)leaving.Note ?? DBNull.Value);
             cmd.Parameters.AddWithValue(user.ProfileId!.Value);
+            cmd.Parameters.Add(Sql.Null(leaving.ToSchool));
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
-        await Outbox.AddAsync(tx, leaving(version, applied), ct);
-        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
-        await tx.CommitAsync(ct);
-        return Results.Ok(profile);
+        await Outbox.AddAsync(tx, leaving.Event(version, applied), ct);
+        return null;
     }
 }

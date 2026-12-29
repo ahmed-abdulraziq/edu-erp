@@ -30,6 +30,7 @@ class ApplicationRow {
     required this.confirmed,
     required this.declineReason,
     required this.duplicate,
+    required this.campus,
   });
 
   String id;
@@ -66,6 +67,8 @@ class ApplicationRow {
 
   bool duplicate;
 
+  CampusRef? campus;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -86,7 +89,8 @@ class ApplicationRow {
           other.confirmBy == confirmBy &&
           other.confirmed == confirmed &&
           other.declineReason == declineReason &&
-          other.duplicate == duplicate;
+          other.duplicate == duplicate &&
+          other.campus == campus;
 
   @override
   int get hashCode =>
@@ -107,11 +111,12 @@ class ApplicationRow {
       (confirmBy == null ? 0 : confirmBy!.hashCode) +
       (confirmed.hashCode) +
       (declineReason == null ? 0 : declineReason!.hashCode) +
-      (duplicate.hashCode);
+      (duplicate.hashCode) +
+      (campus == null ? 0 : campus!.hashCode);
 
   @override
   String toString() =>
-      'ApplicationRow[id=$id, number=$number, student=$student, gender=$gender, gradeId=$gradeId, grade=$grade, status=$status, submittedAt=$submittedAt, updatedAt=$updatedAt, meetingKind=$meetingKind, meetingAt=$meetingAt, meetingStatus=$meetingStatus, waitingPosition=$waitingPosition, confirmBy=$confirmBy, confirmed=$confirmed, declineReason=$declineReason, duplicate=$duplicate]';
+      'ApplicationRow[id=$id, number=$number, student=$student, gender=$gender, gradeId=$gradeId, grade=$grade, status=$status, submittedAt=$submittedAt, updatedAt=$updatedAt, meetingKind=$meetingKind, meetingAt=$meetingAt, meetingStatus=$meetingStatus, waitingPosition=$waitingPosition, confirmBy=$confirmBy, confirmed=$confirmed, declineReason=$declineReason, duplicate=$duplicate, campus=$campus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -156,6 +161,11 @@ class ApplicationRow {
       json[r'decline_reason'] = null;
     }
     json[r'duplicate'] = this.duplicate;
+    if (this.campus != null) {
+      json[r'campus'] = this.campus;
+    } else {
+      json[r'campus'] = null;
+    }
     return json;
   }
 
@@ -226,6 +236,8 @@ class ApplicationRow {
             'Required key "ApplicationRow[duplicate]" is missing from JSON.');
         assert(json[r'duplicate'] != null,
             'Required key "ApplicationRow[duplicate]" has a null value in JSON.');
+        assert(json.containsKey(r'campus'),
+            'Required key "ApplicationRow[campus]" is missing from JSON.');
         return true;
       }());
 
@@ -247,6 +259,7 @@ class ApplicationRow {
         confirmed: mapValueOfType<bool>(json, r'confirmed')!,
         declineReason: mapValueOfType<String>(json, r'decline_reason'),
         duplicate: mapValueOfType<bool>(json, r'duplicate')!,
+        campus: CampusRef.fromJson(json[r'campus']),
       );
     }
     return null;
@@ -320,5 +333,6 @@ class ApplicationRow {
     'confirmed',
     'decline_reason',
     'duplicate',
+    'campus',
   };
 }

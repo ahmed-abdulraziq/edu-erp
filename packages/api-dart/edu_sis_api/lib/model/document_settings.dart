@@ -17,6 +17,7 @@ class DocumentSettings {
     required this.logo,
     required this.signatoryName,
     required this.signatoryTitle,
+    this.campuses = const [],
   });
 
   LocalizedText school;
@@ -27,6 +28,8 @@ class DocumentSettings {
 
   LocalizedText? signatoryTitle;
 
+  List<CampusSignatory> campuses;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -34,7 +37,8 @@ class DocumentSettings {
           other.school == school &&
           other.logo == logo &&
           other.signatoryName == signatoryName &&
-          other.signatoryTitle == signatoryTitle;
+          other.signatoryTitle == signatoryTitle &&
+          _deepEquality.equals(other.campuses, campuses);
 
   @override
   int get hashCode =>
@@ -42,11 +46,12 @@ class DocumentSettings {
       (school.hashCode) +
       (logo == null ? 0 : logo!.hashCode) +
       (signatoryName == null ? 0 : signatoryName!.hashCode) +
-      (signatoryTitle == null ? 0 : signatoryTitle!.hashCode);
+      (signatoryTitle == null ? 0 : signatoryTitle!.hashCode) +
+      (campuses.hashCode);
 
   @override
   String toString() =>
-      'DocumentSettings[school=$school, logo=$logo, signatoryName=$signatoryName, signatoryTitle=$signatoryTitle]';
+      'DocumentSettings[school=$school, logo=$logo, signatoryName=$signatoryName, signatoryTitle=$signatoryTitle, campuses=$campuses]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -66,6 +71,7 @@ class DocumentSettings {
     } else {
       json[r'signatory_title'] = null;
     }
+    json[r'campuses'] = this.campuses;
     return json;
   }
 
@@ -90,6 +96,10 @@ class DocumentSettings {
             'Required key "DocumentSettings[signatory_name]" is missing from JSON.');
         assert(json.containsKey(r'signatory_title'),
             'Required key "DocumentSettings[signatory_title]" is missing from JSON.');
+        assert(json.containsKey(r'campuses'),
+            'Required key "DocumentSettings[campuses]" is missing from JSON.');
+        assert(json[r'campuses'] != null,
+            'Required key "DocumentSettings[campuses]" has a null value in JSON.');
         return true;
       }());
 
@@ -98,6 +108,7 @@ class DocumentSettings {
         logo: FileLink.fromJson(json[r'logo']),
         signatoryName: LocalizedText.fromJson(json[r'signatory_name']),
         signatoryTitle: LocalizedText.fromJson(json[r'signatory_title']),
+        campuses: CampusSignatory.listFromJson(json[r'campuses']),
       );
     }
     return null;
@@ -158,5 +169,6 @@ class DocumentSettings {
     'logo',
     'signatory_name',
     'signatory_title',
+    'campuses',
   };
 }

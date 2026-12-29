@@ -211,8 +211,11 @@ class AdmissionsApi {
   /// Parameters:
   ///
   /// * [String] academicYearId:
+  ///
+  /// * [bool] byCampus:
   Future<Response> getAdmissionSetupWithHttpInfo({
     String? academicYearId,
+    bool? byCampus,
     Future<void>? abortTrigger,
   }) async {
     // ignore: prefer_const_declarations
@@ -227,6 +230,9 @@ class AdmissionsApi {
 
     if (academicYearId != null) {
       queryParams.addAll(_queryParams('', 'academicYearId', academicYearId));
+    }
+    if (byCampus != null) {
+      queryParams.addAll(_queryParams('', 'byCampus', byCampus));
     }
 
     const contentTypes = <String>[];
@@ -246,12 +252,16 @@ class AdmissionsApi {
   /// Parameters:
   ///
   /// * [String] academicYearId:
+  ///
+  /// * [bool] byCampus:
   Future<AdmissionSetup?> getAdmissionSetup({
     String? academicYearId,
+    bool? byCampus,
     Future<void>? abortTrigger,
   }) async {
     final response = await getAdmissionSetupWithHttpInfo(
       academicYearId: academicYearId,
+      byCampus: byCampus,
       abortTrigger: abortTrigger,
     );
     if (response.statusCode >= HttpStatus.badRequest) {
@@ -390,6 +400,8 @@ class AdmissionsApi {
   ///
   /// * [String] gradeId:
   ///
+  /// * [String] campusId:
+  ///
   /// * [String] q:
   ///
   /// * [int] page:
@@ -397,6 +409,7 @@ class AdmissionsApi {
     String? academicYearId,
     String? status,
     String? gradeId,
+    String? campusId,
     String? q,
     int? page,
     Future<void>? abortTrigger,
@@ -419,6 +432,9 @@ class AdmissionsApi {
     }
     if (gradeId != null) {
       queryParams.addAll(_queryParams('', 'gradeId', gradeId));
+    }
+    if (campusId != null) {
+      queryParams.addAll(_queryParams('', 'campusId', campusId));
     }
     if (q != null) {
       queryParams.addAll(_queryParams('', 'q', q));
@@ -449,6 +465,8 @@ class AdmissionsApi {
   ///
   /// * [String] gradeId:
   ///
+  /// * [String] campusId:
+  ///
   /// * [String] q:
   ///
   /// * [int] page:
@@ -456,6 +474,7 @@ class AdmissionsApi {
     String? academicYearId,
     String? status,
     String? gradeId,
+    String? campusId,
     String? q,
     int? page,
     Future<void>? abortTrigger,
@@ -464,6 +483,7 @@ class AdmissionsApi {
       academicYearId: academicYearId,
       status: status,
       gradeId: gradeId,
+      campusId: campusId,
       q: q,
       page: page,
       abortTrigger: abortTrigger,
@@ -480,6 +500,72 @@ class AdmissionsApi {
         await _decodeBodyBytes(response),
         'ApplicationList',
       ) as ApplicationList;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /admissions/{id}/campus' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [ApplicationCampusRequest] applicationCampusRequest:
+  Future<Response> moveApplicationToCampusWithHttpInfo(
+    String id, {
+    ApplicationCampusRequest? applicationCampusRequest,
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/admissions/{id}/campus'.replaceAll('{id}', id);
+
+    // ignore: prefer_final_locals
+    Object? postBody = applicationCampusRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] id (required):
+  ///
+  /// * [ApplicationCampusRequest] applicationCampusRequest:
+  Future<ApplicationDetail?> moveApplicationToCampus(
+    String id, {
+    ApplicationCampusRequest? applicationCampusRequest,
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await moveApplicationToCampusWithHttpInfo(
+      id,
+      applicationCampusRequest: applicationCampusRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'ApplicationDetail',
+      ) as ApplicationDetail;
     }
     return null;
   }

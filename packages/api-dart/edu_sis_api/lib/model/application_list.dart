@@ -22,6 +22,7 @@ class ApplicationList {
     this.items = const [],
     required this.total,
     this.seats = const [],
+    this.campuses = const [],
   });
 
   List<AdmissionYear> years;
@@ -42,6 +43,8 @@ class ApplicationList {
 
   List<SeatPool> seats;
 
+  List<CampusRef> campuses;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -54,7 +57,8 @@ class ApplicationList {
           _deepEquality.equals(other.counts, counts) &&
           _deepEquality.equals(other.items, items) &&
           other.total == total &&
-          _deepEquality.equals(other.seats, seats);
+          _deepEquality.equals(other.seats, seats) &&
+          _deepEquality.equals(other.campuses, campuses);
 
   @override
   int get hashCode =>
@@ -67,11 +71,12 @@ class ApplicationList {
       (counts.hashCode) +
       (items.hashCode) +
       (total.hashCode) +
-      (seats.hashCode);
+      (seats.hashCode) +
+      (campuses.hashCode);
 
   @override
   String toString() =>
-      'ApplicationList[years=$years, academicYearId=$academicYearId, opensOn=$opensOn, closesOn=$closesOn, pageUrl=$pageUrl, counts=$counts, items=$items, total=$total, seats=$seats]';
+      'ApplicationList[years=$years, academicYearId=$academicYearId, opensOn=$opensOn, closesOn=$closesOn, pageUrl=$pageUrl, counts=$counts, items=$items, total=$total, seats=$seats, campuses=$campuses]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -100,6 +105,7 @@ class ApplicationList {
     json[r'items'] = this.items;
     json[r'total'] = this.total;
     json[r'seats'] = this.seats;
+    json[r'campuses'] = this.campuses;
     return json;
   }
 
@@ -142,6 +148,10 @@ class ApplicationList {
             'Required key "ApplicationList[seats]" is missing from JSON.');
         assert(json[r'seats'] != null,
             'Required key "ApplicationList[seats]" has a null value in JSON.');
+        assert(json.containsKey(r'campuses'),
+            'Required key "ApplicationList[campuses]" is missing from JSON.');
+        assert(json[r'campuses'] != null,
+            'Required key "ApplicationList[campuses]" has a null value in JSON.');
         return true;
       }());
 
@@ -155,6 +165,7 @@ class ApplicationList {
         items: ApplicationRow.listFromJson(json[r'items']),
         total: mapValueOfType<int>(json, r'total')!,
         seats: SeatPool.listFromJson(json[r'seats']),
+        campuses: CampusRef.listFromJson(json[r'campuses']),
       );
     }
     return null;
@@ -220,5 +231,6 @@ class ApplicationList {
     'items',
     'total',
     'seats',
+    'campuses',
   };
 }

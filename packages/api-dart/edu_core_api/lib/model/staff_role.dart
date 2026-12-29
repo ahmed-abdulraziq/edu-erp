@@ -13,10 +13,14 @@ part of openapi.api;
 class StaffRole {
   /// Returns a new [StaffRole] instance.
   StaffRole({
+    required this.roleId,
     required this.code,
     required this.name,
     required this.campusId,
+    required this.since,
   });
+
+  String roleId;
 
   String code;
 
@@ -24,26 +28,34 @@ class StaffRole {
 
   String? campusId;
 
+  DateTime since;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is StaffRole &&
+          other.roleId == roleId &&
           other.code == code &&
           other.name == name &&
-          other.campusId == campusId;
+          other.campusId == campusId &&
+          other.since == since;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
+      (roleId.hashCode) +
       (code.hashCode) +
       (name.hashCode) +
-      (campusId == null ? 0 : campusId!.hashCode);
+      (campusId == null ? 0 : campusId!.hashCode) +
+      (since.hashCode);
 
   @override
-  String toString() => 'StaffRole[code=$code, name=$name, campusId=$campusId]';
+  String toString() =>
+      'StaffRole[roleId=$roleId, code=$code, name=$name, campusId=$campusId, since=$since]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
+    json[r'role_id'] = this.roleId;
     json[r'code'] = this.code;
     json[r'name'] = this.name;
     if (this.campusId != null) {
@@ -51,6 +63,7 @@ class StaffRole {
     } else {
       json[r'campus_id'] = null;
     }
+    json[r'since'] = _dateFormatter.format(this.since);
     return json;
   }
 
@@ -65,6 +78,10 @@ class StaffRole {
       // Note 1: the values aren't checked for validity beyond being non-null.
       // Note 2: this code is stripped in release mode!
       assert(() {
+        assert(json.containsKey(r'role_id'),
+            'Required key "StaffRole[role_id]" is missing from JSON.');
+        assert(json[r'role_id'] != null,
+            'Required key "StaffRole[role_id]" has a null value in JSON.');
         assert(json.containsKey(r'code'),
             'Required key "StaffRole[code]" is missing from JSON.');
         assert(json[r'code'] != null,
@@ -75,13 +92,19 @@ class StaffRole {
             'Required key "StaffRole[name]" has a null value in JSON.');
         assert(json.containsKey(r'campus_id'),
             'Required key "StaffRole[campus_id]" is missing from JSON.');
+        assert(json.containsKey(r'since'),
+            'Required key "StaffRole[since]" is missing from JSON.');
+        assert(json[r'since'] != null,
+            'Required key "StaffRole[since]" has a null value in JSON.');
         return true;
       }());
 
       return StaffRole(
+        roleId: mapValueOfType<String>(json, r'role_id')!,
         code: mapValueOfType<String>(json, r'code')!,
         name: LocalizedText.fromJson(json[r'name'])!,
         campusId: mapValueOfType<String>(json, r'campus_id'),
+        since: mapDateTime(json, r'since', r'')!,
       );
     }
     return null;
@@ -138,8 +161,10 @@ class StaffRole {
 
   /// The list of required keys that must be present in a JSON.
   static const requiredKeys = <String>{
+    'role_id',
     'code',
     'name',
     'campus_id',
+    'since',
   };
 }

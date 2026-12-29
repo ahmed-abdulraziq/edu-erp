@@ -15,5 +15,6 @@ public static class ReferenceModule
         .AddEventSubscriber<TenantPolicyChangedSubscriber>()
         .AddEventSubscriber<EntitlementChangedSubscriber>()
         .AddEventSubscriber<ProfileActivatedSubscriber>()
+        .AddEventSubscriber<ProfileEndedSubscriber>()
         .AddEventSubscriber<PersonUpdatedSubscriber>();
 }

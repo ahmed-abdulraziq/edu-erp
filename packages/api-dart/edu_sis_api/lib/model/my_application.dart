@@ -31,6 +31,7 @@ class MyApplication {
     required this.confirmBy,
     required this.confirmed,
     required this.fees,
+    required this.campus,
   });
 
   String id;
@@ -69,6 +70,8 @@ class MyApplication {
 
   FeeQuote? fees;
 
+  CampusRef? campus;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -90,7 +93,8 @@ class MyApplication {
           _deepEquality.equals(other.steps, steps) &&
           other.confirmBy == confirmBy &&
           other.confirmed == confirmed &&
-          other.fees == fees;
+          other.fees == fees &&
+          other.campus == campus;
 
   @override
   int get hashCode =>
@@ -112,11 +116,12 @@ class MyApplication {
       (steps.hashCode) +
       (confirmBy == null ? 0 : confirmBy!.hashCode) +
       (confirmed.hashCode) +
-      (fees == null ? 0 : fees!.hashCode);
+      (fees == null ? 0 : fees!.hashCode) +
+      (campus == null ? 0 : campus!.hashCode);
 
   @override
   String toString() =>
-      'MyApplication[id=$id, number=$number, status=$status, version=$version, editable=$editable, academicYearId=$academicYearId, academicYear=$academicYear, gradeId=$gradeId, grade=$grade, data=$data, phone=$phone, files=$files, documents=$documents, meeting=$meeting, steps=$steps, confirmBy=$confirmBy, confirmed=$confirmed, fees=$fees]';
+      'MyApplication[id=$id, number=$number, status=$status, version=$version, editable=$editable, academicYearId=$academicYearId, academicYear=$academicYear, gradeId=$gradeId, grade=$grade, data=$data, phone=$phone, files=$files, documents=$documents, meeting=$meeting, steps=$steps, confirmBy=$confirmBy, confirmed=$confirmed, fees=$fees, campus=$campus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -153,6 +158,11 @@ class MyApplication {
       json[r'fees'] = this.fees;
     } else {
       json[r'fees'] = null;
+    }
+    if (this.campus != null) {
+      json[r'campus'] = this.campus;
+    } else {
+      json[r'campus'] = null;
     }
     return json;
   }
@@ -232,6 +242,8 @@ class MyApplication {
             'Required key "MyApplication[confirmed]" has a null value in JSON.');
         assert(json.containsKey(r'fees'),
             'Required key "MyApplication[fees]" is missing from JSON.');
+        assert(json.containsKey(r'campus'),
+            'Required key "MyApplication[campus]" is missing from JSON.');
         return true;
       }());
 
@@ -254,6 +266,7 @@ class MyApplication {
         confirmBy: mapDateTime(json, r'confirm_by', r''),
         confirmed: mapValueOfType<bool>(json, r'confirmed')!,
         fees: FeeQuote.fromJson(json[r'fees']),
+        campus: CampusRef.fromJson(json[r'campus']),
       );
     }
     return null;
@@ -328,5 +341,6 @@ class MyApplication {
     'confirm_by',
     'confirmed',
     'fees',
+    'campus',
   };
 }

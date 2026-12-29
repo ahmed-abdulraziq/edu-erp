@@ -615,6 +615,66 @@ class DocumentsApi {
     return null;
   }
 
+  /// Performs an HTTP 'DELETE /document-settings/signatory/{campusId}' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] campusId (required):
+  Future<Response> removeCampusSignatoryWithHttpInfo(
+    String campusId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/document-settings/signatory/{campusId}'
+        .replaceAll('{campusId}', campusId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'DELETE',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] campusId (required):
+  Future<DocumentSettings?> removeCampusSignatory(
+    String campusId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await removeCampusSignatoryWithHttpInfo(
+      campusId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DocumentSettings',
+      ) as DocumentSettings;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'DELETE /document-settings/logo' operation and returns the [Response].
   Future<Response> removeLogoWithHttpInfo({
     Future<void>? abortTrigger,

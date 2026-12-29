@@ -24,6 +24,7 @@ class CreateStudentRequest {
     required this.sectionId,
     required this.enrolledOn,
     this.guardians = const [],
+    this.campusId,
   });
 
   LocalizedText? legalName;
@@ -48,6 +49,8 @@ class CreateStudentRequest {
 
   List<GuardianInput>? guardians;
 
+  String? campusId;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -62,7 +65,8 @@ class CreateStudentRequest {
           other.gradeId == gradeId &&
           other.sectionId == sectionId &&
           other.enrolledOn == enrolledOn &&
-          _deepEquality.equals(other.guardians, guardians);
+          _deepEquality.equals(other.guardians, guardians) &&
+          other.campusId == campusId;
 
   @override
   int get hashCode =>
@@ -77,11 +81,12 @@ class CreateStudentRequest {
       (gradeId == null ? 0 : gradeId!.hashCode) +
       (sectionId == null ? 0 : sectionId!.hashCode) +
       (enrolledOn == null ? 0 : enrolledOn!.hashCode) +
-      (guardians == null ? 0 : guardians!.hashCode);
+      (guardians == null ? 0 : guardians!.hashCode) +
+      (campusId == null ? 0 : campusId!.hashCode);
 
   @override
   String toString() =>
-      'CreateStudentRequest[legalName=$legalName, birthDate=$birthDate, gender=$gender, nationality=$nationality, idType=$idType, idNumber=$idNumber, address=$address, gradeId=$gradeId, sectionId=$sectionId, enrolledOn=$enrolledOn, guardians=$guardians]';
+      'CreateStudentRequest[legalName=$legalName, birthDate=$birthDate, gender=$gender, nationality=$nationality, idType=$idType, idNumber=$idNumber, address=$address, gradeId=$gradeId, sectionId=$sectionId, enrolledOn=$enrolledOn, guardians=$guardians, campusId=$campusId]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -140,6 +145,11 @@ class CreateStudentRequest {
     } else {
       json[r'guardians'] = null;
     }
+    if (this.campusId != null) {
+      json[r'campus_id'] = this.campusId;
+    } else {
+      json[r'campus_id'] = null;
+    }
     return json;
   }
 
@@ -191,6 +201,7 @@ class CreateStudentRequest {
         sectionId: mapValueOfType<String>(json, r'section_id'),
         enrolledOn: mapDateTime(json, r'enrolled_on', r''),
         guardians: GuardianInput.listFromJson(json[r'guardians']),
+        campusId: mapValueOfType<String>(json, r'campus_id'),
       );
     }
     return null;

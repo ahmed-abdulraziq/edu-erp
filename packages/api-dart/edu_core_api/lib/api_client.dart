@@ -210,6 +210,8 @@ class ApiClient {
           return BillItem.fromJson(value);
         case 'BillLineItem':
           return BillLineItem.fromJson(value);
+        case 'Campus':
+          return Campus.fromJson(value);
         case 'CampusCreated':
           return CampusCreated.fromJson(value);
         case 'CampusRequest':
@@ -288,6 +290,8 @@ class ApiClient {
           return PayPage.fromJson(value);
         case 'PaymentItem':
           return PaymentItem.fromJson(value);
+        case 'PermissionItem':
+          return PermissionItem.fromJson(value);
         case 'PlaceOrderRequest':
           return PlaceOrderRequest.fromJson(value);
         case 'PlanItem':
@@ -318,8 +322,16 @@ class ApiClient {
           return RenewalRequest.fromJson(value);
         case 'ResetPasswordRequest':
           return ResetPasswordRequest.fromJson(value);
+        case 'RoleAt':
+          return RoleAt.fromJson(value);
+        case 'RoleItem':
+          return RoleItem.fromJson(value);
         case 'SadadInfo':
           return SadadInfo.fromJson(value);
+        case 'SaveCampusRequest':
+          return SaveCampusRequest.fromJson(value);
+        case 'SaveRoleRequest':
+          return SaveRoleRequest.fromJson(value);
         case 'SavedCardInfo':
           return SavedCardInfo.fromJson(value);
         case 'SchoolCreated':
@@ -350,6 +362,8 @@ class ApiClient {
           return StaffMember.fromJson(value);
         case 'StaffRole':
           return StaffRole.fromJson(value);
+        case 'StaffRolesRequest':
+          return StaffRolesRequest.fromJson(value);
         case 'StageChange':
           return StageChange.fromJson(value);
         case 'StageInfo':

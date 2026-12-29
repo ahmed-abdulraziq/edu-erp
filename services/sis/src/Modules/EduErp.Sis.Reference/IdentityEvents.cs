@@ -7,6 +7,8 @@ namespace EduErp.Sis.Reference;
 
 internal sealed record ProfileActivatedData(Guid ProfileId, Guid PersonId, string Kind, JsonElement DisplayName);
 
+internal sealed record ProfileEndedData(Guid ProfileId, Guid PersonId, string Kind, string Status);
+
 internal sealed record PersonUpdatedData(Guid PersonId, JsonElement DisplayName, string PreferredLocale, string Status);
 
 /// <summary>
@@ -36,7 +38,7 @@ internal sealed class ProfileActivatedSubscriber : IEventSubscriber
                 VALUES ($2, $3, 'ar', 'active', 0) ON CONFLICT (person_id) DO NOTHING)
             INSERT INTO ref.profile (tenant_id, profile_id, person_id, kind, status, version)
             VALUES ($1, $4, $2, $5, 'active', $6)
-            ON CONFLICT (tenant_id, profile_id) DO UPDATE SET kind = EXCLUDED.kind, version = EXCLUDED.version
+            ON CONFLICT (tenant_id, profile_id) DO UPDATE SET kind = EXCLUDED.kind, status = EXCLUDED.status, version = EXCLUDED.version
                 WHERE ref.profile.version < EXCLUDED.version
             """);
         cmd.Parameters.AddWithValue(tx.Tenant.Value);
@@ -46,6 +48,30 @@ internal sealed class ProfileActivatedSubscriber : IEventSubscriber
         cmd.Parameters.AddWithValue(data.Kind);
         cmd.Parameters.AddWithValue(envelope.Aggregate.Version);
         await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+}
+
+/// <summary>انتهت عضوية شخص في المدرسة: يبقى صفه ليظهر اسمه على ما عمله، ولا يُسند إليه شيء بعدها.</summary>
+internal sealed class ProfileEndedSubscriber : IEventSubscriber
+{
+    public string Publisher => "core";
+
+    public string RoutingKey => "profile.ProfileEnded.v1";
+
+    public async Task HandleAsync(EventEnvelope envelope, TenantTransaction tx, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(tx);
+        var data = envelope.DataAs<ProfileEndedData>();
+        if (data.ProfileId == Guid.Empty || data.PersonId == Guid.Empty || data.Status is null)
+        {
+            throw new EventRejectedException("ProfileEnded: required data is missing.");
+        }
+
+        await tx.Command("""
+            INSERT INTO ref.profile (tenant_id, profile_id, person_id, kind, status, version) VALUES ($1, $2, $3, $4, $5, $6)
+            ON CONFLICT (tenant_id, profile_id) DO UPDATE SET status = EXCLUDED.status, version = EXCLUDED.version WHERE ref.profile.version < EXCLUDED.version
+            """, tx.Tenant.Value, data.ProfileId, data.PersonId, data.Kind, data.Status, envelope.Aggregate.Version).RunAsync(cancellationToken);
     }
 }
 

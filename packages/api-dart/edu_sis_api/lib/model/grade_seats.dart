@@ -23,6 +23,7 @@ class GradeSeats {
     required this.suggestedBoys,
     required this.suggestedGirls,
     required this.suggestedMixed,
+    this.campusId,
   });
 
   String gradeId;
@@ -45,6 +46,8 @@ class GradeSeats {
 
   int? suggestedMixed;
 
+  String? campusId;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -58,7 +61,8 @@ class GradeSeats {
           other.needsMeeting == needsMeeting &&
           other.suggestedBoys == suggestedBoys &&
           other.suggestedGirls == suggestedGirls &&
-          other.suggestedMixed == suggestedMixed;
+          other.suggestedMixed == suggestedMixed &&
+          other.campusId == campusId;
 
   @override
   int get hashCode =>
@@ -72,11 +76,12 @@ class GradeSeats {
       (needsMeeting.hashCode) +
       (suggestedBoys == null ? 0 : suggestedBoys!.hashCode) +
       (suggestedGirls == null ? 0 : suggestedGirls!.hashCode) +
-      (suggestedMixed == null ? 0 : suggestedMixed!.hashCode);
+      (suggestedMixed == null ? 0 : suggestedMixed!.hashCode) +
+      (campusId == null ? 0 : campusId!.hashCode);
 
   @override
   String toString() =>
-      'GradeSeats[gradeId=$gradeId, grade=$grade, gradeOrder=$gradeOrder, boys=$boys, girls=$girls, mixed=$mixed, needsMeeting=$needsMeeting, suggestedBoys=$suggestedBoys, suggestedGirls=$suggestedGirls, suggestedMixed=$suggestedMixed]';
+      'GradeSeats[gradeId=$gradeId, grade=$grade, gradeOrder=$gradeOrder, boys=$boys, girls=$girls, mixed=$mixed, needsMeeting=$needsMeeting, suggestedBoys=$suggestedBoys, suggestedGirls=$suggestedGirls, suggestedMixed=$suggestedMixed, campusId=$campusId]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -117,6 +122,11 @@ class GradeSeats {
       json[r'suggested_mixed'] = this.suggestedMixed;
     } else {
       json[r'suggested_mixed'] = null;
+    }
+    if (this.campusId != null) {
+      json[r'campus_id'] = this.campusId;
+    } else {
+      json[r'campus_id'] = null;
     }
     return json;
   }
@@ -172,6 +182,7 @@ class GradeSeats {
         suggestedBoys: mapValueOfType<int>(json, r'suggested_boys'),
         suggestedGirls: mapValueOfType<int>(json, r'suggested_girls'),
         suggestedMixed: mapValueOfType<int>(json, r'suggested_mixed'),
+        campusId: mapValueOfType<String>(json, r'campus_id'),
       );
     }
     return null;

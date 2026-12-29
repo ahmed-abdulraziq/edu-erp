@@ -15,25 +15,33 @@ class SignatoryRequest {
   SignatoryRequest({
     required this.name,
     required this.title,
+    this.campusId,
   });
 
   LocalizedText? name;
 
   LocalizedText? title;
 
+  String? campusId;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is SignatoryRequest && other.name == name && other.title == title;
+      other is SignatoryRequest &&
+          other.name == name &&
+          other.title == title &&
+          other.campusId == campusId;
 
   @override
   int get hashCode =>
       // ignore: unnecessary_parenthesis
       (name == null ? 0 : name!.hashCode) +
-      (title == null ? 0 : title!.hashCode);
+      (title == null ? 0 : title!.hashCode) +
+      (campusId == null ? 0 : campusId!.hashCode);
 
   @override
-  String toString() => 'SignatoryRequest[name=$name, title=$title]';
+  String toString() =>
+      'SignatoryRequest[name=$name, title=$title, campusId=$campusId]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -46,6 +54,11 @@ class SignatoryRequest {
       json[r'title'] = this.title;
     } else {
       json[r'title'] = null;
+    }
+    if (this.campusId != null) {
+      json[r'campus_id'] = this.campusId;
+    } else {
+      json[r'campus_id'] = null;
     }
     return json;
   }
@@ -71,6 +84,7 @@ class SignatoryRequest {
       return SignatoryRequest(
         name: LocalizedText.fromJson(json[r'name']),
         title: LocalizedText.fromJson(json[r'title']),
+        campusId: mapValueOfType<String>(json, r'campus_id'),
       );
     }
     return null;

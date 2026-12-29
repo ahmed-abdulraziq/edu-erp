@@ -212,9 +212,24 @@ public sealed partial class CampusTests(ApiHost host) : ResultsTestBase(host)
 
         Dictionary<string, string> Ids(Guid section, Pupil student, Guid document, Guid batch, Guid message, Guid payment, Guid refund, Guid note, Guid application, Guid invoice) => new()
         {
-            ["studentId"] = student.Id.ToString(), ["sectionId"] = section.ToString(), ["guardianId"] = student.Guardian.ToString(), ["documentId"] = document.ToString(), ["batchId"] = batch.ToString(),
-            ["messageId"] = message.ToString(), ["paymentId"] = payment.ToString(), ["refundId"] = refund.ToString(), ["creditNoteId"] = note.ToString(), ["id"] = application.ToString(), ["invoiceId"] = invoice.ToString(),
-            ["termId"] = s.Term1.ToString(), ["gradeId"] = s.Grade.ToString(), ["planId"] = plans["planId"], ["part"] = "end", ["date"] = Day(school), ["yearId"] = year.ToString(), ["toYearId"] = year.ToString(),
+            ["studentId"] = student.Id.ToString(),
+            ["sectionId"] = section.ToString(),
+            ["guardianId"] = student.Guardian.ToString(),
+            ["documentId"] = document.ToString(),
+            ["batchId"] = batch.ToString(),
+            ["messageId"] = message.ToString(),
+            ["paymentId"] = payment.ToString(),
+            ["refundId"] = refund.ToString(),
+            ["creditNoteId"] = note.ToString(),
+            ["id"] = application.ToString(),
+            ["invoiceId"] = invoice.ToString(),
+            ["termId"] = s.Term1.ToString(),
+            ["gradeId"] = s.Grade.ToString(),
+            ["planId"] = plans["planId"],
+            ["part"] = "end",
+            ["date"] = Day(school),
+            ["yearId"] = year.ToString(),
+            ["toYearId"] = year.ToString(),
         };
         return new World(s, year, nearAdmin, nearNurse, farAdmin,
             Ids(s.Section, near, nearDocument, nearBatch, nearMessage, nearPaid, nearRefund, nearNote, nearApplication, await InvoiceAsync(near.Guardian)),
@@ -241,8 +256,20 @@ public sealed partial class CampusTests(ApiHost host) : ResultsTestBase(host)
             var who = await new Applicant(Host, slug, Flows.UniquePhone()).SignInAsync();
             var draft = await Flows.ReadAsync(await who.SendAsync(HttpMethod.Post, "/applications", new
             {
-                academic_year_id = year, grade_id = s.Grade, campus_id = campus, legal_name = new { ar = child, en = "Applicant" }, birth_date = "2016-03-14", gender = "female", nationality = "SA", id_type = "national_id",
-                id_number = RegistrationTests.ValidId(), address = "حي الملقا", guardian_name = new { ar = guardian }, relationship = "father", payer = "applicant", locale = "ar",
+                academic_year_id = year,
+                grade_id = s.Grade,
+                campus_id = campus,
+                legal_name = new { ar = child, en = "Applicant" },
+                birth_date = "2016-03-14",
+                gender = "female",
+                nationality = "SA",
+                id_type = "national_id",
+                id_number = RegistrationTests.ValidId(),
+                address = "حي الملقا",
+                guardian_name = new { ar = guardian },
+                relationship = "father",
+                payer = "applicant",
+                locale = "ar",
             }), HttpStatusCode.Created);
             var id = draft.GetProperty("id").GetGuid();
             foreach (var document in documents)
@@ -473,7 +500,13 @@ public sealed partial class CampusTests(ApiHost host) : ResultsTestBase(host)
         // تسجيل بلا اختيار فرع يذهب إلى فرعه الوحيد، ويراه وحده
         var created = await PostAsync("/students", new
         {
-            legal_name = new { ar = "أروى ناصر الشهري" }, birth_date = "2016-05-01", gender = "female", nationality = "SA", id_type = "national_id", id_number = RegistrationTests.ValidId(), grade_id = near["gradeId"],
+            legal_name = new { ar = "أروى ناصر الشهري" },
+            birth_date = "2016-05-01",
+            gender = "female",
+            nationality = "SA",
+            id_type = "national_id",
+            id_number = RegistrationTests.ValidId(),
+            grade_id = near["gradeId"],
             guardians = new[] { new { name = new { ar = "ناصر الشهري" }, phone = Flows.UniquePhone(), relationship = "father", is_financially_responsible = true, is_authorized_pickup = true, is_primary_contact = true } },
         }, w.NearAdmin, HttpStatusCode.Created);
         var id = created.GetProperty("id").GetGuid();

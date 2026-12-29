@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using EduErp.Core.Contracts;
 using EduErp.Platform;
 using EduErp.Platform.Api;
@@ -13,9 +15,12 @@ internal sealed record InviteStaffRequest(string? Email, LocalizedText? DisplayN
 
 internal sealed record InviteResponse(Guid PersonId, Guid ProfileId, DateTimeOffset ExpiresAt);
 
-internal sealed record StaffRole(string Code, LocalizedText Name, Guid? CampusId);
+/// <summary>CampusId فارغ: المدرسة كلها. Since يوم أُسند.</summary>
+internal sealed record StaffRole(Guid RoleId, string Code, LocalizedText Name, Guid? CampusId, DateOnly Since);
 
-internal sealed record StaffMember(Guid ProfileId, Guid PersonId, LocalizedText DisplayName, string Kind, string Status, string? Email, IReadOnlyList<StaffRole> Roles);
+/// <summary>Roles ما يقع في نطاق القارئ: من قُصر على فرع لا يرى إلا موظفي فرعه وأدوارهم فيه. Self: القارئ نفسه، فلا يغيّر أدواره.</summary>
+internal sealed record StaffMember(
+    Guid ProfileId, Guid PersonId, LocalizedText DisplayName, string Kind, string Status, string? Email, IReadOnlyList<StaffRole> Roles, DateOnly Since, bool Self);
 
 /// <summary>
 /// دعوة الموظفين: موظف التشغيل يدعو مسؤول المدرسة، ومسؤول المدرسة يدعو موظفيها بدور وفرع.
@@ -35,39 +40,37 @@ internal static class StaffEndpoints
             .RequirePermission("core.users.read");
     }
 
-    /// <summary>موظفو المدرسة ومعلموها بأدوارهم السارية، ومن لم يقبل دعوته بعد.</summary>
+    /// <summary>موظفو المدرسة ومعلموها بأدوارهم السارية، ومن لم يقبل دعوته بعد. ولمن قُصر على فرع: من له دور في فرعه.</summary>
     private static async Task<IResult> ListStaffAsync(TenantDataSource db, HttpContext http, CancellationToken ct)
     {
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
-        await using var cmd = tx.CreateCommand("""
-            SELECT p.id, p.person_id, coalesce(p.display_name, pe.display_name)::text, p.kind::text, p.status::text,
-                   (SELECT i.value_normalized FROM identity.person_identifier i
-                    WHERE i.person_id = p.person_id AND i.kind = 'email' ORDER BY i.is_primary DESC, i.created_at LIMIT 1),
-                   coalesce((SELECT json_agg(json_build_object('code', r.code, 'name', r.name, 'campus_id', a.scope_unit_id) ORDER BY r.code)
-                             FROM identity.role_assignment a JOIN identity.role r ON r.id = a.role_id
-                             WHERE a.profile_id = p.id AND (a.valid_to IS NULL OR a.valid_to > now())), '[]')::text
-            FROM identity.profile p JOIN identity.person pe ON pe.id = p.person_id
-            WHERE p.kind IN ('staff', 'teacher') AND p.status <> 'ended'
-            ORDER BY p.kind, pe.display_name->>'ar', p.id
-            """);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        var items = new List<StaffMember>();
-        while (await reader.ReadAsync(ct))
-        {
-            var roles = new List<StaffRole>();
-            foreach (var r in System.Text.Json.JsonDocument.Parse(reader.GetString(6)).RootElement.EnumerateArray())
-            {
-                roles.Add(new StaffRole(r.GetProperty("code").GetString()!, LocalizedText.FromJson(r.GetProperty("name").GetRawText()),
-                    r.GetProperty("campus_id").ValueKind == System.Text.Json.JsonValueKind.Null ? null : r.GetProperty("campus_id").GetGuid()));
-            }
-
-            items.Add(new StaffMember(reader.GetGuid(0), reader.GetGuid(1), LocalizedText.FromJson(reader.GetString(2)), reader.GetString(3),
-                reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), roles));
-        }
-
-        return Results.Ok(items);
+        return Results.Ok(await ReadAsync(tx, user, null, ct));
     }
+
+    internal static Task<List<StaffMember>> ReadAsync(TenantTransaction tx, CurrentUser user, Guid? only, CancellationToken ct)
+    {
+        var scope = user.ScopeOf("core.users.read");
+        return tx.Command("""
+            WITH held AS (
+                SELECT a.profile_id, json_agg(json_build_object('role_id', r.id, 'code', r.code, 'name', r.name, 'campus_id', a.scope_unit_id, 'since', (a.valid_from AT TIME ZONE 'Asia/Riyadh')::date)
+                                              ORDER BY r.tenant_id IS NULL, r.code, a.valid_from) AS roles
+                FROM identity.role_assignment a JOIN identity.role r ON r.id = a.role_id
+                WHERE (a.valid_to IS NULL OR a.valid_to > now()) AND ($1::uuid[] IS NULL OR a.scope_unit_id = ANY($1)) GROUP BY a.profile_id)
+            SELECT p.id, p.person_id, coalesce(p.display_name, pe.display_name)::text, p.kind::text, p.status::text,
+                   (SELECT i.value_normalized::text FROM identity.person_identifier i
+                    WHERE i.person_id = p.person_id AND i.kind = 'email' ORDER BY i.is_primary DESC, i.created_at LIMIT 1),
+                   coalesce(h.roles, '[]')::text, p.valid_from
+            FROM identity.profile p JOIN identity.person pe ON pe.id = p.person_id LEFT JOIN held h ON h.profile_id = p.id
+            WHERE p.kind IN ('staff', 'teacher') AND p.status <> 'ended' AND ($1::uuid[] IS NULL OR h.profile_id IS NOT NULL) AND ($2::uuid IS NULL OR p.id = $2)
+            ORDER BY p.kind, pe.display_name->>'ar', p.id
+            """, Sql.Null(scope.WholeTenant ? null : [.. scope.Units]), Sql.Null(only)).ListAsync(r => new StaffMember(
+            r.GetGuid(0), r.GetGuid(1), r.Text(2), r.GetString(3), r.GetString(4), r.Str(5), [.. JsonDocument.Parse(r.GetString(6)).RootElement.EnumerateArray().Select(Role)],
+            r.GetFieldValue<DateOnly>(7), r.GetGuid(0) == user.ProfileId), ct);
+    }
+
+    private static StaffRole Role(JsonElement r) => new(r.GetProperty("role_id").GetGuid(), r.GetProperty("code").GetString()!, LocalizedText.FromJson(r.GetProperty("name").GetRawText()),
+        r.GetProperty("campus_id").ValueKind == JsonValueKind.Null ? null : r.GetProperty("campus_id").GetGuid(), DateOnly.Parse(r.GetProperty("since").GetString()!, CultureInfo.InvariantCulture));
 
     private static async Task<IResult> InviteAdminAsync(
         Guid tenantId, InviteStaffRequest request, OpsDataSource db, Invitations invitations, IAuditLog audit,
@@ -102,6 +105,7 @@ internal static class StaffEndpoints
         }
 
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        await RoleEndpoints.LockAsync(tx, ct);
         return await InviteAsync(tx, request, user.PersonId, user.ProfileId, invitations, audit, http, ct);
     }
 
@@ -133,24 +137,19 @@ internal static class StaffEndpoints
             errors["kind"] = ["staff or teacher."];
         }
 
-        var role = request.Role is null ? null : await Invitations.FindRoleAsync(tx, request.Role, ct);
+        var role = request.Role is null ? null : (await Delegation.RolesAsync(tx, ct)).Find(r => r.Code == request.Role);
         if (role is null)
         {
             errors["role"] = ["Unknown role."];
         }
-        else if (!role.Value.AllowedKinds.Contains(kind))
+        else if (!role.Kinds.Contains(kind))
         {
             errors["role"] = [$"Role does not apply to {kind} profiles."];
         }
 
-        if (request.CampusId is { } campusId)
+        if (request.CampusId is { } campusId && !(await StaffRoleEndpoints.CampusesAsync(tx, ct)).Contains(campusId))
         {
-            await using var cmd = tx.CreateCommand("SELECT 1 FROM org.org_unit WHERE id = $1 AND kind = 'campus'");
-            cmd.Parameters.AddWithValue(campusId);
-            if (await cmd.ExecuteScalarAsync(ct) is null)
-            {
-                errors["campus_id"] = ["Unknown campus."];
-            }
+            errors["campus_id"] = ["Unknown campus."];
         }
 
         if (errors.Count > 0)
@@ -158,8 +157,14 @@ internal static class StaffEndpoints
             return Results.ValidationProblem(errors);
         }
 
+        // موظف التشغيل يدعو أول مسؤول ولا ملف له في المدرسة
+        if (actorProfile is { } inviter && StaffRoleEndpoints.Refuse(await Delegation.OfAsync(tx, inviter, ct), role!, request.CampusId) is { } refused)
+        {
+            return refused;
+        }
+
         var issued = await Invitations.CreateAsync(tx, new Invitations.Request(
-            email!, request.DisplayName!.ToJsonElement(), kind, role!.Value.RoleId, request.CampusId, actorPerson, actorProfile, phone), ct);
+            email!, request.DisplayName!.ToJsonElement(), kind, role!.Id, request.CampusId, actorPerson, actorProfile, phone), ct);
         if (issued is null)
         {
             return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Already a member",

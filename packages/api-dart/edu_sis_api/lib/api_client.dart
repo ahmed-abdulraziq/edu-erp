@@ -242,6 +242,8 @@ class ApiClient {
           return AnnouncementRow.fromJson(value);
         case 'ApplicantSession':
           return ApplicantSession.fromJson(value);
+        case 'ApplicationCampusRequest':
+          return ApplicationCampusRequest.fromJson(value);
         case 'ApplicationDetail':
           return ApplicationDetail.fromJson(value);
         case 'ApplicationFile':
@@ -302,6 +304,10 @@ class ApiClient {
           return BatchRow.fromJson(value);
         case 'BlockedStudent':
           return BlockedStudent.fromJson(value);
+        case 'CampusRef':
+          return CampusRef.fromJson(value);
+        case 'CampusSignatory':
+          return CampusSignatory.fromJson(value);
         case 'CanceledInstallment':
           return CanceledInstallment.fromJson(value);
         case 'CashReceipt':

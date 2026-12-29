@@ -33,6 +33,7 @@ class ApplicationInput {
     required this.note,
     required this.locale,
     required this.version,
+    this.campusId,
   });
 
   String? academicYearId;
@@ -75,6 +76,8 @@ class ApplicationInput {
 
   int? version;
 
+  String? campusId;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -98,7 +101,8 @@ class ApplicationInput {
           other.payer == payer &&
           other.note == note &&
           other.locale == locale &&
-          other.version == version;
+          other.version == version &&
+          other.campusId == campusId;
 
   @override
   int get hashCode =>
@@ -122,11 +126,12 @@ class ApplicationInput {
       (payer == null ? 0 : payer!.hashCode) +
       (note == null ? 0 : note!.hashCode) +
       (locale == null ? 0 : locale!.hashCode) +
-      (version == null ? 0 : version!.hashCode);
+      (version == null ? 0 : version!.hashCode) +
+      (campusId == null ? 0 : campusId!.hashCode);
 
   @override
   String toString() =>
-      'ApplicationInput[academicYearId=$academicYearId, gradeId=$gradeId, legalName=$legalName, birthDate=$birthDate, gender=$gender, nationality=$nationality, idType=$idType, idNumber=$idNumber, address=$address, previousSchool=$previousSchool, guardianName=$guardianName, relationship=$relationship, email=$email, secondName=$secondName, secondRelationship=$secondRelationship, secondPhone=$secondPhone, payer=$payer, note=$note, locale=$locale, version=$version]';
+      'ApplicationInput[academicYearId=$academicYearId, gradeId=$gradeId, legalName=$legalName, birthDate=$birthDate, gender=$gender, nationality=$nationality, idType=$idType, idNumber=$idNumber, address=$address, previousSchool=$previousSchool, guardianName=$guardianName, relationship=$relationship, email=$email, secondName=$secondName, secondRelationship=$secondRelationship, secondPhone=$secondPhone, payer=$payer, note=$note, locale=$locale, version=$version, campusId=$campusId]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -230,6 +235,11 @@ class ApplicationInput {
     } else {
       json[r'version'] = null;
     }
+    if (this.campusId != null) {
+      json[r'campus_id'] = this.campusId;
+    } else {
+      json[r'campus_id'] = null;
+    }
     return json;
   }
 
@@ -309,6 +319,7 @@ class ApplicationInput {
         note: mapValueOfType<String>(json, r'note'),
         locale: mapValueOfType<String>(json, r'locale'),
         version: mapValueOfType<int>(json, r'version'),
+        campusId: mapValueOfType<String>(json, r'campus_id'),
       );
     }
     return null;

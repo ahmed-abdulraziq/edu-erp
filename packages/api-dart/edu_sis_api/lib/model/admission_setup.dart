@@ -24,6 +24,8 @@ class AdmissionSetup {
     required this.closesOn,
     this.grades = const [],
     this.documents = const [],
+    required this.byCampus,
+    this.campuses = const [],
   });
 
   String? slug;
@@ -48,6 +50,10 @@ class AdmissionSetup {
 
   List<DocumentSetup> documents;
 
+  bool byCampus;
+
+  List<CampusRef> campuses;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -62,7 +68,9 @@ class AdmissionSetup {
           other.opensOn == opensOn &&
           other.closesOn == closesOn &&
           _deepEquality.equals(other.grades, grades) &&
-          _deepEquality.equals(other.documents, documents);
+          _deepEquality.equals(other.documents, documents) &&
+          other.byCampus == byCampus &&
+          _deepEquality.equals(other.campuses, campuses);
 
   @override
   int get hashCode =>
@@ -77,11 +85,13 @@ class AdmissionSetup {
       (opensOn == null ? 0 : opensOn!.hashCode) +
       (closesOn == null ? 0 : closesOn!.hashCode) +
       (grades.hashCode) +
-      (documents.hashCode);
+      (documents.hashCode) +
+      (byCampus.hashCode) +
+      (campuses.hashCode);
 
   @override
   String toString() =>
-      'AdmissionSetup[slug=$slug, pageBase=$pageBase, intro=$intro, retentionDays=$retentionDays, confirmDays=$confirmDays, years=$years, academicYearId=$academicYearId, opensOn=$opensOn, closesOn=$closesOn, grades=$grades, documents=$documents]';
+      'AdmissionSetup[slug=$slug, pageBase=$pageBase, intro=$intro, retentionDays=$retentionDays, confirmDays=$confirmDays, years=$years, academicYearId=$academicYearId, opensOn=$opensOn, closesOn=$closesOn, grades=$grades, documents=$documents, byCampus=$byCampus, campuses=$campuses]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -112,6 +122,8 @@ class AdmissionSetup {
     }
     json[r'grades'] = this.grades;
     json[r'documents'] = this.documents;
+    json[r'by_campus'] = this.byCampus;
+    json[r'campuses'] = this.campuses;
     return json;
   }
 
@@ -162,6 +174,14 @@ class AdmissionSetup {
             'Required key "AdmissionSetup[documents]" is missing from JSON.');
         assert(json[r'documents'] != null,
             'Required key "AdmissionSetup[documents]" has a null value in JSON.');
+        assert(json.containsKey(r'by_campus'),
+            'Required key "AdmissionSetup[by_campus]" is missing from JSON.');
+        assert(json[r'by_campus'] != null,
+            'Required key "AdmissionSetup[by_campus]" has a null value in JSON.');
+        assert(json.containsKey(r'campuses'),
+            'Required key "AdmissionSetup[campuses]" is missing from JSON.');
+        assert(json[r'campuses'] != null,
+            'Required key "AdmissionSetup[campuses]" has a null value in JSON.');
         return true;
       }());
 
@@ -177,6 +197,8 @@ class AdmissionSetup {
         closesOn: mapDateTime(json, r'closes_on', r''),
         grades: GradeSeats.listFromJson(json[r'grades']),
         documents: DocumentSetup.listFromJson(json[r'documents']),
+        byCampus: mapValueOfType<bool>(json, r'by_campus')!,
+        campuses: CampusRef.listFromJson(json[r'campuses']),
       );
     }
     return null;
@@ -244,5 +266,7 @@ class AdmissionSetup {
     'closes_on',
     'grades',
     'documents',
+    'by_campus',
+    'campuses',
   };
 }

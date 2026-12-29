@@ -112,6 +112,8 @@ public static class IdentityModule
         LoginEndpoints.Map(endpoints);
         MeEndpoints.Map(endpoints);
         StaffEndpoints.Map(endpoints);
+        StaffRoleEndpoints.Map(endpoints);
+        RoleEndpoints.Map(endpoints);
         ResolveProfileEndpoint.Map(endpoints);
         CreateProfileEndpoint.Map(endpoints);
         StudentLogin.Map(endpoints);

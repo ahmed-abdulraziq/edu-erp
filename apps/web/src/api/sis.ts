@@ -1221,6 +1221,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/document-settings/signatory/{campusId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeCampusSignatory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/document-settings/logo": {
         parameters: {
             query?: never;
@@ -1391,6 +1407,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["recordAdmissionMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admissions/{id}/campus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["moveApplicationToCampus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2917,6 +2949,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/academic/campuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCampuses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/academic/teachers": {
         parameters: {
             query?: never;
@@ -3469,6 +3517,8 @@ export interface components {
             closes_on: string | null;
             grades: components["schemas"]["GradeSeats"][];
             documents: components["schemas"]["DocumentSetup"][];
+            by_campus: boolean;
+            campuses: components["schemas"]["CampusRef"][];
         };
         AdmissionSetupUpdate: {
             slug: string | null;
@@ -3542,6 +3592,12 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        ApplicationCampusRequest: {
+            /** Format: int32 */
+            version: number | null;
+            /** Format: uuid */
+            campus_id: string | null;
+        };
         ApplicationDetail: {
             /** Format: uuid */
             id: string;
@@ -3580,6 +3636,7 @@ export interface components {
             steps: components["schemas"]["ApplicationStep"][];
             known_guardian: (null) | components["schemas"]["KnownGuardian"];
             same_child: components["schemas"]["SameChild"][];
+            campus: (null) | components["schemas"]["CampusRef"];
         };
         ApplicationFile: {
             /** Format: uuid */
@@ -3619,6 +3676,8 @@ export interface components {
             locale: string | null;
             /** Format: int32 */
             version: number | null;
+            /** Format: uuid */
+            campus_id?: string | null;
         };
         ApplicationList: {
             years: components["schemas"]["AdmissionYear"][];
@@ -3635,6 +3694,7 @@ export interface components {
             /** Format: int32 */
             total: number;
             seats: components["schemas"]["SeatPool"][];
+            campuses: components["schemas"]["CampusRef"][];
         };
         ApplicationRow: {
             /** Format: uuid */
@@ -3661,6 +3721,7 @@ export interface components {
             confirmed: boolean;
             decline_reason: string | null;
             duplicate: boolean;
+            campus: (null) | components["schemas"]["CampusRef"];
         };
         ApplicationStep: {
             kind: string;
@@ -3914,6 +3975,18 @@ export interface components {
             name: components["schemas"]["LocalizedText"];
             grade_name: components["schemas"]["LocalizedText"];
             reason: string;
+        };
+        CampusRef: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+        };
+        CampusSignatory: {
+            /** Format: uuid */
+            campus_id: string;
+            campus: components["schemas"]["LocalizedText"];
+            name: (null) | components["schemas"]["LocalizedText"];
+            title: (null) | components["schemas"]["LocalizedText"];
         };
         CanceledInstallment: {
             /** Format: int32 */
@@ -4222,6 +4295,8 @@ export interface components {
             /** Format: date */
             enrolled_on: string | null;
             guardians: components["schemas"]["GuardianInput"][] | null;
+            /** Format: uuid */
+            campus_id?: string | null;
         };
         CreateYearRequest: {
             code: string | null;
@@ -4416,6 +4491,7 @@ export interface components {
             logo: (null) | components["schemas"]["FileLink"];
             signatory_name: (null) | components["schemas"]["LocalizedText"];
             signatory_title: (null) | components["schemas"]["LocalizedText"];
+            campuses: components["schemas"]["CampusSignatory"][];
         };
         DocumentSetup: {
             /** Format: uuid */
@@ -4652,6 +4728,8 @@ export interface components {
             suggested_girls: number | null;
             /** Format: int32 */
             suggested_mixed: number | null;
+            /** Format: uuid */
+            campus_id?: string | null;
         };
         GradeSheet: {
             /** Format: uuid */
@@ -5438,6 +5516,7 @@ export interface components {
             confirm_by: string | null;
             confirmed: boolean;
             fees: (null) | components["schemas"]["FeeQuote"];
+            campus: (null) | components["schemas"]["CampusRef"];
         };
         MyInvoice: {
             /** Format: uuid */
@@ -5553,6 +5632,7 @@ export interface components {
             gender: string;
             full: boolean;
             needs_meeting: boolean;
+            campus: (null) | components["schemas"]["CampusRef"];
         };
         OpeningBalanceFile: {
             file_name: string;
@@ -6410,6 +6490,7 @@ export interface components {
             /** Format: int32 */
             waiting: number;
             needs_meeting: boolean;
+            campus: (null) | components["schemas"]["CampusRef"];
             /** Format: int32 */
             free?: number;
         };
@@ -6607,6 +6688,8 @@ export interface components {
         SignatoryRequest: {
             name: (null) | components["schemas"]["LocalizedText"];
             title: (null) | components["schemas"]["LocalizedText"];
+            /** Format: uuid */
+            campus_id?: string | null;
         };
         SignInRequest: {
             phone: string | null;
@@ -7258,6 +7341,7 @@ export type Announcement = components['schemas']['Announcement'];
 export type AnnouncementInput = components['schemas']['AnnouncementInput'];
 export type AnnouncementRow = components['schemas']['AnnouncementRow'];
 export type ApplicantSession = components['schemas']['ApplicantSession'];
+export type ApplicationCampusRequest = components['schemas']['ApplicationCampusRequest'];
 export type ApplicationDetail = components['schemas']['ApplicationDetail'];
 export type ApplicationFile = components['schemas']['ApplicationFile'];
 export type ApplicationInput = components['schemas']['ApplicationInput'];
@@ -7288,6 +7372,8 @@ export type AutoPlacementRequest = components['schemas']['AutoPlacementRequest']
 export type BatchRequest = components['schemas']['BatchRequest'];
 export type BatchRow = components['schemas']['BatchRow'];
 export type BlockedStudent = components['schemas']['BlockedStudent'];
+export type CampusRef = components['schemas']['CampusRef'];
+export type CampusSignatory = components['schemas']['CampusSignatory'];
 export type CanceledInstallment = components['schemas']['CanceledInstallment'];
 export type CashReceipt = components['schemas']['CashReceipt'];
 export type CashRefund = components['schemas']['CashRefund'];
@@ -14477,6 +14563,82 @@ export interface operations {
             };
         };
     };
+    removeCampusSignatory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campusId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     uploadLogo: {
         parameters: {
             query?: never;
@@ -14791,6 +14953,7 @@ export interface operations {
         parameters: {
             query?: {
                 academicYearId?: string;
+                byCampus?: boolean;
             };
             header?: never;
             path?: never;
@@ -14947,6 +15110,7 @@ export interface operations {
                 academicYearId?: string;
                 status?: string;
                 gradeId?: string;
+                campusId?: string;
                 q?: string;
                 page?: number;
             };
@@ -15419,6 +15583,86 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["MeetingResultRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    moveApplicationToCampus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApplicationCampusRequest"];
             };
         };
         responses: {
@@ -23103,6 +23347,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedRef"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listCampuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampusRef"][];
                 };
             };
             /** @description Bad Request */

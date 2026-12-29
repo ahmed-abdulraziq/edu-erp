@@ -39,6 +39,7 @@ class ApplicationDetail {
     this.steps = const [],
     required this.knownGuardian,
     this.sameChild = const [],
+    required this.campus,
   });
 
   String id;
@@ -93,6 +94,8 @@ class ApplicationDetail {
 
   List<SameChild> sameChild;
 
+  CampusRef? campus;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -122,7 +125,8 @@ class ApplicationDetail {
           _deepEquality.equals(other.meetings, meetings) &&
           _deepEquality.equals(other.steps, steps) &&
           other.knownGuardian == knownGuardian &&
-          _deepEquality.equals(other.sameChild, sameChild);
+          _deepEquality.equals(other.sameChild, sameChild) &&
+          other.campus == campus;
 
   @override
   int get hashCode =>
@@ -152,11 +156,12 @@ class ApplicationDetail {
       (meetings.hashCode) +
       (steps.hashCode) +
       (knownGuardian == null ? 0 : knownGuardian!.hashCode) +
-      (sameChild.hashCode);
+      (sameChild.hashCode) +
+      (campus == null ? 0 : campus!.hashCode);
 
   @override
   String toString() =>
-      'ApplicationDetail[id=$id, number=$number, status=$status, version=$version, academicYearId=$academicYearId, academicYear=$academicYear, yearStatus=$yearStatus, yearStartsOn=$yearStartsOn, gradeId=$gradeId, grade=$grade, data=$data, phone=$phone, submittedAt=$submittedAt, waitingPosition=$waitingPosition, confirmBy=$confirmBy, confirmedAt=$confirmedAt, declineReason=$declineReason, studentId=$studentId, deletesOn=$deletesOn, pool=$pool, missingDocuments=$missingDocuments, files=$files, meetings=$meetings, steps=$steps, knownGuardian=$knownGuardian, sameChild=$sameChild]';
+      'ApplicationDetail[id=$id, number=$number, status=$status, version=$version, academicYearId=$academicYearId, academicYear=$academicYear, yearStatus=$yearStatus, yearStartsOn=$yearStartsOn, gradeId=$gradeId, grade=$grade, data=$data, phone=$phone, submittedAt=$submittedAt, waitingPosition=$waitingPosition, confirmBy=$confirmBy, confirmedAt=$confirmedAt, declineReason=$declineReason, studentId=$studentId, deletesOn=$deletesOn, pool=$pool, missingDocuments=$missingDocuments, files=$files, meetings=$meetings, steps=$steps, knownGuardian=$knownGuardian, sameChild=$sameChild, campus=$campus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -218,6 +223,11 @@ class ApplicationDetail {
       json[r'known_guardian'] = null;
     }
     json[r'same_child'] = this.sameChild;
+    if (this.campus != null) {
+      json[r'campus'] = this.campus;
+    } else {
+      json[r'campus'] = null;
+    }
     return json;
   }
 
@@ -320,6 +330,8 @@ class ApplicationDetail {
             'Required key "ApplicationDetail[same_child]" is missing from JSON.');
         assert(json[r'same_child'] != null,
             'Required key "ApplicationDetail[same_child]" has a null value in JSON.');
+        assert(json.containsKey(r'campus'),
+            'Required key "ApplicationDetail[campus]" is missing from JSON.');
         return true;
       }());
 
@@ -351,6 +363,7 @@ class ApplicationDetail {
         steps: ApplicationStep.listFromJson(json[r'steps']),
         knownGuardian: KnownGuardian.fromJson(json[r'known_guardian']),
         sameChild: SameChild.listFromJson(json[r'same_child']),
+        campus: CampusRef.fromJson(json[r'campus']),
       );
     }
     return null;
@@ -433,5 +446,6 @@ class ApplicationDetail {
     'steps',
     'known_guardian',
     'same_child',
+    'campus',
   };
 }

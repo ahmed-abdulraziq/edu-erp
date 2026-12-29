@@ -19,6 +19,7 @@ class OpenGrade {
     required this.gender,
     required this.full,
     required this.needsMeeting,
+    required this.campus,
   });
 
   String gradeId;
@@ -33,6 +34,8 @@ class OpenGrade {
 
   bool needsMeeting;
 
+  CampusRef? campus;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -42,7 +45,8 @@ class OpenGrade {
           other.gradeOrder == gradeOrder &&
           other.gender == gender &&
           other.full == full &&
-          other.needsMeeting == needsMeeting;
+          other.needsMeeting == needsMeeting &&
+          other.campus == campus;
 
   @override
   int get hashCode =>
@@ -52,11 +56,12 @@ class OpenGrade {
       (gradeOrder.hashCode) +
       (gender.hashCode) +
       (full.hashCode) +
-      (needsMeeting.hashCode);
+      (needsMeeting.hashCode) +
+      (campus == null ? 0 : campus!.hashCode);
 
   @override
   String toString() =>
-      'OpenGrade[gradeId=$gradeId, grade=$grade, gradeOrder=$gradeOrder, gender=$gender, full=$full, needsMeeting=$needsMeeting]';
+      'OpenGrade[gradeId=$gradeId, grade=$grade, gradeOrder=$gradeOrder, gender=$gender, full=$full, needsMeeting=$needsMeeting, campus=$campus]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -66,6 +71,11 @@ class OpenGrade {
     json[r'gender'] = this.gender;
     json[r'full'] = this.full;
     json[r'needs_meeting'] = this.needsMeeting;
+    if (this.campus != null) {
+      json[r'campus'] = this.campus;
+    } else {
+      json[r'campus'] = null;
+    }
     return json;
   }
 
@@ -104,6 +114,8 @@ class OpenGrade {
             'Required key "OpenGrade[needs_meeting]" is missing from JSON.');
         assert(json[r'needs_meeting'] != null,
             'Required key "OpenGrade[needs_meeting]" has a null value in JSON.');
+        assert(json.containsKey(r'campus'),
+            'Required key "OpenGrade[campus]" is missing from JSON.');
         return true;
       }());
 
@@ -114,6 +126,7 @@ class OpenGrade {
         gender: mapValueOfType<String>(json, r'gender')!,
         full: mapValueOfType<bool>(json, r'full')!,
         needsMeeting: mapValueOfType<bool>(json, r'needs_meeting')!,
+        campus: CampusRef.fromJson(json[r'campus']),
       );
     }
     return null;
@@ -176,5 +189,6 @@ class OpenGrade {
     'gender',
     'full',
     'needs_meeting',
+    'campus',
   };
 }

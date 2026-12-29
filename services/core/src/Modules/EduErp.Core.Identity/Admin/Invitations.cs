@@ -19,11 +19,12 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
 
     public sealed record Request(string Email, JsonElement DisplayName, string ProfileKind, Guid RoleId, Guid? UnitId, Guid? InvitedByPerson, Guid? InvitedByProfile, string? Phone = null);
 
+    /// <summary>دور أساسي برمزه.</summary>
     public static async Task<(Guid RoleId, string[] AllowedKinds)?> FindRoleAsync(TenantTransaction tx, string code, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("""
             SELECT id, allowed_profile_kinds::text[] FROM identity.role
-            WHERE code = $1 AND NOT is_template ORDER BY tenant_id NULLS LAST LIMIT 1
+            WHERE code = $1 AND tenant_id IS NULL
             """);
         cmd.Parameters.AddWithValue(code);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -52,11 +53,15 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
         }
 
         Guid profileId;
-        bool created;
+        bool started;
+        int version;
+        // من انتهى عمله ثم عاد: ملفه نفسه بسجله، وعضوية تبدأ اليوم بلا أدواره السابقة
         await using (var cmd = tx.CreateCommand("""
-            INSERT INTO identity.profile (person_id, tenant_id, kind, status) VALUES ($1, $2, $3::identity.profile_kind, 'invited')
-            ON CONFLICT (person_id, tenant_id, kind) DO UPDATE SET version = identity.profile.version
-            RETURNING id, status::text, xmax = 0
+            INSERT INTO identity.profile AS p (person_id, tenant_id, kind, status) VALUES ($1, $2, $3::identity.profile_kind, 'invited')
+            ON CONFLICT (person_id, tenant_id, kind) DO UPDATE SET
+                version = p.version + (p.status = 'ended')::int, valid_from = CASE WHEN p.status = 'ended' THEN current_date ELSE p.valid_from END,
+                valid_to = CASE WHEN p.status <> 'ended' THEN p.valid_to END, status = CASE WHEN p.status = 'ended' THEN 'invited' ELSE p.status END
+            RETURNING id, status::text, version, xmax = 0 OR (SELECT o.status = 'ended' FROM identity.profile o WHERE o.id = p.id)
             """))
         {
             cmd.Parameters.AddWithValue(personId);
@@ -70,13 +75,13 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
                 return null;
             }
 
-            created = reader.GetBoolean(2);
+            (version, started) = (reader.GetInt32(2), reader.GetBoolean(3));
         }
 
-        if (created)
+        if (started)
         {
             await IdentityEvents.ProfileActivatedAsync(tx, profileId, personId, request.ProfileKind,
-                await IdentityEvents.DisplayNameAsync(tx, personId, ct), ct);
+                await IdentityEvents.DisplayNameAsync(tx, personId, ct), ct, version);
         }
 
         await AssignRoleAsync(tx, profileId, request.RoleId, request.UnitId, request.InvitedByProfile, ct);

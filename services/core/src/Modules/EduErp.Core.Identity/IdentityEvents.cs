@@ -12,11 +12,11 @@ internal static class IdentityEvents
     /// يحمل الاسم المعروض لتملأ المنتجات نسختها في المعاملة نفسها، ويحدّثه PersonUpdated بعدها.
     /// </summary>
     public static Task ProfileActivatedAsync(
-        TenantTransaction tx, Guid profileId, Guid personId, string kind, JsonElement displayName, CancellationToken ct) =>
-        Outbox.AddAsync(tx, ProfileActivated(profileId, personId, kind, displayName), ct);
+        TenantTransaction tx, Guid profileId, Guid personId, string kind, JsonElement displayName, CancellationToken ct, int version = 1) =>
+        Outbox.AddAsync(tx, ProfileActivated(profileId, personId, kind, displayName, version), ct);
 
-    public static OutboxEvent ProfileActivated(Guid profileId, Guid personId, string kind, JsonElement displayName) =>
-        new("profile", "ProfileActivated", 1, "Profile", profileId.ToString(), 1, new
+    public static OutboxEvent ProfileActivated(Guid profileId, Guid personId, string kind, JsonElement displayName, int version = 1) =>
+        new("profile", "ProfileActivated", 1, "Profile", profileId.ToString(), version, new
         {
             profile_id = profileId,
             person_id = personId,
@@ -24,6 +24,17 @@ internal static class IdentityEvents
             valid_from = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             display_name = displayName,
         });
+
+    /// <summary>انتهت عضوية الشخص في المستأجر: يخرج من القوائم والإسناد، ويبقى اسمه على ما عمله.</summary>
+    public static Task ProfileEndedAsync(TenantTransaction tx, Guid profileId, Guid personId, string kind, int version, DateOnly endedOn, CancellationToken ct) =>
+        Outbox.AddAsync(tx, new OutboxEvent("profile", "ProfileEnded", 1, "Profile", profileId.ToString(), version, new
+        {
+            profile_id = profileId,
+            person_id = personId,
+            kind,
+            status = "ended",
+            valid_to = endedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        }), ct);
 
     /// <summary>الاسم المعروض الحالي للشخص (قد يختلف عن الاسم الذي أرسله المستدعي إن طابق شخصًا موجودًا).</summary>
     public static async Task<JsonElement> DisplayNameAsync(DataTransaction tx, Guid personId, CancellationToken ct)

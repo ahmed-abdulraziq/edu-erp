@@ -20,6 +20,8 @@ class StaffMember {
     required this.status,
     required this.email,
     this.roles = const [],
+    required this.since,
+    required this.self,
   });
 
   String profileId;
@@ -36,6 +38,10 @@ class StaffMember {
 
   List<StaffRole> roles;
 
+  DateTime since;
+
+  bool self;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -46,7 +52,9 @@ class StaffMember {
           other.kind == kind &&
           other.status == status &&
           other.email == email &&
-          _deepEquality.equals(other.roles, roles);
+          _deepEquality.equals(other.roles, roles) &&
+          other.since == since &&
+          other.self == self;
 
   @override
   int get hashCode =>
@@ -57,11 +65,13 @@ class StaffMember {
       (kind.hashCode) +
       (status.hashCode) +
       (email == null ? 0 : email!.hashCode) +
-      (roles.hashCode);
+      (roles.hashCode) +
+      (since.hashCode) +
+      (self.hashCode);
 
   @override
   String toString() =>
-      'StaffMember[profileId=$profileId, personId=$personId, displayName=$displayName, kind=$kind, status=$status, email=$email, roles=$roles]';
+      'StaffMember[profileId=$profileId, personId=$personId, displayName=$displayName, kind=$kind, status=$status, email=$email, roles=$roles, since=$since, self=$self]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -76,6 +86,8 @@ class StaffMember {
       json[r'email'] = null;
     }
     json[r'roles'] = this.roles;
+    json[r'since'] = _dateFormatter.format(this.since);
+    json[r'self'] = this.self;
     return json;
   }
 
@@ -116,6 +128,14 @@ class StaffMember {
             'Required key "StaffMember[roles]" is missing from JSON.');
         assert(json[r'roles'] != null,
             'Required key "StaffMember[roles]" has a null value in JSON.');
+        assert(json.containsKey(r'since'),
+            'Required key "StaffMember[since]" is missing from JSON.');
+        assert(json[r'since'] != null,
+            'Required key "StaffMember[since]" has a null value in JSON.');
+        assert(json.containsKey(r'self'),
+            'Required key "StaffMember[self]" is missing from JSON.');
+        assert(json[r'self'] != null,
+            'Required key "StaffMember[self]" has a null value in JSON.');
         return true;
       }());
 
@@ -127,6 +147,8 @@ class StaffMember {
         status: mapValueOfType<String>(json, r'status')!,
         email: mapValueOfType<String>(json, r'email'),
         roles: StaffRole.listFromJson(json[r'roles']),
+        since: mapDateTime(json, r'since', r'')!,
+        self: mapValueOfType<bool>(json, r'self')!,
       );
     }
     return null;
@@ -190,5 +212,7 @@ class StaffMember {
     'status',
     'email',
     'roles',
+    'since',
+    'self',
   };
 }

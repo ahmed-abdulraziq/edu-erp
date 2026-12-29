@@ -22,6 +22,7 @@ class SeatPool {
     required this.pending,
     required this.waiting,
     required this.needsMeeting,
+    required this.campus,
     this.free,
   });
 
@@ -42,6 +43,8 @@ class SeatPool {
   int waiting;
 
   bool needsMeeting;
+
+  CampusRef? campus;
 
   ///
   /// Please note: This property should have been non-nullable! Since the specification file
@@ -64,6 +67,7 @@ class SeatPool {
           other.pending == pending &&
           other.waiting == waiting &&
           other.needsMeeting == needsMeeting &&
+          other.campus == campus &&
           other.free == free;
 
   @override
@@ -78,11 +82,12 @@ class SeatPool {
       (pending.hashCode) +
       (waiting.hashCode) +
       (needsMeeting.hashCode) +
+      (campus == null ? 0 : campus!.hashCode) +
       (free == null ? 0 : free!.hashCode);
 
   @override
   String toString() =>
-      'SeatPool[gradeId=$gradeId, grade=$grade, gradeOrder=$gradeOrder, gender=$gender, seats=$seats, taken=$taken, pending=$pending, waiting=$waiting, needsMeeting=$needsMeeting, free=$free]';
+      'SeatPool[gradeId=$gradeId, grade=$grade, gradeOrder=$gradeOrder, gender=$gender, seats=$seats, taken=$taken, pending=$pending, waiting=$waiting, needsMeeting=$needsMeeting, campus=$campus, free=$free]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -95,6 +100,11 @@ class SeatPool {
     json[r'pending'] = this.pending;
     json[r'waiting'] = this.waiting;
     json[r'needs_meeting'] = this.needsMeeting;
+    if (this.campus != null) {
+      json[r'campus'] = this.campus;
+    } else {
+      json[r'campus'] = null;
+    }
     if (this.free != null) {
       json[r'free'] = this.free;
     } else {
@@ -150,6 +160,8 @@ class SeatPool {
             'Required key "SeatPool[needs_meeting]" is missing from JSON.');
         assert(json[r'needs_meeting'] != null,
             'Required key "SeatPool[needs_meeting]" has a null value in JSON.');
+        assert(json.containsKey(r'campus'),
+            'Required key "SeatPool[campus]" is missing from JSON.');
         return true;
       }());
 
@@ -163,6 +175,7 @@ class SeatPool {
         pending: mapValueOfType<int>(json, r'pending')!,
         waiting: mapValueOfType<int>(json, r'waiting')!,
         needsMeeting: mapValueOfType<bool>(json, r'needs_meeting')!,
+        campus: CampusRef.fromJson(json[r'campus']),
         free: mapValueOfType<int>(json, r'free'),
       );
     }
@@ -229,5 +242,6 @@ class SeatPool {
     'pending',
     'waiting',
     'needs_meeting',
+    'campus',
   };
 }

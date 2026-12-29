@@ -1,3 +1,4 @@
+using EduErp.Platform.Messaging;
 using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +11,7 @@ public static class AcademicModule
     public const string Schema = "academic";
 
     public static IServiceCollection AddAcademicModule(this IServiceCollection services) =>
-        services.AddSingleton<ISectionCreator, SectionCreator>();
+        services.AddSingleton<ISectionCreator, SectionCreator>().AddEventSubscriber<TeacherEndedSubscriber>();
 
     public static IEndpointRouteBuilder MapAcademicEndpoints(this IEndpointRouteBuilder endpoints)
     {

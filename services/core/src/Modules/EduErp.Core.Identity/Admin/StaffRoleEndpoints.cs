@@ -18,7 +18,8 @@ internal sealed record StaffRolesRequest(IReadOnlyList<RoleAt>? Roles);
 /// </summary>
 internal static class StaffRoleEndpoints
 {
-    private const string Live = "a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())";
+    // ساعة الجملة لا بداية المعاملة: من انتظر القفل بدأ قبل أن يُغلق غيره إسنادًا، وبـ now() يراه ساريًا
+    private const string Live = "a.valid_from <= clock_timestamp() AND (a.valid_to IS NULL OR a.valid_to > clock_timestamp())";
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
@@ -138,7 +139,7 @@ internal static class StaffRoleEndpoints
 
     /// <summary>إسناد أُنشئ في هذه اللحظة لا يُغلق بوقت يسبقه.</summary>
     private static Task<int> CloseAsync(TenantTransaction tx, IEnumerable<Held> held, CancellationToken ct) =>
-        tx.Command("UPDATE identity.role_assignment SET valid_to = greatest(now(), valid_from + interval '1 microsecond') WHERE id = ANY($1)", held.Select(h => h.Id).ToArray()).RunAsync(ct);
+        tx.Command("UPDATE identity.role_assignment SET valid_to = greatest(clock_timestamp(), valid_from + interval '1 microsecond') WHERE id = ANY($1)", held.Select(h => h.Id).ToArray()).RunAsync(ct);
 
     private static async Task<IResult> EndAsync(Guid profileId, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
     {

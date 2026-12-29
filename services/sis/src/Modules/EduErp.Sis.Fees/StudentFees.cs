@@ -62,7 +62,7 @@ internal static class StudentFeesEndpoints
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         try
         {
-            if (await ReadAsync(tx, studentId, ct) is not { } fees)
+            if (await ReadAsync(tx, studentId, user, ct) is not { } fees)
             {
                 return ApiProblems.NotFound("not_enrolled");
             }
@@ -157,7 +157,7 @@ internal static class StudentFeesEndpoints
         await InvoiceIssuer.LockAsync(tx, ct);
         try
         {
-            if (await ReadEnrollmentAsync(tx, studentId, ct) is not { } enrollment)
+            if (await ReadEnrollmentAsync(tx, studentId, user, ct) is not { } enrollment)
             {
                 return ApiProblems.NotFound("not_enrolled");
             }
@@ -167,7 +167,7 @@ internal static class StudentFeesEndpoints
                 return refused;
             }
 
-            var fees = await ReadAsync(tx, studentId, ct);
+            var fees = await ReadAsync(tx, studentId, user, ct);
             await AuditTrail.RecordAsync(tx, user, "billing", action, "student", studentId.ToString(), cancellationToken: ct);
             await tx.CommitAsync(ct);
             return Results.Ok(fees);
@@ -178,8 +178,9 @@ internal static class StudentFeesEndpoints
         }
     }
 
-    internal static async Task<Enrollment?> ReadEnrollmentAsync(TenantTransaction tx, Guid studentId, CancellationToken ct)
+    internal static async Task<Enrollment?> ReadEnrollmentAsync(TenantTransaction tx, Guid studentId, CurrentUser user, CancellationToken ct)
     {
+        await FamilyIndex.AskAsync(tx, user, studentId, ct);
         await using var cmd = tx.CreateCommand("""
             WITH payer AS MATERIALIZED (
                 SELECT g.guardian_person_id, g.guardian_profile_id FROM student.guardian_link g WHERE g.student_id = $1 AND g.is_financially_responsible AND g.valid_to IS NULL
@@ -206,9 +207,9 @@ internal static class StudentFeesEndpoints
             : null;
     }
 
-    private static async Task<StudentFees?> ReadAsync(TenantTransaction tx, Guid studentId, CancellationToken ct)
+    private static async Task<StudentFees?> ReadAsync(TenantTransaction tx, Guid studentId, CurrentUser user, CancellationToken ct)
     {
-        if (await ReadEnrollmentAsync(tx, studentId, ct) is not { } e)
+        if (await ReadEnrollmentAsync(tx, studentId, user, ct) is not { } e)
         {
             return null;
         }

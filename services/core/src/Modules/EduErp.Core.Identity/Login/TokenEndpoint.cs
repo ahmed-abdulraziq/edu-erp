@@ -101,8 +101,12 @@ internal static class TokenEndpoint
                 return Reject("invalid_code");
             }
 
-            personId = id;
+            personId = id.Person;
             action = "login.succeeded";
+            foreach (var merged in id.Merged)
+            {
+                await audit.WriteAsync(new AuditEntry("security", "person.merged", "success", personId, ResourceType: "person", ResourceId: merged.ToString(), IpAddress: ip), ct);
+            }
         }
         else if (request.GrantType == Grants.Student)
         {
@@ -218,7 +222,7 @@ internal static class TokenEndpoint
     /// رمز OTP لآخر تحدٍّ لم يُستهلك: خمس محاولات للرمز الواحد، وعشر أخطاء في الساعة تحظر الرقم.
     /// عند النجاح يُعاد الشخص صاحب الرقم، ويُوثَّق الرقم إن لم يكن موثقًا ولا يخص غيره.
     /// </summary>
-    private static async Task<Guid?> VerifyOtpAsync(TenantDataSource db, Throttle throttle, string phone, string? code, CancellationToken ct)
+    private static async Task<(Guid Person, IReadOnlyList<Guid> Merged)?> VerifyOtpAsync(TenantDataSource db, Throttle throttle, string phone, string? code, CancellationToken ct)
     {
         var failKey = $"otp-verify:{phone}";
         if (code is null || await throttle.IsBlockedAsync(failKey, ct))
@@ -262,18 +266,13 @@ internal static class TokenEndpoint
             await consume.ExecuteNonQueryAsync(ct);
         }
 
-        var owner = await PhoneOwner.FindAsync(tx, phone, ct);
-        if (owner is not null)
-        {
-            await owner.VerifyAsync(tx, ct);
-        }
-
+        var owner = await PhoneOwner.ClaimAsync(tx, phone, ct);
         await tx.CommitAsync(ct);
         if (owner is not null)
         {
             await throttle.ResetAsync(failKey, ct);
         }
 
-        return owner?.Person;
+        return owner;
     }
 }

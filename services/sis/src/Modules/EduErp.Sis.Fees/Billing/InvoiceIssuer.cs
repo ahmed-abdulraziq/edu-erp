@@ -43,7 +43,7 @@ internal sealed class InvoiceIssuer(IEInvoicing eInvoicing, IEnrollmentPlans pla
         }
 
         var state = await RequireReadyAsync(tx, ct);
-        var batch = await BillingPlanner.PlanAsync(tx, yearId, dueOn, ct, onlyStudent);
+        var batch = await BillingPlanner.PlanAsync(tx, yearId, dueOn, user, ct, onlyStudent);
         if (!batch.Approved)
         {
             throw new IssueRefusedException("fees_not_approved", "Approve the fee setup first.");

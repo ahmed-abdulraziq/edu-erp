@@ -35,7 +35,7 @@ internal static class ImportProfilesEndpoint
 
     private sealed record Item(string Ref, string Kind, string Name, IReadOnlyList<(string Kind, string Value)> Identifiers);
 
-    private sealed record Known(Guid PersonId, bool Verified, bool InTenant);
+    private sealed record Known(Guid PersonId, bool Verified, bool InTenant, bool InGroup = false);
 
     public static void Map(IEndpointRouteBuilder endpoints) =>
         endpoints.MapPost("/tenants/{tenantId:guid}/profiles/import", ImportAsync).RequireServiceScope(ServiceScopes.ProfilesWrite);
@@ -117,6 +117,7 @@ internal static class ImportProfilesEndpoint
 
             var (person, outcome) = verified.Count == 1 ? (verified[0], "matched_verified")
                 : matches.FirstOrDefault(m => m.InTenant) is { } here ? (here.PersonId, "matched_in_tenant")
+                : item.Kind == "guardian" && matches.FirstOrDefault(m => m.InGroup) is { } sibling ? (sibling.PersonId, "matched_in_group")
                 : (Guid.CreateVersion7(), "created");
             results.Add((item, person, outcome));
             foreach (var identifier in item.Identifiers)
@@ -245,6 +246,13 @@ internal static class ImportProfilesEndpoint
 
                 list.Add(new Known(reader.GetGuid(1), reader.GetBoolean(2), reader.GetBoolean(3)));
             }
+        }
+
+        // مدارس أخرى من مجموعتها، حين توافق كلها على فهرس العائلات: بالجوال وحده، كما داخل المدرسة
+        var phones = items.Where(i => i.Kind == "guardian").SelectMany(i => i.Identifiers).Where(i => i.Kind == "phone").Select(i => i.Value).Distinct().ToArray();
+        foreach (var (phone, person) in await tx.Command("SELECT phone, person_id FROM identity.guardians_in_group($1)", (object)phones).ListAsync(r => (r.GetString(0), r.GetGuid(1)), ct))
+        {
+            known[("phone", phone)] = [.. known.GetValueOrDefault(("phone", phone), []).Select(k => k.PersonId == person ? k with { InGroup = true } : k)];
         }
 
         return known;

@@ -133,18 +133,21 @@ internal static class IssueEndpoints
     private static async Task<IResult> PreviewAsync(
         Guid yearId, [FromQuery(Name = "due_on")] DateOnly dueOn, TenantDataSource db, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct)
     {
-        await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         BillingBatch batch;
         try
         {
-            batch = await BillingPlanner.PlanAsync(tx, yearId, dueOn, ct);
+            batch = await BillingPlanner.PlanAsync(tx, yearId, dueOn, user, ct);
         }
         catch (FeeSetupConflictException ex)
         {
             return ApiProblems.Conflict(ex.Code, ex.Message);
         }
 
-        return Results.Ok(new IssuePreview(dueOn, batch.Approved, (await eInvoicing.GetStateAsync(tx, ct)).Problem, batch.Invoices.Count,
+        var problem = (await eInvoicing.GetStateAsync(tx, ct)).Problem;
+        await tx.CommitAsync(ct); // قد سأل فهرس العائلات
+        return Results.Ok(new IssuePreview(dueOn, batch.Approved, problem, batch.Invoices.Count,
             batch.Invoices.Sum(i => i.Students.Count), batch.Invoices.Sum(i => i.Subtotal), batch.Invoices.Sum(i => i.Discount), batch.Invoices.Sum(i => i.Tax),
             batch.Invoices.Sum(i => i.Total), batch.AlreadyBilled, batch.Blocked.Count, [.. batch.Blocked.Take(ShownBlocked)],
             [.. Samples(batch).Select(i => new PreviewInvoice(i.GuardianId, i.GuardianName,

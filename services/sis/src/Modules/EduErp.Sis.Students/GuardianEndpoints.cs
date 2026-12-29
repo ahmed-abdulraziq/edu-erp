@@ -125,7 +125,7 @@ internal static class GuardianEndpoints
             return ApiProblems.FromConstraint(ex, Constraints);
         }
 
-        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, fullId: true, ct);
+        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
         await tx.CommitAsync(ct);
         return Results.Created($"/students/{studentId}", profile);
     }
@@ -182,7 +182,7 @@ internal static class GuardianEndpoints
             return ApiProblems.FromConstraint(ex, Constraints);
         }
 
-        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, fullId: true, ct);
+        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }
@@ -214,7 +214,7 @@ internal static class GuardianEndpoints
         }
 
         await StudentEvents.GuardianUnlinkedAsync(tx, studentId, profileId, ct);
-        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, fullId: true, ct);
+        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }

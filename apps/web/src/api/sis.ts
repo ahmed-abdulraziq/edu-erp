@@ -7008,6 +7008,7 @@ export interface components {
             enrollment: (null) | components["schemas"]["EnrollmentInfo"];
             guardians: components["schemas"]["GuardianLinkItem"][];
             siblings: components["schemas"]["SiblingItem"][];
+            rank_across_group: boolean;
             history: components["schemas"]["StatusEntry"][];
         };
         StudentRecord: {

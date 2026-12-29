@@ -39,6 +39,7 @@ public static class IdentityModule
             .AddScoped<StudentLogin>()
             .AddSingleton<Invitations>()
             .AddSingleton<IRoleTemplates, RoleTemplates>()
+            .AddSingleton<IGroupGuardians, GroupGuardians>()
             .AddSingleton<IRecipientDirectory, RecipientDirectory>()
             .AddScoped<PrincipalFactory>();
         services.Configure<SignupOptions>(configuration.GetSection(SignupOptions.Section));

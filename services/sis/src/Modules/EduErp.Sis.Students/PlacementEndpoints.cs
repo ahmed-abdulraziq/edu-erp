@@ -49,7 +49,7 @@ internal static class PlacementEndpoints
             return refused;
         }
 
-        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, fullId: true, ct);
+        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }

@@ -36749,6 +36749,7 @@
           "enrollment",
           "guardians",
           "siblings",
+          "rank_across_group",
           "history"
         ],
         "type": "object",
@@ -36814,6 +36815,9 @@
             "items": {
               "$ref": "#/components/schemas/SiblingItem"
             }
+          },
+          "rank_across_group": {
+            "type": "boolean"
           },
           "history": {
             "type": "array",

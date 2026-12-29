@@ -107,3 +107,26 @@ internal sealed class PersonUpdatedSubscriber : IGlobalEventSubscriber
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 }
+
+internal sealed record PersonMergedData(Guid SurvivingPersonId, Guid MergedPersonId);
+
+/// <summary>شخصان صارا واحدًا: ولي أمر سجّلته مدرستان قبل أن يدخل التطبيق. القاعدة تنقل مراجعه في كل المدارس (ref.merge_person).</summary>
+internal sealed class PersonMergedSubscriber : IGlobalEventSubscriber
+{
+    public string Publisher => "core";
+
+    public string RoutingKey => "person.PersonMerged.v1";
+
+    public async Task HandleGlobalAsync(EventEnvelope envelope, DataTransaction tx, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(tx);
+        var data = envelope.DataAs<PersonMergedData>();
+        if (data.SurvivingPersonId == Guid.Empty || data.MergedPersonId == Guid.Empty || data.SurvivingPersonId == data.MergedPersonId)
+        {
+            throw new EventRejectedException("PersonMerged: required data is missing.");
+        }
+
+        await tx.Command("SELECT ref.merge_person($1, $2)", data.MergedPersonId, data.SurvivingPersonId).RunAsync(cancellationToken);
+    }
+}

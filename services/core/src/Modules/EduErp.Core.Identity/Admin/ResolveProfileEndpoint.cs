@@ -140,9 +140,14 @@ internal static class ResolveProfileEndpoint
             // 2) أُضيف من قبل لهذه المدرسة بالوسيلة نفسها ولم يوثّقها بعد
             (personId, outcome) = (existing, "matched_in_tenant");
         }
+        else if (request.Kind == "guardian" && await FindInGroupAsync(tx, identifiers, ct) is { } sibling)
+        {
+            // 3) مدرسة أخرى من مجموعتها، وكلتاهما وافقت على فهرس العائلات
+            (personId, outcome) = (sibling, "matched_in_group");
+        }
         else
         {
-            // 3) شخص جديد بوسائل غير موثّقة؛ الدمج مع غيره قرار صريح لاحقًا
+            // 4) شخص جديد بوسائل غير موثّقة؛ الدمج مع غيره قرار صريح لاحقًا
             personId = Guid.CreateVersion7();
             outcome = "created";
             await using var cmd = tx.CreateCommand("INSERT INTO identity.person (id, display_name) VALUES ($1, $2)");
@@ -239,6 +244,9 @@ internal static class ResolveProfileEndpoint
 
         return Results.Text(json, "application/json", statusCode: StatusCodes.Status200OK);
     }
+
+    private static async Task<Guid?> FindInGroupAsync(TenantTransaction tx, List<(string Kind, string Value)> identifiers, CancellationToken ct) =>
+        (await tx.Command("SELECT person_id FROM identity.guardians_in_group($1)", (object)identifiers.Where(i => i.Kind == "phone").Select(i => i.Value).ToArray()).ListAsync(r => (Guid?)r.GetGuid(0), ct)).FirstOrDefault();
 
     private static async Task<Guid?> FindInTenantAsync(TenantTransaction tx, string kind, List<(string, string)> identifiers, CancellationToken ct)
     {

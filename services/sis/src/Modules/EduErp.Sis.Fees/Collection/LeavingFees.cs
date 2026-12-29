@@ -51,15 +51,18 @@ internal sealed class LeavingFees(CreditNotes creditNotes, InvoiceIssuer issuer)
                     return ApiProblems.Invalid(new() { [date is null ? "effective_date" : "policy"] = ["Required."] });
                 }
 
-                await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+                var user = CurrentUser.From(http.User);
+                await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
                 try
                 {
-                    return await CalculateAsync(tx, studentId, date.Value, policy, ct) is { } plan
-                        ? Results.Ok(plan.Preview with
-                        {
-                            FinalInvoice = plan.Preview.FinalInvoice is { Problem: null } final
-                            ? final with { Problem = (await eInvoicing.GetStateAsync(tx, ct)).Problem is { } problem ? "einvoice_" + problem : null } : plan.Preview.FinalInvoice
-                        }) : ApiProblems.NotFound("not_enrolled");
+                    if (await CalculateAsync(tx, studentId, date.Value, policy, user, ct) is not { } plan)
+                    {
+                        return ApiProblems.NotFound("not_enrolled");
+                    }
+
+                    var problem = plan.Preview.FinalInvoice is { Problem: null } ? (await eInvoicing.GetStateAsync(tx, ct)).Problem : null;
+                    await tx.CommitAsync(ct); // قد سأل فهرس العائلات
+                    return Results.Ok(problem is null ? plan.Preview : plan.Preview with { FinalInvoice = plan.Preview.FinalInvoice! with { Problem = "einvoice_" + problem } });
                 }
                 catch (FeeSetupConflictException e)
                 {
@@ -83,7 +86,7 @@ internal sealed class LeavingFees(CreditNotes creditNotes, InvoiceIssuer issuer)
 
         // القفل قبل الحساب: لا قسط يصدر ولا دفعة تدخل بين الحساب والإشعار
         await InvoiceIssuer.LockAsync(tx, cancellationToken);
-        if (policy != "prorate_credit" || await CalculateAsync(tx, studentId, effectiveDate, policy, cancellationToken) is not { } plan)
+        if (policy != "prorate_credit" || await CalculateAsync(tx, studentId, effectiveDate, policy, user, cancellationToken) is not { } plan)
         {
             return policy;
         }
@@ -143,9 +146,9 @@ internal sealed class LeavingFees(CreditNotes creditNotes, InvoiceIssuer issuer)
         return (elapsed, total, elapsed == total ? end : start.AddMonths(elapsed).AddDays(-1));
     }
 
-    private static async Task<Calculation?> CalculateAsync(TenantTransaction tx, Guid studentId, DateOnly date, string? policy, CancellationToken ct)
+    private static async Task<Calculation?> CalculateAsync(TenantTransaction tx, Guid studentId, DateOnly date, string? policy, CurrentUser user, CancellationToken ct)
     {
-        if (await StudentFeesEndpoints.ReadEnrollmentAsync(tx, studentId, ct) is not { } e)
+        if (await StudentFeesEndpoints.ReadEnrollmentAsync(tx, studentId, user, ct) is not { } e)
         {
             return null;
         }

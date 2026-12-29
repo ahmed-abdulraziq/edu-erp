@@ -14,7 +14,7 @@ public sealed class TenantIsolationTests
     private static readonly Dictionary<string, string[]> OpsOnly = new()
     {
         ["core"] = ["commerce.deletion_request", "commerce.subscription_coverage", "commerce.trial_registration", "commerce.usage_snapshot"],
-        ["sis"] = [],
+        ["sis"] = ["family.member"],
     };
 
     private const string TenantTables = """
@@ -39,6 +39,28 @@ public sealed class TenantIsolationTests
         foreach (var name in OpsOnly[product])
         {
             Assert.Equal(0, await db.ScalarAsync($"SELECT count(*) FROM (SELECT 1 WHERE has_table_privilege('edu_app', '{name}', 'SELECT')) x"));
+        }
+    }
+
+    /// <summary>سطر المدرسة في فاتورة مجموعتها يراه صاحب الحساب وحده: المجموعة ترى سطور مدارسها، والمدرسة لا ترى ما دُفع عنها.</summary>
+    private const string PayersOnly = "commerce.saas_invoice_line";
+
+    [Fact]
+    public async Task A_school_in_a_group_contract_never_sees_its_line_and_the_group_sees_them_all()
+    {
+        await using var db = await TestDatabase.CreateAsync("core");
+        var (exitCode, _, output) = await ScenarioRunner.RunAsync(db, "core");
+        Assert.True(exitCode == 0, output);
+        var lines = await db.QueryAsync($"""
+            SELECT l.id, l.tenant_id, t.id FROM {PayersOnly} l JOIN commerce.saas_invoice i ON i.id = l.invoice_id JOIN commerce.customer_account a ON a.id = i.customer_account_id JOIN org.tenant t ON t.organization_id = a.organization_id
+            """, r => (Line: r.GetGuid(0), School: r.GetGuid(1), Payer: r.GetGuid(2)));
+        Assert.Contains(lines, l => l.School != l.Payer);
+        await using var source = TenantDataSource.Create(db.AppConnection);
+        foreach (var tenant in lines.SelectMany(l => new[] { l.School, l.Payer }).Distinct())
+        {
+            await using var tx = await source.BeginAsync(new TenantId(tenant));
+            var seen = await tx.Command($"SELECT id FROM {PayersOnly}").ListAsync(r => r.GetGuid(0), CancellationToken.None);
+            Assert.Equal(lines.Where(l => l.Payer == tenant).Select(l => l.Line).Order(), seen.Order());
         }
     }
 
@@ -98,7 +120,7 @@ public sealed class TenantIsolationTests
 
         // كل جداول المستأجر عدا المغلقة على دور التطبيق، سواء كانت حمايتها مفعّلة أم لا
         var tables = (await db.QueryAsync(TenantTables, r => r.GetString(0)))
-            .Except(OpsOnly[product])
+            .Except(OpsOnly[product]).Except([PayersOnly])
             .ToList();
         var tenants = await db.QueryAsync(
             string.Join(" UNION ", tables.Select(t => $"SELECT tenant_id FROM {t} WHERE tenant_id IS NOT NULL")),

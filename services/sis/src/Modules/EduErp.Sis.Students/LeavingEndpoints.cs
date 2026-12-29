@@ -165,7 +165,7 @@ internal static class LeavingEndpoints
         }
 
         await Outbox.AddAsync(tx, leaving(version, applied), ct);
-        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, fullId: true, ct);
+        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }

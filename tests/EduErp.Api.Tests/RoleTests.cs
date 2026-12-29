@@ -135,6 +135,36 @@ public sealed class RoleTests(ApiHost host)
         await ReadAsync(Flows.GetAsync(_api.Core, "/permissions", campus), HttpStatusCode.Forbidden); // الأدوار للمدرسة كلها
     }
 
+    /// <summary>طلب بدأ ثم انتظر دوره، وفي انتظاره سُحب دور صاحبه: يُحكم عليه بما هو عليه الآن، لا بما كان حين بدأ.</summary>
+    [Fact]
+    public async Task Whoever_waited_while_their_role_was_taken_away_is_no_longer_an_administrator()
+    {
+        var school = await _api.CreateSchoolAsync();
+        var (_, admin) = await _api.SchoolAdminAsync(school);
+        var second = await _api.StaffAsync(admin, "school_admin");
+        var reader = await RoleAsync(admin, "قارئ", "sis.student.read");
+
+        await using var other = new NpgsqlConnection(host.CoreDb.AdminConnection);
+        await other.OpenAsync();
+        await using var taking = await other.BeginTransactionAsync();
+        async Task RunAsync(string sql)
+        {
+            await using var cmd = new NpgsqlCommand(sql, other, taking);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await RunAsync($"SELECT pg_advisory_xact_lock(hashtextextended('roles:{school.TenantId}', 0))");
+        var waiting = Flows.PutAsync(_api.Core, $"/staff/{Pid(second)}/roles", Roles((Id(reader), null)), admin);
+        await RegistrationTests.EventuallyAsync(() => host.CoreDb.ScalarAsync($"SELECT count(*) FROM pg_locks l WHERE l.locktype = 'advisory' AND NOT l.granted AND ((l.classid::bigint << 32) | l.objid::bigint) = hashtextextended('roles:{school.TenantId}', 0)"), n => n == 1);
+        await RunAsync($"UPDATE identity.role_assignment SET valid_to = clock_timestamp() WHERE profile_id = '{Pid(admin)}'");
+        await taking.CommitAsync();
+
+        Assert.Equal("permission_not_yours", await RefusedAsync(waiting, HttpStatusCode.Forbidden));
+        Assert.Equal(1L, await host.CoreDb.ScalarAsync($"""
+            SELECT count(*) FROM identity.role_assignment a JOIN identity.role r ON r.id = a.role_id WHERE a.tenant_id = '{school.TenantId}' AND r.code = 'school_admin' AND (a.valid_to IS NULL OR a.valid_to > now())
+            """));
+    }
+
     [Fact]
     public async Task Whoever_leaves_loses_access_and_their_sections_and_may_come_back()
     {

@@ -58,7 +58,7 @@ internal static class StaffEndpoints
                 SELECT a.profile_id, json_agg(json_build_object('role_id', r.id, 'code', r.code, 'name', r.name, 'campus_id', a.scope_unit_id, 'since', (a.valid_from AT TIME ZONE 'Asia/Riyadh')::date)
                                               ORDER BY r.tenant_id IS NULL, r.code, a.valid_from) AS roles
                 FROM identity.role_assignment a JOIN identity.role r ON r.id = a.role_id
-                WHERE (a.valid_to IS NULL OR a.valid_to > now()) AND ($1::uuid[] IS NULL OR a.scope_unit_id = ANY($1)) GROUP BY a.profile_id)
+                WHERE (a.valid_to IS NULL OR a.valid_to > clock_timestamp()) AND ($1::uuid[] IS NULL OR a.scope_unit_id = ANY($1)) GROUP BY a.profile_id)
             SELECT p.id, p.person_id, coalesce(p.display_name, pe.display_name)::text, p.kind::text, p.status::text,
                    (SELECT i.value_normalized::text FROM identity.person_identifier i
                     WHERE i.person_id = p.person_id AND i.kind = 'email' ORDER BY i.is_primary DESC, i.created_at LIMIT 1),

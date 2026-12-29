@@ -185,7 +185,7 @@ internal static class RoleEndpoints
         await LockAsync(tx, ct);
         if ((await tx.Command("""
             SELECT 1 FROM identity.role_assignment a JOIN identity.profile p ON p.id = a.profile_id
-            WHERE a.role_id = $1 AND p.status <> 'ended' AND (a.valid_to IS NULL OR a.valid_to > now()) LIMIT 1
+            WHERE a.role_id = $1 AND p.status <> 'ended' AND (a.valid_to IS NULL OR a.valid_to > clock_timestamp()) LIMIT 1
             """, roleId).ListAsync(_ => true, ct)).Count > 0)
         {
             return ApiProblems.Conflict("role_in_use", "Employees hold this role. Give them another role first.");

@@ -3,6 +3,7 @@ using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -37,10 +38,11 @@ internal sealed record SiblingItem(Guid StudentId, LocalizedText LegalName, Grad
 
 internal sealed record StatusEntry(string? FromStatus, string ToStatus, DateOnly EffectiveDate, string? ReasonCode, string? Note, DateTimeOffset RecordedAt);
 
+/// <summary>RankAcrossGroup: الترتيب بين إخوته في مدارس المجموعة كلها. فالثاني قد يكون وحده في هذه المدرسة، ولا يُقال أين أخوه.</summary>
 internal sealed record StudentProfile(
     Guid Id, string StudentNumber, LocalizedText LegalName, DateOnly BirthDate, string Gender, string Nationality, string IdType,
     string IdNumber, string? Address, string Status, int Version, EnrollmentInfo? Enrollment,
-    IReadOnlyList<GuardianLinkItem> Guardians, IReadOnlyList<SiblingItem> Siblings, IReadOnlyList<StatusEntry> History);
+    IReadOnlyList<GuardianLinkItem> Guardians, IReadOnlyList<SiblingItem> Siblings, bool RankAcrossGroup, IReadOnlyList<StatusEntry> History);
 
 internal sealed record GuardianInput(
     Guid? ProfileId, LocalizedText? Name, string? Phone, string? Email, string? Relationship,
@@ -216,13 +218,13 @@ internal static class StudentEndpoints
     {
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
-        return await ReadProfileAsync(tx, studentId, user.HasPermission("sis.student.write"), ct) is { } profile
-            ? Results.Ok(profile)
-            : ApiProblems.NotFound();
+        var profile = await ReadProfileAsync(tx, studentId, user, user.HasPermission("sis.student.write"), ct);
+        await tx.CommitAsync(ct); // قد سأل فهرس العائلات
+        return profile is null ? ApiProblems.NotFound() : Results.Ok(profile);
     }
 
     /// <summary>رقم الهوية كاملًا لمن يعدّل بيانات الطلاب، ومقنّعًا لغيره.</summary>
-    internal static async Task<StudentProfile?> ReadProfileAsync(TenantTransaction tx, Guid studentId, bool fullId, CancellationToken ct)
+    internal static async Task<StudentProfile?> ReadProfileAsync(TenantTransaction tx, Guid studentId, CurrentUser user, bool fullId, CancellationToken ct)
     {
         StudentProfile profile;
         await using (var cmd = tx.CreateCommand("""
@@ -241,7 +243,7 @@ internal static class StudentEndpoints
             profile = new StudentProfile(reader.GetGuid(0), reader.GetString(1), LocalizedText.FromJson(reader.GetString(2)),
                 reader.GetFieldValue<DateOnly>(3), reader.GetString(4), reader.GetString(5).Trim(), reader.GetString(6),
                 fullId ? id : StudentIdentity.Mask(id), reader.IsDBNull(8) ? null : reader.GetString(8), reader.GetString(9), reader.GetInt32(10),
-                null, [], [], []);
+                null, [], [], false, []);
         }
 
         EnrollmentInfo? enrollment = null;
@@ -271,6 +273,7 @@ internal static class StudentEndpoints
 
         var guardians = await GuardianEndpoints.ReadLinksAsync(tx, studentId, ct);
 
+        var acrossGroup = await FamilyIndex.AskAsync(tx, user, studentId, ct);
         var siblings = new List<SiblingItem>();
         await using (var cmd = tx.CreateCommand("""
             -- MATERIALIZED مقصودة: مدرسة تُملأ الآن لا إحصاءات لها، فيقدّر المخطِّط صفًا واحدًا ويعيد حساب «mine»
@@ -329,6 +332,7 @@ internal static class StudentEndpoints
         {
             Enrollment = enrollment,
             Guardians = guardians,
+            RankAcrossGroup = acrossGroup,
             Siblings = [.. siblings.OrderBy(s => s.Rank ?? int.MaxValue).ThenBy(s => s.LegalName.Ar)],
             History = history,
         };
@@ -352,7 +356,7 @@ internal static class StudentEndpoints
         }
 
         await using var read = await db.BeginAsync(user.RequireTenant(), ct);
-        var created = await ReadProfileAsync(read, student.Id, fullId: true, ct);
+        var created = await ReadProfileAsync(read, student.Id, user, fullId: true, ct);
         await read.CommitAsync(ct);
         return Results.Created($"/students/{student.Id}", created);
     }
@@ -405,7 +409,7 @@ internal static class StudentEndpoints
             return ApiProblems.FromConstraint(ex, Constraints);
         }
 
-        var profile = await ReadProfileAsync(tx, studentId, fullId: true, ct);
+        var profile = await ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }

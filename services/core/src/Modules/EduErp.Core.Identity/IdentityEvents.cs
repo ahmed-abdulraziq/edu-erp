@@ -36,6 +36,10 @@ internal static class IdentityEvents
             valid_to = endedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         }), ct);
 
+    /// <summary>المدموج لا وجود له بعد الآن: كل منتج ينقل مراجعه إلى الباقي.</summary>
+    public static Task MergedAsync(DataTransaction tx, IReadOnlyList<(Guid Merged, Guid Surviving)> people, CancellationToken ct) =>
+        Outbox.AddManyAsync(tx, [.. people.Select(p => new OutboxEvent("person", "PersonMerged", 1, "Person", p.Surviving.ToString(), 1, new { surviving_person_id = p.Surviving, merged_person_id = p.Merged }))], ct);
+
     /// <summary>الاسم المعروض الحالي للشخص (قد يختلف عن الاسم الذي أرسله المستدعي إن طابق شخصًا موجودًا).</summary>
     public static async Task<JsonElement> DisplayNameAsync(DataTransaction tx, Guid personId, CancellationToken ct)
     {

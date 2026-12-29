@@ -27,7 +27,7 @@ internal sealed class Delegation
             SELECT a.role_id, a.scope_unit_id, rp.permission_code FROM identity.role_assignment a
             JOIN identity.role_permission rp ON rp.role_id = a.role_id
             JOIN identity.permission p ON p.code = rp.permission_code AND (a.scope_unit_id IS NULL OR p.campus_scoped)
-            WHERE a.profile_id = $1 AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+            WHERE a.profile_id = $1 AND a.valid_from <= clock_timestamp() AND (a.valid_to IS NULL OR a.valid_to > clock_timestamp())
             """, profile).ListAsync(r => (Role: r.GetGuid(0), Campus: r.Value<Guid>(1), Permission: r.GetString(2)), ct);
         return new Delegation([.. grants.Select(g => (g.Permission, g.Campus))], [.. grants.Where(g => IsAdmin(g.Role)).Select(g => g.Campus)]);
     }

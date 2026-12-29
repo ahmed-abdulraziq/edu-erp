@@ -42,7 +42,7 @@ public sealed class CampusScopeTests
         await using var db = await TestDatabase.CreateAsync("sis");
         var (exitCode, _, output) = await ScenarioRunner.RunAsync(db, "sis");
         Assert.True(exitCode == 0, output);
-        var scoped = await db.QueryAsync("SELECT p.polrelid::regclass::text FROM pg_policy p WHERE p.polname = 'campus_scope' ORDER BY 1", r => r.GetString(0));
+        var scoped = await db.QueryAsync("SELECT p.polrelid::regclass::text FROM pg_policy p WHERE p.polname = 'campus_scope' AND has_table_privilege('edu_app', p.polrelid, 'SELECT') ORDER BY 1", r => r.GetString(0));
         var tenants = await db.QueryAsync("SELECT DISTINCT tenant_id FROM student.student", r => r.GetGuid(0));
         Assert.NotEmpty(tenants);
 

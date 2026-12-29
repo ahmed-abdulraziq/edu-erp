@@ -27,6 +27,7 @@ class StudentProfile {
     required this.enrollment,
     this.guardians = const [],
     this.siblings = const [],
+    required this.rankAcrossGroup,
     this.history = const [],
   });
 
@@ -58,6 +59,8 @@ class StudentProfile {
 
   List<SiblingItem> siblings;
 
+  bool rankAcrossGroup;
+
   List<StatusEntry> history;
 
   @override
@@ -78,6 +81,7 @@ class StudentProfile {
           other.enrollment == enrollment &&
           _deepEquality.equals(other.guardians, guardians) &&
           _deepEquality.equals(other.siblings, siblings) &&
+          other.rankAcrossGroup == rankAcrossGroup &&
           _deepEquality.equals(other.history, history);
 
   @override
@@ -97,11 +101,12 @@ class StudentProfile {
       (enrollment == null ? 0 : enrollment!.hashCode) +
       (guardians.hashCode) +
       (siblings.hashCode) +
+      (rankAcrossGroup.hashCode) +
       (history.hashCode);
 
   @override
   String toString() =>
-      'StudentProfile[id=$id, studentNumber=$studentNumber, legalName=$legalName, birthDate=$birthDate, gender=$gender, nationality=$nationality, idType=$idType, idNumber=$idNumber, address=$address, status=$status, version=$version, enrollment=$enrollment, guardians=$guardians, siblings=$siblings, history=$history]';
+      'StudentProfile[id=$id, studentNumber=$studentNumber, legalName=$legalName, birthDate=$birthDate, gender=$gender, nationality=$nationality, idType=$idType, idNumber=$idNumber, address=$address, status=$status, version=$version, enrollment=$enrollment, guardians=$guardians, siblings=$siblings, rankAcrossGroup=$rankAcrossGroup, history=$history]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -127,6 +132,7 @@ class StudentProfile {
     }
     json[r'guardians'] = this.guardians;
     json[r'siblings'] = this.siblings;
+    json[r'rank_across_group'] = this.rankAcrossGroup;
     json[r'history'] = this.history;
     return json;
   }
@@ -194,6 +200,10 @@ class StudentProfile {
             'Required key "StudentProfile[siblings]" is missing from JSON.');
         assert(json[r'siblings'] != null,
             'Required key "StudentProfile[siblings]" has a null value in JSON.');
+        assert(json.containsKey(r'rank_across_group'),
+            'Required key "StudentProfile[rank_across_group]" is missing from JSON.');
+        assert(json[r'rank_across_group'] != null,
+            'Required key "StudentProfile[rank_across_group]" has a null value in JSON.');
         assert(json.containsKey(r'history'),
             'Required key "StudentProfile[history]" is missing from JSON.');
         assert(json[r'history'] != null,
@@ -216,6 +226,7 @@ class StudentProfile {
         enrollment: EnrollmentInfo.fromJson(json[r'enrollment']),
         guardians: GuardianLinkItem.listFromJson(json[r'guardians']),
         siblings: SiblingItem.listFromJson(json[r'siblings']),
+        rankAcrossGroup: mapValueOfType<bool>(json, r'rank_across_group')!,
         history: StatusEntry.listFromJson(json[r'history']),
       );
     }
@@ -287,6 +298,7 @@ class StudentProfile {
     'enrollment',
     'guardians',
     'siblings',
+    'rank_across_group',
     'history',
   };
 }

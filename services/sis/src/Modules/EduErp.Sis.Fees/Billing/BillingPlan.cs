@@ -1,5 +1,7 @@
 using EduErp.Platform;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 using NpgsqlTypes;
 
 namespace EduErp.Sis.Fees.Billing;
@@ -46,8 +48,9 @@ internal static class BillingPlanner
         Guid? GuardianId, LocalizedText? GuardianName, int Rank);
 
     /// <summary>القسط الذي يستحق في <paramref name="dueOn"/> لكل طالب مسجّل، بخطته هو أو الخطة الافتراضية.</summary>
-    public static async Task<BillingBatch> PlanAsync(TenantTransaction tx, Guid yearId, DateOnly dueOn, CancellationToken ct, Guid? onlyStudent = null)
+    public static async Task<BillingBatch> PlanAsync(TenantTransaction tx, Guid yearId, DateOnly dueOn, CurrentUser? user, CancellationToken ct, Guid? onlyStudent = null)
     {
+        await FamilyIndex.AskAsync(tx, user, onlyStudent, ct);
         var rows = await SchoolWide.ReadAsync(tx, () => ReadRowsAsync(tx, yearId, dueOn, onlyStudent, ct), ct);
         var rules = await FeeRules.ReadAsync(tx, yearId, approvedOnly: true, ct);
         var granted = await FeeRules.ReadGrantedAsync(tx, yearId, onlyStudent, ct);

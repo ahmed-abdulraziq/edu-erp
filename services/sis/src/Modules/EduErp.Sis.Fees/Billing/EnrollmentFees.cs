@@ -41,7 +41,7 @@ internal sealed class EnrollmentFees(TenantDataSource db, InvoiceIssuer issuer) 
         try
         {
             await InvoiceIssuer.LockAsync(tx, cancellationToken);
-            if (await StudentFeesEndpoints.ReadEnrollmentAsync(tx, studentId, cancellationToken) is not { } enrollment)
+            if (await StudentFeesEndpoints.ReadEnrollmentAsync(tx, studentId, user, cancellationToken) is not { } enrollment)
             {
                 return new FirstInvoices([], "not_enrolled");
             }

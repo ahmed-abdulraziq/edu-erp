@@ -618,7 +618,7 @@ components:
               ref: { type: string }
               outcome:
                 type: string
-                enum: [created, matched_verified, matched_in_tenant, new_in_school, conflicting_identifiers]
+                enum: [created, matched_verified, matched_in_tenant, matched_in_group, new_in_school, conflicting_identifiers]
               person_id:
                 oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
               profile_id:

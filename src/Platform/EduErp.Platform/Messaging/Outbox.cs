@@ -16,7 +16,7 @@ public static class Outbox
     public const string CorrelationBaggage = "edu.correlation_id";
 
     /// <summary>
-    /// يُكتب الحدث بمستأجر المعاملة إن كانت مقيّدة بمستأجر، وإلا بلا مستأجر (أحداث الشخص مثل PersonUpdated)،
+    /// يُكتب الحدث بمستأجر المعاملة، وأحداث الشخص بلا مستأجر دائمًا (PersonUpdated وPersonMerged): الشخص واحد في كل المدارس.
     /// وسياسات القاعدة تحدد أي أحداث المنصة يكتبها التطبيق.
     /// </summary>
     public static async Task<Guid> AddAsync(DataTransaction tx, OutboxEvent outboxEvent, CancellationToken cancellationToken = default)
@@ -36,7 +36,7 @@ public static class Outbox
         cmd.Parameters.AddWithValue(outboxEvent.AggregateType);
         cmd.Parameters.AddWithValue(outboxEvent.AggregateId);
         cmd.Parameters.AddWithValue(outboxEvent.AggregateVersion);
-        cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = tx is TenantTransaction t ? t.Tenant.Value : DBNull.Value });
+        cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (object?)TenantOf(tx, outboxEvent) ?? DBNull.Value });
         cmd.Parameters.AddWithValue(CurrentCorrelation());
         cmd.Parameters.AddWithValue(CurrentTraceparent());
         cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, JsonSerializer.Serialize(outboxEvent.Data, EventEnvelope.Json));
@@ -61,11 +61,11 @@ public static class Outbox
             await using var cmd = tx.CreateCommand("""
                 INSERT INTO platform.outbox (id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version,
                                              tenant_id, correlation_id, traceparent, payload, routing_key)
-                SELECT id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version, $1, $2, $3, payload, routing_key
-                FROM unnest($4::uuid[], $5::text[], $6::int[], $7::text[], $8::text[], $9::int[], $10::jsonb[], $11::text[])
-                     AS e (id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version, payload, routing_key)
+                SELECT id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version, tenant_id, $2, $3, payload, routing_key
+                FROM unnest($1::uuid[], $4::uuid[], $5::text[], $6::int[], $7::text[], $8::text[], $9::int[], $10::jsonb[], $11::text[])
+                     AS e (tenant_id, id, event_type, schema_version, aggregate_type, aggregate_id, aggregate_version, payload, routing_key)
                 """);
-            cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = tx is TenantTransaction t ? t.Tenant.Value : DBNull.Value });
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, part.Select(e => TenantOf(tx, e)).ToArray());
             cmd.Parameters.AddWithValue(CurrentCorrelation());
             cmd.Parameters.AddWithValue(CurrentTraceparent());
             cmd.Parameters.AddWithValue(ids[from..(from + part.Count)]);
@@ -79,6 +79,8 @@ public static class Outbox
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private static Guid? TenantOf(DataTransaction tx, OutboxEvent e) => tx is TenantTransaction t && e.AggregateType != "Person" ? t.Tenant.Value : null;
 
     /// <summary>معرّفات UUIDv7 متزايدة حتى داخل الجزء الواحد من الألف: عدّاد في البتات الاثني عشر بعد الإصدار (RFC 9562، 6.2).</summary>
     private static Guid[] SequentialIds(int count)

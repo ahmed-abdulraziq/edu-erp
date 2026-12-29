@@ -347,14 +347,14 @@ UPDATE student.enrollment SET ended_on='2027-10-01', end_reason='withdrawn', wit
 
 -- فهرس العائلة
 SELECT pg_temp.expect_fail('family birth_month not first of month',
- $q$INSERT INTO family.member (tenant_id, school_tenant_id, student_id, guardian_person_id, grade_order, birth_month, active) VALUES
-   ('a0000000-0000-0000-0000-0000000000ff','a0000000-0000-0000-0000-000000000001',gen_random_uuid(),gen_random_uuid(),4,'2018-05-14',true)$q$);
+ $q$INSERT INTO family.member (tenant_id, school_tenant_id, student_id, guardian_person_id, grade_order, birth_month) VALUES
+   ('a0000000-0000-0000-0000-0000000000ff','a0000000-0000-0000-0000-000000000001',gen_random_uuid(),gen_random_uuid(),4,'2018-05-14')$q$);
 
 -- أخوان في مدرستين بالمجموعة نفسها، وثالث في مدرسة ثانية
-INSERT INTO family.member (tenant_id, school_tenant_id, student_id, guardian_person_id, grade_order, birth_month, active) VALUES
- ('a0000000-0000-0000-0000-0000000000ff', :t1, 'd0000000-0000-0000-0000-000000000002', 'e2000000-0000-0000-0000-000000000002', 4, '2018-05-01', true),
- ('a0000000-0000-0000-0000-0000000000ff', :t1, 'd0000000-0000-0000-0000-000000000003', 'e2000000-0000-0000-0000-000000000002', 4, '2018-01-01', true),
- ('a0000000-0000-0000-0000-0000000000ff', :t2, 'd9000000-0000-0000-0000-000000000001', 'e2000000-0000-0000-0000-000000000002', 9, '2013-02-01', true);
+INSERT INTO family.member (tenant_id, school_tenant_id, student_id, guardian_person_id, grade_order, birth_month) VALUES
+ ('a0000000-0000-0000-0000-0000000000ff', :t1, 'd0000000-0000-0000-0000-000000000002', 'e2000000-0000-0000-0000-000000000002', 4, '2018-05-01'),
+ ('a0000000-0000-0000-0000-0000000000ff', :t1, 'd0000000-0000-0000-0000-000000000003', 'e2000000-0000-0000-0000-000000000002', 4, '2018-01-01'),
+ ('a0000000-0000-0000-0000-0000000000ff', :t2, 'd9000000-0000-0000-0000-000000000001', 'e2000000-0000-0000-0000-000000000002', 9, '2013-02-01');
 \echo '--- family index rank across schools ---'
 SELECT school_tenant_id, student_id, sibling_rank FROM family.v_sibling_rank ORDER BY sibling_rank;
 

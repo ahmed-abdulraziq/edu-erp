@@ -22,4 +22,11 @@ public interface IRoleTemplates
     Task DetachAsync(TenantTransaction transaction, CancellationToken cancellationToken = default);
 }
 
+/// <summary>ولي أمر سجّلته مدرستان من مجموعة واحدة بالجوال نفسه. تقدمه وحدة الهوية، وتستدعيه وحدة المستأجرين حين توافق المدرسة على فهرس العائلات.</summary>
+public interface IGroupGuardians
+{
+    /// <summary>يجعلهما شخصًا واحدًا إن وافقت المدرستان، ولم يدخل به أحد. يعيد عدد من دُمج.</summary>
+    Task<int> JoinAsync(TenantTransaction transaction, CancellationToken cancellationToken = default);
+}
+
 public sealed record RoleTemplateChange(TenantId School, Guid Role, string Change);

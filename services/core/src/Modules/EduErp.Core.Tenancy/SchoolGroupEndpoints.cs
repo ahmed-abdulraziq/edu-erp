@@ -43,7 +43,7 @@ internal static class SchoolGroupEndpoints
     private static SchoolGroup? View(GroupLink? link) =>
         link is null ? null : new SchoolGroup(link.GroupName, link.LinkType, link.ValidFrom, link.Detailed, link.Detailed ? link.ApprovedAt : null, link.FamilyIndex, link.Version);
 
-    private static async Task<IResult> ShareAsync(SharingRequest request, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> ShareAsync(SharingRequest request, TenantDataSource db, IGroupGuardians guardians, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         if (request is not { Details: { } details, FamilyIndex: { } family, Version: { } version })
         {
@@ -70,10 +70,11 @@ internal static class SchoolGroupEndpoints
                 WHERE id = $1
                 """, link.Id, details, family, user.PersonId!.Value).RunAsync(ct);
             link = (await Groups.OfSchoolAsync(tx, false, ct))!;
+            var joined = family ? await guardians.JoinAsync(tx, ct) : 0;
             await Groups.PublishAsync(tx, "Updated", link, ct);
             await tx.CommitAsync(ct);
             await audit.WriteAsync(new AuditEntry("admin", "group.sharing_changed", "success", user.PersonId, user.ProfileId, tx.Tenant, "group_link", link.Id.ToString(), http.Connection.RemoteIpAddress?.ToString(),
-                new Dictionary<string, string> { ["details"] = details ? "on" : "off", ["family_index"] = family ? "on" : "off" }), ct);
+                new Dictionary<string, string> { ["details"] = details ? "on" : "off", ["family_index"] = family ? "on" : "off", ["guardians_joined"] = $"{joined}" }), ct);
         }
 
         return Results.Ok(new SchoolGroupState(View(link)));

@@ -94,6 +94,15 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
             throw new VerificationFailedException("Verification failed, nothing was changed:\n  " + string.Join("\n  ", mismatches));
         }
 
+        // بعد البصمات: ما تغيّر خارج المدرسة منذ اللحظة (شخص دُمج، وفهرس عائلات مجموعتها)
+        await using (var after = new NpgsqlCommand("SELECT to_regprocedure('platform.after_restore(uuid)') IS NOT NULL", target, tx))
+        {
+            if ((bool)(await after.ExecuteScalarAsync())!)
+            {
+                await ExecAsync($"SELECT platform.after_restore('{tenant}')", tx);
+            }
+        }
+
         if (dryRun)
         {
             await tx.RollbackAsync();

@@ -60,6 +60,14 @@ public sealed class TestDatabase : IAsyncDisposable
             """);
         await Exec(conn, $"""
             DO $$ BEGIN
+              PERFORM pg_advisory_xact_lock(7304); -- منحتان معًا للدور نفسه تتعارضان
+              IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_campus') AND NOT pg_has_role('{AppLogin}', 'edu_campus', 'SET') THEN
+                GRANT edu_campus TO {AppLogin} WITH INHERIT FALSE, SET TRUE;
+              END IF;
+            END $$
+            """);
+        await Exec(conn, $"""
+            DO $$ BEGIN
               IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{OpsLogin}')
                  AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_ops') THEN
                 CREATE ROLE {OpsLogin} LOGIN PASSWORD '{AppPassword}' IN ROLE edu_ops;

@@ -181,23 +181,11 @@ internal static class StudentFeesEndpoints
     internal static async Task<Enrollment?> ReadEnrollmentAsync(TenantTransaction tx, Guid studentId, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("""
-            -- ترتيب student.v_sibling_rank نفسه، لكن على أسرة الطالب وحدها لا على المدرسة كلها. وMATERIALIZED كي تُحسب كل خطوة
-            -- مرة واحدة أيًا كانت إحصاءات القاعدة.
             WITH payer AS MATERIALIZED (
                 SELECT g.guardian_person_id, g.guardian_profile_id FROM student.guardian_link g WHERE g.student_id = $1 AND g.is_financially_responsible AND g.valid_to IS NULL
                 ORDER BY g.is_primary_contact DESC, g.valid_from, g.id LIMIT 1
-            ), family AS MATERIALIZED (
-                SELECT DISTINCT g.tenant_id, g.student_id FROM student.guardian_link g
-                WHERE g.guardian_person_id IN (SELECT guardian_person_id FROM payer) AND g.is_financially_responsible AND g.valid_to IS NULL
-            ), ranked AS MATERIALIZED (
-                SELECT f.student_id, rank() OVER (ORDER BY gr.grade_order DESC, s.birth_date, s.id) AS sibling_rank
-                FROM family f JOIN student.student s ON s.tenant_id = f.tenant_id AND s.id = f.student_id
-                JOIN student.enrollment e ON e.tenant_id = s.tenant_id AND e.student_id = s.id AND e.ended_on IS NULL
-                JOIN academic.academic_year y ON y.tenant_id = e.tenant_id AND y.id = e.academic_year_id AND y.status = 'open'
-                JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id AND p.valid_to IS NULL
-                JOIN academic.grade gr ON gr.tenant_id = p.tenant_id AND gr.id = p.grade_id
             )
-            SELECT e.id, y.id, y.code, p.grade_id, g.name::text, s.nationality, e.installment_plan_id, pe.display_name::text, coalesce(r.sibling_rank, 1),
+            SELECT e.id, y.id, y.code, p.grade_id, g.name::text, s.nationality, e.installment_plan_id, pe.display_name::text, coalesce(student.sibling_rank(e.student_id, payer.guardian_person_id), 1),
                    EXISTS (SELECT 1 FROM fees.billed_installment b WHERE b.tenant_id = e.tenant_id AND b.enrollment_id = e.id AND b.installment_seq > 0 AND b.released_by IS NULL), payer.guardian_profile_id
             FROM student.enrollment e
             JOIN academic.academic_year y ON y.tenant_id = e.tenant_id AND y.id = e.academic_year_id
@@ -206,7 +194,6 @@ internal static class StudentFeesEndpoints
             JOIN academic.grade g ON g.tenant_id = p.tenant_id AND g.id = p.grade_id
             LEFT JOIN payer ON true
             LEFT JOIN ref.person pe ON pe.person_id = payer.guardian_person_id
-            LEFT JOIN ranked r ON r.student_id = e.student_id
             WHERE e.student_id = $1 AND e.ended_on IS NULL
             ORDER BY (y.status = 'open') DESC, y.starts_on DESC LIMIT 1
             """);
@@ -215,7 +202,7 @@ internal static class StudentFeesEndpoints
         return await reader.ReadAsync(ct)
             ? new Enrollment(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetGuid(3), LocalizedText.FromJson(reader.GetString(4)), reader.GetString(5),
                 await reader.IsDBNullAsync(6, ct) ? null : reader.GetGuid(6), await reader.IsDBNullAsync(7, ct) ? null : LocalizedText.FromJson(reader.GetString(7)),
-                (int)reader.GetInt64(8), reader.GetBoolean(9), await reader.IsDBNullAsync(10, ct) ? null : reader.GetGuid(10))
+                reader.GetInt32(8), reader.GetBoolean(9), await reader.IsDBNullAsync(10, ct) ? null : reader.GetGuid(10))
             : null;
     }
 

@@ -12,8 +12,8 @@ using Npgsql;
 
 namespace EduErp.Sis.Admissions;
 
-/// <summary>Gender: boys أو girls أو mixed. Full: الطلب يدخل قائمة الانتظار.</summary>
-internal sealed record OpenGrade(Guid GradeId, LocalizedText Grade, int GradeOrder, string Gender, bool Full, bool NeedsMeeting);
+/// <summary>Gender: boys أو girls أو mixed. Full: الطلب يدخل قائمة الانتظار. Campus حيث لكل فرع مقاعده.</summary>
+internal sealed record OpenGrade(Guid GradeId, LocalizedText Grade, int GradeOrder, string Gender, bool Full, bool NeedsMeeting, CampusRef? Campus);
 
 internal sealed record OpenRound(Guid AcademicYearId, string AcademicYear, DateOnly StartsOn, DateOnly ClosesOn, IReadOnlyList<OpenGrade> Grades);
 
@@ -34,7 +34,7 @@ internal sealed record MyStep(string Kind, string? Message, DateTimeOffset At);
 /// <summary>Editable: مسودة أو أُعيد لينقصه شيء. Fees عند القبول قبل التأكيد، وتغيب إن لم تُعتمد رسوم العام.</summary>
 internal sealed record MyApplication(
     Guid Id, string? Number, string Status, int Version, bool Editable, Guid AcademicYearId, string AcademicYear, Guid GradeId, LocalizedText Grade, ApplicationInput Data, string Phone,
-    IReadOnlyList<ApplicationFile> Files, IReadOnlyList<RequiredDocument> Documents, MyMeeting? Meeting, IReadOnlyList<MyStep> Steps, DateOnly? ConfirmBy, bool Confirmed, FeeQuote? Fees);
+    IReadOnlyList<ApplicationFile> Files, IReadOnlyList<RequiredDocument> Documents, MyMeeting? Meeting, IReadOnlyList<MyStep> Steps, DateOnly? ConfirmBy, bool Confirmed, FeeQuote? Fees, CampusRef? Campus);
 
 internal sealed record SubmitRequest(int? Version, bool Consent);
 
@@ -135,7 +135,7 @@ internal static class ApplyEndpoints
             WHERE y.status <> 'closed' AND {Schools.Today} BETWEEN r.opens_on AND r.closes_on ORDER BY y.starts_on DESC
             """).ListAsync(r => (r.GetGuid(0), r.GetString(1), r.GetFieldValue<DateOnly>(2), r.GetFieldValue<DateOnly>(3)), ct))
         {
-            var grades = (await Applications.PoolsAsync(tx, id, ct)).Select(p => new OpenGrade(p.GradeId, p.Grade, p.GradeOrder, p.Gender, p.Free == 0, p.NeedsMeeting)).ToList();
+            var grades = (await Applications.PoolsAsync(tx, id, ct)).Select(p => new OpenGrade(p.GradeId, p.Grade, p.GradeOrder, p.Gender, p.Free == 0, p.NeedsMeeting, p.Campus)).ToList();
             if (grades.Count > 0)
             {
                 open.Add(new OpenRound(id, code, starts, closes, grades));
@@ -159,17 +159,17 @@ internal static class ApplyEndpoints
 
     private static async Task<MyApplication> DescribeAsync(TenantTransaction tx, Application a, IFileStore files, IEnrollmentFees fees, CancellationToken ct)
     {
-        var (year, grade) = (await tx.Command("SELECT y.code, g.name::text FROM academic.academic_year y, academic.grade g WHERE y.id = $1 AND g.id = $2", a.YearId, a.GradeId)
-            .ListAsync(r => (r.GetString(0), r.Text(1)), ct))[0];
+        var (year, grade, campus) = (await tx.Command("SELECT y.code, g.name::text, c.id, c.name::text FROM academic.academic_year y CROSS JOIN academic.grade g LEFT JOIN ref.campus c ON c.id = $3 WHERE y.id = $1 AND g.id = $2", a.YearId, a.GradeId, Sql.Null(a.CampusId))
+            .ListAsync(r => (r.GetString(0), r.Text(1), r.IsDBNull(2) ? null : new CampusRef(r.GetGuid(2), r.Text(3))), ct))[0];
         var meeting = (await tx.Command("SELECT kind, starts_at, place FROM admission.meeting WHERE application_id = $1 AND status = 'scheduled'", a.Id)
             .ListAsync(r => new MyMeeting(r.GetString(0), r.GetFieldValue<DateTimeOffset>(1), r.GetString(2)), ct)).FirstOrDefault();
         var steps = await tx.Command("SELECT kind, message, at FROM admission.step WHERE application_id = $1 ORDER BY id DESC", a.Id)
             .ListAsync(r => new MyStep(r.GetString(0), r.Str(1), r.GetFieldValue<DateTimeOffset>(2)), ct);
         return new MyApplication(a.Id, a.Number, a.Status, a.Version, a.Status is "draft" or "returned", a.YearId, year, a.GradeId, grade,
             new ApplicationInput(a.YearId, a.GradeId, a.LegalName, a.BirthDate, a.Gender, a.Nationality, a.IdType, a.IdNumber, a.Address, a.PreviousSchool, a.GuardianName, a.Relationship, a.Email,
-                a.SecondName, a.SecondRelationship, a.SecondPhone, a.Payer, a.Note, a.Locale, a.Version),
+                a.SecondName, a.SecondRelationship, a.SecondPhone, a.Payer, a.Note, a.Locale, a.Version, a.CampusId),
             a.Phone, await FilesAsync(tx, a.Id, files, ct), await DocumentsAsync(tx, a.GradeId, ct), meeting, steps, a.ConfirmBy, a.ConfirmedAt is not null,
-            a.Status == "accepted" ? await fees.QuoteAsync(tx, a.YearId, a.GradeId, a.IsSaudi, ct) : null);
+            a.Status == "accepted" ? await fees.QuoteAsync(tx, a.YearId, a.GradeId, a.IsSaudi, ct) : null, campus);
     }
 
     private static async Task<IResult> SavedAsync(TenantTransaction tx, Guid id, IFileStore files, IEnrollmentFees fees, CancellationToken ct, int status = StatusCodes.Status200OK)
@@ -181,7 +181,7 @@ internal static class ApplyEndpoints
 
     // ---------------------------------------------------------------- الكتابة
 
-    /// <summary>الصف مفتوح لجنس الطالب في فترة تقديم جارية.</summary>
+    /// <summary>الصف مفتوح لجنس الطالب في فترة تقديم جارية، وفي الفرع الذي اختاره حيث لكل فرع مقاعده.</summary>
     private static async Task<(OpenGrade? Grade, IResult? Refused)> PlaceAsync(TenantTransaction tx, Application a, CancellationToken ct)
     {
         if ((await RoundsAsync(tx, ct)).FirstOrDefault(r => r.AcademicYearId == a.YearId) is not { } round)
@@ -189,7 +189,7 @@ internal static class ApplyEndpoints
             return (null, ApiProblems.Conflict("round_closed", "Applications for this year are closed.", "academic_year_id"));
         }
 
-        return round.Grades.FirstOrDefault(g => g.GradeId == a.GradeId && (g.Gender == "mixed" || g.Gender == (a.Gender == "male" ? "boys" : "girls"))) is { } grade
+        return round.Grades.FirstOrDefault(g => g.GradeId == a.GradeId && (g.Campus is null || g.Campus.Id == a.CampusId) && (g.Gender == "mixed" || g.Gender == (a.Gender == "male" ? "boys" : "girls"))) is { } grade
             ? (grade, null) : (null, ApiProblems.Conflict("grade_not_open", "This grade is not open for this student.", "grade_id"));
     }
 
@@ -203,10 +203,13 @@ internal static class ApplyEndpoints
                 return ApiProblems.Invalid(errors);
             }
 
-            if ((await PlaceAsync(tx, a, ct)).Refused is { } refused)
+            var (place, refused) = await PlaceAsync(tx, a, ct);
+            if (place is null)
             {
-                return refused;
+                return refused!;
             }
+
+            a = a with { CampusId = place.Campus?.Id };
 
             await tx.Command("SELECT pg_advisory_xact_lock(hashtextextended('admission.application:' || $1, 0))", phone).RunAsync(ct);
             if ((await tx.Command("SELECT count(*)::int FROM admission.application WHERE phone = $1 AND status NOT IN ('declined', 'withdrawn', 'registered')", phone).ListAsync(r => r.GetInt32(0), ct))[0] >= MaxActive)
@@ -225,8 +228,8 @@ internal static class ApplyEndpoints
             {
                 await tx.Command("""
                     INSERT INTO admission.application (id, tenant_id, academic_year_id, grade_id, phone, locale, legal_name, birth_date, gender, nationality, id_type, id_number, address, previous_school,
-                                                       guardian_name, relationship, email, second_name, second_relationship, second_phone, payer, note)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, $20, $21, $22)
+                                                       guardian_name, relationship, email, second_name, second_relationship, second_phone, payer, note, campus_unit_id)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, $20, $21, $22, $23)
                     """, [a.Id, tx.Tenant.Value, a.YearId, a.GradeId, a.Phone, .. Values(a)]).RunAsync(ct);
             }
             catch (PostgresException e) when (ApiProblems.IsConstraint(e))
@@ -240,7 +243,7 @@ internal static class ApplyEndpoints
     private static object[] Values(Application a) =>
     [
         a.Locale, Sql.Json(a.LegalName.ToJson()), a.BirthDate, a.Gender, a.Nationality, a.IdType, a.IdNumber, Sql.Null(a.Address), Sql.Null(a.PreviousSchool), Sql.Json(a.GuardianName.ToJson()), a.Relationship,
-        Sql.Null(a.Email), Sql.Null(a.SecondName?.ToJson()), Sql.Null(a.SecondRelationship), Sql.Null(a.SecondPhone), a.Payer, Sql.Null(a.Note),
+        Sql.Null(a.Email), Sql.Null(a.SecondName?.ToJson()), Sql.Null(a.SecondRelationship), Sql.Null(a.SecondPhone), a.Payer, Sql.Null(a.Note), Sql.Null(a.CampusId),
     ];
 
     /// <summary>طلب المتقدم نفسه مقفلًا، وحالته وإصداره كما يظنهما.</summary>
@@ -265,8 +268,8 @@ internal static class ApplyEndpoints
                 return ApiProblems.Invalid(errors);
             }
 
-            // ما أُعيد لينقصه شيء يُكمل ولو أُغلق التقديم، في عامه وصفه وجنسه
-            var moved = (a.YearId, a.GradeId, a.Gender) != (current.YearId, current.GradeId, current.Gender);
+            // ما أُعيد لينقصه شيء يُكمل ولو أُغلق التقديم، في عامه وصفه وجنسه وفرعه
+            var moved = (a.YearId, a.GradeId, a.Gender, a.CampusId) != (current.YearId, current.GradeId, current.Gender, current.CampusId);
             if ((current.Status == "draft" || moved) && (await PlaceAsync(tx, a, ct)).Refused is { } closed)
             {
                 return closed;
@@ -276,8 +279,8 @@ internal static class ApplyEndpoints
             {
                 await tx.Command("""
                     UPDATE admission.application SET academic_year_id = $2, grade_id = $3, locale = $4, legal_name = $5, birth_date = $6, gender = $7, nationality = $8, id_type = $9, id_number = $10, address = $11,
-                           previous_school = $12, guardian_name = $13, relationship = $14, email = $15, second_name = $16::jsonb, second_relationship = $17, second_phone = $18, payer = $19, note = $20,
-                           waitlisted_at = CASE WHEN $21 THEN NULL ELSE waitlisted_at END, updated_at = now(), version = version + 1
+                           previous_school = $12, guardian_name = $13, relationship = $14, email = $15, second_name = $16::jsonb, second_relationship = $17, second_phone = $18, payer = $19, note = $20, campus_unit_id = $21,
+                           waitlisted_at = CASE WHEN $22 THEN NULL ELSE waitlisted_at END, updated_at = now(), version = version + 1
                     WHERE id = $1
                     """, [id, a.YearId, a.GradeId, .. Values(a), moved]).RunAsync(ct);
             }

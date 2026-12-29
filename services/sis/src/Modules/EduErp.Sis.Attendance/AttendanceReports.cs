@@ -65,11 +65,13 @@ internal static class AttendanceReports
             return null;
         }
 
-        // من انتقل بين شعبتين فسُجّل فيهما في اليوم نفسه يُحسب مرة: الأحدث تسجيلًا، كما في ملفه
+        // من انتقل بين شعبتين فسُجّل فيهما في اليوم نفسه يُحسب مرة: الأحدث تسجيلًا، كما في ملفه.
+        // وموظف الفرع لا يرى شعبة الفرع الآخر، ويرى أيام من انتقل منها إليه: تُحسب أيامه ولا يُحسب كشفها.
         const string Marks = """
             WITH sheets AS MATERIALIZED (
-                SELECT x.id, x.session_date, x.recorded_at, s.grade_id FROM attendance.session x JOIN academic.section s ON s.id = x.section_id
-                WHERE x.period IS NULL AND x.session_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR s.grade_id = $3) AND ($4::uuid[] IS NULL OR s.campus_unit_id = ANY($4))
+                SELECT x.id, x.session_date, x.recorded_at, coalesce(s.grade_id, academic.grade_of_section(x.section_id)) AS grade_id, s.id IS NOT NULL AS own
+                FROM attendance.session x LEFT JOIN academic.section s ON s.id = x.section_id
+                WHERE x.period IS NULL AND x.session_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR coalesce(s.grade_id, academic.grade_of_section(x.section_id)) = $3) AND ($4::uuid[] IS NULL OR s.id IS NULL OR s.campus_unit_id = ANY($4))
                   AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = x.tenant_id AND x.session_date BETWEEN h.starts_on AND h.ends_on)
             ), movers AS MATERIALIZED (
                 SELECT e.student_id FROM student.placement p JOIN student.enrollment e ON e.id = p.enrollment_id WHERE p.section_id IS NOT NULL GROUP BY e.student_id HAVING count(*) > 1
@@ -95,7 +97,7 @@ internal static class AttendanceReports
             {Marks}, each AS MATERIALIZED (
                 SELECT grade_id, student_id, count(*) AS entries, count(*) FILTER (WHERE status = 'present') AS present, count(*) FILTER (WHERE status = 'absent') AS absent,
                        count(*) FILTER (WHERE status = 'late') AS late, count(*) FILTER (WHERE status = 'excused') AS excused FROM marks GROUP BY grade_id, student_id)
-            SELECT g.id, g.name::text, count(DISTINCT e.student_id)::int, (SELECT count(*) FROM sheets x WHERE g.id IS NULL OR x.grade_id = g.id)::int,
+            SELECT g.id, g.name::text, count(DISTINCT e.student_id)::int, (SELECT count(*) FROM sheets x WHERE x.own AND (g.id IS NULL OR x.grade_id = g.id))::int,
                    coalesce(sum(e.entries), 0)::int, coalesce(sum(e.present), 0)::int, coalesce(sum(e.absent), 0)::int, coalesce(sum(e.late), 0)::int, coalesce(sum(e.excused), 0)::int
             FROM each e JOIN academic.grade g ON g.id = e.grade_id GROUP BY GROUPING SETS ((g.id, g.name, g.grade_order), ()) ORDER BY g.grade_order NULLS LAST
             """))

@@ -19,7 +19,7 @@ public abstract class FeeTestBase(ApiHost host)
 
     private protected sealed record Setup(School School, Session Admin, Guid Year, Dictionary<string, Guid> Grades);
 
-    private protected static readonly object Seller = new
+    internal static readonly object Seller = new
     {
         registration_name = "مدارس النموذج الأهلية",
         vat_number = "399999999900003",

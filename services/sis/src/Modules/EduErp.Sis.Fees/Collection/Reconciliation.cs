@@ -461,7 +461,7 @@ internal sealed partial class Reconciliation : IDisposable
             {
                 await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
                 return Results.Ok(await StatusAsync(tx, ct));
-            }).Returns<ReconciliationStatus>("getReconciliation", "Collection").RequireFeature("sis.fees").RequirePermission("sis.fees.read");
+            }).Returns<ReconciliationStatus>("getReconciliation", "Collection").RequireFeature("sis.fees").RequirePermission("sis.fees.read").RequireWholeSchool();
 
         endpoints.MapPost("/fees/reconciliation", async (Reconciliation reconciliation, TenantDataSource db, HttpContext http, CancellationToken ct) =>
             {

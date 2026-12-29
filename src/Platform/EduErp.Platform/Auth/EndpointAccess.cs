@@ -28,12 +28,17 @@ public static class EndpointAccess
     /// <summary>المستخدم يملك الإذن (بأي نطاق).</summary>
     public static TBuilder RequirePermission<TBuilder>(this TBuilder builder, string permission)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.RequireTenantUser().Require("permission_denied", u => u.HasPermission(permission));
+        builder.WithMetadata(new PermissionRule([permission])).RequireTenantUser().Require("permission_denied", u => u.HasPermission(permission));
 
     /// <summary>المستخدم يملك واحدًا من الأذونات (بأي نطاق).</summary>
     public static TBuilder RequireAnyPermission<TBuilder>(this TBuilder builder, params string[] permissions)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.RequireTenantUser().Require("permission_denied", u => permissions.Any(u.HasPermission));
+        builder.WithMetadata(new PermissionRule(permissions)).RequireTenantUser().Require("permission_denied", u => permissions.Any(u.HasPermission));
+
+    /// <summary>نقطة تقرأ المدرسة كلها أو تديرها: من قُصر على فرع لا رقم فيها يخصه وحده. بعد الإذن.</summary>
+    public static TBuilder RequireWholeSchool<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.Require("whole_school_only", _ => CampusScope.Current is null);
 
     /// <summary>الميزة ضمن اشتراك مدرسة المستخدم.</summary>
     public static TBuilder RequireFeature<TBuilder>(this TBuilder builder, string feature)

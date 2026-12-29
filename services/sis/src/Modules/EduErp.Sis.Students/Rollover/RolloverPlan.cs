@@ -5,7 +5,7 @@ namespace EduErp.Sis.Students.Rollover;
 
 /// <summary>طالب في العام الحالي، وما قررته المدرسة له إن قررت. وVerdict حكم نتيجته، حيث يُحكم صفه من النتائج.</summary>
 internal sealed record RolloverStudent(
-    Guid Id, Guid EnrollmentId, string Number, LocalizedText Name, string Gender, Guid GradeId, Guid? SectionId, string? Exception, RolloverVerdict? Verdict = null);
+    Guid Id, Guid EnrollmentId, string Number, LocalizedText Name, string Gender, Guid GradeId, Guid? SectionId, string? Exception, RolloverVerdict? Verdict = null, Guid? CampusUnitId = null);
 
 /// <summary>Reason: passed أو promoted (ينتقل ومعه مواد) أو repeat أو retake أو carry أو no_result.</summary>
 internal sealed record RolloverVerdict(string Reason, int FailedSubjects);
@@ -33,9 +33,10 @@ internal static class RolloverPlan
         SectionOption? Place(RolloverStudent student, GradeOption grade)
         {
             var from = student.SectionId is { } id ? sectionOf.GetValueOrDefault(id) : null;
+            var campus = from?.CampusUnitId ?? student.CampusUnitId;
             var fitting = next.Where(s => s.GradeId == grade.Id
                 && (s.Gender is null or "mixed" || s.Gender == (student.Gender == "male" ? "boys" : "girls"))
-                && (from?.CampusUnitId is null || s.CampusUnitId is null || s.CampusUnitId == from.CampusUnitId)).ToList();
+                && (campus is null || s.CampusUnitId is null || s.CampusUnitId == campus)).ToList();
             SectionOption? same = null;
             if (from is not null)
             {

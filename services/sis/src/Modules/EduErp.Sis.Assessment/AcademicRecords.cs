@@ -75,10 +75,12 @@ internal sealed class AcademicRecords : IPublishedResults
     private sealed record Row(PublishedVersion Published, DateOnly TermStart, int GradeOrder);
 
     private static Task<List<Row>> ReadAsync(TenantTransaction tx, Guid student, CancellationToken ct) => tx.Command("""
-        SELECT DISTINCT ON (l.id) l.id, r.version, y.code, t.id, t.code, r.published_at, r.detail::text, t.starts_on, g.grade_order
+        SELECT DISTINCT ON (l.id) l.id, r.version, y.code, t.id, t.code, r.published_at, r.detail::text, t.starts_on,
+               coalesce(g.grade_order, (SELECT x.grade_order FROM student.enrollment e JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id
+                                        JOIN academic.grade x ON x.tenant_id = p.tenant_id AND x.id = p.grade_id WHERE e.student_id = r.student_id AND e.academic_year_id = t.academic_year_id ORDER BY p.valid_from DESC LIMIT 1))
         FROM assessment.result r JOIN assessment.release l ON l.tenant_id = r.tenant_id AND l.id = r.release_id JOIN academic.term t ON t.tenant_id = l.tenant_id AND t.id = l.term_id
-        JOIN academic.academic_year y ON y.tenant_id = t.tenant_id AND y.id = t.academic_year_id JOIN academic.section s ON s.tenant_id = l.tenant_id AND s.id = l.section_id
-        JOIN academic.grade g ON g.tenant_id = s.tenant_id AND g.id = s.grade_id
+        JOIN academic.academic_year y ON y.tenant_id = t.tenant_id AND y.id = t.academic_year_id -- شعبة في فرع لا يراه السائل: صفها من توزيع الطالب نفسه
+        LEFT JOIN academic.section s ON s.tenant_id = l.tenant_id AND s.id = l.section_id LEFT JOIN academic.grade g ON g.tenant_id = s.tenant_id AND g.id = s.grade_id
         WHERE r.student_id = $1 ORDER BY l.id, r.version DESC
         """, student).ListAsync(r => new Row(
             new PublishedVersion(r.GetGuid(0), r.GetInt16(1), r.GetString(2), r.GetGuid(3), r.GetString(4), r.GetFieldValue<DateTimeOffset>(5), ResultDetail.Parse(r.GetString(6))),

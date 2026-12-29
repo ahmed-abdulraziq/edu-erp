@@ -10,9 +10,12 @@ using Microsoft.AspNetCore.Routing;
 
 namespace EduErp.Sis.Documents;
 
-internal sealed record DocumentSettings(LocalizedText School, FileLink? Logo, LocalizedText? SignatoryName, LocalizedText? SignatoryTitle);
+internal sealed record DocumentSettings(LocalizedText School, FileLink? Logo, LocalizedText? SignatoryName, LocalizedText? SignatoryTitle, IReadOnlyList<CampusSignatory> Campuses);
 
-internal sealed record SignatoryRequest(LocalizedText? Name, LocalizedText? Title);
+/// <summary>من يوقّع وثائق طلاب الفرع. بلا اسم: يوقّعها موقّع المدرسة.</summary>
+internal sealed record CampusSignatory(Guid CampusId, LocalizedText Campus, LocalizedText? Name, LocalizedText? Title);
+
+internal sealed record SignatoryRequest(LocalizedText? Name, LocalizedText? Title, Guid? CampusId = null);
 
 /// <summary>شعار المدرسة ومن يوقّع. يسريان على ما يصدر بعدهما، وما صدر يبقى كما هو.</summary>
 internal static class SettingsEndpoints
@@ -27,6 +30,16 @@ internal static class SettingsEndpoints
             return Results.Ok(await ReadAsync(tx, files, ct));
         }).Returns<DocumentSettings>("getDocumentSettings", DocumentEndpoints.Tag).RequireFeature(DocumentsModule.Feature).RequirePermission(DocumentsModule.Read);
         endpoints.MapPut("/document-settings/signatory", SignatoryAsync).Returns<DocumentSettings>("setDocumentSignatory", DocumentEndpoints.Tag).RequireFeature(DocumentsModule.Feature).RequirePermission(DocumentsModule.Manage);
+        endpoints.MapDelete("/document-settings/signatory/{campusId:guid}", async (Guid campusId, TenantDataSource db, IFileStore files, HttpContext http, CancellationToken ct) =>
+        {
+            var user = CurrentUser.From(http.User);
+            await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+            await tx.Command("DELETE FROM documents.signatory WHERE campus_unit_id = $1", campusId).RunAsync(ct);
+            await AuditTrail.RecordAsync(tx, user, "admin", "documents.signatory", "documents.settings", tx.Tenant.Value.ToString(), cancellationToken: ct);
+            var settings = await ReadAsync(tx, files, ct);
+            await tx.CommitAsync(ct);
+            return Results.Ok(settings);
+        }).Returns<DocumentSettings>("removeCampusSignatory", DocumentEndpoints.Tag).RequireFeature(DocumentsModule.Feature).RequirePermission(DocumentsModule.Manage);
         endpoints.MapPost("/document-settings/logo", LogoAsync).Returns<DocumentSettings>("uploadLogo", DocumentEndpoints.Tag)
             .DisableAntiforgery().RequireFeature(DocumentsModule.Feature).RequirePermission(DocumentsModule.Manage); // الدخول برمز في الرأس، لا بملف تعريف ارتباط
         endpoints.MapDelete("/document-settings/logo", async (TenantDataSource db, IFileStore files, HttpContext http, CancellationToken ct) =>
@@ -41,10 +54,17 @@ internal static class SettingsEndpoints
         }).Returns<DocumentSettings>("removeLogo", DocumentEndpoints.Tag).RequireFeature(DocumentsModule.Feature).RequirePermission(DocumentsModule.Manage);
     }
 
-    private static async Task<DocumentSettings> ReadAsync(TenantTransaction tx, IFileStore files, CancellationToken ct) => (await tx.Command("""
+    private static async Task<DocumentSettings> ReadAsync(TenantTransaction tx, IFileStore files, CancellationToken ct)
+    {
+        var campuses = await tx.Command("""
+            SELECT c.id, c.name::text, g.name::text, g.title::text FROM ref.campus c LEFT JOIN documents.signatory g ON g.tenant_id = c.tenant_id AND g.campus_unit_id = c.id
+            WHERE $1::uuid[] IS NULL OR c.id = ANY($1) ORDER BY c.sort_order, c.id
+            """, Sql.Null(CampusScope.Current?.Campuses.ToArray())).ListAsync(r => new CampusSignatory(r.GetGuid(0), r.Text(1), r.IsDBNull(2) ? null : r.Text(2), r.IsDBNull(3) ? null : r.Text(3)), ct);
+        return (await tx.Command("""
         SELECT o.name::text, s.logo_file_id, g.name::text, g.title::text FROM ref.organization o LEFT JOIN documents.settings s ON s.tenant_id = o.tenant_id
         LEFT JOIN documents.signatory g ON g.tenant_id = o.tenant_id AND g.campus_unit_id IS NULL
-        """).ListAsync(r => new DocumentSettings(r.Text(0), r.Value<Guid>(1) is { } logo ? files.Link(tx.Tenant, logo) : null, r.IsDBNull(2) ? null : r.Text(2), r.IsDBNull(3) ? null : r.Text(3)), ct))[0];
+        """).ListAsync(r => new DocumentSettings(r.Text(0), r.Value<Guid>(1) is { } logo ? files.Link(tx.Tenant, logo) : null, r.IsDBNull(2) ? null : r.Text(2), r.IsDBNull(3) ? null : r.Text(3), campuses), ct))[0];
+    }
 
     private static async Task<IResult> SignatoryAsync(SignatoryRequest request, TenantDataSource db, IFileStore files, HttpContext http, CancellationToken ct)
     {
@@ -56,9 +76,14 @@ internal static class SettingsEndpoints
 
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
+        if (request.CampusId is { } campus && !await Campuses.ExistsAsync(tx, campus, ct))
+        {
+            return ApiProblems.Invalid(new() { ["campus_id"] = ["Unknown campus."] });
+        }
+
         await tx.Command("""
-            INSERT INTO documents.signatory (tenant_id, name, title) VALUES ($1, $2, $3) ON CONFLICT (tenant_id, campus_unit_id) DO UPDATE SET name = excluded.name, title = excluded.title
-            """, tx.Tenant.Value, Sql.Json(name.ToJson()), Sql.Json(title.ToJson())).RunAsync(ct);
+            INSERT INTO documents.signatory (tenant_id, name, title, campus_unit_id) VALUES ($1, $2, $3, $4) ON CONFLICT (tenant_id, campus_unit_id) DO UPDATE SET name = excluded.name, title = excluded.title
+            """, tx.Tenant.Value, Sql.Json(name.ToJson()), Sql.Json(title.ToJson()), Sql.Null(request.CampusId)).RunAsync(ct);
         await AuditTrail.RecordAsync(tx, user, "admin", "documents.signatory", "documents.settings", tx.Tenant.Value.ToString(), cancellationToken: ct);
         var settings = await ReadAsync(tx, files, ct);
         await tx.CommitAsync(ct);

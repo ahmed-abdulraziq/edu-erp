@@ -99,9 +99,9 @@ internal sealed class DocumentCorrections(IEInvoicing eInvoicing, InvoiceIssuer 
     public static async Task<InvoiceSnapshot> NoteSnapshotAsync(TenantTransaction tx, Guid noteId, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("""
-            SELECT coalesce((SELECT d.snapshot FROM fees.document_correction d WHERE d.credit_note_id = c.id ORDER BY d.icv DESC LIMIT 1),
+            SELECT fees.shown(coalesce((SELECT d.snapshot FROM fees.document_correction d WHERE d.credit_note_id = c.id ORDER BY d.icv DESC LIMIT 1),
                             (SELECT d.previous_snapshot FROM fees.document_correction d WHERE d.invoice_id = c.invoice_id AND d.corrected_at > c.issued_at ORDER BY d.icv LIMIT 1),
-                            i.snapshot)::text
+                            i.snapshot))::text
             FROM fees.credit_note c JOIN fees.invoice i ON i.tenant_id = c.tenant_id AND i.id = c.invoice_id WHERE c.id = $1
             """);
         cmd.Parameters.AddWithValue(noteId);
@@ -118,7 +118,7 @@ internal sealed class DocumentCorrections(IEInvoicing eInvoicing, InvoiceIssuer 
         Rejected document;
         await using (var cmd = tx.CreateCommand("""
             SELECT c.id IS NOT NULL, coalesce(c.number, i.number), i.id, i.number, i.issued_at, i.guardian_profile_id, coalesce(c.issued_at, i.issued_at), coalesce(c.total, i.total), i.currency,
-                   c.reason_code, c.note, i.snapshot::text
+                   c.reason_code, c.note, fees.shown(i.snapshot)::text
             FROM fees.invoice i LEFT JOIN fees.credit_note c ON c.tenant_id = i.tenant_id AND c.invoice_id = i.id AND c.id = $1
             WHERE i.id = $1 OR c.id = $1
             """))

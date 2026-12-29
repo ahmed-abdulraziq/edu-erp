@@ -7,7 +7,7 @@ using SkiaSharp;
 
 namespace EduErp.Sis.Fees.Documents;
 
-internal sealed record DocumentLine(LocalizedText Item, LocalizedText Student, string StudentNumber, decimal Amount, decimal Discount, string TaxCode, decimal TaxRate, decimal Tax)
+internal sealed record DocumentLine(LocalizedText Item, LocalizedText Student, string StudentNumber, decimal Amount, decimal Discount, string TaxCode, decimal TaxRate, decimal Tax, bool Hidden = false)
 {
     public decimal Net => Amount - Discount;
 }
@@ -21,9 +21,12 @@ internal sealed record DocumentModel(
     public const string OpeningBalance = "opening_balance";
     public const string CreditNote = "credit_note";
 
+    /// <summary>فيه طالب من فرع لا يراه الموظف: المستند الضريبي لا يُطبع ناقصًا، فيطبعه من يرى المدرسة كلها.</summary>
+    public bool SpansCampuses => Lines.Any(l => l.Hidden);
+
     public static DocumentModel From(InvoiceDetail invoice, InvoiceSnapshot snapshot, string? qr, bool trial) => new(
         invoice.IsOpeningBalance ? OpeningBalance : Invoice, invoice.Number, invoice.IssuedAt, invoice.DueOn, invoice.Currency, snapshot.Seller, invoice.Guardian,
-        [.. invoice.Lines.Select(l => new DocumentLine(l.Item, snapshot.Student(l.StudentId).Name, snapshot.Student(l.StudentId).Number, l.Amount, l.Discount, l.TaxCode, l.TaxRate, l.TaxAmount))], qr, Trial: trial);
+        [.. invoice.Lines.Select(l => new DocumentLine(l.Item, snapshot.Student(l.StudentId).Name, snapshot.Student(l.StudentId).Number, l.Amount, l.Discount, l.TaxCode, l.TaxRate, l.TaxAmount, snapshot.Student(l.StudentId).Hidden))], qr, Trial: trial);
 }
 
 /// <summary>

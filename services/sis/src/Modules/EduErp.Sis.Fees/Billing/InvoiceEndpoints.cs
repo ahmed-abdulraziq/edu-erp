@@ -53,15 +53,15 @@ internal static class InvoiceEndpoints
             WITH credits AS (SELECT invoice_id, sum(total) AS credited FROM fees.credit_note GROUP BY invoice_id),
                  paid AS (SELECT invoice_id, sum(amount) AS paid FROM fees.allocation GROUP BY invoice_id),
                  rows AS (
-                    SELECT i.id, i.number, i.installment_seq, i.is_opening_balance, i.issued_at, i.due_on, i.snapshot, i.total, coalesce(c.credited, 0) AS credited,
+                    SELECT i.id, i.number, i.installment_seq, i.is_opening_balance, i.issued_at, i.due_on, v.snapshot, i.total, coalesce(c.credited, 0) AS credited,
                            i.total - coalesce(c.credited, 0) - coalesce(p.paid, 0) AS outstanding, z.status AS reporting, i.is_final
-                    FROM fees.invoice i
+                    FROM fees.invoice i CROSS JOIN LATERAL (SELECT fees.shown(i.snapshot) AS snapshot) v
                     LEFT JOIN credits c ON c.invoice_id = i.id LEFT JOIN paid p ON p.invoice_id = i.id
                     LEFT JOIN einvoice.zatca_document z ON z.tenant_id = i.tenant_id AND z.invoice_id = i.id AND z.superseded_at IS NULL
                     WHERE i.status = 'issued' AND ($2::uuid IS NULL OR i.academic_year_id = $2) AND ($3::uuid IS NULL OR i.issue_run_id = $3)
                       AND ($1::text IS NULL OR i.number ILIKE '%' || $1 || '%' OR (i.snapshot->'guardian')::text ILIKE '%' || $1 || '%'
-                           OR jsonb_path_query_array(i.snapshot, '$.students[*].name')::text ILIKE '%' || $1 || '%'
-                           OR jsonb_path_query_array(i.snapshot, '$.students[*].number')::text ILIKE '%' || $1 || '%')),
+                           OR jsonb_path_query_array(v.snapshot, '$.students[*].name')::text ILIKE '%' || $1 || '%'
+                           OR jsonb_path_query_array(v.snapshot, '$.students[*].number')::text ILIKE '%' || $1 || '%')),
                  matching AS (SELECT * FROM rows WHERE $4::text IS NULL OR ($4 = 'outstanding' AND outstanding > 0)
                                  OR ($4 = 'overdue' AND outstanding > 0 AND due_on < $7) OR ($4 = 'rejected' AND reporting = 'rejected'))
             SELECT id, number, installment_seq, is_opening_balance, issued_at, due_on, (snapshot->'guardian')::text,
@@ -114,10 +114,15 @@ internal static class InvoiceEndpoints
             return ApiProblems.NotFound();
         }
 
-        var trial = await SchoolTrial.IsOnAsync(tx, ct);
+        var model = DocumentModel.From(invoice, snapshot, qr, await SchoolTrial.IsOnAsync(tx, ct));
+        if (model.SpansCampuses)
+        {
+            return SpansCampuses();
+        }
+
         await AuditTrail.RecordAsync(tx, user, "data_access", "fees.invoice.read", "invoice", invoiceId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
-        return Results.File(document.Render(DocumentModel.From(invoice, snapshot, qr, trial)), Pdf, $"{invoice.Number}.pdf");
+        return Results.File(document.Render(model), Pdf, $"{invoice.Number}.pdf");
     }
 
     private static async Task<IResult> CreditAsync(Guid invoiceId, CreditNoteRequest request, TenantDataSource db, CreditNotes creditNotes, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct)
@@ -190,10 +195,17 @@ internal static class InvoiceEndpoints
             return ApiProblems.NotFound();
         }
 
+        if (model.SpansCampuses)
+        {
+            return SpansCampuses();
+        }
+
         await AuditTrail.RecordAsync(tx, user, "data_access", "fees.credit_note.read", "credit_note", creditNoteId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.File(document.Render(model), Pdf, $"{model.Number}.pdf");
     }
+
+    private static IResult SpansCampuses() => ApiProblems.Conflict("invoice_spans_campuses", "The document covers a student at another campus. Someone who sees the whole school can print it.");
 
     public static async Task<DocumentModel?> CreditModelAsync(TenantTransaction tx, IEInvoicing eInvoicing, Guid creditNoteId, CancellationToken ct, Guid? onlyGuardian = null)
     {

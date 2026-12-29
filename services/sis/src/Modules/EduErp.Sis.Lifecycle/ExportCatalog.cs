@@ -95,6 +95,7 @@ internal static class ExportCatalog
         new("comms.recipient", "مستلمو الرسائل", "Broadcast recipients"),
         new("platform.document_series", "تسلسل أرقام المستندات", "Document number series"),
         new("ref.organization", "بيانات المدرسة", "School details"),
+        new("ref.campus", "فروع المدرسة", "Campuses"),
     ];
 
     /// <summary>خارج التصدير، وسبب كل واحد مكتوب في ملف «اقرأني».</summary>

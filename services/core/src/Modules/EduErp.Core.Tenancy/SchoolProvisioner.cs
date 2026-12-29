@@ -1,4 +1,3 @@
-using System.Text.Json;
 using EduErp.Core.Contracts;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
@@ -54,17 +53,7 @@ internal sealed class SchoolProvisioner : ISchoolProvisioner
         }
 
         // المنتجات تجهّز المدرسة عندها من هذين الحدثين (إدارة الطلاب: نسختها المرجعية وإعدادات الرسوم)
-        await Outbox.AddAsync(transaction, new OutboxEvent("organization", "OrganizationUpdated", 1, "Organization", organizationId.ToString(), 1, new
-        {
-            organization_id = organizationId,
-            kind = "school",
-            name = JsonDocument.Parse(school.Name.ToJson()).RootElement,
-            country_code = "SA",
-            timezone = school.Timezone,
-            default_locale = "ar",
-            calendar = "gregorian",
-            status = "active",
-        }), cancellationToken);
+        await Organizations.PublishAsync(transaction, cancellationToken);
         await Outbox.AddAsync(transaction, new OutboxEvent("tenant-policy", "TenantPolicyChanged", 1, "TenantPolicy", transaction.Tenant.ToString(), 1, new { student_login_min_grade = 4 }), cancellationToken);
         return new ProvisionedSchool(organizationId, campuses);
     }

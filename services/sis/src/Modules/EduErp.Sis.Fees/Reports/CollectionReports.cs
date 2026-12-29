@@ -65,24 +65,14 @@ internal static class CollectionReports
             return null;
         }
 
-        // المدفوع يُسجَّل على الفاتورة لا على الابن: يُقسم على أبنائها بنسبة صافي كل منهم، بتقريب تراكمي فلا تضيع هللة
-        await using var read = tx.CreateCommand("""
+        await using var read = tx.CreateCommand($$"""
             WITH inv AS MATERIALIZED (
                 SELECT i.id, i.guardian_profile_id, i.due_on, coalesce(p.paid, 0) AS paid
                 FROM fees.invoice i LEFT JOIN (SELECT invoice_id, sum(amount) AS paid FROM fees.allocation GROUP BY invoice_id) p ON p.invoice_id = i.id
                 WHERE i.academic_year_id = $1 AND i.status = 'issued' AND NOT i.is_opening_balance
                   AND ($2 = 'all' OR ($2 = 'final' AND i.is_final) OR (NOT i.is_final AND i.installment_seq = $3))
-            ), credited AS (
-                SELECT invoice_line_id, sum(amount + tax_amount) AS total FROM fees.credit_note_line GROUP BY invoice_line_id
-            ), shares AS MATERIALIZED (
-                SELECT l.invoice_id, l.student_id, sum(l.amount - l.discount + l.tax_amount - coalesce(c.total, 0)) AS net
-                FROM fees.invoice_line l JOIN inv ON inv.id = l.invoice_id LEFT JOIN credited c ON c.invoice_line_id = l.id GROUP BY l.invoice_id, l.student_id
-            ), running AS (
-                SELECT *, sum(net) OVER (PARTITION BY invoice_id ORDER BY student_id) AS upto, sum(net) OVER (PARTITION BY invoice_id) AS whole FROM shares
-            ), parts AS (
-                SELECT inv.id, inv.guardian_profile_id, inv.due_on, r.student_id, r.net,
-                       CASE WHEN r.whole = 0 THEN 0 ELSE round(inv.paid * r.upto / r.whole, 2) - round(inv.paid * (r.upto - r.net) / r.whole, 2) END AS paid
-                FROM running r JOIN inv ON inv.id = r.invoice_id
+            ), {{InvoiceShares.Cte}}, parts AS (
+                SELECT inv.id, inv.guardian_profile_id, inv.due_on, x.student_id, x.net, x.paid FROM shares x JOIN inv ON inv.id = x.invoice_id
             ), placed AS (
                 SELECT DISTINCT ON (e.student_id) e.student_id, p.grade_id FROM student.enrollment e JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id
                 WHERE e.academic_year_id = $1 ORDER BY e.student_id, p.valid_from DESC
@@ -118,9 +108,14 @@ internal static class CollectionReports
             }
         }
 
-        await using var opening = tx.CreateCommand("""
-            SELECT coalesce(sum(b.outstanding), 0), count(DISTINCT b.guardian_profile_id)::int
-            FROM fees.v_invoice_balance b JOIN fees.invoice i ON i.id = b.invoice_id WHERE i.is_opening_balance AND b.outstanding > 0
+        await using var opening = tx.CreateCommand($$"""
+            WITH inv AS MATERIALIZED (
+                SELECT i.id, i.guardian_profile_id, coalesce(p.paid, 0) AS paid
+                FROM fees.invoice i LEFT JOIN (SELECT invoice_id, sum(amount) AS paid FROM fees.allocation GROUP BY invoice_id) p ON p.invoice_id = i.id
+                WHERE i.is_opening_balance AND i.status = 'issued'
+            ), {{InvoiceShares.Cte}}
+            SELECT coalesce(sum(x.net - x.paid), 0), count(DISTINCT inv.guardian_profile_id)::int
+            FROM shares x JOIN inv ON inv.id = x.invoice_id JOIN student.student s ON s.id = x.student_id WHERE x.net > x.paid
             """);
         await using var arrears = await opening.ExecuteReaderAsync(ct);
         await arrears.ReadAsync(ct);

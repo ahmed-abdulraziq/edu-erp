@@ -109,7 +109,7 @@ internal static class BillingPlanner
             JOIN shares i ON i.due_on = $2 AND (i.plan_id = e.installment_plan_id OR (e.installment_plan_id IS NULL AND i.is_default))
             LEFT JOIN payer ON payer.student_id = e.student_id
             LEFT JOIN ref.person pe ON pe.person_id = payer.guardian_person_id
-            LEFT JOIN student.v_sibling_rank r ON r.tenant_id = e.tenant_id AND r.student_id = e.student_id AND r.guardian_person_id = payer.guardian_person_id
+            LEFT JOIN student.sibling_ranks() r ON r.student_id = e.student_id AND r.guardian_person_id = payer.guardian_person_id
             LEFT JOIN fees.billed_installment b ON b.tenant_id = e.tenant_id AND b.enrollment_id = e.id AND b.installment_seq = i.seq AND b.released_by IS NULL
             WHERE e.academic_year_id = $1 AND e.ended_on IS NULL AND ($3::uuid IS NULL OR e.student_id = $3)
             ORDER BY s.student_number
@@ -125,7 +125,7 @@ internal static class BillingPlanner
             rows.Add(new Row(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), LocalizedText.FromJson(reader.GetString(3)), reader.GetString(4),
                 reader.GetString(5), reader.GetString(6), reader.GetGuid(7), LocalizedText.FromJson(reader.GetString(8)), reader.GetGuid(9), reader.GetInt16(10),
                 reader.GetDecimal(11), reader.GetDecimal(12), reader.GetBoolean(13), guardian,
-                guardian is null ? null : LocalizedText.FromJson(reader.GetString(15)), (int)reader.GetInt64(16)));
+                guardian is null ? null : LocalizedText.FromJson(reader.GetString(15)), reader.GetInt32(16)));
         }
 
         return rows;

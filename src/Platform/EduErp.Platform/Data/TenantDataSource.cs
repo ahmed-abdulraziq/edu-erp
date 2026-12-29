@@ -1,4 +1,5 @@
 using System.Data;
+using EduErp.Platform.Auth;
 using Npgsql;
 
 namespace EduErp.Platform.Data;
@@ -7,9 +8,13 @@ namespace EduErp.Platform.Data;
 /// المدخل الوحيد للقاعدة من كود الوحدات. كل عمل على بيانات مستأجر يبدأ بمعاملة
 /// تضبط <c>app.tenant_id</c> محليًا لها (<c>set_config(..., true)</c> يعادل <c>SET LOCAL</c>)،
 /// فتطبّق سياسات أمان الصفوف، ولا يتسرب المستأجر إلى استخدام لاحق للاتصال نفسه من المجمّع.
+/// وطلب الموظف المقصور على فروع يضبط معه دور edu_campus وفروعه (<see cref="CampusScope"/>).
 /// </summary>
 public sealed class TenantDataSource : IAsyncDisposable
 {
+    private const string Tenant = "SELECT set_config('app.tenant_id', $1, true)";
+    private const string Campus = ", set_config('app.campuses', $2, true), set_config('app.profile_id', $3, true), set_config('role', 'edu_campus', true)";
+
     private readonly NpgsqlDataSource _dataSource;
 
     public TenantDataSource(NpgsqlDataSource dataSource)
@@ -35,9 +40,17 @@ public sealed class TenantDataSource : IAsyncDisposable
         try
         {
             var transaction = await connection.BeginTransactionAsync(isolation, cancellationToken).ConfigureAwait(false);
-            await using (var command = new NpgsqlCommand("SELECT set_config('app.tenant_id', $1, true)", connection, transaction))
+            // طلب موظف مقصور على فروع: الدور والفروع لهذه المعاملة وحدها، كالمستأجر. ومعاملته لمستأجر آخر لها فحصها.
+            var scope = CampusScope.Current is { } current && current.Tenant == tenant ? current : null;
+            await using (var command = new NpgsqlCommand(scope is null ? Tenant : Tenant + Campus, connection, transaction))
             {
                 command.Parameters.Add(new NpgsqlParameter { Value = tenant.Value.ToString() });
+                if (scope is not null)
+                {
+                    command.Parameters.Add(new NpgsqlParameter { Value = string.Join(',', scope.Campuses) });
+                    command.Parameters.Add(new NpgsqlParameter { Value = scope.ProfileId.ToString() });
+                }
+
                 await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
             }
 

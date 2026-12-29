@@ -43,9 +43,9 @@ internal static class IssueEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/fees/years/{yearId:guid}/issuing", OverviewAsync).Returns<IssueOverview>("getInvoiceIssuing", "Fees")
-            .RequireFeature(Feature).RequirePermission("sis.fees.read");
+            .RequireFeature(Feature).RequirePermission("sis.fees.read").RequireWholeSchool();
         endpoints.MapGet("/fees/years/{yearId:guid}/issuing/preview", PreviewAsync).Returns<IssuePreview>("previewInvoices", "Fees")
-            .RequireFeature(Feature).RequirePermission("sis.fees.read");
+            .RequireFeature(Feature).RequirePermission("sis.fees.read").RequireWholeSchool();
         endpoints.MapPost("/fees/years/{yearId:guid}/issuing", IssueAsync).Returns<IssueResult>("issueInvoices", "Fees")
             .RequireFeature(Feature).RequirePermission("sis.fees.issue");
     }

@@ -15,6 +15,7 @@ public static class TenancyModule
     public static IEndpointRouteBuilder MapTenancyEndpoints(this IEndpointRouteBuilder endpoints)
     {
         SchoolEndpoints.Map(endpoints);
+        CampusEndpoints.Map(endpoints);
         return endpoints;
     }
 }

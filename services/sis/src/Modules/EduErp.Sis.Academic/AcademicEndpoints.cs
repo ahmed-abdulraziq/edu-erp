@@ -3,6 +3,7 @@ using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
+using EduErp.Sis.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -115,6 +116,11 @@ internal static class AcademicEndpoints
         g.MapGet("/subjects", ListSubjectsAsync).Returns<IReadOnlyList<SubjectItem>>("listSubjects", "Academic").RequireFeature(Feature).RequirePermission(Read);
         g.MapPost("/subjects", CreateSubjectAsync).Returns<CreatedRef>("createSubject", "Academic", StatusCodes.Status201Created)
             .RequireFeature(Feature).RequirePermission(Manage);
+        g.MapGet("/campuses", async (TenantDataSource db, HttpContext http, CancellationToken ct) =>
+        {
+            await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+            return Results.Ok(await Campuses.ListAsync(tx, ct));
+        }).Returns<IReadOnlyList<CampusRef>>("listCampuses", "Academic").RequireAnyPermission(Read, "sis.admissions.read", "sis.attendance.read", "sis.documents.read", "sis.messages.read", "sis.results.read");
         g.MapGet("/teachers", ListTeachersAsync).Returns<IReadOnlyList<PersonRef>>("listTeachers", "Academic").RequireFeature(Feature).RequirePermission(Read);
     }
 
@@ -516,6 +522,11 @@ internal static class AcademicEndpoints
             return ApiProblems.Conflict("no_academic_year", "Create the academic year first.", "academic_year_id");
         }
 
+        if (request.CampusUnitId is { } campus && !await Campuses.ExistsAsync(tx, campus, ct))
+        {
+            return ApiProblems.Invalid(new() { ["campus_unit_id"] = ["Unknown campus."] });
+        }
+
         var id = Guid.CreateVersion7();
         try
         {
@@ -555,6 +566,11 @@ internal static class AcademicEndpoints
         }
 
         await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        if (request.CampusUnitId is { } campus && !await Campuses.ExistsAsync(tx, campus, ct))
+        {
+            return ApiProblems.Invalid(new() { ["campus_unit_id"] = ["Unknown campus."] });
+        }
+
         int enrolled;
         await using (var cmd = tx.CreateCommand("""
             SELECT count(*)::int FROM student.placement p JOIN student.enrollment e ON e.tenant_id = p.tenant_id AND e.id = p.enrollment_id

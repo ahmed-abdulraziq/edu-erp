@@ -11,6 +11,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_app') THEN
         CREATE ROLE edu_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_campus') THEN
+        CREATE ROLE edu_campus NOLOGIN NOSUPERUSER NOBYPASSRLS;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edu_ops') THEN
         CREATE ROLE edu_ops NOLOGIN NOSUPERUSER NOBYPASSRLS;
     END IF;
@@ -19,6 +22,9 @@ BEGIN
     END IF;
     IF NOT pg_has_role('edu_ops', 'edu_app', 'MEMBER') THEN
         GRANT edu_app TO edu_ops;
+    END IF;
+    IF NOT pg_has_role('edu_campus', 'edu_app', 'MEMBER') THEN
+        GRANT edu_app TO edu_campus;
     END IF;
 
     FOR service IN
@@ -43,10 +49,15 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- يتحول إليه طلب الموظف المقصور على فرع، ولا يُورث: بغير ذلك تسري سياسات الفرع على كل طلب
+    IF NOT pg_has_role('edu_sis_app', 'edu_campus', 'SET') THEN
+        GRANT edu_campus TO edu_sis_app WITH INHERIT FALSE, SET TRUE;
+    END IF;
+
     -- عزل المستأجرين على RLS: لا يُرحَّل إن كان لأي دور خدمة ما يتجاوزه أو يوسّع صلاحياته
     IF EXISTS (SELECT 1 FROM pg_roles r
                WHERE r.rolname IN ('edu_core_app', 'edu_sis_app', 'edu_core_ops', 'edu_core_relay', 'edu_sis_relay',
-                                   'edu_app', 'edu_ops', 'edu_relay')
+                                   'edu_app', 'edu_ops', 'edu_relay', 'edu_campus')
                  AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb
                       OR EXISTS (SELECT 1 FROM pg_roles g WHERE g.rolname = 'cloudsqlsuperuser'
                                  AND pg_has_role(r.oid, g.oid, 'MEMBER')))) THEN

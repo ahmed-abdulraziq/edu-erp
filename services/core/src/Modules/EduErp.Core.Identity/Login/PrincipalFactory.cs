@@ -100,6 +100,7 @@ internal sealed class PrincipalFactory(TenantDataSource db, ITenantDirectory ten
                 SELECT DISTINCT rp.permission_code, ra.scope_unit_id
                 FROM identity.role_assignment ra
                 JOIN identity.role_permission rp ON rp.role_id = ra.role_id
+                JOIN identity.permission p ON p.code = rp.permission_code AND (ra.scope_unit_id IS NULL OR p.campus_scoped) -- ما هو للمدرسة كلها لا يُمنح على فرع
                 WHERE ra.profile_id = $1 AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())
                 ORDER BY 1, 2
                 """);

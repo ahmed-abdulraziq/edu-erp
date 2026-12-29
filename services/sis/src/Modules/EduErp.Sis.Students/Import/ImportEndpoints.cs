@@ -56,19 +56,19 @@ internal static class ImportEndpoints
     {
         var g = endpoints.MapGroup("/imports/students");
         g.MapGet("/template", TemplateAsync).WithName("downloadImportTemplate").WithTags("Import")
-            .Produces<IFormFile>(StatusCodes.Status200OK, WorkbookWriter.ContentType).RequireFeature(Feature).RequirePermission(Write);
-        g.MapGet("", ListAsync).Returns<IReadOnlyList<StudentImportItem>>("listStudentImports", "Import").RequireFeature(Feature).RequirePermission(Write);
+            .Produces<IFormFile>(StatusCodes.Status200OK, WorkbookWriter.ContentType).RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool();
+        g.MapGet("", ListAsync).Returns<IReadOnlyList<StudentImportItem>>("listStudentImports", "Import").RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool();
         g.MapPost("", UploadAsync).Returns<StudentImport>("uploadStudentImport", "Import", StatusCodes.Status201Created)
-            .DisableAntiforgery().RequireFeature(Feature).RequirePermission(Write); // الدخول برمز في الرأس، لا بملف تعريف ارتباط
-        g.MapGet("/{importId:guid}", GetAsync).Returns<StudentImport>("getStudentImport", "Import").RequireFeature(Feature).RequirePermission(Write);
-        g.MapPut("/{importId:guid}/mapping", RemapAsync).Returns<StudentImport>("setImportMapping", "Import").RequireFeature(Feature).RequirePermission(Write);
-        g.MapPost("/{importId:guid}/sections", CreateSectionsAsync).Returns<StudentImport>("createImportSections", "Import").RequireFeature(Feature).RequirePermission(Write).RequirePermission(Manage);
+            .DisableAntiforgery().RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool(); // الدخول برمز في الرأس، لا بملف تعريف ارتباط
+        g.MapGet("/{importId:guid}", GetAsync).Returns<StudentImport>("getStudentImport", "Import").RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool();
+        g.MapPut("/{importId:guid}/mapping", RemapAsync).Returns<StudentImport>("setImportMapping", "Import").RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool();
+        g.MapPost("/{importId:guid}/sections", CreateSectionsAsync).Returns<StudentImport>("createImportSections", "Import").RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool().RequirePermission(Manage);
         g.MapGet("/{importId:guid}/report", ReportAsync).WithName("downloadImportReport").WithTags("Import")
             .Produces<IFormFile>(StatusCodes.Status200OK, WorkbookWriter.ContentType).ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireFeature(Feature).RequirePermission(Write);
-        g.MapPost("/{importId:guid}/commit", CommitAsync).Returns<StudentImport>("commitStudentImport", "Import").RequireFeature(Feature).RequirePermission(Write);
+            .RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool();
+        g.MapPost("/{importId:guid}/commit", CommitAsync).Returns<StudentImport>("commitStudentImport", "Import").RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool();
         g.MapDelete("/{importId:guid}", DeleteAsync).ReturnsNothing("deleteStudentImport", "Import", StatusCodes.Status204NoContent)
-            .RequireFeature(Feature).RequirePermission(Write);
+            .RequireFeature(Feature).RequirePermission(Write).RequireWholeSchool();
     }
 
     // ---------------------------------------------------------------- القالب والتقرير

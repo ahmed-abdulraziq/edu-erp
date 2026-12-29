@@ -8,9 +8,10 @@ namespace EduErp.Sis.Contracts;
 /// <summary>ولي أمر بجواله: من له ملف في المدرسة بالجوال نفسه يُربط به، فيُعرف الإخوة.</summary>
 public sealed record NewGuardian(LocalizedText Name, string Phone, string? Email, string Relationship, bool IsPayer, bool IsPrimary);
 
+/// <summary>CampusId لمن لا شعبة له؛ ومن له شعبة ففرعه فرعها.</summary>
 public sealed record NewStudent(
     LocalizedText LegalName, DateOnly? BirthDate, string? Gender, string? Nationality, string? IdType, string? IdNumber, string? Address,
-    Guid GradeId, Guid? SectionId, IReadOnlyList<NewGuardian> Guardians);
+    Guid GradeId, Guid? SectionId, IReadOnlyList<NewGuardian> Guardians, Guid? CampusId = null);
 
 public sealed record RegisteredStudent(Guid Id, string Number, Guid EnrollmentId, Guid AcademicYearId);
 

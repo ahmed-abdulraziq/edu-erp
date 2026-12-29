@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using EduErp.Platform;
+using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
 using EduErp.Sis.Fees.Billing;
@@ -21,19 +22,35 @@ internal sealed record ArrearsReport(DateOnly AsOf, string Currency, int Guardia
 /// <summary>من عليه مبالغ فات موعدها، الأكبر أولًا، ومعها الأرصدة الافتتاحية.</summary>
 internal static class ArrearsReports
 {
+    private const string Late = """
+        credits AS (SELECT invoice_id, sum(total) AS total FROM fees.credit_note GROUP BY invoice_id),
+        paid AS (SELECT invoice_id, sum(amount) AS total FROM fees.allocation GROUP BY invoice_id),
+        late AS MATERIALIZED (
+            SELECT i.id AS invoice_id, i.guardian_profile_id, i.due_on, $1 - i.due_on AS days, i.total - coalesce(c.total, 0) - coalesce(p.total, 0) AS owed, i.snapshot->'students' AS students
+            FROM fees.invoice i LEFT JOIN credits c ON c.invoice_id = i.id LEFT JOIN paid p ON p.invoice_id = i.id
+            WHERE i.status = 'issued' AND i.due_on < $1 AND i.total - coalesce(c.total, 0) - coalesce(p.total, 0) > 0),
+        children AS (SELECT guardian_profile_id, count(DISTINCT c->>'id')::int AS n, string_agg(DISTINCT c->>'number', '، ') AS numbers FROM late, jsonb_array_elements(students) c GROUP BY guardian_profile_id)
+        """;
+
+    // لموظف الفرع: نصيب أبناء فرعه وحدهم من كل فاتورة
+    private const string LateOfCampus = $"""
+        inv AS MATERIALIZED (
+            SELECT i.id, i.guardian_profile_id, i.due_on, coalesce(p.total, 0) AS paid
+            FROM fees.invoice i LEFT JOIN (SELECT invoice_id, sum(amount) AS total FROM fees.allocation GROUP BY invoice_id) p ON p.invoice_id = i.id WHERE i.status = 'issued' AND i.due_on < $1),
+        {InvoiceShares.Cte},
+        late AS MATERIALIZED (
+            SELECT inv.id AS invoice_id, inv.guardian_profile_id, inv.due_on, $1 - inv.due_on AS days, x.net - x.paid AS owed, s.student_number
+            FROM shares x JOIN inv ON inv.id = x.invoice_id JOIN student.student s ON s.id = x.student_id WHERE x.net > x.paid),
+        children AS (SELECT guardian_profile_id, count(DISTINCT student_number)::int AS n, string_agg(DISTINCT student_number, '، ') AS numbers FROM late GROUP BY guardian_profile_id)
+        """;
+
     public static async Task<ArrearsReport> ReadAsync(TenantTransaction tx, int? limit, int offset, CancellationToken ct)
     {
         var today = await InvoiceIssuer.SchoolTodayAsync(tx, InvoiceIssuer.Now(), ct);
         var currency = (await FeeSetupStore.ReadOptionsAsync(tx, ct)).Currency;
-        await using var cmd = tx.CreateCommand("""
-            WITH credits AS (SELECT invoice_id, sum(total) AS total FROM fees.credit_note GROUP BY invoice_id),
-                 paid AS (SELECT invoice_id, sum(amount) AS total FROM fees.allocation GROUP BY invoice_id),
-                 late AS MATERIALIZED (
-                     SELECT i.guardian_profile_id, i.due_on, $1 - i.due_on AS days, i.total - coalesce(c.total, 0) - coalesce(p.total, 0) AS owed, i.snapshot->'students' AS students
-                     FROM fees.invoice i LEFT JOIN credits c ON c.invoice_id = i.id LEFT JOIN paid p ON p.invoice_id = i.id
-                     WHERE i.status = 'issued' AND i.due_on < $1 AND i.total - coalesce(c.total, 0) - coalesce(p.total, 0) > 0),
-                 children AS (SELECT guardian_profile_id, count(DISTINCT c->>'id')::int AS n, string_agg(DISTINCT c->>'number', '، ') AS numbers FROM late, jsonb_array_elements(students) c GROUP BY guardian_profile_id)
-            SELECT l.guardian_profile_id, coalesce(max(pe.display_name::text), '{}'), coalesce(max(ch.n), 0), count(*)::int, min(l.due_on), sum(l.owed) AS owed,
+        await using var cmd = tx.CreateCommand($$"""
+            WITH {{(CampusScope.Current is null ? Late : LateOfCampus)}}
+            SELECT l.guardian_profile_id, coalesce(max(pe.display_name::text), '{}'), coalesce(max(ch.n), 0), count(DISTINCT l.invoice_id)::int, min(l.due_on), sum(l.owed) AS owed,
                    coalesce(sum(l.owed) FILTER (WHERE l.days <= 30), 0), coalesce(sum(l.owed) FILTER (WHERE l.days BETWEEN 31 AND 60), 0),
                    coalesce(sum(l.owed) FILTER (WHERE l.days BETWEEN 61 AND 90), 0), coalesce(sum(l.owed) FILTER (WHERE l.days > 90), 0),
                    count(DISTINCT l.guardian_profile_id)::int, coalesce(max(ch.numbers), '')

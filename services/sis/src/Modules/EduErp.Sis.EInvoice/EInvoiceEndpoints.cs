@@ -28,14 +28,14 @@ internal static partial class EInvoiceEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/einvoice/status", StatusAsync).Returns<EInvoiceStatus>("getEInvoiceStatus", "EInvoice")
-            .RequireFeature(Feature).RequirePermission("sis.fees.read");
+            .RequireFeature(Feature).RequirePermission("sis.fees.read").RequireWholeSchool();
         endpoints.MapPut("/einvoice/seller", SaveSellerAsync).Returns<EInvoiceStatus>("saveEInvoiceSeller", "EInvoice")
             .RequireFeature(Feature).RequirePermission("sis.fees.manage");
         endpoints.MapPost("/einvoice/registration", RegisterAsync).Returns<EInvoiceStatus>("registerEInvoicing", "EInvoice")
             .RequireFeature(Feature).RequirePermission("sis.fees.manage");
         endpoints.MapGet("/einvoice/documents/{documentId:guid}/xml", XmlAsync).WithName("downloadEInvoiceXml").WithTags("EInvoice")
             .Produces<IFormFile>(StatusCodes.Status200OK, "application/xml").ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireFeature(Feature).RequirePermission("sis.fees.read");
+            .RequireFeature(Feature).RequirePermission("sis.fees.read").RequireWholeSchool();
     }
 
     private static async Task<IResult> StatusAsync(TenantDataSource db, IEInvoicing eInvoicing, HttpContext http, CancellationToken ct)

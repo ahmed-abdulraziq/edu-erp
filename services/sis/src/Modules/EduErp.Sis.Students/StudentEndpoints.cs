@@ -48,7 +48,7 @@ internal sealed record GuardianInput(
 
 internal sealed record CreateStudentRequest(
     LocalizedText? LegalName, DateOnly? BirthDate, string? Gender, string? Nationality, string? IdType, string? IdNumber, string? Address,
-    Guid? GradeId, Guid? SectionId, DateOnly? EnrolledOn, IReadOnlyList<GuardianInput>? Guardians);
+    Guid? GradeId, Guid? SectionId, DateOnly? EnrolledOn, IReadOnlyList<GuardianInput>? Guardians, Guid? CampusId = null);
 
 internal sealed record UpdateStudentRequest(
     int? Version, LocalizedText? LegalName, DateOnly? BirthDate, string? Gender, string? Nationality, string? IdType, string? IdNumber, string? Address);
@@ -290,9 +290,8 @@ internal static class StudentEndpoints
                 LEFT JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id AND p.valid_to IS NULL
                 LEFT JOIN academic.grade gr ON gr.tenant_id = p.tenant_id AND gr.id = p.grade_id
             ), rank AS (
-                -- ترتيب student.v_sibling_rank نفسه، لكن على أسرة الطالب وحدها لا على المدرسة كلها
-                SELECT *, CASE WHEN ranked THEN rank() OVER (PARTITION BY guardian_person_id, ranked
-                                                             ORDER BY grade_order DESC, birth_date, student_id) END AS sibling_rank
+                -- الترتيب على الأسرة كلها، ومنها أخ في فرع آخر لا يراه موظف الفرع
+                SELECT *, CASE WHEN ranked THEN student.sibling_rank(student_id, guardian_person_id) END AS sibling_rank
                 FROM info
             )
             SELECT DISTINCT ON (student_id) student_id, legal_name::text, grade_id, code, grade_order, name::text, sibling_rank::int

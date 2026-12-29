@@ -82,8 +82,7 @@ internal static class Tills
             await using var cmd = tx.CreateCommand("""
                 WITH l AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended('fees.till:' || $2::text, 0)))
                 INSERT INTO fees.cash_session (id, tenant_id, cashier_profile_id, opened_at, opening_float, till_number)
-                SELECT $1, $2, $3, $4, $5, coalesce((SELECT max(till_number) FROM fees.cash_session WHERE cashier_profile_id = $3),
-                                                    (SELECT coalesce(max(till_number), 0) + 1 FROM fees.cash_session)) FROM l
+                SELECT $1, $2, $3, $4, $5, fees.next_till($3) FROM l
                 """);
             cmd.Parameters.AddWithValue(id);
             cmd.Parameters.AddWithValue(tx.Tenant.Value);

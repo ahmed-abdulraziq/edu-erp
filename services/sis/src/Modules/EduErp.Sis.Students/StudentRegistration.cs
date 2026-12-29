@@ -40,7 +40,7 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
     }
 
     private static CreateStudentRequest ToRequest(NewStudent s) => new(s.LegalName, s.BirthDate, s.Gender, s.Nationality, s.IdType, s.IdNumber, s.Address, s.GradeId, s.SectionId, null,
-        [.. s.Guardians.Select(g => new GuardianInput(null, g.Name, g.Phone, g.Email, g.Relationship, g.IsPayer, true, g.IsPrimary))]);
+        [.. s.Guardians.Select(g => new GuardianInput(null, g.Name, g.Phone, g.Email, g.Relationship, g.IsPayer, true, g.IsPrimary))], s.CampusId);
 
     private static Dictionary<string, string[]> Check(CreateStudentRequest request)
     {
@@ -71,6 +71,7 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
         Guid yearId;
         string yearCode;
         DateOnly enrolledOn;
+        Guid? campus;
         Dictionary<Guid, Guid> existing;
         await using (var check = await db.BeginAsync(tenant, ct))
         {
@@ -88,14 +89,9 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
                 enrolledOn = request.EnrolledOn ?? (today > starts ? today : starts);
             }
 
-            await using (var cmd = check.CreateCommand("SELECT 1 FROM student.student WHERE id_type = $1 AND id_number = $2"))
+            if ((await check.Command("SELECT student.id_taken($1, $2)", request.IdType!, idNumber).ListAsync(r => r.GetBoolean(0), ct))[0])
             {
-                cmd.Parameters.AddWithValue(request.IdType!);
-                cmd.Parameters.AddWithValue(idNumber);
-                if (await cmd.ExecuteScalarAsync(ct) is not null)
-                {
-                    return (null, ApiProblems.Conflict("student_exists", "A student with this ID is already registered.", "id_number"));
-                }
+                return (null, ApiProblems.Conflict("student_exists", "A student with this ID is already registered.", "id_number"));
             }
 
             if (await StudentLimit.RefusalAsync(check, 1, ct) is { } full)
@@ -106,6 +102,12 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
             if (await PlacementEndpoints.CheckSectionAsync(check, request.SectionId, request.GradeId!.Value, yearId, request.Gender!, ct) is { } refused)
             {
                 return (null, refused);
+            }
+
+            (var elsewhere, campus) = await PlacementEndpoints.CampusAsync(check, request.SectionId, request.CampusId, ct);
+            if (elsewhere is not null)
+            {
+                return (null, elsewhere);
             }
 
             (var unknown, existing) = await GuardianEndpoints.CheckExistingAsync(check, guardians, ct);
@@ -143,8 +145,8 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
 
                 await using (var cmd = tx.CreateCommand("""
                 INSERT INTO student.student (id, tenant_id, profile_id, person_id, student_number, legal_name, birth_date, gender,
-                                             nationality, id_type, id_number, home_address, version)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0)
+                                             nationality, id_type, id_number, home_address, campus_unit_id, version)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0)
                 """))
                 {
                     cmd.Parameters.AddWithValue(studentId);
@@ -160,6 +162,7 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
                     cmd.Parameters.AddWithValue(idNumber);
                     cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, string.IsNullOrWhiteSpace(request.Address)
                         ? DBNull.Value : JsonSerializer.Serialize(new { text = request.Address.Trim() }));
+                    cmd.Parameters.Add(Sql.Null(campus));
                     await cmd.ExecuteNonQueryAsync(ct);
                 }
 
@@ -176,7 +179,7 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
                     await cmd.ExecuteNonQueryAsync(ct);
                 }
 
-                var placement = await PlacementEndpoints.InsertAsync(tx, enrollmentId, yearId, request.GradeId!.Value, request.SectionId, enrolledOn, "initial", ct);
+                var placement = await PlacementEndpoints.InsertAsync(tx, enrollmentId, yearId, request.GradeId!.Value, request.SectionId, campus, enrolledOn, "initial", ct);
                 await using (var cmd = tx.CreateCommand("""
                 INSERT INTO student.status_history (tenant_id, student_id, from_status, to_status, effective_date, reason_code, recorded_by)
                 VALUES ($1, $2, NULL, 'enrolled', $3, 'registered', $4)

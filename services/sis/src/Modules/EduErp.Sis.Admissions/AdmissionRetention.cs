@@ -111,8 +111,8 @@ internal sealed partial class AdmissionRetention(TenantDataSource db, IFileStore
     {
         var stored = await tx.Command("SELECT file_id FROM admission.attachment WHERE application_id = $1", id).ListAsync(r => r.GetGuid(0), ct);
         await tx.Command("""
-            INSERT INTO admission.deletion (tenant_id, number, last_status, academic_year_id, grade_id, submitted_at, files, reason)
-            SELECT tenant_id, number, status, academic_year_id, grade_id, submitted_at, $2, $3 FROM admission.application WHERE id = $1
+            INSERT INTO admission.deletion (tenant_id, number, last_status, academic_year_id, grade_id, campus_unit_id, submitted_at, files, reason)
+            SELECT tenant_id, number, status, academic_year_id, grade_id, campus_unit_id, submitted_at, $2, $3 FROM admission.application WHERE id = $1
             """, id, (short)stored.Count, reason).RunAsync(ct);
         await tx.Command("DELETE FROM admission.application WHERE id = $1", id).RunAsync(ct);
         foreach (var file in stored)

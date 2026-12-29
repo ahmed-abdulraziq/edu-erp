@@ -29,6 +29,8 @@ internal static class CashReports
         var day = date ?? await InvoiceIssuer.SchoolTodayAsync(tx, InvoiceIssuer.Now(), ct);
         var currency = (await FeeSetupStore.ReadOptionsAsync(tx, ct)).Currency;
         const string Bounds = "WITH z AS (SELECT coalesce((SELECT timezone FROM ref.organization), 'Asia/Riyadh') AS zone), d AS MATERIALIZED (SELECT $1::timestamp AT TIME ZONE zone AS start, ($1::timestamp + interval '1 day') AT TIME ZONE zone AS stop FROM z)";
+        // تقرير الفرع خزائنه وحدها: الدفع الإلكتروني وخزائن المدرسة في تقرير المدرسة كلها، فمجموعهما مع الفروع يومها كله
+        const string OwnTills = "(platform.current_campuses() IS NULL OR c.id IS NOT NULL)";
         var payments = new List<CashReceipt>();
         await using (var cmd = tx.CreateCommand($$"""
             {{Bounds}}
@@ -36,7 +38,7 @@ internal static class CashReports
             FROM fees.payment p LEFT JOIN fees.cash_session c ON c.id = p.cash_session_id
             LEFT JOIN ref.profile gp ON gp.profile_id = p.guardian_profile_id LEFT JOIN ref.person g ON g.person_id = gp.person_id
             LEFT JOIN ref.profile kp ON kp.profile_id = c.cashier_profile_id LEFT JOIN ref.person k ON k.person_id = kp.person_id
-            WHERE p.status = 'succeeded' AND p.received_at >= (SELECT start FROM d) AND p.received_at < (SELECT stop FROM d) ORDER BY p.received_at, p.receipt_number
+            WHERE p.status = 'succeeded' AND p.received_at >= (SELECT start FROM d) AND p.received_at < (SELECT stop FROM d) AND {{OwnTills}} ORDER BY p.received_at, p.receipt_number
             """))
         {
             cmd.Parameters.AddWithValue(NpgsqlDbType.Timestamp, day.ToDateTime(TimeOnly.MinValue));
@@ -55,7 +57,7 @@ internal static class CashReports
             FROM fees.refund r JOIN fees.payment p ON p.id = r.payment_id LEFT JOIN fees.cash_session c ON c.id = r.cash_session_id
             LEFT JOIN ref.profile gp ON gp.profile_id = r.guardian_profile_id LEFT JOIN ref.person g ON g.person_id = gp.person_id
             LEFT JOIN ref.profile kp ON kp.profile_id = r.requested_by LEFT JOIN ref.person k ON k.person_id = kp.person_id
-            WHERE r.status = 'succeeded' AND r.finished_at >= (SELECT start FROM d) AND r.finished_at < (SELECT stop FROM d) ORDER BY r.finished_at, r.number
+            WHERE r.status = 'succeeded' AND r.finished_at >= (SELECT start FROM d) AND r.finished_at < (SELECT stop FROM d) AND {{OwnTills}} ORDER BY r.finished_at, r.number
             """))
         {
             cmd.Parameters.AddWithValue(NpgsqlDbType.Timestamp, day.ToDateTime(TimeOnly.MinValue));

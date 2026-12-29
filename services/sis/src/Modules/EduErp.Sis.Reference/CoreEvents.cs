@@ -6,7 +6,9 @@ using NpgsqlTypes;
 
 namespace EduErp.Sis.Reference;
 
-internal sealed record OrganizationData(Guid OrganizationId, string Kind, JsonElement Name, string Timezone, string Calendar, string Status);
+internal sealed record CampusData(Guid Id, string Code, JsonElement Name);
+
+internal sealed record OrganizationData(Guid OrganizationId, string Kind, JsonElement Name, string Timezone, string Calendar, string Status, IReadOnlyList<CampusData>? Campuses);
 
 internal sealed record TenantPolicyData(int? StudentLoginMinGrade);
 
@@ -48,7 +50,19 @@ internal sealed class OrganizationUpdatedSubscriber : IEventSubscriber
         cmd.Parameters.AddWithValue(data.Timezone);
         cmd.Parameters.AddWithValue(data.Calendar);
         cmd.Parameters.AddWithValue(envelope.Aggregate.Version);
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
+        if (await cmd.ExecuteNonQueryAsync(cancellationToken) == 0 || data.Campuses is not { } campuses)
+        {
+            return;
+        }
+
+        await tx.Command("DELETE FROM ref.campus WHERE id <> ALL($1)", campuses.Select(c => c.Id).ToArray()).RunAsync(cancellationToken);
+        foreach (var (campus, order) in campuses.Select((c, i) => (c, (short)i)))
+        {
+            await tx.Command("""
+                INSERT INTO ref.campus (tenant_id, id, code, name, sort_order) VALUES ($1, $2, $3, $4, $5)
+                ON CONFLICT (tenant_id, id) DO UPDATE SET code = EXCLUDED.code, name = EXCLUDED.name, sort_order = EXCLUDED.sort_order
+                """, tx.Tenant.Value, campus.Id, campus.Code, Sql.Json(campus.Name.GetRawText()), order).RunAsync(cancellationToken);
+        }
     }
 }
 

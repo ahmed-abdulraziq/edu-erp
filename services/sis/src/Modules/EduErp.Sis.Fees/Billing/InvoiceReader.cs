@@ -36,7 +36,7 @@ internal static class InvoiceReader
         InvoiceDetail invoice;
         InvoiceSnapshot snapshot;
         await using (var cmd = tx.CreateCommand("""
-            SELECT i.number, y.code, i.installment_seq, i.is_opening_balance, i.issued_at, i.due_on, i.currency, i.guardian_profile_id, i.snapshot::text,
+            SELECT i.number, y.code, i.installment_seq, i.is_opening_balance, i.issued_at, i.due_on, i.currency, i.guardian_profile_id, fees.shown(i.snapshot)::text,
                    i.subtotal, i.discount_total, i.tax_total, i.total, b.credited, b.paid, b.outstanding, i.is_final
             FROM fees.invoice i JOIN fees.v_invoice_balance b ON b.tenant_id = i.tenant_id AND b.invoice_id = i.id
             JOIN academic.academic_year y ON y.tenant_id = i.tenant_id AND y.id = i.academic_year_id

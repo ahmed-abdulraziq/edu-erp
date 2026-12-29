@@ -196,7 +196,7 @@ internal static class RolloverEndpoints
             "graduate" => StudentEvents.Graduated(d.Student.Id, versions[d.Student.Id], years.From.EndsOn),
             "leave" => StudentEvents.Withdrawn(d.Student.Id, versions[d.Student.Id], years.From.EndsOn, "not_returning", "cancel_unissued"),
             _ => StudentEvents.PlacementChanged(d.Student.Id, versions[d.Student.Id],
-                new StudentEvents.Placement(years.To.Code, d.Grade!.Code, d.Grade.Order, d.Section?.Id, d.Section?.CampusUnitId),
+                new StudentEvents.Placement(years.To.Code, d.Grade!.Code, d.Grade.Order, d.Section?.Id, d.Section is null ? d.Student.CampusUnitId : d.Section.CampusUnitId),
                 years.To.StartsOn, d.Action == "repeat" ? "repeat" : "promotion"),
         })], ct);
 
@@ -290,7 +290,7 @@ internal static class RolloverEndpoints
             cmd.Parameters.AddWithValue(staying.Select(_ => Guid.CreateVersion7()).ToArray());
             cmd.Parameters.AddWithValue(staying.Select(d => d.Grade!.Id).ToArray());
             cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, staying.Select(d => d.Section?.Id).ToArray());
-            cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, staying.Select(d => d.Section?.CampusUnitId).ToArray());
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, staying.Select(d => d.Section is null ? d.Student.CampusUnitId : d.Section.CampusUnitId).ToArray());
             cmd.Parameters.AddWithValue(staying.Select(d => d.Action == "repeat" ? "repeat" : "promotion").ToArray());
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -359,7 +359,7 @@ internal static class RolloverEndpoints
                 JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id AND p.valid_to IS NULL
                 WHERE e.academic_year_id = $1 AND e.ended_on IS NULL
             )
-            SELECT s.id, h.id, s.student_number, s.legal_name::text, s.gender, h.grade_id, h.section_id, x.action
+            SELECT s.id, h.id, s.student_number, s.legal_name::text, s.gender, h.grade_id, h.section_id, x.action, s.campus_unit_id
             FROM here h JOIN student.student s ON s.id = h.student_id
             LEFT JOIN student.rollover_exception x ON x.student_id = s.id AND x.to_year_id = $2
             """))
@@ -370,7 +370,7 @@ internal static class RolloverEndpoints
             while (await reader.ReadAsync(ct))
             {
                 students.Add(new RolloverStudent(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), LocalizedText.FromJson(reader.GetString(3)), reader.GetString(4),
-                    reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetGuid(6), reader.IsDBNull(7) ? null : reader.GetString(7), VerdictOf(reader.GetGuid(0), reader.GetGuid(5))));
+                    reader.GetGuid(5), reader.IsDBNull(6) ? null : reader.GetGuid(6), reader.IsDBNull(7) ? null : reader.GetString(7), VerdictOf(reader.GetGuid(0), reader.GetGuid(5)), reader.Value<Guid>(8)));
             }
         }
 

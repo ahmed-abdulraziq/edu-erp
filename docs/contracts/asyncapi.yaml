@@ -1303,6 +1303,24 @@ components:
                   - active
                   - inactive
                   - archived
+                campuses:
+                  type: array
+                  description: الفروع العاملة كلها بترتيبها. ما ليس فيها أُغلق.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - id
+                    - code
+                    - name
+                    properties:
+                      id:
+                        $ref: '#/components/schemas/Uuid'
+                      code:
+                        type: string
+                        minLength: 1
+                      name:
+                        $ref: '#/components/schemas/LocalizedText'
       examples:
       - name: example
         payload:

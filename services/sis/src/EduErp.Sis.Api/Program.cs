@@ -63,6 +63,7 @@ app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseAuthentication();
 app.RefuseOperatorsElsewhere();
 app.UseSubscriptionGuard();
+app.UseCampusScope();
 app.UseAuthorization();
 app.UseTenantTelemetry();
 app.UseRateLimiter();

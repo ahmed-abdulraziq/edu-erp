@@ -9069,6 +9069,102 @@
         ]
       }
     },
+    "/document-settings/signatory/{campusId}": {
+      "delete": {
+        "tags": [
+          "Documents"
+        ],
+        "operationId": "removeCampusSignatory",
+        "parameters": [
+          {
+            "name": "campusId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/document-settings/logo": {
       "post": {
         "tags": [
@@ -9459,6 +9555,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "byCampus",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -9657,6 +9760,14 @@
           },
           {
             "name": "gradeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "campusId",
             "in": "query",
             "schema": {
               "type": "string",
@@ -10270,6 +10381,111 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MeetingResultRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/admissions/{id}/campus": {
+      "post": {
+        "tags": [
+          "Admissions"
+        ],
+        "operationId": "moveApplicationToCampus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationCampusRequest"
               }
             }
           }
@@ -20148,6 +20364,94 @@
         ]
       }
     },
+    "/academic/campuses": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "operationId": "listCampuses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CampusRef"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/academic/teachers": {
       "get": {
         "tags": [
@@ -23705,7 +24009,9 @@
           "opens_on",
           "closes_on",
           "grades",
-          "documents"
+          "documents",
+          "by_campus",
+          "campuses"
         ],
         "type": "object",
         "properties": {
@@ -23759,6 +24065,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DocumentSetup"
+            }
+          },
+          "by_campus": {
+            "type": "boolean"
+          },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampusRef"
             }
           }
         }
@@ -24033,6 +24348,25 @@
           }
         }
       },
+      "ApplicationCampusRequest": {
+        "required": [
+          "version",
+          "campus_id"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "campus_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
       "ApplicationDetail": {
         "required": [
           "id",
@@ -24060,7 +24394,8 @@
           "meetings",
           "steps",
           "known_guardian",
-          "same_child"
+          "same_child",
+          "campus"
         ],
         "type": "object",
         "properties": {
@@ -24193,6 +24528,19 @@
             "items": {
               "$ref": "#/components/schemas/SameChild"
             }
+          },
+          "campus": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/CampusRef"
+              }
+            ]
           }
         }
       },
@@ -24370,6 +24718,11 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          },
+          "campus_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },
@@ -24383,7 +24736,8 @@
           "counts",
           "items",
           "total",
-          "seats"
+          "seats",
+          "campuses"
         ],
         "type": "object",
         "properties": {
@@ -24434,6 +24788,12 @@
             "items": {
               "$ref": "#/components/schemas/SeatPool"
             }
+          },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampusRef"
+            }
           }
         }
       },
@@ -24455,7 +24815,8 @@
           "confirm_by",
           "confirmed",
           "decline_reason",
-          "duplicate"
+          "duplicate",
+          "campus"
         ],
         "type": "object",
         "properties": {
@@ -24522,6 +24883,19 @@
           },
           "duplicate": {
             "type": "boolean"
+          },
+          "campus": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/CampusRef"
+              }
+            ]
           }
         }
       },
@@ -25428,6 +25802,66 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "CampusRef": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        }
+      },
+      "CampusSignatory": {
+        "required": [
+          "campus_id",
+          "campus",
+          "name",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "campus_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campus": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "name": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
+          },
+          "title": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              }
+            ]
           }
         }
       },
@@ -26568,6 +27002,11 @@
               "$ref": "#/components/schemas/GuardianInput"
             },
             "nullable": true
+          },
+          "campus_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },
@@ -27282,7 +27721,8 @@
           "school",
           "logo",
           "signatory_name",
-          "signatory_title"
+          "signatory_title",
+          "campuses"
         ],
         "type": "object",
         "properties": {
@@ -27327,6 +27767,12 @@
                 "$ref": "#/components/schemas/LocalizedText"
               }
             ]
+          },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampusSignatory"
+            }
           }
         }
       },
@@ -28188,6 +28634,11 @@
           "suggested_mixed": {
             "type": "integer",
             "format": "int32",
+            "nullable": true
+          },
+          "campus_id": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           }
         }
@@ -30854,7 +31305,8 @@
           "steps",
           "confirm_by",
           "confirmed",
-          "fees"
+          "fees",
+          "campus"
         ],
         "type": "object",
         "properties": {
@@ -30945,6 +31397,19 @@
               },
               {
                 "$ref": "#/components/schemas/FeeQuote"
+              }
+            ]
+          },
+          "campus": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/CampusRef"
               }
             ]
           }
@@ -31363,7 +31828,8 @@
           "grade_order",
           "gender",
           "full",
-          "needs_meeting"
+          "needs_meeting",
+          "campus"
         ],
         "type": "object",
         "properties": {
@@ -31386,6 +31852,19 @@
           },
           "needs_meeting": {
             "type": "boolean"
+          },
+          "campus": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/CampusRef"
+              }
+            ]
           }
         }
       },
@@ -34381,7 +34860,8 @@
           "taken",
           "pending",
           "waiting",
-          "needs_meeting"
+          "needs_meeting",
+          "campus"
         ],
         "type": "object",
         "properties": {
@@ -34417,6 +34897,19 @@
           },
           "needs_meeting": {
             "type": "boolean"
+          },
+          "campus": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/CampusRef"
+              }
+            ]
           },
           "free": {
             "type": "integer",
@@ -35165,6 +35658,11 @@
                 "$ref": "#/components/schemas/LocalizedText"
               }
             ]
+          },
+          "campus_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         }
       },

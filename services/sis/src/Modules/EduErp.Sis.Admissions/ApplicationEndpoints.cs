@@ -13,14 +13,14 @@ namespace EduErp.Sis.Admissions;
 /// <summary>WaitingPosition دوره في قائمة انتظار صفه، يراه الموظف وحده. وDuplicate: للطفل نفسه طلب آخر أو ملف في المدرسة.</summary>
 internal sealed record ApplicationRow(
     Guid Id, string Number, LocalizedText Student, string Gender, Guid GradeId, LocalizedText Grade, string Status, DateTimeOffset SubmittedAt, DateTimeOffset UpdatedAt,
-    string? MeetingKind, DateTimeOffset? MeetingAt, string? MeetingStatus, int? WaitingPosition, DateOnly? ConfirmBy, bool Confirmed, string? DeclineReason, bool Duplicate);
+    string? MeetingKind, DateTimeOffset? MeetingAt, string? MeetingStatus, int? WaitingPosition, DateOnly? ConfirmBy, bool Confirmed, string? DeclineReason, bool Duplicate, CampusRef? Campus);
 
 internal sealed record StatusCount(string Status, int Count);
 
-/// <summary>PageUrl رابط التقديم، وفارغ حتى تُضبط الصفحة.</summary>
+/// <summary>PageUrl رابط التقديم، وفارغ حتى تُضبط الصفحة. Campuses ما يُصفّى به: فروع المدرسة، أو ما يراه منها الموظف.</summary>
 internal sealed record ApplicationList(
     IReadOnlyList<AdmissionYear> Years, Guid? AcademicYearId, DateOnly? OpensOn, DateOnly? ClosesOn, Uri? PageUrl,
-    IReadOnlyList<StatusCount> Counts, IReadOnlyList<ApplicationRow> Items, int Total, IReadOnlyList<SeatPool> Seats);
+    IReadOnlyList<StatusCount> Counts, IReadOnlyList<ApplicationRow> Items, int Total, IReadOnlyList<SeatPool> Seats, IReadOnlyList<CampusRef> Campuses);
 
 /// <summary>Status: scheduled أو attended أو absent أو cancelled. وResultNote للمدرسة وحدها.</summary>
 internal sealed record AdmissionMeeting(Guid Id, string Kind, DateTimeOffset StartsAt, string Place, string Status, string? ResultNote);
@@ -35,7 +35,7 @@ internal sealed record ApplicationDetail(
     Guid Id, string Number, string Status, int Version, Guid AcademicYearId, string AcademicYear, string YearStatus, DateOnly YearStartsOn, Guid GradeId, LocalizedText Grade, ApplicationInput Data, string Phone,
     DateTimeOffset SubmittedAt, int? WaitingPosition, DateOnly? ConfirmBy, DateTimeOffset? ConfirmedAt, string? DeclineReason, Guid? StudentId, DateOnly? DeletesOn, SeatPool? Pool,
     IReadOnlyList<RequiredDocument> MissingDocuments, IReadOnlyList<ApplicationFile> Files, IReadOnlyList<AdmissionMeeting> Meetings, IReadOnlyList<ApplicationStep> Steps,
-    KnownGuardian? KnownGuardian, IReadOnlyList<SameChild> SameChild);
+    KnownGuardian? KnownGuardian, IReadOnlyList<SameChild> SameChild, CampusRef? Campus);
 
 internal sealed record AdmissionDeletion(string? Number, string LastStatus, LocalizedText Grade, string AcademicYear, DateTimeOffset? SubmittedAt, int Files, string Reason, DateTimeOffset DeletedAt);
 
@@ -87,23 +87,25 @@ internal static class ApplicationEndpoints
     private const string Position = """
         CASE WHEN a.status = 'waitlisted' THEN (SELECT 1 + count(*)::int FROM admission.application b WHERE b.tenant_id = a.tenant_id AND b.academic_year_id = a.academic_year_id AND b.grade_id = a.grade_id
             AND b.status = 'waitlisted' AND (b.waitlisted_at, b.id) < (a.waitlisted_at, a.id)
-            AND (b.gender = a.gender OR EXISTS (SELECT 1 FROM admission.seats s WHERE s.tenant_id = a.tenant_id AND s.academic_year_id = a.academic_year_id AND s.grade_id = a.grade_id AND s.gender = 'mixed'))) END
+            AND (b.gender = a.gender OR EXISTS (SELECT 1 FROM admission.seats s WHERE s.tenant_id = a.tenant_id AND s.academic_year_id = a.academic_year_id AND s.grade_id = a.grade_id AND s.gender = 'mixed'))
+            AND (b.campus_unit_id IS NOT DISTINCT FROM a.campus_unit_id OR EXISTS (SELECT 1 FROM admission.seats s WHERE s.tenant_id = a.tenant_id AND s.academic_year_id = a.academic_year_id AND s.grade_id = a.grade_id AND s.campus_unit_id IS NULL))) END
         """;
 
     /// <summary>status: حالة، أو closed لكل ما انتهى. وq: الاسم أو رقم الطلب أو الجوال أو رقم الهوية.</summary>
-    private static async Task<IResult> ListAsync(Guid? academicYearId, string? status, Guid? gradeId, string? q, int? page, TenantDataSource db, ApplyPage pages, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> ListAsync(Guid? academicYearId, string? status, Guid? gradeId, Guid? campusId, string? q, int? page, TenantDataSource db, ApplyPage pages, HttpContext http, CancellationToken ct)
     {
         await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
         var years = await SetupEndpoints.YearsAsync(tx, ct);
         var rounds = await tx.Command("SELECT academic_year_id, opens_on, closes_on FROM admission.round")
             .ListAsync(r => (Year: r.GetGuid(0), Opens: r.GetFieldValue<DateOnly>(1), Closes: r.GetFieldValue<DateOnly>(2)), ct);
         // بلا اختيار: آخر عام فُتح له التقديم
+        var campuses = await Campuses.ListAsync(tx, ct);
         var year = years.FirstOrDefault(y => y.Id == academicYearId) ?? years.LastOrDefault(y => rounds.Any(r => r.Year == y.Id)) ?? years.LastOrDefault();
         var slug = (await tx.Command("SELECT slug FROM admission.settings").ListAsync(r => r.GetString(0), ct)).FirstOrDefault();
         var url = slug is null ? null : pages.Of(slug);
         if (year is null)
         {
-            return Results.Ok(new ApplicationList(years, null, null, null, url, [], [], 0, []));
+            return Results.Ok(new ApplicationList(years, null, null, null, url, [], [], 0, [], campuses));
         }
 
         var text = q?.Trim();
@@ -111,26 +113,26 @@ internal static class ApplicationEndpoints
         var phone = Phones.SaudiMobile(text);
         var statuses = status == "closed" ? Closed : Statuses.Contains(status) ? [status!] : Statuses;
         const string Where = """
-            a.academic_year_id = $1 AND a.status <> 'draft' AND ($2::uuid IS NULL OR a.grade_id = $2)
+            a.academic_year_id = $1 AND a.status <> 'draft' AND ($2::uuid IS NULL OR a.grade_id = $2) AND ($6::uuid IS NULL OR a.campus_unit_id = $6)
             AND ($3::text IS NULL OR a.legal_name->>'ar' ILIKE '%' || $3 || '%' OR a.legal_name->>'en' ILIKE '%' || $3 || '%' OR a.number ILIKE '%' || $3 || '%' OR a.phone = $4 OR a.id_number = $5)
             """;
-        object[] args = [year.Id, Sql.Null(gradeId), Sql.Null(string.IsNullOrEmpty(text) ? null : text.Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)), Sql.Null(phone), Sql.Null(digits)];
+        object[] args = [year.Id, Sql.Null(gradeId), Sql.Null(string.IsNullOrEmpty(text) ? null : text.Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)), Sql.Null(phone), Sql.Null(digits), Sql.Null(campusId)];
         object[] Again() => [.. args.Select(a => a is Npgsql.NpgsqlParameter p ? p.Clone() : a)];
         var counts = await tx.Command($"SELECT a.status, count(*)::int FROM admission.application a WHERE {Where} GROUP BY 1", Again()).ListAsync(r => new StatusCount(r.GetString(0), r.GetInt32(1)), ct);
         var items = await tx.Command($"""
             SELECT a.id, a.number, a.legal_name::text, a.gender, a.grade_id, g.name::text, a.status, a.submitted_at, a.updated_at, m.kind, m.starts_at, m.status, {Position}, a.confirm_by, a.confirmed_at IS NOT NULL, a.decline_reason,
                    EXISTS (SELECT 1 FROM admission.application b WHERE b.tenant_id = a.tenant_id AND b.id_type = a.id_type AND b.id_number = a.id_number AND b.id <> a.id AND b.academic_year_id = a.academic_year_id AND b.status NOT IN ('draft', 'declined', 'withdrawn'))
-                   OR (a.status <> 'registered' AND EXISTS (SELECT 1 FROM student.student s WHERE s.tenant_id = a.tenant_id AND s.id_type = a.id_type AND s.id_number = a.id_number))
-            FROM admission.application a JOIN academic.grade g ON g.tenant_id = a.tenant_id AND g.id = a.grade_id
+                   OR (a.status <> 'registered' AND EXISTS (SELECT 1 FROM student.student s WHERE s.tenant_id = a.tenant_id AND s.id_type = a.id_type AND s.id_number = a.id_number)), u.id, u.name::text
+            FROM admission.application a JOIN academic.grade g ON g.tenant_id = a.tenant_id AND g.id = a.grade_id LEFT JOIN ref.campus u ON u.tenant_id = a.tenant_id AND u.id = a.campus_unit_id
             LEFT JOIN LATERAL (SELECT kind, starts_at, status FROM admission.meeting m WHERE m.tenant_id = a.tenant_id AND m.application_id = a.id AND m.status <> 'cancelled' ORDER BY m.starts_at DESC LIMIT 1) m ON true
-            WHERE {Where} AND a.status = ANY($6)
-            ORDER BY CASE WHEN a.status = 'waitlisted' THEN a.waitlisted_at END, CASE WHEN a.status = 'meeting' THEN m.starts_at END, CASE WHEN a.status = ANY($7) THEN a.updated_at END DESC, a.submitted_at DESC, a.id
-            LIMIT {PageSize} OFFSET $8
+            WHERE {Where} AND a.status = ANY($7)
+            ORDER BY CASE WHEN a.status = 'waitlisted' THEN a.waitlisted_at END, CASE WHEN a.status = 'meeting' THEN m.starts_at END, CASE WHEN a.status = ANY($8) THEN a.updated_at END DESC, a.submitted_at DESC, a.id
+            LIMIT {PageSize} OFFSET $9
             """, [.. Again(), statuses, Closed, (Math.Clamp(page ?? 1, 1, 10_000) - 1) * PageSize]).ListAsync(r => new ApplicationRow(r.GetGuid(0), r.GetString(1), r.Text(2), r.GetString(3), r.GetGuid(4), r.Text(5), r.GetString(6),
-                r.GetFieldValue<DateTimeOffset>(7), r.GetFieldValue<DateTimeOffset>(8), r.Str(9), r.Value<DateTimeOffset>(10), r.Str(11), r.Value<int>(12), r.Value<DateOnly>(13), r.GetBoolean(14), r.Str(15), r.GetBoolean(16)), ct);
+                r.GetFieldValue<DateTimeOffset>(7), r.GetFieldValue<DateTimeOffset>(8), r.Str(9), r.Value<DateTimeOffset>(10), r.Str(11), r.Value<int>(12), r.Value<DateOnly>(13), r.GetBoolean(14), r.Str(15), r.GetBoolean(16), r.IsDBNull(17) ? null : new CampusRef(r.GetGuid(17), r.Text(18))), ct);
         var round = rounds.Where(r => r.Year == year.Id).Select(r => ((DateOnly Opens, DateOnly Closes)?)(r.Opens, r.Closes)).FirstOrDefault();
         return Results.Ok(new ApplicationList(years, year.Id, round?.Opens, round?.Closes, url, counts, items,
-            counts.Where(c => statuses.Contains(c.Status)).Sum(c => c.Count), await Applications.PoolsAsync(tx, year.Id, ct)));
+            counts.Where(c => statuses.Contains(c.Status)).Sum(c => c.Count), await Applications.PoolsAsync(tx, year.Id, ct), campuses));
     }
 
     public static async Task<ApplicationDetail?> DetailAsync(Guid id, TenantDataSource db, IStudentRegistration registration, IFileStore files, CurrentUser user, CancellationToken ct)
@@ -183,10 +185,10 @@ internal static class ApplicationEndpoints
             SELECT b.id, b.number, b.status, NULL::uuid, NULL FROM admission.application b WHERE b.id_type = $2 AND b.id_number = $3 AND b.id <> $1 AND b.status <> 'draft'
             UNION ALL SELECT NULL, NULL, NULL, s.id, s.student_number FROM student.student s WHERE s.id_type = $2 AND s.id_number = $3 AND s.id IS DISTINCT FROM $4
             """, a.Id, a.IdType, a.IdNumber, Sql.Null(a.StudentId)).ListAsync(r => new SameChild(r.Value<Guid>(0), r.Str(1), r.Str(2), r.Value<Guid>(3), r.Str(4)), ct);
-        var pool = (await Applications.PoolsAsync(tx, a.YearId, ct)).FirstOrDefault(p => p.GradeId == a.GradeId && p.Takes(a.Gender));
+        var pool = (await Applications.PoolsAsync(tx, a.YearId, ct)).FirstOrDefault(p => p.GradeId == a.GradeId && p.Takes(a.Gender, a.CampusId));
         return new ApplicationDetail(a.Id, a.Number!, a.Status, a.Version, a.YearId, year, yearStatus, starts, a.GradeId, grade,
             new ApplicationInput(a.YearId, a.GradeId, a.LegalName, a.BirthDate, a.Gender, a.Nationality, a.IdType, a.IdNumber, a.Address, a.PreviousSchool, a.GuardianName, a.Relationship, a.Email,
-                a.SecondName, a.SecondRelationship, a.SecondPhone, a.Payer, a.Note, a.Locale, a.Version),
-            a.Phone, a.SubmittedAt!.Value, position, a.ConfirmBy, a.ConfirmedAt, a.DeclineReason, a.StudentId, deletes, pool, missing, uploaded, meetings, steps, null, same);
+                a.SecondName, a.SecondRelationship, a.SecondPhone, a.Payer, a.Note, a.Locale, a.Version, a.CampusId),
+            a.Phone, a.SubmittedAt!.Value, position, a.ConfirmBy, a.ConfirmedAt, a.DeclineReason, a.StudentId, deletes, pool, missing, uploaded, meetings, steps, null, same, (await Campuses.ListAsync(tx, ct)).Find(c => c.Id == a.CampusId));
     }
 }

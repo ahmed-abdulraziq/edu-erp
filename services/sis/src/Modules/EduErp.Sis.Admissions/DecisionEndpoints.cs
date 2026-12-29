@@ -17,6 +17,8 @@ internal sealed record DeclineRequest(int? Version, string? Reason, string? Mess
 /// <summary>Kind: interview أو test.</summary>
 internal sealed record MeetingRequest(int? Version, string? Kind, DateTimeOffset? StartsAt, string? Place, string? Message);
 
+internal sealed record ApplicationCampusRequest(int? Version, Guid? CampusId);
+
 internal sealed record MeetingResultRequest(int? Version, bool Attended, string? Note);
 
 /// <summary>خطوات الطلب. كل خطوة مع حالته وسجلها وإشعارها في معاملة واحدة، وبإصداره كما قُرئ.</summary>
@@ -97,6 +99,17 @@ internal static class DecisionEndpoints
 
             await SetAsync(tx, a, "meeting", "");
             await Applications.StepAsync(tx, a.Id, request.Attended ? "attended" : "absent", null, null, user.ProfileId, false, default);
+            return null;
+        });
+        Step<ApplicationCampusRequest>("campus", "moveApplicationToCampus", AdmissionsModule.Process, r => r.Version, ["submitted", "returned", "waitlisted", "meeting"], request => async (tx, a, user) =>
+        {
+            if (request.CampusId is not { } campus || campus == a.CampusId || (await Campuses.ListAsync(tx, default)).All(c => c.Id != campus))
+            {
+                return ApiProblems.Invalid(new() { ["campus_id"] = ["Another campus of the school."] });
+            }
+
+            await tx.Command("UPDATE admission.application SET campus_unit_id = $2, updated_at = now(), version = version + 1 WHERE id = $1", a.Id, campus).RunAsync(default);
+            await Applications.StepAsync(tx, a.Id, "campus", null, null, user.ProfileId, false, default);
             return null;
         });
         Step<DecisionRequest>("waitlist", "waitlistApplication", AdmissionsModule.Decide, r => r.Version, ["submitted", "meeting"], request => async (tx, a, user) =>

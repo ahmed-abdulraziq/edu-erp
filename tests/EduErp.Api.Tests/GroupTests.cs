@@ -156,7 +156,9 @@ public sealed partial class GroupTests(ApiHost host)
         Assert.Contains("/students/{studentId:guid}/health", closed);
         Assert.All(open, p => Assert.DoesNotMatch("/health|^/(messages|admissions|documents|export|start|my|student|pay|public|files)(/|$)", p));
         await RegistrationTests.EventuallyAsync(() => host.CoreDb.ScalarAsync($"SELECT count(*) FROM audit.event WHERE data_tenant_id = '{school.TenantId}' AND acting_tenant_id = '{group}' AND action = 'group.viewed'"), n => n >= open.Count + closed.Count);
-        Assert.InRange(await host.CoreDb.ScalarAsync($"SELECT count(*) FROM audit.event WHERE data_tenant_id = '{school.TenantId}' AND acting_tenant_id = '{group}' AND outcome = 'denied'"), closed.Count, closed.Count + 20);
+        // السجل يصل بحدث، فآخر رفض قد يتأخر عن آخر قراءة. ولا ينقص منه واحد
+        var refused = await RegistrationTests.EventuallyAsync(() => host.CoreDb.ScalarAsync($"SELECT count(*) FROM audit.event WHERE data_tenant_id = '{school.TenantId}' AND acting_tenant_id = '{group}' AND outcome = 'denied'"), n => n >= closed.Count);
+        Assert.InRange(refused, closed.Count, closed.Count + 20);
     }
 
     [Fact]

@@ -13,7 +13,8 @@ namespace EduErp.Platform.Data;
 public sealed class TenantDataSource : IAsyncDisposable
 {
     private const string Tenant = "SELECT set_config('app.tenant_id', $1, true)";
-    private const string Campus = ", set_config('app.campuses', $2, true), set_config('app.profile_id', $3, true), set_config('role', 'edu_campus', true)";
+    // وبلا ترجمة فورية (JIT): سياسات الفرع ترفع تقدير كل استعلام فتشغّلها، وتكلّف 150 م.ث لاستعلام يأخذ 100
+    private const string Campus = ", set_config('app.campuses', $2, true), set_config('app.profile_id', $3, true), set_config('role', 'edu_campus', true), set_config('jit', 'off', true)";
 
     private readonly NpgsqlDataSource _dataSource;
 

@@ -116,7 +116,7 @@ export async function mailedCode(email) {
   return (await json(`${MAILPIT}/api/v1/message/${mail.ID}`)).Text.match(/\b\d{6}\b/)[0];
 }
 
-async function invitationLink(email) {
+export async function invitationLink(email) {
   const mail = await wait(async () => (await json(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).messages?.[0], 30);
   const body = await json(`${MAILPIT}/api/v1/message/${mail.ID}`);
   const link = new URL(body.Text.match(/https?:\/\/\S+accept-invitation\?token=[\w.~%-]+/)[0]);

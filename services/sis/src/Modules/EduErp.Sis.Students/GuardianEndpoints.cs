@@ -29,7 +29,7 @@ internal static class GuardianEndpoints
 
     private static readonly Dictionary<string, (string, string, string?)> Constraints = new()
     {
-        ["guardian_link_tenant_id_student_id_guardian_profile_id_dat_excl"] = ("already_linked", "This guardian is already linked to the student.", "profile_id"),
+        ["guardian_link_no_overlap"] = ("already_linked", "This guardian is already linked to the student.", "profile_id"),
         ["guardian_one_primary"] = ("one_primary_contact", "A student has one primary contact.", "is_primary_contact"),
     };
 

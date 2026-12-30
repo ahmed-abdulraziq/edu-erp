@@ -494,6 +494,14 @@ public sealed partial class CampusTests(ApiHost host) : ResultsTestBase(host)
             Assert.True((int)response.StatusCode is >= 400 and < 500, $"{method} {url}: {(int)response.StatusCode}");
         }
 
+        // والواجهة تعرف فرعه، وأن إذنه عليه وحده
+        var me = await Flows.ReadAsync(await Flows.GetAsync(Api.Core, "/auth/me", w.NearAdmin), HttpStatusCode.OK);
+        Assert.Equal(w.S.School.CampusA, Assert.Single(me.GetProperty("campuses").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Contains("sis.student.read", me.GetProperty("campus_permissions").EnumerateArray().Select(p => p.GetString()));
+        var principal = await Flows.ReadAsync(await Flows.GetAsync(Api.Core, "/auth/me", w.S.Principal), HttpStatusCode.OK);
+        Assert.Empty(principal.GetProperty("campuses").EnumerateArray());
+        Assert.Empty(principal.GetProperty("campus_permissions").EnumerateArray());
+
         // ما هو للمدرسة كلها ليس في رمزه أصلًا
         Assert.DoesNotContain(w.NearAdmin.ClaimList("perm"), p => p.StartsWith("sis.fees.issue", StringComparison.Ordinal) || p.StartsWith("sis.academic.manage", StringComparison.Ordinal) || p.StartsWith("core.org.manage", StringComparison.Ordinal));
         await PostAsync("/academic/subjects", new { code = "X", name = new { ar = "مادة" } }, w.NearAdmin, HttpStatusCode.Forbidden);

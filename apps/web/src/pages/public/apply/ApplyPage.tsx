@@ -90,9 +90,10 @@ function Start({ slug, page, notice, onEnter }: { slug: string; page: PageInfo; 
               <div key={pools[0]!.grade_id} style={{ borderTop: `1px solid ${tokens.color.divider}`, padding: '10px 0' }}>
                 <Text fw={600}>{localized(pools[0]!.grade, locale)}</Text>
                 {pools.map((p) => (
-                  <Group key={p.gender} justify="space-between" mt={4}>
+                  <Group key={`${p.gender}-${p.campus?.id ?? ''}`} justify="space-between" mt={4}>
                     <Text fz="sm" c="dimmed">
                       {t(`gender.${p.gender}`)}
+                      {p.campus && ` · ${localized(p.campus.name, locale)}`}
                       {p.needs_meeting && ` · ${t('apply.withMeeting')}`}
                     </Text>
                     <Badge variant="light" radius="xl" tt="none" color={p.full ? 'yellow' : 'teal'} c={p.full ? 'yellow.9' : 'teal.9'}>

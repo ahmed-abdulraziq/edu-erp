@@ -7,7 +7,7 @@ import 'push.dart';
 import 'session.dart';
 
 /// رقم النسخة المرسل مع تسجيل الجهاز؛ يطابق pubspec.yaml (يفحصه اختبار).
-const appVersion = '0.5.0';
+const appVersion = '0.6.0';
 
 /// الإشعارات على هذا الجهاز: تسجيله باسم من دخل، وعدد غير المقروء، وما يصل والتطبيق مفتوح.
 class Notices extends ChangeNotifier {
@@ -20,10 +20,7 @@ class Notices extends ChangeNotifier {
         arrived.value++;
         unawaited(refresh());
       }),
-      _push.opened.listen((_) {
-        opened.value++;
-        arrived.value++;
-      }),
+      _push.opened.listen(_open),
     ];
     _follow();
   }
@@ -33,6 +30,7 @@ class Notices extends ChangeNotifier {
   late final List<StreamSubscription<Object?>> _subscriptions;
   final _arrivals = StreamController<PushText>.broadcast();
   bool _signedIn = false;
+  int _switches = 0;
   int _unread = 0;
   bool _blocked = false;
 
@@ -53,7 +51,19 @@ class Notices extends ChangeNotifier {
   /// ولي الأمر منع إشعارات التطبيق من هاتفه.
   bool get blocked => _blocked;
 
+  /// الإشعار من مدرسة أخرى في الحساب: يفتحها هي، ففيها صندوقه.
+  Future<void> _open(String? profileId) async {
+    if (profileId != null) await _session.switchTo(profileId).catchError((_) {});
+    opened.value++;
+    arrived.value++;
+  }
+
   void _follow() {
+    if (_session.switches != _switches) {
+      _switches = _session.switches;
+      unread = 0;
+      unawaited(refresh());
+    }
     if (_session.signedIn == _signedIn) return;
     _signedIn = _session.signedIn;
     if (_signedIn) {

@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Group, Modal, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Timeline } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, Modal, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Timeline } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { tokens } from '../../theme/tokens';
 import { emptyGuardian, GuardianFields, guardianBody, idError, type GuardianDraft } from './AddStudentPage';
 import { can, useMe } from './StaffShell';
 import { AttendanceSummary, StudentAttendanceTab, useStudentAttendance } from './StudentAttendanceTab';
+import { useMoves } from './moves/shared';
 import { canSendMessages } from './messages/shared';
 import { PortalAccountCard } from './StudentPortalCards';
 import { canSeeDocuments } from './documents/shared';
@@ -172,6 +173,9 @@ export function StudentProfilePage() {
   const seesAttendance = can(me, 'sis.attendance', 'sis.attendance.read');
   const attendance = useStudentAttendance(studentId, seesAttendance);
 
+  const moves = useMoves();
+  const moving = moves.data?.outgoing.find((m) => m.student_id === studentId && m.status === 'waiting');
+
   const unlink = async (linkId: string) => {
     try {
       setCurrent(await unwrap(staffApi.sis.DELETE('/students/{studentId}/guardians/{linkId}', { params: { path: { studentId, linkId } } })));
@@ -214,6 +218,11 @@ export function StudentProfilePage() {
                   <EditStudent profile={p} onDone={setCurrent} />
                   {p.status === 'enrolled' && (
                     <>
+                      {!!moves.data?.schools.length && !moving && (
+                        <Button component={Link} to={`/students/${p.id}/move`} variant="default">
+                          {t('moves.toGroup')}
+                        </Button>
+                      )}
                       <Button component={Link} to={`/students/${p.id}/leave?kind=transfer`} variant="default">
                         {t('student.leave.transfer')}
                       </Button>
@@ -227,6 +236,14 @@ export function StudentProfilePage() {
               </Group>
             </Group>
             <ErrorAlert error={error} />
+            {moving && (
+              <Alert color="yellow" variant="light" data-testid="moving">
+                {t('moves.isWaiting', { school: localized(moving.to.name, locale), date: formatDate(moving.requested_at, locale) })}{' '}
+                <Anchor component={Link} to="/student-moves" fz="sm" fw={600}>
+                  {t('moves.title')}
+                </Anchor>
+              </Alert>
+            )}
 
             <Tabs defaultValue={new URLSearchParams(location.search).get('tab') ?? 'overview'} keepMounted={false}>
               <Tabs.List mb="md">
@@ -321,6 +338,11 @@ export function StudentProfilePage() {
 
               <Tabs.Panel value="siblings">
                 <Card>
+                  {p.rank_across_group && (
+                    <Text px="lg" pt="md" fz="sm" c="dimmed">
+                      {t('student.profile.groupRank', { rank: String(p.siblings.find((s) => s.student_id === p.id)?.rank ?? 1) })}
+                    </Text>
+                  )}
                   {p.siblings.length <= 1 ? (
                     <Text p="lg" c="dimmed">
                       {t('student.profile.noSiblings')}

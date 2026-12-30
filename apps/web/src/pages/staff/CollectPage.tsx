@@ -15,7 +15,7 @@ import { Reconciliation } from './Reconciliation';
 import { printReceipt, useMethodText } from './methods';
 import { PayerSearch } from './PayerSearch';
 import { RefundList } from './RefundList';
-import { can, useMe } from './StaffShell';
+import { can, useMe, wholeSchool } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
 type Account = SisModel<'GuardianAccount'>;
@@ -60,7 +60,7 @@ export function CollectPage() {
         </Tabs.Panel>
         <Tabs.Panel value="tills">
           <Stack gap="lg">
-            <Reconciliation />
+            {wholeSchool(me, 'sis.fees.read') && <Reconciliation />}
             <TillList />
           </Stack>
         </Tabs.Panel>

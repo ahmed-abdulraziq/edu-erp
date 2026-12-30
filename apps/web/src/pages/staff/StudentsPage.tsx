@@ -1,4 +1,4 @@
-import { Button, Chip, Group, Pagination, Select, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Chip, Group, Pagination, Select, Table, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,8 @@ import { LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
-import { can, useMe } from './StaffShell';
+import { can, useMe, wholeSchool } from './StaffShell';
+import { useMoves } from './moves/shared';
 import { Card, Ltr, PageHeader, StatusBadge } from './ui';
 
 const pageSize = 25;
@@ -20,6 +21,8 @@ export function StudentsPage() {
   const { locale } = useLocale();
   const me = useMe();
   const navigate = useNavigate();
+  const moves = useMoves();
+  const waiting = moves.data?.incoming.filter((m) => m.status === 'waiting').length ?? 0;
   const [search, setSearch] = useState('');
   const [q] = useDebouncedValue(search.trim(), 300);
   const [gradeId, setGradeId] = useState<string | null>(null);
@@ -60,9 +63,16 @@ export function StudentsPage() {
         actions={
           can(me, 'sis.students', 'sis.student.write') && (
             <>
-              <Button component={Link} to="/students/import" variant="default">
-                {t('staff.students.import')}
-              </Button>
+              {moves.data && moves.data.schools.length + moves.data.incoming.length + moves.data.outgoing.length > 0 && (
+                <Button component={Link} to="/student-moves" variant="subtle">
+                  {t('moves.title')}
+                </Button>
+              )}
+              {wholeSchool(me, 'sis.student.write') && (
+                <Button component={Link} to="/students/import" variant="default">
+                  {t('staff.students.import')}
+                </Button>
+              )}
               <Button component={Link} to="/students/new">
                 {t('staff.students.add')}
               </Button>
@@ -70,6 +80,14 @@ export function StudentsPage() {
           )
         }
       />
+      {waiting > 0 && (
+        <Alert color="yellow" variant="light" data-testid="incoming-moves">
+          {t('moves.waiting', { count: String(waiting) })}{' '}
+          <Anchor component={Link} to="/student-moves" fz="sm" fw={600}>
+            {t('moves.review')}
+          </Anchor>
+        </Alert>
+      )}
       <Group gap="sm" wrap="wrap">
         <TextInput
           placeholder={t('staff.students.search')}

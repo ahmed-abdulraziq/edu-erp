@@ -12,9 +12,12 @@ namespace EduErp.Core.Identity.Login;
 
 internal sealed record MeProfile(Guid ProfileId, Guid TenantId, string Kind, LocalizedText SchoolName);
 
+internal sealed record MeCampus(Guid Id, LocalizedText Name);
+
+/// <summary>CampusPermissions أذونات قُصرت على فروع لا على المدرسة كلها، وCampuses تلك الفروع: تخفي بها الواجهة ما هو للمدرسة كلها.</summary>
 internal sealed record MeResponse(
     Guid PersonId, LocalizedText DisplayName, string Locale, bool IsOperator, MeProfile? Profile,
-    IReadOnlyList<string> Permissions, IReadOnlyList<string> Features, string? SubscriptionState);
+    IReadOnlyList<string> Permissions, IReadOnlyList<string> CampusPermissions, IReadOnlyList<MeCampus> Campuses, IReadOnlyList<string> Features, string? SubscriptionState);
 
 internal sealed record LocaleRequest(string? Locale);
 
@@ -70,14 +73,21 @@ internal static class MeEndpoints
 
         // للموظفين وحدهم: ولي الأمر والطالب لا يريان حال اشتراك المدرسة
         string? state = null;
+        var limited = user.Permissions.Order(StringComparer.Ordinal).Select(p => (Code: p, Scope: user.ScopeOf(p))).Where(p => !p.Scope.WholeTenant).ToList();
+        var campuses = new List<MeCampus>();
         if (profile is { Kind: not ("guardian" or "student") } && user.Tenant is { } tenant)
         {
             await using var tx = await db.BeginAsync(tenant, ct);
             state = await states.CurrentAsync(tx, ct);
+            if (limited.Count > 0)
+            {
+                campuses = await tx.Command("SELECT id, name::text FROM org.org_unit WHERE kind = 'campus' AND id = ANY($1) ORDER BY code", (object)limited.SelectMany(p => p.Scope.Units).Distinct().ToArray())
+                    .ListAsync(r => new MeCampus(r.GetGuid(0), r.Text(1)), ct);
+            }
         }
 
         return Results.Ok(new MeResponse(personId, displayName, locale, user.IsOperator, profile,
-            [.. user.Permissions.Order(StringComparer.Ordinal)], [.. user.Features.Order(StringComparer.Ordinal)], state));
+            [.. user.Permissions.Order(StringComparer.Ordinal)], [.. limited.Select(p => p.Code)], campuses, [.. user.Features.Order(StringComparer.Ordinal)], state));
     }
 
     private static async Task<IResult> SetLocaleAsync(LocaleRequest request, TenantDataSource db, HttpContext http, CancellationToken ct)

@@ -1667,6 +1667,11 @@ export interface components {
             ar: string | null;
             en: string | null;
         };
+        MeCampus: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+        };
         MeProfile: {
             /** Format: uuid */
             profile_id: string;
@@ -1683,6 +1688,8 @@ export interface components {
             is_operator: boolean;
             profile: (null) | components["schemas"]["MeProfile"];
             permissions: string[];
+            campus_permissions: string[];
+            campuses: components["schemas"]["MeCampus"][];
             features: string[];
             subscription_state: string | null;
         };
@@ -1702,6 +1709,7 @@ export interface components {
             since: string;
             detailed: boolean;
             family_index: boolean;
+            features: string[];
         };
         NextYear: {
             renews: boolean;
@@ -1962,6 +1970,7 @@ export interface components {
             detached: boolean;
             kinds: string[];
             permissions: string[];
+            campus_permissions: string[];
             /** Format: int32 */
             members: number;
             /** Format: int32 */
@@ -2232,6 +2241,7 @@ export interface components {
             /** Format: int32 */
             installments: number;
             contracted: boolean;
+            left_group: boolean;
             /** Format: date */
             counted_on: string | null;
             /** Format: double */
@@ -2392,6 +2402,7 @@ export type JoinOffer = components['schemas']['JoinOffer'];
 export type LinkSchoolRequest = components['schemas']['LinkSchoolRequest'];
 export type LocaleRequest = components['schemas']['LocaleRequest'];
 export type LocalizedText = components['schemas']['LocalizedText'];
+export type MeCampus = components['schemas']['MeCampus'];
 export type MeProfile = components['schemas']['MeProfile'];
 export type MeResponse = components['schemas']['MeResponse'];
 export type MfaTokenRequest = components['schemas']['MfaTokenRequest'];

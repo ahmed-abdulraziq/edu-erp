@@ -11,6 +11,9 @@ import { BillingPage } from './pages/ops/billing/BillingPage';
 import { DeletionPage } from './pages/ops/billing/DeletionPage';
 import { SchoolPage } from './pages/ops/billing/SchoolPage';
 import { CreateSchoolPage } from './pages/ops/CreateSchoolPage';
+import { GroupPage } from './pages/ops/groups/GroupPage';
+import { GroupsPage } from './pages/ops/groups/GroupsPage';
+import { OperatorsPage } from './pages/ops/OperatorsPage';
 import { OpsShell } from './pages/ops/OpsShell';
 import { SchoolsPage } from './pages/ops/SchoolsPage';
 import { AcademicPage } from './pages/staff/AcademicPage';
@@ -43,6 +46,15 @@ import { RefundPage } from './pages/staff/RefundPage';
 import { RejectedDocumentPage } from './pages/staff/RejectedDocumentPage';
 import { ReportsPage } from './pages/staff/reports/ReportsPage';
 import { StaffShell } from './pages/staff/StaffShell';
+import { GroupReports } from './pages/staff/group/GroupReports';
+import { GroupSchools } from './pages/staff/group/GroupSchools';
+import { SchoolGroupPage } from './pages/staff/group/SchoolGroupPage';
+import { IncomingMovePage } from './pages/staff/moves/IncomingMovePage';
+import { MovesPage } from './pages/staff/moves/MovesPage';
+import { RequestMovePage } from './pages/staff/moves/RequestMovePage';
+import { RolesPage } from './pages/staff/roles/RolesPage';
+import { TemplatesPage } from './pages/staff/roles/TemplatesPage';
+import { StaffMemberPage } from './pages/staff/StaffMemberPage';
 import { StaffPage } from './pages/staff/StaffPage';
 import { SubscriptionPage } from './pages/staff/subscription/SubscriptionPage';
 import { StudentProfilePage } from './pages/staff/StudentProfilePage';
@@ -84,7 +96,10 @@ export function App() {
         <Route path="schools/new" element={<CreateSchoolPage />} />
         <Route path="schools/:tenantId" element={<SchoolPage />} />
         <Route path="schools/:tenantId/deletion" element={<DeletionPage />} />
+        <Route path="groups" element={<GroupsPage />} />
+        <Route path="groups/:groupId" element={<GroupPage />} />
         <Route path="billing" element={<BillingPage />} />
+        <Route path="operators" element={<OperatorsPage />} />
       </Route>
       <Route path="/student/login" element={<StudentLoginPage />} />
       <Route
@@ -117,6 +132,7 @@ export function App() {
         <Route path="students/new" element={<AddStudentPage />} />
         <Route path="students/:studentId" element={<StudentProfilePage />} />
         <Route path="students/:studentId/leave" element={<LeavePage />} />
+        <Route path="students/:studentId/move" element={<RequestMovePage />} />
         <Route path="admissions" element={<AdmissionsPage />} />
         <Route path="admissions/setup" element={<AdmissionSetupPage />} />
         <Route path="admissions/deletions" element={<DeletionsPage />} />
@@ -140,6 +156,14 @@ export function App() {
         <Route path="collect/refund/:guardianId" element={<RefundPage />} />
         <Route path="reports/:report?" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />
+        <Route path="staff/:profileId" element={<StaffMemberPage />} />
+        <Route path="roles" element={<RolesPage />} />
+        <Route path="group" element={<SchoolGroupPage />} />
+        <Route path="group/reports" element={<GroupReports />} />
+        <Route path="group/templates" element={<TemplatesPage />} />
+        <Route path="schools" element={<GroupSchools />} />
+        <Route path="student-moves" element={<MovesPage />} />
+        <Route path="student-moves/:moveId" element={<IncomingMovePage />} />
         <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="fees" element={<FeeSetupPage />} />
         <Route path="invoices" element={<InvoicesPage />} />

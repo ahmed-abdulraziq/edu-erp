@@ -1,17 +1,19 @@
-import { Alert, Anchor, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { ApiError, type SisModel } from '../../../api/client';
+import { ApiError, staffApi, unwrap, type SisModel } from '../../../api/client';
 import { ErrorAlert, LoadState, useLoad } from '../../../components/common';
 import { openLink } from '../../../components/download';
 import { useLocale } from '../../../components/locale';
 import { localized } from '../../../i18n';
 import { tokens } from '../../../theme/tokens';
 import { countryName } from '../../public/apply/parts';
+import { useCampuses } from '../campuses';
+import { useMe } from '../StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr } from '../ui';
 import { Decision } from './Decision';
-import { ageAt, ApplicationBadge, fetchAdmission, Field, when, type Detail } from './shared';
+import { ageAt, ApplicationBadge, canProcess, fetchAdmission, Field, when, type Detail } from './shared';
 
 /** طلب واحد: كل ما كتبه ولي الأمر ورفعه، وما جرى عليه، والقرار. */
 export function AdmissionPage() {
@@ -115,6 +117,7 @@ function Application({ detail: a, onChanged, onReload }: { detail: Detail; onCha
         </Stack>
         <Stack gap="lg">
           <Decision detail={a} onChanged={onChanged} onReload={onReload} />
+          <Campus detail={a} onChanged={onChanged} />
           <History steps={a.steps} />
         </Stack>
       </div>
@@ -184,6 +187,43 @@ export function FileRows({ files, fresh }: { files: SisModel<'ApplicationFile'>[
       })}
       {!!error && <ErrorAlert error={error} />}
     </div>
+  );
+}
+
+/** الفرع الذي يطلبه ولي الأمر: يُغيَّر قبل القرار، فمقاعد كل فرع على حدة. */
+function Campus({ detail: a, onChanged }: { detail: Detail; onChanged: (d: Detail) => void }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const me = useMe();
+  const campuses = useCampuses();
+  const [error, setError] = useState<unknown>();
+  const [busy, setBusy] = useState(false);
+  if ((campuses.data?.length ?? 0) < 2) return null;
+  const move = async (campus: string | null) => {
+    if (!campus || campus === a.data.campus_id) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      onChanged(await unwrap(staffApi.sis.POST('/admissions/{id}/campus', { params: { path: { id: a.id } }, body: { version: a.version, campus_id: campus } })));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card p="lg">
+      <Select
+        label={t('campus.label')}
+        placeholder={t('campus.none')}
+        data={campuses.data!.map((c) => ({ value: c.id, label: localized(c.name, locale) }))}
+        value={a.data.campus_id}
+        onChange={(v) => void move(v)}
+        allowDeselect={false}
+        disabled={busy || !canProcess(me) || !['submitted', 'returned', 'waitlisted', 'meeting'].includes(a.status)}
+      />
+      <ErrorAlert error={error} />
+    </Card>
   );
 }
 

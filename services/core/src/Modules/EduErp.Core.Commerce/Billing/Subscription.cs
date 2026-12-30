@@ -15,7 +15,7 @@ internal sealed record LifecyclePolicy(int Grace, int ReadOnly, int Suspended, i
 internal sealed record Subscription(
     Guid Id, Guid Account, string Product, Guid Plan, string PlanCode, string State, string StateReason, DateOnly StateSince, LifecyclePolicy Policy,
     DateOnly Start, DateOnly End, int Installments, bool CancelAtEnd, Guid? NextPlan, decimal? NextQuantity, DateOnly? HoldUntil, Guid? Contract, IReadOnlyList<Covered> Schools,
-    decimal Sold, bool Group, Guid Owner)
+    decimal Sold, bool Group, Guid Owner, bool Live)
 {
     public decimal Quantity => Schools.Sum(s => s.Quantity);
 
@@ -28,8 +28,8 @@ internal sealed record Subscription(
     /// <summary>سبب اشتراك أُنشئ لتوقيع عقده في المعاملة نفسها: لم يسبقه حال.</summary>
     public const string New = "new";
 
-    /// <summary>اشتراك مدرسة غادرت مجموعتها ولم توقع عقدها بعد.</summary>
-    public bool LeftGroup => State == "grace" && StateReason == "ended" && Contract is null;
+    /// <summary>اشتراك مدرسة غادرت مجموعتها ولم توقع عقدها بعد: ليس تجربة، ولا عقد له.</summary>
+    public bool LeftGroup => Live && Contract is null;
 
     public DateOnly StageEnds(int days) => StateSince.AddDays(days) is var ends && HoldUntil >= ends ? HoldUntil.Value.AddDays(1) : ends;
 
@@ -59,13 +59,13 @@ internal sealed record Subscription(
                    (s.lifecycle_policy->>'grace_days')::int, (s.lifecycle_policy->>'read_only_days')::int, (s.lifecycle_policy->>'suspended_days')::int, (s.lifecycle_policy->>'retention_days')::int,
                    s.current_period_start, s.current_period_end, s.installments, s.cancel_at_period_end, s.next_plan_id, s.next_quantity, s.hold_until, s.contract_id,
                    COALESCE((s.lifecycle_policy->>'trial_students')::int, 100), COALESCE((s.lifecycle_policy->>'trial_sms_parts')::int, 100),
-                   s.committed_quantity, o.kind = 'education_group', t.id
+                   s.committed_quantity, o.kind = 'education_group', t.id, s.live_since IS NOT NULL
             FROM commerce.subscription s JOIN commerce.plan p ON p.id = s.plan_id JOIN commerce.customer_account a ON a.id = s.customer_account_id
             JOIN org.organization o ON o.id = a.organization_id JOIN org.tenant t ON t.organization_id = o.id WHERE s.id = $1
             """, id).ListAsync(r => new Subscription(id, r.GetGuid(0), r.GetString(1), r.GetGuid(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetFieldValue<DateOnly>(6),
                 new LifecyclePolicy(r.GetInt32(7), r.GetInt32(8), r.GetInt32(9), r.GetInt32(10), r.GetInt32(19), r.GetInt32(20)), r.GetFieldValue<DateOnly>(11), r.GetFieldValue<DateOnly>(12), r.GetInt16(13), r.GetBoolean(14),
                 r.IsDBNull(15) ? null : r.GetGuid(15), r.IsDBNull(16) ? null : r.GetDecimal(16), r.IsDBNull(17) ? null : r.GetFieldValue<DateOnly>(17), r.IsDBNull(18) ? null : r.GetGuid(18), schools,
-                r.Value<decimal>(21) ?? schools.Sum(c => c.Quantity), r.GetBoolean(22), r.GetGuid(23)), ct)).FirstOrDefault();
+                r.Value<decimal>(21) ?? schools.Sum(c => c.Quantity), r.GetBoolean(22), r.GetGuid(23), r.GetBoolean(24)), ct)).FirstOrDefault();
     }
 
     /// <summary>يبدّل العدد الملتزم، لكل مدرسة ومجموعًا. مدرسة بيعت لها الفترة ثم غادرت تبقى في المجموع وحده.</summary>

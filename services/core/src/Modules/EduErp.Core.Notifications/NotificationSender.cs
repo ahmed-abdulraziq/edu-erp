@@ -48,7 +48,7 @@ internal sealed partial class NotificationSender(
         var template = await TemplateAsync(message, cancellationToken)
             ?? throw new InvalidOperationException($"No template {message.Template}/{message.Channel}.");
         var rendered = new RenderedMessage(message.Request?.MessageId ?? Guid.CreateVersion7(), message.Channel, message.To,
-            template.Subject is null ? null : Render(template.Subject, message.Parameters, template.Locale), Render(template.Body, message.Parameters, template.Locale), template.Locale, message.Template);
+            template.Subject is null ? null : Render(template.Subject, message.Parameters, template.Locale), Render(template.Body, message.Parameters, template.Locale), template.Locale, message.Template, message.Request?.ProfileId);
 
         string status, outcome;
         string? providerRef = null, error = null;

@@ -8,8 +8,9 @@ import { ErrorAlert, LoadState, useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
+import { CampusesCard, CampusSelect, useCampuses } from './campuses';
 import { CreateYear } from './CreateYear';
-import { can, useMe } from './StaffShell';
+import { can, useMe, wholeSchool } from './StaffShell';
 import { PortalSettingsCard } from './StudentPortalCards';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
@@ -22,12 +23,13 @@ function AddSection({ grade, yearId, onDone }: { grade: GradeNode; yearId: strin
   const [code, setCode] = useState('');
   const [capacity, setCapacity] = useState<number | string>(28);
   const [gender, setGender] = useState<string | null>('mixed');
+  const [campus, setCampus] = useState<string | null>(null);
   const [error, setError] = useState<unknown>();
   const save = async () => {
     try {
       await unwrap(
         staffApi.sis.POST('/academic/sections', {
-          body: { academic_year_id: yearId, grade_id: grade.id, code: code.trim(), capacity: Number(capacity) || null, gender, campus_unit_id: null },
+          body: { academic_year_id: yearId, grade_id: grade.id, code: code.trim(), capacity: Number(capacity) || null, gender, campus_unit_id: campus },
         }),
       );
       setCode('');
@@ -57,6 +59,7 @@ function AddSection({ grade, yearId, onDone }: { grade: GradeNode; yearId: strin
         onChange={setGender}
         allowDeselect={false}
       />
+      <CampusSelect value={campus} onChange={setCampus} size="xs" />
       <Button size="xs" onClick={save} disabled={!code.trim()}>
         {t('action.add')}
       </Button>
@@ -204,6 +207,8 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<unknown>();
   const me = useMe();
+  const campuses = useCampuses();
+  const campusOf = (id: string | null) => ((campuses.data?.length ?? 0) > 1 && id ? localized(campuses.data!.find((c) => c.id === id)?.name, locale) : '');
   const year = s.year!;
 
   const run = async (call: () => Promise<unknown>) => {
@@ -324,7 +329,7 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
                                 <Ltr>{sec.code}</Ltr> · {t(`sectionGender.${sec.gender ?? 'mixed'}`)} · {t('academic.enrolled', { enrolled: String(sec.enrolled), capacity: String(sec.capacity ?? '∞') })}
                               </Text>
                               <Text fz="xs" c="dimmed">
-                                {sec.homeroom ? localized(sec.homeroom.name, locale) : t('academic.noHomeroom')}
+                                {[campusOf(sec.campus_unit_id), sec.homeroom ? localized(sec.homeroom.name, locale) : t('academic.noHomeroom')].filter(Boolean).join(' · ')}
                               </Text>
                             </UnstyledButton>
                           );
@@ -340,6 +345,7 @@ function StructureView({ s, reload, editable }: { s: Structure; reload: () => vo
         </Card>
       ))}
       {can(me, 'sis.student_portal', 'sis.student.read') && s.stages.length > 0 && <PortalSettingsCard grades={s.stages.flatMap((x) => x.grades)} editable={can(me, 'sis.student_portal', 'sis.academic.manage')} />}
+      {!me.viewed && wholeSchool(me, 'core.org.manage') && <CampusesCard />}
       <SectionDrawer sectionId={section} onClose={() => setSection(null)} onSaved={reload} editable={editable} />
     </>
   );

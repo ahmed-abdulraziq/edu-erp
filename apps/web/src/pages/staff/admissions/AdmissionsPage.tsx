@@ -25,12 +25,13 @@ export function AdmissionsPage() {
   const tab = tabs.find((x) => x === params.get('tab')) ?? 'submitted';
   const year = params.get('year');
   const grade = params.get('grade');
+  const campus = params.get('campus');
   const [text, setText] = useState('');
   const [q] = useDebouncedValue(text.trim(), 300);
   const [page, setPage] = useState(1);
   const loaded = useLoad(
-    () => unwrap(staffApi.sis.GET('/admissions', { params: { query: { status: tab, academicYearId: year ?? undefined, gradeId: grade ?? undefined, q: q || undefined, page } } })),
-    [tab, year, grade, q, page],
+    () => unwrap(staffApi.sis.GET('/admissions', { params: { query: { status: tab, academicYearId: year ?? undefined, gradeId: grade ?? undefined, campusId: campus ?? undefined, q: q || undefined, page } } })),
+    [tab, year, grade, campus, q, page],
   );
   const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -99,6 +100,9 @@ export function AdmissionsPage() {
                   <Group gap="sm">
                     <TextInput aria-label={t('adm.search')} placeholder={t('adm.search')} value={text} onChange={(e) => (setText(e.currentTarget.value), setPage(1))} w={{ base: '100%', xs: 260 }} />
                     <Select aria-label={t('staff.students.grade')} placeholder={t('staff.students.allGrades')} data={grades} value={grade} onChange={(v) => set({ grade: v })} clearable w={180} />
+                    {data.campuses.length > 1 && (
+                      <Select aria-label={t('campus.label')} placeholder={t('campus.all')} data={data.campuses.map((c) => ({ value: c.id, label: localized(c.name, locale) }))} value={campus} onChange={(v) => set({ campus: v })} clearable w={150} />
+                    )}
                   </Group>
                 }
               >
@@ -155,7 +159,8 @@ function Rows({ rows, processor }: { rows: Row[]; processor: boolean }) {
                     {name}
                   </Anchor>
                   <Text fz="sm" c="dimmed">
-                    {localized(r.grade, locale)} · {t(`gender.${r.gender}`)} · <Ltr>{r.number}</Ltr>
+                    {localized(r.grade, locale)} · {t(`gender.${r.gender}`)} · {r.campus && `${localized(r.campus.name, locale)} · `}
+                    <Ltr>{r.number}</Ltr>
                   </Text>
                 </Table.Td>
                 <Table.Td style={{ whiteSpace: 'nowrap' }}>{when(r.submitted_at, locale)}</Table.Td>
@@ -205,9 +210,10 @@ function Seats({ seats }: { seats: SisModel<'SeatPool'>[] }) {
           </Table.Thead>
           <Table.Tbody>
             {seats.map((s) => (
-              <Table.Tr key={`${s.grade_id}-${s.gender}`}>
+              <Table.Tr key={`${s.grade_id}-${s.gender}-${s.campus?.id ?? ''}`}>
                 <Table.Td>
                   <strong>{localized(s.grade, locale)}</strong> · {t(`gender.${s.gender}`)}
+                  {s.campus && ` · ${localized(s.campus.name, locale)}`}
                 </Table.Td>
                 <Table.Td>
                   <Group gap="md" wrap="nowrap">

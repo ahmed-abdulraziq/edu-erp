@@ -2,7 +2,7 @@ import { Alert, Button, Grid, Group, Modal, NumberInput, Progress, SegmentedCont
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { staffApi, unwrap, type CoreModel } from '../../../api/client';
+import { ApiError, staffApi, unwrap, type CoreModel } from '../../../api/client';
 import { sessions } from '../../../auth/session';
 import { ErrorAlert, LoadState, useLoad } from '../../../components/common';
 import { openFile } from '../../../components/download';
@@ -10,7 +10,8 @@ import { useLocale } from '../../../components/locale';
 import { localized } from '../../../i18n';
 import { tokens } from '../../../theme/tokens';
 import { daysFromNow, money } from '../money';
-import { useMe } from '../StaffShell';
+import { ReportTable } from '../reports/parts';
+import { isGroup, useMe } from '../StaffShell';
 import { Card, CardTitle, formatDate, Ltr, PageHeader } from '../ui';
 import { isOpen, StartGuideCard, useGuide } from '../StartGuide';
 import { ExportCard } from './ExportCard';
@@ -18,11 +19,88 @@ import { JustSubscribed, refreshSession, Subscribe } from './Subscribe';
 import { BillReason, BillStatus, dayBefore, PayModal, Row, StageBadge, unpaid, type Bill, type Subscription } from './shared';
 
 export function SubscriptionPage() {
-  const loaded = useLoad(() => unwrap(staffApi.core.GET('/subscription')), []);
-  return <LoadState loaded={loaded}>{(data) => <Page first={data} />}</LoadState>;
+  const { t } = useTranslation();
+  const group = isGroup(useMe());
+  const loaded = useLoad(
+    () =>
+      unwrap(staffApi.core.GET('/subscription')).catch((e: unknown) => {
+        if (group && e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }),
+    [group],
+  );
+  return (
+    <LoadState loaded={loaded}>
+      {(data) =>
+        data ? (
+          data.covered_by ? (
+            <CoveredSchool view={data} group={data.covered_by} />
+          ) : (
+            <Page first={data} group={group} />
+          )
+        ) : (
+          <>
+            <PageHeader title={t('nav.groupContract')} />
+            <Card p="lg">
+              <Text c="dimmed">{t('sub.group.none')}</Text>
+            </Card>
+          </>
+        )
+      }
+    </LoadState>
+  );
 }
 
-function Page({ first }: { first: Subscription }) {
+/** مدرسة يغطيها عقد مجموعتها: الخطة والمدة والاستعمال، والفواتير عند المجموعة. */
+function CoveredSchool({ view, group }: { view: Subscription; group: CoreModel<'Payer'> }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const manage = useMe().permissions.includes('core.billing.manage');
+  return (
+    <>
+      <PageHeader title={t('sub.title')} subtitle={t('sub.planOf', { plan: localized(view.plan_name, locale) })} actions={<StageBadge state={view.stage.state} />} />
+      <Alert variant="light" color="blue" title={t('sub.covered.title', { group: localized(group.name, locale) })}>
+        {t(['read_only', 'suspended', 'cancelled'].includes(view.stage.state) ? 'sub.covered.stopped' : 'sub.covered.text')}
+      </Alert>
+      <Grid gap="lg">
+        <Grid.Col span={{ base: 12, md: 8 }}>
+          <Usage view={view} />
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 4 }}>{manage && <ExportCard title={t('sub.export.title')} hint={t('sub.export.hint')} />}</Grid.Col>
+      </Grid>
+    </>
+  );
+}
+
+/** نصيب كل مدرسة من عقد المجموعة، وما كانت تدفعه وحدها. */
+function Shares({ schools }: { schools: Subscription['schools'] }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const sum = (of: 'students' | 'enrolled' | 'share' | 'alone') => schools.reduce((n, s) => n + (s[of] ?? 0), 0);
+  const people = (n: number | null) => (n === null ? '—' : n.toLocaleString('en-US'));
+  return (
+    <Card>
+      <CardTitle>{t('sub.group.schools')}</CardTitle>
+      <ReportTable<Subscription['schools'][number]>
+        rows={schools}
+        keyOf={(s) => s.tenant_id}
+        empty={t('sub.group.noSchools')}
+        columns={[
+          { title: t('ops.col.school'), cell: (s) => localized(s.name, locale), total: t('group.total') },
+          { title: t('ops.group.students'), cell: (s) => people(s.students), total: people(sum('students')) },
+          { title: t('sub.group.enrolled'), cell: (s) => people(s.enrolled), total: people(sum('enrolled')) },
+          { title: t('ops.group.share'), cell: (s) => money(s.share), total: money(sum('share')) },
+          { title: t('ops.group.alone'), cell: (s) => money(s.alone), total: money(sum('alone')) },
+        ]}
+      />
+      <Text fz="xs" c="dimmed" p="lg" pt="sm">
+        {t('sub.group.note')}
+      </Text>
+    </Card>
+  );
+}
+
+function Page({ first, group }: { first: Subscription; group: boolean }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const manage = useMe().permissions.includes('core.billing.manage');
@@ -34,16 +112,17 @@ function Page({ first }: { first: Subscription }) {
   return (
     <>
       <PageHeader
-        title={t('sub.title')}
+        title={t(group ? 'nav.groupContract' : 'sub.title')}
         subtitle={`${t('sub.planOf', { plan: localized(view.plan_name, locale) })} · ${t('sub.period', { from: formatDate(view.period_start, locale), to: formatDate(dayBefore(view.period_end), locale) })}`}
         actions={<StageBadge state={view.stage.state} />}
       />
-      {view.contracted && <Started view={view} justPaid={justPaid} />}
+      {view.contracted && !group && <Started view={view} justPaid={justPaid} />}
       {!justPaid && <PaymentReturn contracted={view.contracted} />}
-      {view.contracted ? <StageNotice view={view} onPay={manage ? setPaying : undefined} /> : <NotYet view={view} manage={manage} />}
+      {view.contracted ? <StageNotice view={view} onPay={manage ? setPaying : undefined} /> : !group && <NotYet view={view} manage={manage} />}
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack gap="lg">
+            {group && <Shares schools={view.schools} />}
             {(view.contracted || view.invoices.length > 0) && <Bills view={view} onPay={manage ? setPaying : undefined} />}
             <Usage view={view} />
           </Stack>
@@ -52,7 +131,7 @@ function Page({ first }: { first: Subscription }) {
           <Stack gap="lg">
             {view.contracted && <CardOnFile view={view} manage={manage} onChanged={setView} />}
             {view.next && <NextYear view={view} next={view.next} manage={manage} onChanged={setView} />}
-            {manage && view.stage.state !== 'trial' && <ExportCard title={t('sub.export.title')} hint={t('sub.export.hint')} />}
+            {manage && !group && view.stage.state !== 'trial' && <ExportCard title={t('sub.export.title')} hint={t('sub.export.hint')} />}
           </Stack>
         </Grid.Col>
       </Grid>
@@ -104,20 +183,21 @@ function Started({ view, justPaid }: { view: Subscription; justPaid: boolean }) 
   );
 }
 
-/** بلا عقد بعد: تجربة قائمة أو انتهت. من يملك الدفع يشترك من هنا. */
+/** بلا عقد بعد: تجربة قائمة أو انتهت، أو مدرسة خرجت من مجموعتها. من يملك الدفع يشترك من هنا. */
 function NotYet({ view, manage }: { view: Subscription; manage: boolean }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const started = useCallback(() => refreshSession('/subscription?payment=paid'), []);
   const running = view.stage.state === 'trial';
+  const left = view.left_group;
   return (
     <>
       <Alert variant="light" color={running ? 'blue' : 'orange'} role="status">
         <Text fz="sm">
           <Text span fw={700} fz="sm">
-            {running ? t('sub.trial.title', { date: view.stage.until ? formatDate(dayBefore(view.stage.until), locale) : '' }) : t('trial.over')}
+            {left ? t('sub.left.title') : running ? t('sub.trial.title', { date: view.stage.until ? formatDate(dayBefore(view.stage.until), locale) : '' }) : t('trial.over')}
           </Text>{' '}
-          {t(running ? 'trial.text' : 'trial.overText')}
+          {left && view.stage.state === 'grace' ? t('sub.left.text', { date: formatDate(view.stage.until, locale) }) : t(running ? 'trial.text' : 'trial.overText')}
         </Text>
       </Alert>
       {manage && <Subscribe onStarted={started} />}
@@ -245,7 +325,7 @@ function Usage({ view }: { view: Subscription }) {
         {meter(t('sub.usage.students'), view.student_usage)}
         {meter(t('sub.usage.messages'), view.messages)}
         <Text fz="xs" c="dimmed" lh={1.7}>
-          {t(view.contracted ? 'sub.usage.never' : 'sub.usage.trial')} {view.contracted && (view.counted_on ? t('sub.usage.counted', { date: formatDate(view.counted_on, locale) }) : t('sub.usage.count', { date: formatDate(countDay(view.period_start), locale) }))}
+          {t(view.contracted || view.left_group ? 'sub.usage.never' : 'sub.usage.trial')} {view.contracted && (view.counted_on ? t('sub.usage.counted', { date: formatDate(view.counted_on, locale) }) : t('sub.usage.count', { date: formatDate(countDay(view.period_start), locale) }))}
         </Text>
       </Stack>
     </Card>

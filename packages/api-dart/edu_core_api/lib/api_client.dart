@@ -286,6 +286,8 @@ class ApiClient {
           return LocaleRequest.fromJson(value);
         case 'LocalizedText':
           return LocalizedText.fromJson(value);
+        case 'MeCampus':
+          return MeCampus.fromJson(value);
         case 'MeProfile':
           return MeProfile.fromJson(value);
         case 'MeResponse':

@@ -1,7 +1,7 @@
 import { Alert, Anchor, Button, Group, Paper, Progress, Skeleton, Table, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { ApiError, staffApi, unwrap, type SisModel } from '../../api/client';
 import { useLoad } from '../../components/common';
 import { useLocale } from '../../components/locale';
@@ -13,10 +13,11 @@ import { datesOf } from './dates';
 import { EInvoiceCard } from './EInvoiceCard';
 import './home.css';
 import { AbsenceLimitCard, loadLimits } from './AbsenceLimits';
+import { GroupHome } from './group/GroupHome';
 import { LateSectionsCard } from './LateSections';
 import { useMethodText } from './methods';
 import { daysFromNow, money, timeOf } from './money';
-import { can, useMe } from './StaffShell';
+import { can, isGroup, useMe, wholeSchool } from './StaffShell';
 import { TrialHome } from './TrialHome';
 import { Card, CardTitle, formatDate, isolate, Ltr } from './ui';
 
@@ -48,6 +49,12 @@ const optional = async <T,>(call: Promise<T>): Promise<T | null> => {
 };
 
 export function HomePage() {
+  const me = useMe();
+  if (isGroup(me)) return <GroupHome />;
+  return me.viewed ? <Navigate to="/students" replace /> : <SchoolHome />;
+}
+
+function SchoolHome() {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const me = useMe();
@@ -98,7 +105,7 @@ export function HomePage() {
               {t('student.new.title')}
             </Button>
           )}
-          {can(me, 'sis.students', 'sis.student.write') && (
+          {can(me, 'sis.students', 'sis.student.write') && wholeSchool(me, 'sis.student.write') && (
             <Button component={Link} to="/students/import" variant="default">
               {t('import.title')}
             </Button>

@@ -19,6 +19,7 @@ class MyGroupSchool {
     required this.since,
     required this.detailed,
     required this.familyIndex,
+    this.features = const [],
   });
 
   String tenantId;
@@ -33,6 +34,8 @@ class MyGroupSchool {
 
   bool familyIndex;
 
+  List<String> features;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -42,7 +45,8 @@ class MyGroupSchool {
           other.linkType == linkType &&
           other.since == since &&
           other.detailed == detailed &&
-          other.familyIndex == familyIndex;
+          other.familyIndex == familyIndex &&
+          _deepEquality.equals(other.features, features);
 
   @override
   int get hashCode =>
@@ -52,11 +56,12 @@ class MyGroupSchool {
       (linkType.hashCode) +
       (since.hashCode) +
       (detailed.hashCode) +
-      (familyIndex.hashCode);
+      (familyIndex.hashCode) +
+      (features.hashCode);
 
   @override
   String toString() =>
-      'MyGroupSchool[tenantId=$tenantId, name=$name, linkType=$linkType, since=$since, detailed=$detailed, familyIndex=$familyIndex]';
+      'MyGroupSchool[tenantId=$tenantId, name=$name, linkType=$linkType, since=$since, detailed=$detailed, familyIndex=$familyIndex, features=$features]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -66,6 +71,7 @@ class MyGroupSchool {
     json[r'since'] = _dateFormatter.format(this.since);
     json[r'detailed'] = this.detailed;
     json[r'family_index'] = this.familyIndex;
+    json[r'features'] = this.features;
     return json;
   }
 
@@ -104,6 +110,10 @@ class MyGroupSchool {
             'Required key "MyGroupSchool[family_index]" is missing from JSON.');
         assert(json[r'family_index'] != null,
             'Required key "MyGroupSchool[family_index]" has a null value in JSON.');
+        assert(json.containsKey(r'features'),
+            'Required key "MyGroupSchool[features]" is missing from JSON.');
+        assert(json[r'features'] != null,
+            'Required key "MyGroupSchool[features]" has a null value in JSON.');
         return true;
       }());
 
@@ -114,6 +124,11 @@ class MyGroupSchool {
         since: mapDateTime(json, r'since', r'')!,
         detailed: mapValueOfType<bool>(json, r'detailed')!,
         familyIndex: mapValueOfType<bool>(json, r'family_index')!,
+        features: json[r'features'] is Iterable
+            ? (json[r'features'] as Iterable)
+                .cast<String>()
+                .toList(growable: false)
+            : const [],
       );
     }
     return null;
@@ -176,5 +191,6 @@ class MyGroupSchool {
     'since',
     'detailed',
     'family_index',
+    'features',
   };
 }

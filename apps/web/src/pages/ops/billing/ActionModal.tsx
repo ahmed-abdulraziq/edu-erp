@@ -1,5 +1,5 @@
 import { Button, Modal, Stack, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '../../../components/common';
 
@@ -14,7 +14,7 @@ export interface Field {
 }
 
 /** نافذة فعل واحد: حقول قليلة وزر. الفعل يرمي خطأه فتبقى النافذة وما كُتب فيها. */
-export function ActionModal({ title, text, fields, action, danger, onSubmit, onClose }: { title: string; text?: string; fields: Field[]; action: string; danger?: boolean; onSubmit: (values: Record<string, string>) => Promise<unknown>; onClose: () => void }) {
+export function ActionModal({ title, text, note, fields, action, danger, onSubmit, onClose }: { title: string; text?: string; note?: ReactNode; fields: Field[]; action: string; danger?: boolean; onSubmit: (values: Record<string, string>) => Promise<unknown>; onClose: () => void }) {
   const { t } = useTranslation();
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.name, f.value ?? ''])));
   const [busy, setBusy] = useState(false);
@@ -39,6 +39,7 @@ export function ActionModal({ title, text, fields, action, danger, onSubmit, onC
             {text}
           </Text>
         )}
+        {note}
         {fields.map((f) => (
           <TextInput
             key={f.name}

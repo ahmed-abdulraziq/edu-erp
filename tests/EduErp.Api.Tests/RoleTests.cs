@@ -46,6 +46,7 @@ public sealed class RoleTests(ApiHost host)
         // ما يقوم عليه الإذن يأتي معه، والاسم لا يتكرر ولو كان لدور أساسي
         var role = await RoleAsync(admin, "مديرة شؤون الفرع", "sis.fees.collect", "sis.fees.issue");
         Assert.Equal(["sis.fees.collect", "sis.fees.issue", "sis.fees.read", "sis.student.read"], role.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Order(StringComparer.Ordinal));
+        Assert.Equal(["sis.fees.collect", "sis.fees.read", "sis.student.read"], role.GetProperty("campus_permissions").EnumerateArray().Select(p => p.GetString()).Order(StringComparer.Ordinal)); // ما يبقى منه في فرع
         Assert.Equal(("school", 0, 1, true), (role.GetProperty("origin").GetString(), role.GetProperty("members").GetInt32(), role.GetProperty("version").GetInt32(), role.GetProperty("assignable").GetBoolean()));
         Assert.Equal("role_name_taken", await RefusedAsync(Flows.PostAsync(_api.Core, "/roles", Named("المحاسب", "sis.student.read"), admin)));
         await ReadAsync(Flows.PostAsync(_api.Core, "/roles", Named("x", "sis.child.read"), admin), HttpStatusCode.BadRequest);

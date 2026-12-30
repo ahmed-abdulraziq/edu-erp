@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../state/notices.dart';
 import '../state/push.dart';
 import '../state/scope.dart';
+import '../state/session.dart';
 import 'attendance_screen.dart';
 import 'home_screen.dart';
 import 'invoices_screen.dart';
@@ -32,6 +33,8 @@ class _ShellState extends State<Shell> {
   int _tab = 0;
   final _opened = {0}; // التبويب يُحمَّل عند أول فتح له
   Notices? _notices;
+  late final Session _session;
+  late final int _switches;
   StreamSubscription<PushText>? _arrivals;
   late final AppLifecycleListener _lifecycle;
 
@@ -45,7 +48,10 @@ class _ShellState extends State<Shell> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_notices != null) return;
-    final notices = _notices = AppScope.of(context).notices;
+    final scope = AppScope.of(context);
+    final notices = _notices = scope.notices;
+    _session = scope.session;
+    _switches = scope.session.switches;
     _arrivals = notices.arrivals.listen(_announce);
     notices.opened.addListener(_openNotifications);
     // إشعار فتح التطبيق وهو مغلق سبق هذه الشاشة
@@ -66,7 +72,8 @@ class _ShellState extends State<Shell> {
   void _select(int tab) => setState(() => _opened.add(_tab = tab));
 
   void _openNotifications() {
-    if (_notices!.opened.value == 0) return;
+    // انتقل إلى مدرسة الإشعار: تفتحه رئيسيتها التي ستحل محل هذه
+    if (_notices!.opened.value == 0 || _session.switches != _switches) return;
     _notices!.opened.value = 0;
     Navigator.of(context).popUntil((route) => route.isFirst);
     _select(Shell.notifications);

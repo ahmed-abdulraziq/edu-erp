@@ -67,6 +67,7 @@ public sealed class InboxTests(ApiHost host)
             var message = Assert.Single(host.Push.To(device));
             Assert.Equal("مدرسة المثال", message.GetProperty("notification").GetProperty("title").GetString());
             Assert.Equal("fees.invoice_issued", message.GetProperty("data").GetProperty("template").GetString());
+            Assert.Equal(profile, message.GetProperty("data").GetProperty("profile_id").GetGuid()); // ولي أمر في مدرستين: التطبيق يفتح مدرستها
             Assert.Equal("HIGH", message.GetProperty("android").GetProperty("priority").GetString());
             var raw = message.GetRawText();
             Assert.All(["8,040", "FEE-1", "secret-token", "2027-09-15"], secret => Assert.DoesNotContain(secret, raw, StringComparison.Ordinal));

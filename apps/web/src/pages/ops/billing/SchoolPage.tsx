@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Checkbox, Collapse, Grid, Group, NumberInput, Select, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Checkbox, Collapse, Grid, Group, NumberInput, Select, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,8 +15,8 @@ import { Card, CardTitle, formatDate, Ltr, PageHeader } from '../../staff/ui';
 import { ActionModal, type Field } from './ActionModal';
 import { PartyForm } from './PartyForm';
 
-type School = CoreModel<'OpsSubscription'>;
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+export type School = CoreModel<'OpsSubscription'>;
+export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
 
 export function SchoolPage() {
   const { tenantId = '' } = useParams();
@@ -31,7 +31,7 @@ function Page({ tenantId, first }: { tenantId: string; first: School }) {
   const [editing, setEditing] = useState(false);
   const { subscription: s, contract } = school;
   const over = ['cancelled', 'terminated', 'suspended', 'read_only'].includes(s.stage.state) && s.stage.reason === 'ended';
-  const signing = (!s.contracted || over) && s.stage.state !== 'terminated';
+  const signing = !s.covered_by && (!s.contracted || over) && s.stage.state !== 'terminated';
   return (
     <>
       <PageHeader
@@ -39,6 +39,14 @@ function Page({ tenantId, first }: { tenantId: string; first: School }) {
         subtitle={[localized(s.plan_name, locale), t('ops.billing.students', { count: s.students.toLocaleString('en-US') }), contract && t(`ops.contract.term${contract.term_years}`, { date: formatDate(contract.starts_on, locale) })].filter(Boolean).join(' · ')}
         actions={<StageBadge state={s.stage.state} />}
       />
+      {s.covered_by && (
+        <Alert variant="light" color="blue" data-testid="covered-by">
+          {t('ops.coveredBy')}{' '}
+          <Anchor component={Link} to={`/ops/groups/${s.covered_by.tenant_id}`} fz="sm" fw={600}>
+            {localized(s.covered_by.name, locale)}
+          </Anchor>
+        </Alert>
+      )}
       <Stages school={school} tenantId={tenantId} onChanged={setSchool} />
       {(s.contracted || s.invoices.length > 0) && <Bills school={school} tenantId={tenantId} onChanged={setSchool} />}
       <Grid gap="lg">
@@ -104,7 +112,7 @@ function Page({ tenantId, first }: { tenantId: string; first: School }) {
 
 const order = ['trial', 'active', 'grace', 'read_only', 'suspended', 'cancelled'];
 
-function Stages({ school, tenantId, onChanged }: { school: School; tenantId: string; onChanged: (s: School) => void }) {
+export function Stages({ school, tenantId, onChanged }: { school: School; tenantId: string; onChanged: (s: School) => void }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { stage } = school.subscription;
@@ -184,7 +192,7 @@ function Stages({ school, tenantId, onChanged }: { school: School; tenantId: str
   );
 }
 
-function ContractCard({ contract, subscription }: { contract: CoreModel<'ContractView'>; subscription: School['subscription'] }) {
+export function ContractCard({ contract, subscription }: { contract: CoreModel<'ContractView'>; subscription: School['subscription'] }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   return (
@@ -206,7 +214,6 @@ function ContractCard({ contract, subscription }: { contract: CoreModel<'Contrac
 /** العقد وسعره يُحسبان معًا: كل تغيير يعيد السؤال، والرقم هو ما ستصدر به الفاتورة. */
 function Contract({ school, tenantId, onSigned }: { school: School; tenantId: string; onSigned: (s: School) => void }) {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const [plan, setPlan] = useState(school.subscription.plan);
   const [students, setStudents] = useState<number | string>(school.subscription.student_usage.used || school.subscription.students || 100);
   const [starts, setStarts] = useState(today());
@@ -295,19 +302,7 @@ function Contract({ school, tenantId, onSigned }: { school: School; tenantId: st
         <Grid.Col span={{ base: 12, sm: 5 }}>
           <Stack gap="sm">
             {current ? (
-              <div data-testid="quote">
-                <Row label={t('ops.quote.list')} value={money(current.list)} />
-                {current.discount > 0 && <Row label={t('ops.quote.discount', { percent: String(current.discount_percent) })} value={money(-current.discount)} />}
-                {current.setup > 0 && <Row label={t('ops.contract.setup')} value={money(current.setup)} />}
-                <Row label={t('ops.quote.net')} value={money(current.net)} />
-                <Row label={t('ops.quote.tax')} value={money(current.tax)} />
-                <Row label={t('ops.quote.total')} value={t('money.sar', { amount: money(current.total) })} strong />
-                {current.invoices.length > 1 && (
-                  <Text fz="xs" c="dimmed" mt="xs">
-                    {current.invoices.map((i) => t('ops.quote.part', { amount: money(i.total), date: formatDate(i.due_on, locale) })).join('، ')}
-                  </Text>
-                )}
-              </div>
+              <QuoteView quote={current} />
             ) : (
               <Text fz="sm" c="dimmed">
                 {t(wrong.length > 0 ? 'ops.quote.complete' : 'ops.quote.counting')}
@@ -329,9 +324,30 @@ function Contract({ school, tenantId, onSigned }: { school: School; tenantId: st
   );
 }
 
+/** السعر سطرًا سطرًا كما ستصدر به الفاتورة. */
+export function QuoteView({ quote }: { quote: CoreModel<'Quote'> }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  return (
+    <div data-testid="quote">
+      <Row label={t('ops.quote.list')} value={money(quote.list)} />
+      {quote.discount > 0 && <Row label={t('ops.quote.discount', { percent: String(quote.discount_percent) })} value={money(-quote.discount)} />}
+      {quote.setup > 0 && <Row label={t('ops.contract.setup')} value={money(quote.setup)} />}
+      <Row label={t('ops.quote.net')} value={money(quote.net)} />
+      <Row label={t('ops.quote.tax')} value={money(quote.tax)} />
+      <Row label={t('ops.quote.total')} value={t('money.sar', { amount: money(quote.total) })} strong />
+      {quote.invoices.length > 1 && (
+        <Text fz="xs" c="dimmed" mt="xs">
+          {quote.invoices.map((i) => t('ops.quote.part', { amount: money(i.total), date: formatDate(i.due_on, locale) })).join('، ')}
+        </Text>
+      )}
+    </div>
+  );
+}
+
 type Action = { kind: 'transfer' | 'credit' | 'refund'; bill: Bill };
 
-function Bills({ school, tenantId, onChanged }: { school: School; tenantId: string; onChanged: (s: School) => void }) {
+export function Bills({ school, tenantId, onChanged }: { school: School; tenantId: string; onChanged: (s: School) => void }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [action, setAction] = useState<Action>();
@@ -383,7 +399,7 @@ function Bills({ school, tenantId, onChanged }: { school: School; tenantId: stri
                       </Text>
                     ))}
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td miw={170}>
                     <BillReason bill={b} />
                   </Table.Td>
                   <Table.Td>{money(b.total)}</Table.Td>
@@ -402,7 +418,7 @@ function Bills({ school, tenantId, onChanged }: { school: School; tenantId: stri
                     <BillStatus bill={b} />
                   </Table.Td>
                   <Table.Td>
-                    <Group gap="xs" justify="flex-end" wrap="nowrap">
+                    <Group gap="xs" justify="flex-end">
                       {b.outstanding > 0 && b.clearance === 'cleared' && (
                         <Button size="compact-sm" variant="default" onClick={() => setAction({ kind: 'transfer', bill: b })}>
                           {t('ops.transfer.record')}

@@ -27,8 +27,8 @@ internal sealed record LinkSchoolRequest(Guid? SchoolTenantId, string? LinkType,
 /// <summary>ShortCode الرمز المختصر للمدرسة، يكتبه من ينهي الرابط تأكيدًا.</summary>
 internal sealed record EndLinkRequest(string? DocumentRef, string? ShortCode);
 
-/// <summary>ما تراه المجموعة من مدارسها.</summary>
-internal sealed record MyGroupSchool(Guid TenantId, LocalizedText Name, string LinkType, DateOnly Since, bool Detailed, bool FamilyIndex);
+/// <summary>ما تراه المجموعة من مدارسها. Features ما تعمل به المدرسة التي سمحت بتفاصيلها، فلا تُعرض أبواب ليست عندها.</summary>
+internal sealed record MyGroupSchool(Guid TenantId, LocalizedText Name, string LinkType, DateOnly Since, bool Detailed, bool FamilyIndex, IReadOnlyList<string> Features);
 
 internal sealed record MyGroup(LocalizedText Name, IReadOnlyList<MyGroupSchool> Schools);
 
@@ -45,14 +45,28 @@ internal static class GroupEndpoints
         ops.MapPost("/{groupId:guid}/schools", LinkAsync).Returns<GroupItem>("linkSchool", "Ops", StatusCodes.Status201Created);
         ops.MapPost("/{groupId:guid}/schools/{schoolId:guid}/end", EndAsync).Returns<GroupItem>("endSchoolLink", "Ops");
 
-        endpoints.MapGet("/group", async (TenantDataSource db, HttpContext http, CancellationToken ct) =>
+        endpoints.MapGet("/group", async (TenantDataSource db, IEntitlementReader entitlements, HttpContext http, CancellationToken ct) =>
         {
-            await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
-            var name = (await tx.Command("SELECT o.name::text FROM org.tenant t JOIN org.organization o ON o.id = t.organization_id WHERE t.id = platform.current_tenant()").ListAsync(r => r.Text(0), ct)).Single();
-            return Results.Ok(new MyGroup(name, await tx.Command("""
-                SELECT v.school_tenant_id, o.name::text, v.link_type::text, v.valid_from, v.student_data_visibility = 'detailed', v.family_index_opt_in
-                FROM org.v_group_school v JOIN org.organization o ON o.id = v.school_org_id WHERE v.group_tenant_id = platform.current_tenant() ORDER BY v.valid_from, o.name->>'ar', v.link_id
-                """).ListAsync(r => new MyGroupSchool(r.GetGuid(0), r.Text(1), r.GetString(2), r.GetFieldValue<DateOnly>(3), r.GetBoolean(4), r.GetBoolean(5)), ct)));
+            LocalizedText name;
+            List<MyGroupSchool> schools;
+            await using (var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct))
+            {
+                name = (await tx.Command("SELECT o.name::text FROM org.tenant t JOIN org.organization o ON o.id = t.organization_id WHERE t.id = platform.current_tenant()").ListAsync(r => r.Text(0), ct)).Single();
+                schools = await tx.Command("""
+                    SELECT v.school_tenant_id, o.name::text, v.link_type::text, v.valid_from, v.student_data_visibility = 'detailed', v.family_index_opt_in
+                    FROM org.v_group_school v JOIN org.organization o ON o.id = v.school_org_id WHERE v.group_tenant_id = platform.current_tenant() ORDER BY v.valid_from, o.name->>'ar', v.link_id
+                    """).ListAsync(r => new MyGroupSchool(r.GetGuid(0), r.Text(1), r.GetString(2), r.GetFieldValue<DateOnly>(3), r.GetBoolean(4), r.GetBoolean(5), []), ct);
+            }
+
+            for (var i = 0; i < schools.Count; i++)
+            {
+                if (schools[i].Detailed)
+                {
+                    schools[i] = schools[i] with { Features = await entitlements.EnabledFeaturesAsync(new TenantId(schools[i].TenantId), ct) };
+                }
+            }
+
+            return Results.Ok(new MyGroup(name, schools));
         }).Returns<MyGroup>("getMyGroup", "Groups").RequirePermission("core.group.read");
     }
 
@@ -181,7 +195,7 @@ internal static class GroupEndpoints
         {
             if (await Groups.OfSchoolAsync(tx, true, ct) is not { } link || link.GroupTenant != groupId)
             {
-                return ApiProblems.NotFound("link_unknown");
+                return ApiProblems.NotFound("school_not_linked");
             }
 
             var code = (await tx.Command("SELECT short_code FROM org.organization WHERE id = $1", link.SchoolOrganization).ListAsync(r => r.GetString(0), ct)).Single();

@@ -75,8 +75,8 @@ internal sealed class FcmAdapter(TenantDataSource db, IHttpClientFactory http, I
                 {
                     fid = token,
                     notification = new { title = message.Subject ?? "", body = message.Body },
-                    // ما يفتحه الضغط: القالب وحده، والتطبيق يقرأ صندوقه
-                    data = new Dictionary<string, string> { ["template"] = message.Template, ["message_id"] = message.Id.ToString() },
+                    // ما يفتحه الضغط: القالب وملف ولي الأمر في مدرسته، والتطبيق يقرأ صندوقه
+                    data = new Dictionary<string, string> { ["template"] = message.Template, ["message_id"] = message.Id.ToString(), ["profile_id"] = message.ProfileId?.ToString() ?? "" },
                     android = new { priority = "HIGH", notification = new { channel_id = "school" } },
                 },
             });

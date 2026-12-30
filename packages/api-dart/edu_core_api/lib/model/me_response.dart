@@ -19,6 +19,8 @@ class MeResponse {
     required this.isOperator,
     required this.profile,
     this.permissions = const [],
+    this.campusPermissions = const [],
+    this.campuses = const [],
     this.features = const [],
     required this.subscriptionState,
   });
@@ -35,6 +37,10 @@ class MeResponse {
 
   List<String> permissions;
 
+  List<String> campusPermissions;
+
+  List<MeCampus> campuses;
+
   List<String> features;
 
   String? subscriptionState;
@@ -49,6 +55,8 @@ class MeResponse {
           other.isOperator == isOperator &&
           other.profile == profile &&
           _deepEquality.equals(other.permissions, permissions) &&
+          _deepEquality.equals(other.campusPermissions, campusPermissions) &&
+          _deepEquality.equals(other.campuses, campuses) &&
           _deepEquality.equals(other.features, features) &&
           other.subscriptionState == subscriptionState;
 
@@ -61,12 +69,14 @@ class MeResponse {
       (isOperator.hashCode) +
       (profile == null ? 0 : profile!.hashCode) +
       (permissions.hashCode) +
+      (campusPermissions.hashCode) +
+      (campuses.hashCode) +
       (features.hashCode) +
       (subscriptionState == null ? 0 : subscriptionState!.hashCode);
 
   @override
   String toString() =>
-      'MeResponse[personId=$personId, displayName=$displayName, locale=$locale, isOperator=$isOperator, profile=$profile, permissions=$permissions, features=$features, subscriptionState=$subscriptionState]';
+      'MeResponse[personId=$personId, displayName=$displayName, locale=$locale, isOperator=$isOperator, profile=$profile, permissions=$permissions, campusPermissions=$campusPermissions, campuses=$campuses, features=$features, subscriptionState=$subscriptionState]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -80,6 +90,8 @@ class MeResponse {
       json[r'profile'] = null;
     }
     json[r'permissions'] = this.permissions;
+    json[r'campus_permissions'] = this.campusPermissions;
+    json[r'campuses'] = this.campuses;
     json[r'features'] = this.features;
     if (this.subscriptionState != null) {
       json[r'subscription_state'] = this.subscriptionState;
@@ -122,6 +134,14 @@ class MeResponse {
             'Required key "MeResponse[permissions]" is missing from JSON.');
         assert(json[r'permissions'] != null,
             'Required key "MeResponse[permissions]" has a null value in JSON.');
+        assert(json.containsKey(r'campus_permissions'),
+            'Required key "MeResponse[campus_permissions]" is missing from JSON.');
+        assert(json[r'campus_permissions'] != null,
+            'Required key "MeResponse[campus_permissions]" has a null value in JSON.');
+        assert(json.containsKey(r'campuses'),
+            'Required key "MeResponse[campuses]" is missing from JSON.');
+        assert(json[r'campuses'] != null,
+            'Required key "MeResponse[campuses]" has a null value in JSON.');
         assert(json.containsKey(r'features'),
             'Required key "MeResponse[features]" is missing from JSON.');
         assert(json[r'features'] != null,
@@ -142,6 +162,12 @@ class MeResponse {
                 .cast<String>()
                 .toList(growable: false)
             : const [],
+        campusPermissions: json[r'campus_permissions'] is Iterable
+            ? (json[r'campus_permissions'] as Iterable)
+                .cast<String>()
+                .toList(growable: false)
+            : const [],
+        campuses: MeCampus.listFromJson(json[r'campuses']),
         features: json[r'features'] is Iterable
             ? (json[r'features'] as Iterable)
                 .cast<String>()
@@ -210,6 +236,8 @@ class MeResponse {
     'is_operator',
     'profile',
     'permissions',
+    'campus_permissions',
+    'campuses',
     'features',
     'subscription_state',
   };

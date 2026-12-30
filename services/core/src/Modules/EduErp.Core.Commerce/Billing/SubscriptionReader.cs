@@ -35,10 +35,10 @@ internal sealed record Payer(Guid TenantId, LocalizedText Name);
 internal sealed record SchoolShare(Guid TenantId, LocalizedText Name, DateOnly Since, decimal Students, decimal? Enrolled, decimal Share, decimal Alone);
 
 /// <summary>
-/// CoveredBy: يغطيها عقد مجموعتها، فلا مبلغ هنا ولا فاتورة إلا فواتيرها هي من قبل. وSchools مدارس عقد المجموعة بحصصها، وفارغة لغيرها.
+/// LeftGroup: خرجت من مجموعتها ولم توقّع عقدها بعد. CoveredBy: يغطيها عقد مجموعتها، فلا مبلغ هنا ولا فاتورة إلا فواتيرها هي من قبل. وSchools مدارس عقد المجموعة بحصصها، وفارغة لغيرها.
 /// </summary>
 internal sealed record SubscriptionView(
-    Guid Id, Payer? CoveredBy, StageInfo Stage, string Plan, LocalizedText PlanName, decimal Students, DateOnly PeriodStart, DateOnly PeriodEnd, int Installments, bool Contracted, DateOnly? CountedOn, decimal DiscountPercent, string? DiscountReason,
+    Guid Id, Payer? CoveredBy, StageInfo Stage, string Plan, LocalizedText PlanName, decimal Students, DateOnly PeriodStart, DateOnly PeriodEnd, int Installments, bool Contracted, bool LeftGroup, DateOnly? CountedOn, decimal DiscountPercent, string? DiscountReason,
     UsageMeter StudentUsage, UsageMeter Messages, NextYear? Next, SavedCardInfo? Card, bool OnlinePayment, IReadOnlyList<SchoolShare> Schools, IReadOnlyList<BillItem> Invoices);
 
 /// <summary>
@@ -96,13 +96,13 @@ internal static class SubscriptionReader
             s = s with { Schools = [mine], Sold = mine.Quantity };
             var account = (await ops.Command("SELECT a.id FROM commerce.customer_account a JOIN org.tenant t ON t.organization_id = a.organization_id WHERE t.id = $1 ORDER BY a.created_at DESC, a.id LIMIT 1", tenant)
                 .ListAsync(r => (Guid?)r.GetGuid(0), ct)).FirstOrDefault();
-            return new SubscriptionView(id, serving.Payer, new StageInfo(s.State, s.StateReason, s.StateSince, until, s.HoldUntil, null, 0, null), s.PlanCode, extra.Name, mine.Quantity, s.Start, s.End, 1, true, null, 0, null,
+            return new SubscriptionView(id, serving.Payer, new StageInfo(s.State, s.StateReason, s.StateSince, until, s.HoldUntil, null, 0, null), s.PlanCode, extra.Name, mine.Quantity, s.Start, s.End, 1, true, false, null, 0, null,
                 await StudentsAsync(ops, s, ct), await MessagesAsync(ops, s, today, ct), null, null, online, [], account is { } own ? await InvoicesAsync(invoices, own, invoices == ops, now, ct) : []);
         }
 
         return new SubscriptionView(id, null,
             new StageInfo(s.State, s.StateReason, s.StateSince, until, s.HoldUntil, extra.Hold, debt.Overdue, s.State == "cancelled" ? until : null),
-            s.PlanCode, extra.Name, s.Sold, s.Start, s.End, s.Installments, s.Contract is not null, extra.Counted is null ? null : DateOnly.ParseExact(extra.Counted, "yyyy-MM-dd"),
+            s.PlanCode, extra.Name, s.Sold, s.Start, s.End, s.Installments, s.Contract is not null, s.LeftGroup, extra.Counted is null ? null : DateOnly.ParseExact(extra.Counted, "yyyy-MM-dd"),
             period?.DiscountPercent ?? 0, period?.DiscountReason, await StudentsAsync(ops, s, ct), await MessagesAsync(ops, s, today, ct), await NextAsync(ops, s, today, ct),
             await CardAsync(ops, s.Account, ct), online, s.Group ? await SharesAsync(ops, s, period, ct) : [], await InvoicesAsync(invoices, s.Account, invoices == ops, now, ct));
     }

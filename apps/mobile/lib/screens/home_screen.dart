@@ -13,6 +13,7 @@ import 'invoices_screen.dart';
 import 'notifications_screen.dart';
 import 'portal_screen.dart';
 import 'results_screen.dart';
+import 'schools.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 
@@ -26,6 +27,7 @@ class _HomeData {
     this.results,
     this.announcements,
     this.portals,
+    this.schools,
   );
   final core.MeResponse me;
   final List<sis.StudentItem> children;
@@ -43,6 +45,9 @@ class _HomeData {
 
   /// من فُتحت بوابة الطالب لصفه، أو له فيها حساب.
   final Set<String> portals;
+
+  /// مدارس الحساب كلها: ولي أمر بأبناء في مدرستين له ملف في كل منهما.
+  final List<core.ProfileItem> schools;
 }
 
 /// إعلانات المدرسة الظاهرة اليوم لهذا الولي. مدرسة بلا وحدة التواصل: لا شيء.
@@ -73,6 +78,7 @@ class HomeScreen extends StatelessWidget {
           loadToday(s),
           core.NotificationsApi(c).listMyNotifications(limit: 3),
           loadAnnouncements(s),
+          loadSchools(c),
         ]);
         final children = (results[1] as List<sis.StudentItem>?) ?? const <sis.StudentItem>[];
         final me = results[0]! as core.MeResponse;
@@ -92,6 +98,7 @@ class HomeScreen extends StatelessWidget {
             for (final (i, account) in portals.indexed)
               if (account != null && (account.open || account.status != 'none')) children[i].id,
           },
+          results[6]! as List<core.ProfileItem>,
         );
       }),
       builder: (context, data) => _Home(data: data),
@@ -136,23 +143,7 @@ class _Home extends StatelessWidget {
                 ],
               ),
             ),
-            if (school.isNotEmpty)
-              Container(
-                key: const Key('school-chip'),
-                constraints: const BoxConstraints(minHeight: EduSize.control, maxWidth: 150),
-                padding: const EdgeInsets.symmetric(horizontal: EduSpace.md),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: EduColors.surface,
-                  border: Border.all(color: EduColors.borderStrong),
-                  borderRadius: BorderRadius.circular(EduRadius.pill),
-                ),
-                child: Text(
-                  school,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: EduFont.sm),
-                ),
-              ),
+            if (school.isNotEmpty) SchoolChip(name: school, current: me.profile!.profileId, schools: data.schools),
             IconButton(
               key: const Key('open-settings'),
               tooltip: l.guardianNavSettings,
@@ -196,6 +187,10 @@ class _Home extends StatelessWidget {
               portal: data.portals.contains(child.id),
             ),
           ],
+        for (final other in data.schools.where((s) => s.profileId != me.profile?.profileId)) ...[
+          const SizedBox(height: EduSpace.sm),
+          OtherSchoolCard(other),
+        ],
         if (data.announcements.isNotEmpty) ...[
           const SizedBox(height: EduSpace.xl),
           Semantics(

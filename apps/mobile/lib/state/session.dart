@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:edu_core_api/api.dart' as core;
 import 'package:edu_sis_api/api.dart' as sis;
@@ -56,6 +57,10 @@ class Session extends ChangeNotifier {
 
   bool get signedIn => _refreshToken != null;
 
+  /// يزيد مع كل انتقال إلى مدرسة أخرى: الشاشات تبدأ من جديد به.
+  int get switches => _switches;
+  int _switches = 0;
+
   Future<void> restore() async {
     _refreshToken = await _store.read();
     notifyListeners();
@@ -112,6 +117,32 @@ class Session extends ChangeNotifier {
     // طلب تجديد واحد مهما تزامنت الطلبات
     await (_refreshing ??= _refresh().whenComplete(() => _refreshing = null));
     return _accessToken!;
+  }
+
+  /// حساب واحد في أكثر من مدرسة: ينتقل إلى ملفه في الأخرى بلا دخول جديد. وإن تعذّر بقي حيث هو.
+  Future<void> switchTo(String profileId) async {
+    await _refreshing;
+    if (!signedIn || _profileOf(_accessToken) == profileId) return;
+    final moving = _guard(() async {
+      final tokens = await core.AuthApi(
+        _core(),
+      ).token('refresh_token', clientId, refreshToken: _refreshToken, profileId: profileId);
+      await _accept(tokens!);
+    });
+    // الطلبات الأخرى تنتظر: رمز التجديد يُستعمل مرة
+    _refreshing = moving.catchError((_) {}).whenComplete(() => _refreshing = null);
+    await moving;
+    _switches++;
+    notifyListeners();
+  }
+
+  static String? _profileOf(String? accessToken) {
+    try {
+      final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(accessToken!.split('.')[1]))));
+      return (claims as Map<String, Object?>)['pid'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _refresh() async {

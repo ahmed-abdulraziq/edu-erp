@@ -41,6 +41,12 @@ class FakeServer {
   /// null: باقة المدرسة بلا بوابة الطالب.
   Map<String, Object?>? portal;
   int codes = 0;
+
+  /// ملفات الحساب ومدارسها، والمفتوح منها.
+  final schools = <String, Map<String, String>>{
+    'g1': {'ar': 'مدرسة المثال', 'en': 'Example School'},
+  };
+  String profile = 'g1';
   final preferences = [
     {'category': 'attendance', 'app': true, 'sms': true, 'app_always': true},
     {'category': 'messages', 'app': true, 'sms': true, 'app_always': false},
@@ -55,22 +61,33 @@ class FakeServer {
       if (form['grant_type'] == 'refresh_token') refreshes++;
       final ok = form['grant_type'] == 'refresh_token' || form['code'] == code;
       if (!ok) return _json({'error': 'invalid_grant', 'error_description': 'invalid_code'}, 400);
+      profile = form['profile_id'] ?? profile;
       return _json({'access_token': 'access', 'token_type': 'Bearer', 'expires_in': 600, 'refresh_token': 'refresh'});
     }
     if (request.headers['authorization'] != 'Bearer access') return http.Response('', 401);
+    if (path == '/api/core/auth/profiles') {
+      return _json([
+        for (final MapEntry(:key, :value) in schools.entries)
+          {'profile_id': key, 'tenant_id': 't-$key', 'kind': 'guardian', 'status': 'active', 'school_name': value},
+        {
+          'profile_id': 's1',
+          'tenant_id': 't9',
+          'kind': 'staff',
+          'status': 'active',
+          'school_name': {'ar': 'مدرسة يعمل فيها', 'en': 'Workplace'},
+        },
+      ]);
+    }
     if (path == '/api/core/auth/me') {
       return _json({
         'person_id': 'p1',
         'display_name': {'ar': 'عبدالله القحطاني', 'en': 'Abdullah Alqahtani'},
         'locale': 'ar',
         'is_operator': false,
-        'profile': {
-          'profile_id': 'g1',
-          'tenant_id': 't1',
-          'kind': 'guardian',
-          'school_name': {'ar': 'مدرسة المثال', 'en': 'Example School'},
-        },
+        'profile': {'profile_id': profile, 'tenant_id': 't1', 'kind': 'guardian', 'school_name': schools[profile]},
         'permissions': <String>[],
+        'campus_permissions': <String>[],
+        'campuses': <Object>[],
         'features': <String>[if (documents != null) 'sis.documents', if (portal != null) 'sis.student_portal'],
         'subscription_state': null,
       });
@@ -770,6 +787,45 @@ void main() {
     expect(find.text('الإيصالات'), findsOneWidget);
   });
 
+  testWidgets('a guardian with children in two schools sees both from one account', (tester) async {
+    final (server, session) = await start(tester, refreshToken: 'refresh');
+    expect(find.byIcon(Icons.unfold_more), findsNothing); // مدرسة واحدة: لا شيء يُبدَّل
+    server.schools['g2'] = {'ar': 'مدرسة جدة', 'en': 'Jeddah School'};
+    await session.syncLocale();
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1200);
+    await tester.pumpAndSettle();
+
+    expect(find.text('مدرسة يعمل فيها'), findsNothing); // عمله ليس مدرسة أبنائه
+    await tester.tap(find.byKey(const Key('school-chip')));
+    await tester.pumpAndSettle();
+    expect(find.text('مدارس أبنائك'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'مدرسة جدة'));
+    await tester.pumpAndSettle();
+    final form = Uri.splitQueryString(server.requests.lastWhere((r) => r.url.path == '/api/core/connect/token').body);
+    expect(form, containsPair('grant_type', 'refresh_token'));
+    expect(form, containsPair('profile_id', 'g2'));
+    expect(find.descendant(of: find.byKey(const Key('school-chip')), matching: find.text('مدرسة جدة')), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('لك ملف في مدرسة أخرى'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('مدرسة المثال'));
+    await tester.pumpAndSettle();
+    expect(server.profile, 'g1');
+    expect(session.signedIn, isTrue);
+  });
+
+  testWidgets('a notice from the other school opens that school', (tester) async {
+    final push = FakePush();
+    final (server, _) = await start(tester, refreshToken: 'refresh', push: push);
+    server.schools['g2'] = {'ar': 'مدرسة جدة', 'en': 'Jeddah School'};
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    push.tap('g2');
+    await tester.pumpAndSettle();
+    expect(server.profile, 'g2');
+    expect(find.byType(BackButton), findsNothing); // صفحة المدرسة الأولى أُغلقت
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 3);
+  });
+
   testWidgets('the guardian finds the receipt of every payment', (tester) async {
     final launcher = FakeLauncher();
     UrlLauncherPlatform.instance = launcher;
@@ -1013,7 +1069,7 @@ class FakePush implements Push {
   bool allowed;
   final _addresses = StreamController<String>.broadcast();
   final _received = StreamController<PushText>.broadcast();
-  final _opened = StreamController<void>();
+  final _opened = StreamController<String?>();
 
   @override
   String? address;
@@ -1024,7 +1080,7 @@ class FakePush implements Push {
   @override
   Stream<PushText> get received => _received.stream;
   @override
-  Stream<void> get opened => _opened.stream;
+  Stream<String?> get opened => _opened.stream;
   @override
   Future<bool> allow() async => allowed;
   @override
@@ -1033,7 +1089,7 @@ class FakePush implements Push {
   Future<void> forget() async => address = null;
 
   void arrive(String title, String body) => _received.add((title: title, body: body));
-  void tap() => _opened.add(null);
+  void tap([String? profileId]) => _opened.add(profileId);
 }
 
 class FakeLauncher extends UrlLauncherPlatform with MockPlatformInterfaceMixin {

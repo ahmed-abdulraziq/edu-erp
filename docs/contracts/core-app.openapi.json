@@ -10268,6 +10268,22 @@
         },
         "description": "نص بلغتين كما يُخزَّن في القاعدة (`{\"ar\": \"...\", \"en\": \"...\"}`)، وكما في `LocalizedText` بكتالوج الأحداث.\nتعرض الواجهة لغة المستخدم، وإن غابت فالأخرى."
       },
+      "MeCampus": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        }
+      },
       "MeProfile": {
         "required": [
           "profile_id",
@@ -10301,6 +10317,8 @@
           "is_operator",
           "profile",
           "permissions",
+          "campus_permissions",
+          "campuses",
           "features",
           "subscription_state"
         ],
@@ -10336,6 +10354,18 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "campus_permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeCampus"
             }
           },
           "features": {
@@ -10387,7 +10417,8 @@
           "link_type",
           "since",
           "detailed",
-          "family_index"
+          "family_index",
+          "features"
         ],
         "type": "object",
         "properties": {
@@ -10410,6 +10441,12 @@
           },
           "family_index": {
             "type": "boolean"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -11333,6 +11370,7 @@
           "detached",
           "kinds",
           "permissions",
+          "campus_permissions",
           "members",
           "version",
           "assignable"
@@ -11362,6 +11400,12 @@
             }
           },
           "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "campus_permissions": {
             "type": "array",
             "items": {
               "type": "string"
@@ -12340,6 +12384,7 @@
           "period_end",
           "installments",
           "contracted",
+          "left_group",
           "counted_on",
           "discount_percent",
           "discount_reason",
@@ -12396,6 +12441,9 @@
             "format": "int32"
           },
           "contracted": {
+            "type": "boolean"
+          },
+          "left_group": {
             "type": "boolean"
           },
           "counted_on": {

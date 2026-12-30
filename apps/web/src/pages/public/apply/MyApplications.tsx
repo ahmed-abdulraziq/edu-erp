@@ -199,7 +199,7 @@ function ApplicationCard({ slug, application: a, applicant, highlight, onChanged
           </Button>
         ))}
       {a.status !== 'draft' && (
-        <Panel title={t('apply.track')} hint={<>{localized(a.grade, locale)} · {isolate(a.academic_year)}<br />{t('apply.number', { number: isolate(a.number ?? '') })}</>}>
+        <Panel title={t('apply.track')} hint={<>{localized(a.grade, locale)} · {a.campus && `${localized(a.campus.name, locale)} · `}{isolate(a.academic_year)}<br />{t('apply.number', { number: isolate(a.number ?? '') })}</>}>
           <ol style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
             {a.steps.map((s, i) => (
               <li key={`${s.kind}-${s.at}`} style={{ display: 'flex', gap: 12, padding: '10px 0', borderTop: `1px solid ${tokens.color.divider}` }}>

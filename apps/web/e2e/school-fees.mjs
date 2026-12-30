@@ -10,7 +10,7 @@ export const GUARDIAN_NAME = COLUMN.phone - 2;
 // مبالغ كل مرحلة بترتيبها: الدراسية، والكتب، والأنشطة، والزي
 export const FEES = [[12000, 400, 600, 350], [15000, 500, 800, 400], [18000, 650, 900, 450], [21000, 800, 1000, 450]];
 
-export const psql = (sql) => execFileSync('docker', ['exec', 'edu-erp-postgres-1', 'psql', '-U', 'postgres', '-d', 'edu_sis', '-Atc', sql]).toString().trim();
+export const psql = (sql, database = 'edu_sis') => execFileSync('docker', ['exec', 'edu-erp-postgres-1', 'psql', '-U', 'postgres', '-d', database, '-Atc', sql]).toString().trim();
 
 /** القسط الأول كما تقوله القواعد المعتمدة، محسوبًا بالهللة من الملف نفسه بلا أي كود من الخدمة. */
 export function expected(rows, grades, stageOf) {

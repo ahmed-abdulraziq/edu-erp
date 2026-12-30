@@ -26,8 +26,8 @@ abstract interface class Push {
   Future<void> forget();
   Stream<PushText> get received;
 
-  /// ضُغط إشعار ففُتح التطبيق به.
-  Stream<void> get opened;
+  /// ضُغط إشعار ففُتح التطبيق به، ومعه ملف ولي الأمر الذي أُرسل إليه.
+  Stream<String?> get opened;
 }
 
 class NoPush implements Push {
@@ -48,7 +48,7 @@ class NoPush implements Push {
   @override
   Stream<PushText> get received => const Stream.empty();
   @override
-  Stream<void> get opened => const Stream.empty();
+  Stream<String?> get opened => const Stream.empty();
 }
 
 /// Firebase Cloud Messaging. العنوان معرّف التثبيت (FID)، ويُحفظ لأن الخدمة تعلنه عند التسجيل لا عند كل فتح.
@@ -105,8 +105,13 @@ class FirebasePush implements Push {
       .map((m) => (title: m.notification!.title ?? '', body: m.notification!.body ?? ''));
 
   @override
-  Stream<void> get opened async* {
-    if (await _messaging.getInitialMessage() != null) yield null; // كان مغلقًا ففتحه الإشعار
-    yield* FirebaseMessaging.onMessageOpenedApp.map((_) {});
+  Stream<String?> get opened async* {
+    if (await _messaging.getInitialMessage() case final first?) yield _profile(first); // كان مغلقًا ففتحه الإشعار
+    yield* FirebaseMessaging.onMessageOpenedApp.map(_profile);
   }
+
+  static String? _profile(RemoteMessage message) => switch (message.data['profile_id']) {
+    final String id when id.isNotEmpty => id,
+    _ => null,
+  };
 }

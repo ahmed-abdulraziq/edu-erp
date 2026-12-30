@@ -80,6 +80,7 @@ part 'model/join_offer.dart';
 part 'model/link_school_request.dart';
 part 'model/locale_request.dart';
 part 'model/localized_text.dart';
+part 'model/me_campus.dart';
 part 'model/me_profile.dart';
 part 'model/me_response.dart';
 part 'model/mfa_token_request.dart';

@@ -6,14 +6,17 @@ import '@mantine/core/styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
+import { viewedSchool } from './api/client';
 import { App } from './App';
 import './i18n';
 import { Root } from './Root';
 
+const school = viewedSchool();
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Root>
-      <BrowserRouter>
+      <BrowserRouter basename={school && `/in/${school}`}>
         <App />
       </BrowserRouter>
     </Root>

@@ -35,9 +35,13 @@ class _GuardianAppState extends State<GuardianApp> {
     super.dispose();
   }
 
-  /// من خرج أو انتهت جلسته يرى شاشة الدخول، لا صفحة مفتوحة فوقها.
+  int _switches = 0;
+
+  /// من خرج أو انتهت جلسته يرى شاشة الدخول، ومن انتقل إلى مدرسة أخرى يرى رئيسيتها: لا صفحة مفتوحة فوقها.
   void _closePages() {
-    if (!widget.session.signedIn) _navigator.currentState?.popUntil((route) => route.isFirst);
+    if (widget.session.signedIn && widget.session.switches == _switches) return;
+    _switches = widget.session.switches;
+    _navigator.currentState?.popUntil((route) => route.isFirst);
   }
 
   @override
@@ -56,8 +60,10 @@ class _GuardianAppState extends State<GuardianApp> {
         locale: widget.settings.locale,
         supportedLocales: Settings.supportedLocales,
         localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
-        // تبديل الجلسة يبدّل الشاشة الأولى؛ المفتاح يبدأ الرئيسية من جديد مع كل دخول
-        home: widget.session.signedIn ? const Shell(key: ValueKey('shell')) : const PhoneScreen(key: ValueKey('phone')),
+        // تبديل الجلسة يبدّل الشاشة الأولى؛ المفتاح يبدأ الرئيسية من جديد مع كل دخول وكل مدرسة
+        home: widget.session.signedIn
+            ? Shell(key: ValueKey('shell-${widget.session.switches}'))
+            : const PhoneScreen(key: ValueKey('phone')),
       ),
     ),
   );

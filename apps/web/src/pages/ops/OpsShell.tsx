@@ -25,7 +25,9 @@ export function OpsShell() {
             <Group component="nav" gap="md" ms="md" aria-label={t('nav.main')}>
               {[
                 { to: '/ops', label: t('ops.nav.schools') },
+                { to: '/ops/groups', label: t('ops.nav.groups') },
                 { to: '/ops/billing', label: t('ops.nav.billing') },
+                { to: '/ops/operators', label: t('ops.nav.operators') },
               ].map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.to === '/ops'} style={({ isActive }) => ({ color: '#fff', opacity: isActive ? 1 : 0.75, fontWeight: isActive ? 700 : 400, textDecoration: 'none' })}>
                   {item.label}

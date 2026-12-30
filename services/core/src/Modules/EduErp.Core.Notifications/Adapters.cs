@@ -9,7 +9,7 @@ using MimeKit;
 namespace EduErp.Core.Notifications;
 
 /// <summary>رسالة بعد عرض القالب، جاهزة لمحوّل القناة.</summary>
-internal sealed record RenderedMessage(Guid Id, string Channel, string To, string? Subject, string Body, string Locale, string Template);
+internal sealed record RenderedMessage(Guid Id, string Channel, string To, string? Subject, string Body, string Locale, string Template, Guid? ProfileId = null);
 
 /// <summary>محوّل قناة: يسلّم الرسالة لمزوّدها ويعيد مرجع المزوّد.</summary>
 internal interface IChannelAdapter

@@ -23,6 +23,7 @@ class SubscriptionView {
     required this.periodEnd,
     required this.installments,
     required this.contracted,
+    required this.leftGroup,
     required this.countedOn,
     required this.discountPercent,
     required this.discountReason,
@@ -54,6 +55,8 @@ class SubscriptionView {
   int installments;
 
   bool contracted;
+
+  bool leftGroup;
 
   DateTime? countedOn;
 
@@ -89,6 +92,7 @@ class SubscriptionView {
           other.periodEnd == periodEnd &&
           other.installments == installments &&
           other.contracted == contracted &&
+          other.leftGroup == leftGroup &&
           other.countedOn == countedOn &&
           other.discountPercent == discountPercent &&
           other.discountReason == discountReason &&
@@ -113,6 +117,7 @@ class SubscriptionView {
       (periodEnd.hashCode) +
       (installments.hashCode) +
       (contracted.hashCode) +
+      (leftGroup.hashCode) +
       (countedOn == null ? 0 : countedOn!.hashCode) +
       (discountPercent.hashCode) +
       (discountReason == null ? 0 : discountReason!.hashCode) +
@@ -126,7 +131,7 @@ class SubscriptionView {
 
   @override
   String toString() =>
-      'SubscriptionView[id=$id, coveredBy=$coveredBy, stage=$stage, plan=$plan, planName=$planName, students=$students, periodStart=$periodStart, periodEnd=$periodEnd, installments=$installments, contracted=$contracted, countedOn=$countedOn, discountPercent=$discountPercent, discountReason=$discountReason, studentUsage=$studentUsage, messages=$messages, next=$next, card=$card, onlinePayment=$onlinePayment, schools=$schools, invoices=$invoices]';
+      'SubscriptionView[id=$id, coveredBy=$coveredBy, stage=$stage, plan=$plan, planName=$planName, students=$students, periodStart=$periodStart, periodEnd=$periodEnd, installments=$installments, contracted=$contracted, leftGroup=$leftGroup, countedOn=$countedOn, discountPercent=$discountPercent, discountReason=$discountReason, studentUsage=$studentUsage, messages=$messages, next=$next, card=$card, onlinePayment=$onlinePayment, schools=$schools, invoices=$invoices]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -144,6 +149,7 @@ class SubscriptionView {
     json[r'period_end'] = _dateFormatter.format(this.periodEnd);
     json[r'installments'] = this.installments;
     json[r'contracted'] = this.contracted;
+    json[r'left_group'] = this.leftGroup;
     if (this.countedOn != null) {
       json[r'counted_on'] = _dateFormatter.format(this.countedOn!);
     } else {
@@ -222,6 +228,10 @@ class SubscriptionView {
             'Required key "SubscriptionView[contracted]" is missing from JSON.');
         assert(json[r'contracted'] != null,
             'Required key "SubscriptionView[contracted]" has a null value in JSON.');
+        assert(json.containsKey(r'left_group'),
+            'Required key "SubscriptionView[left_group]" is missing from JSON.');
+        assert(json[r'left_group'] != null,
+            'Required key "SubscriptionView[left_group]" has a null value in JSON.');
         assert(json.containsKey(r'counted_on'),
             'Required key "SubscriptionView[counted_on]" is missing from JSON.');
         assert(json.containsKey(r'discount_percent'),
@@ -268,6 +278,7 @@ class SubscriptionView {
         periodEnd: mapDateTime(json, r'period_end', r'')!,
         installments: mapValueOfType<int>(json, r'installments')!,
         contracted: mapValueOfType<bool>(json, r'contracted')!,
+        leftGroup: mapValueOfType<bool>(json, r'left_group')!,
         countedOn: mapDateTime(json, r'counted_on', r''),
         discountPercent: mapValueOfType<double>(json, r'discount_percent')!,
         discountReason: mapValueOfType<String>(json, r'discount_reason'),
@@ -344,6 +355,7 @@ class SubscriptionView {
     'period_end',
     'installments',
     'contracted',
+    'left_group',
     'counted_on',
     'discount_percent',
     'discount_reason',

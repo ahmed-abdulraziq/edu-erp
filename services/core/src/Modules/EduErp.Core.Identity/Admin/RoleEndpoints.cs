@@ -12,9 +12,10 @@ namespace EduErp.Core.Identity.Admin;
 /// <summary>إذن يُركَّب منه دور. CampusScoped: يُقصر على فرع. Requires يُضاف معه وحده. Grantable: عند القارئ نفسه، فله أن يمنحه.</summary>
 internal sealed record PermissionItem(string Code, LocalizedText Name, string Section, bool CampusScoped, IReadOnlyList<string> Requires, bool Grantable);
 
-/// <summary>Origin: system ثابت، وschool صنعته المدرسة، وgroup نسخة من قالب المجموعة. Detached: عدّلتها المدرسة فلا تتبع القالب. Assignable: للقارئ أن يُسنده في نطاقه.</summary>
+/// <summary>Origin: system ثابت، وschool صنعته المدرسة، وgroup نسخة من قالب المجموعة. Detached: عدّلتها المدرسة فلا تتبع القالب. Assignable: للقارئ أن يُسنده في نطاقه. CampusPermissions: ما يبقى من أذوناته إن قُصر على فرع.</summary>
 internal sealed record RoleItem(
-    Guid Id, string Code, LocalizedText Name, string Origin, bool Detached, IReadOnlyList<string> Kinds, IReadOnlyList<string> Permissions, int Members, int Version, bool Assignable);
+    Guid Id, string Code, LocalizedText Name, string Origin, bool Detached, IReadOnlyList<string> Kinds, IReadOnlyList<string> Permissions,
+    IReadOnlyList<string> CampusPermissions, int Members, int Version, bool Assignable);
 
 internal sealed record SaveRoleRequest(LocalizedText? Name, IReadOnlyList<string>? Permissions, int? Version = null);
 
@@ -67,7 +68,7 @@ internal static class RoleEndpoints
             """, Sql.Null(only), StaffEndpoints.Kinds(user)).ListAsync(r =>
         {
             var row = rows[r.GetGuid(0)];
-            return new RoleItem(row.Id, row.Code, r.Text(1), r.GetString(2), r.GetBoolean(3), row.Kinds, row.Permissions, r.GetInt32(5), r.GetInt32(4), places.Any(p => mine.CanAssign(row, p)));
+            return new RoleItem(row.Id, row.Code, r.Text(1), r.GetString(2), r.GetBoolean(3), row.Kinds, row.Permissions, row.CampusPermissions, r.GetInt32(5), r.GetInt32(4), places.Any(p => mine.CanAssign(row, p)));
         }, ct);
     }
 

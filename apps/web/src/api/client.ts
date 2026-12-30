@@ -112,12 +112,26 @@ function authMiddleware(app: App): Middleware {
   };
 }
 
+const inside = /^\/in\/([0-9a-f-]{36})(?=\/|$)/;
+
+/** مدرسة يفتحها موظف المجموعة: التطبيق نفسه تحت ‎/in/{المدرسة}، فتبقى الشاشات وروابطها كما هي وتُقرأ من تلك المدرسة. */
+export const viewedSchool = (): string | undefined => inside.exec(window.location.pathname)?.[1];
+
+const viewMiddleware: Middleware = {
+  onRequest({ request }) {
+    const school = viewedSchool();
+    if (school) request.headers.set('X-School', school);
+    return request;
+  },
+};
+
 export function createApi(app: App) {
   const tenant = () => claimsOf(sessions.get(app)?.accessToken).tid;
   const core = createClient<CorePaths>({ baseUrl: coreUrl, fetch: currentFetch });
   const sis = createClient<SisPaths>({ baseUrl: sisUrl, fetch: currentFetch });
   core.use(authMiddleware(app), tracingMiddleware('core', tenant));
   sis.use(authMiddleware(app), tracingMiddleware('sis', tenant));
+  if (app === 'staff') sis.use(viewMiddleware);
   return { app, core, sis };
 }
 

@@ -10,6 +10,7 @@ import { useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { normalizePhone } from '../ops/provision';
+import { CampusSelect } from './campuses';
 import { Card, CardTitle, PageHeader } from './ui';
 
 export const relationships = ['father', 'mother', 'guardian', 'other'] as const;
@@ -44,6 +45,7 @@ interface StudentForm {
   address: string;
   gradeId: string | null;
   sectionId: string | null;
+  campusId: string | null;
   guardians: GuardianDraft[];
 }
 
@@ -158,7 +160,7 @@ export function AddStudentPage() {
     mode: 'controlled',
     initialValues: {
       nameAr: '', nameEn: '', birthDate: '', gender: '', nationality: 'SA', idType: 'national_id', idNumber: '', address: '',
-      gradeId: null, sectionId: null, guardians: [emptyGuardian(true)],
+      gradeId: null, sectionId: null, campusId: null, guardians: [emptyGuardian(true)],
     },
     validate: {
       nameAr: required,
@@ -195,6 +197,7 @@ export function AddStudentPage() {
             address: v.address.trim() || null,
             grade_id: v.gradeId,
             section_id: v.sectionId,
+            campus_id: v.sectionId ? null : v.campusId,
             enrolled_on: null,
             guardians: v.guardians.map(guardianBody),
           },
@@ -204,7 +207,7 @@ export function AddStudentPage() {
       navigate(`/students/${created.id}`, { replace: true });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'validation') {
-        const map: Record<string, keyof StudentForm> = { id_number: 'idNumber', id_type: 'idType', birth_date: 'birthDate', legal_name: 'nameAr', grade_id: 'gradeId', section_id: 'sectionId' };
+        const map: Record<string, keyof StudentForm> = { id_number: 'idNumber', id_type: 'idType', birth_date: 'birthDate', legal_name: 'nameAr', grade_id: 'gradeId', section_id: 'sectionId', campus_id: 'campusId' };
         Object.entries(e.fields).forEach(([field, messages]) => map[field] && form.setFieldError(map[field], messages[0]));
       }
       setError(e);
@@ -278,6 +281,7 @@ export function AddStudentPage() {
               }))}
               {...form.getInputProps('sectionId')}
             />
+            {!form.values.sectionId && <CampusSelect value={form.values.campusId} onChange={(v) => form.setFieldValue('campusId', v)} error={form.errors.campusId as string | undefined} />}
           </SimpleGrid>
         </Card>
 

@@ -12,7 +12,7 @@ import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { ReportBadge } from './InvoicesPage';
 import { money, round2, timeOf } from './money';
-import { can, useMe } from './StaffShell';
+import { can, useMe, wholeSchool } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
 type Invoice = SisModel<'InvoiceDetail'>;
@@ -121,9 +121,11 @@ function Detail({ invoice, issued, onCredited }: { invoice: Invoice; issued?: Cr
                   </Text>
                 )}
                 <Group>
-                  <Button variant="subtle" size="compact-sm" onClick={() => download(() => unwrap(staffApi.sis.GET('/einvoice/documents/{documentId}/xml', { params: { path: { documentId: invoice.id } }, parseAs: 'blob' })), `${invoice.number}.xml`)}>
-                    {t('invoice.xml')}
-                  </Button>
+                  {wholeSchool(me, 'sis.fees.read') && (
+                    <Button variant="subtle" size="compact-sm" onClick={() => download(() => unwrap(staffApi.sis.GET('/einvoice/documents/{documentId}/xml', { params: { path: { documentId: invoice.id } }, parseAs: 'blob' })), `${invoice.number}.xml`)}>
+                      {t('invoice.xml')}
+                    </Button>
+                  )}
                   {invoice.reporting.status === 'rejected' && (
                     <Button component={Link} to={`/invoices/rejected/${invoice.id}`} variant="light" color="red" size="compact-sm">
                       {t('rejected.link')}

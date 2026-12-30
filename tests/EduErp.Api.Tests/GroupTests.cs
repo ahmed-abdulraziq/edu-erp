@@ -79,6 +79,7 @@ public sealed partial class GroupTests(ApiHost host)
         var mine = await ReadAsync(Flows.GetAsync(_api.Core, "/group", manager));
         Assert.Equal(2, mine.GetProperty("schools").GetArrayLength());
         Assert.All(mine.GetProperty("schools").EnumerateArray(), s => Assert.False(s.GetProperty("detailed").GetBoolean()));
+        Assert.All(mine.GetProperty("schools").EnumerateArray(), s => Assert.Equal(0, s.GetProperty("features").GetArrayLength()));
 
         // الأصل: لا تفاصيل. والمدرسة وحدها تفتحها
         await RegistrationTests.EventuallyAsync(() => host.SisDb.ScalarAsync($"SELECT count(*) FROM ref.group_link WHERE group_tenant_id = '{group}'"), n => n == 2);
@@ -88,6 +89,8 @@ public sealed partial class GroupTests(ApiHost host)
         Assert.Equal("stale_version", await RefusedAsync(Flows.PutAsync(_api.Core, "/school-group/sharing", new { details = true, family_index = false, version = 9 }, admin)));
         var shared = await SharingAsync(admin, true);
         Assert.True(shared.GetProperty("group").GetProperty("details").GetBoolean());
+        var seen = (await ReadAsync(Flows.GetAsync(_api.Core, "/group", manager))).GetProperty("schools").EnumerateArray().Single(s => s.GetProperty("detailed").GetBoolean());
+        Assert.Contains(seen.GetProperty("features").EnumerateArray(), f => f.GetString() == "sis.students");
         Assert.Equal(JsonValueKind.String, shared.GetProperty("group").GetProperty("details_approved_at").ValueKind);
 
         using (var opened = await RegistrationTests.EventuallyAsync(() => InSchoolAsync($"/students/{student}", school.TenantId, manager), r => r.StatusCode != HttpStatusCode.Forbidden))

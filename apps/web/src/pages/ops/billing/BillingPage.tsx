@@ -40,9 +40,14 @@ export function BillingPage() {
                   {all.map((s) => (
                     <Table.Tr key={s.tenant_id}>
                       <Table.Th scope="row" fw={600}>
-                        <Link to={`/ops/schools/${s.tenant_id}`} style={{ color: tokens.color.primary, textDecoration: 'none' }}>
+                        <Link to={s.schools ? `/ops/groups/${s.tenant_id}` : `/ops/schools/${s.tenant_id}`} style={{ color: tokens.color.primary, textDecoration: 'none' }}>
                           {localized(s.school, locale)}
                         </Link>
+                        {!!s.schools && (
+                          <Text fz="xs" c="dimmed">
+                            {t('ops.group.count', { count: String(s.schools) })}
+                          </Text>
+                        )}
                       </Table.Th>
                       <Table.Td>
                         {localized(s.plan_name, locale)}

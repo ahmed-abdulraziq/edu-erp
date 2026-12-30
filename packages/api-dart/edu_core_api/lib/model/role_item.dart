@@ -20,6 +20,7 @@ class RoleItem {
     required this.detached,
     this.kinds = const [],
     this.permissions = const [],
+    this.campusPermissions = const [],
     required this.members,
     required this.version,
     required this.assignable,
@@ -39,6 +40,8 @@ class RoleItem {
 
   List<String> permissions;
 
+  List<String> campusPermissions;
+
   int members;
 
   int version;
@@ -56,6 +59,7 @@ class RoleItem {
           other.detached == detached &&
           _deepEquality.equals(other.kinds, kinds) &&
           _deepEquality.equals(other.permissions, permissions) &&
+          _deepEquality.equals(other.campusPermissions, campusPermissions) &&
           other.members == members &&
           other.version == version &&
           other.assignable == assignable;
@@ -70,13 +74,14 @@ class RoleItem {
       (detached.hashCode) +
       (kinds.hashCode) +
       (permissions.hashCode) +
+      (campusPermissions.hashCode) +
       (members.hashCode) +
       (version.hashCode) +
       (assignable.hashCode);
 
   @override
   String toString() =>
-      'RoleItem[id=$id, code=$code, name=$name, origin=$origin, detached=$detached, kinds=$kinds, permissions=$permissions, members=$members, version=$version, assignable=$assignable]';
+      'RoleItem[id=$id, code=$code, name=$name, origin=$origin, detached=$detached, kinds=$kinds, permissions=$permissions, campusPermissions=$campusPermissions, members=$members, version=$version, assignable=$assignable]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -87,6 +92,7 @@ class RoleItem {
     json[r'detached'] = this.detached;
     json[r'kinds'] = this.kinds;
     json[r'permissions'] = this.permissions;
+    json[r'campus_permissions'] = this.campusPermissions;
     json[r'members'] = this.members;
     json[r'version'] = this.version;
     json[r'assignable'] = this.assignable;
@@ -132,6 +138,10 @@ class RoleItem {
             'Required key "RoleItem[permissions]" is missing from JSON.');
         assert(json[r'permissions'] != null,
             'Required key "RoleItem[permissions]" has a null value in JSON.');
+        assert(json.containsKey(r'campus_permissions'),
+            'Required key "RoleItem[campus_permissions]" is missing from JSON.');
+        assert(json[r'campus_permissions'] != null,
+            'Required key "RoleItem[campus_permissions]" has a null value in JSON.');
         assert(json.containsKey(r'members'),
             'Required key "RoleItem[members]" is missing from JSON.');
         assert(json[r'members'] != null,
@@ -160,6 +170,11 @@ class RoleItem {
             : const [],
         permissions: json[r'permissions'] is Iterable
             ? (json[r'permissions'] as Iterable)
+                .cast<String>()
+                .toList(growable: false)
+            : const [],
+        campusPermissions: json[r'campus_permissions'] is Iterable
+            ? (json[r'campus_permissions'] as Iterable)
                 .cast<String>()
                 .toList(growable: false)
             : const [],
@@ -229,6 +244,7 @@ class RoleItem {
     'detached',
     'kinds',
     'permissions',
+    'campus_permissions',
     'members',
     'version',
     'assignable',

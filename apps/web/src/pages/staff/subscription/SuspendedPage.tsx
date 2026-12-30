@@ -61,7 +61,7 @@ function Owner({ school }: { school: string }) {
                 {t('sub.closed.title', { school })}
               </Title>
               <Text mt="xs" lh={1.7}>
-                {t(back ? 'sub.closed.pay' : 'sub.closed.ended')}
+                {t(view.covered_by ? 'sub.covered.stopped' : back ? 'sub.closed.pay' : 'sub.closed.ended')}
               </Text>
             </div>
             {back && (

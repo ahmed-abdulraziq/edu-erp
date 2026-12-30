@@ -11,7 +11,7 @@ import { EInvoiceSettings } from './EInvoiceSettings';
 import { GatewaySettings } from './GatewaySettings';
 import { FeeYear } from './FeeYear';
 import { money } from './money';
-import { can, useMe } from './StaffShell';
+import { can, useMe, wholeSchool } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, PageHeader } from './ui';
 
 type FeeSetup = SisModel<'FeeSetup'>;
@@ -29,7 +29,8 @@ const newCode = (prefix: string, taken: string[]) => {
 /** إعداد الرسوم، والربط مع منصة فاتورة: تبويبان لعام واحد. */
 export function FeeSetupPage() {
   const { t } = useTranslation();
-  const manages = can(useMe(), 'sis.fees', 'sis.fees.manage');
+  const me = useMe();
+  const manages = can(me, 'sis.fees', 'sis.fees.manage');
   const [params] = useSearchParams();
   return (
     <FeeYear>
@@ -37,7 +38,7 @@ export function FeeSetupPage() {
         <Tabs defaultValue={params.get('tab') ?? 'fees'} keepMounted={false}>
           <Tabs.List mb="lg">
             <Tabs.Tab value="fees">{t('feeSetup.tab.fees')}</Tabs.Tab>
-            <Tabs.Tab value="einvoice">{t('feeSetup.tab.einvoice')}</Tabs.Tab>
+            {wholeSchool(me, 'sis.fees.read') && <Tabs.Tab value="einvoice">{t('feeSetup.tab.einvoice')}</Tabs.Tab>}
             {manages && <Tabs.Tab value="gateway">{t('feeSetup.tab.gateway')}</Tabs.Tab>}
           </Tabs.List>
           <Tabs.Panel value="fees">

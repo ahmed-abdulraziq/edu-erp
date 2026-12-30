@@ -98,7 +98,7 @@ export function AttendancePage() {
                       { value: 'missing', label: t('attend.filter.missing', { count: String(unrecorded.length) }) },
                     ]}
                   />
-                  {missing && unrecorded.length > 0 && date === day.today && <RemindButton onReminded={loaded.reload} />}
+                  {missing && !me.viewed && unrecorded.length > 0 && date === day.today && <RemindButton onReminded={loaded.reload} />}
                 </Group>
                 {shown.length === 0 ? (
                   <Text c="dimmed" ta="center" p="lg">

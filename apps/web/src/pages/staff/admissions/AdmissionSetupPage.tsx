@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Checkbox, Group, NumberInput, Select, SimpleGrid, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, Group, NumberInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -43,10 +43,11 @@ function Form({ fetched, onYear }: { fetched: Setup; onYear: (id: string) => voi
     setSaved(false);
     set(v);
   };
-  const setGrade = (id: string, patch: Partial<Seats>) => touch(setGrades)(grades.map((g) => (g.grade_id === id ? { ...g, ...patch } : g)));
+  const setGrade = (row: Seats, patch: Partial<Seats>) => touch(setGrades)(grades.map((g) => (g === row ? { ...g, ...patch } : g)));
   const setDocument = (key: string, patch: Partial<DocumentRow>) => touch(setDocuments)(documents.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const year = data.years.find((y) => y.id === data.academic_year_id);
-  const gradeNames = data.grades.map((g) => ({ value: String(g.grade_order), label: localized(g.grade, locale) }));
+  const gradeNames = [...new Map(data.grades.map((g) => [String(g.grade_order), localized(g.grade, locale)]))].map(([value, label]) => ({ value, label }));
+  const campusName = (id?: string | null) => localized(data.campuses.find((c) => c.id === id)?.name, locale);
   const fields = error instanceof ApiError ? error.fields : {};
   const clash = (g: Seats) => g.mixed != null && (g.boys != null || g.girls != null);
   const slugOk = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug);
@@ -72,6 +73,20 @@ function Form({ fetched, onYear }: { fetched: Setup; onYear: (id: string) => voi
       setGrades(next.grades);
       setDocuments(rows(next));
       setSaved(true);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // المقاعد للمدرسة كلها أو لكل فرع. تتبدل صفوف المقاعد وحدها، ويبقى ما كُتب في غيرها
+  const split = async (byCampus: boolean) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const next = await unwrap(staffApi.sis.GET('/admission-setup', { params: { query: { academicYearId: data.academic_year_id!, byCampus } } }));
+      setData(next);
+      touch(setGrades)(next.grades);
     } catch (e) {
       setError(e);
     } finally {
@@ -150,6 +165,7 @@ function Form({ fetched, onYear }: { fetched: Setup; onYear: (id: string) => voi
         <Text c="dimmed" px="lg" pt="md">
           {t('adm.set.seatsHint')}
         </Text>
+        {data.campuses.length > 1 && <Switch px="lg" pt="sm" label={t('adm.set.byCampus')} description={t('adm.set.byCampusHint')} checked={data.by_campus} disabled={busy || !year} onChange={(e) => void split(e.currentTarget.checked)} />}
         {grades.some(clash) && (
           <Text c={tokens.color.danger} px="lg" role="alert">
             {t('adm.set.invalid')}
@@ -169,18 +185,18 @@ function Form({ fetched, onYear }: { fetched: Setup; onYear: (id: string) => voi
             </Table.Thead>
             <Table.Tbody>
               {grades.map((g) => {
-                const name = localized(g.grade, locale);
+                const name = data.by_campus ? `${localized(g.grade, locale)} · ${campusName(g.campus_id)}` : localized(g.grade, locale);
                 const s = suggested(g);
                 return (
-                  <Table.Tr key={g.grade_id}>
+                  <Table.Tr key={`${g.grade_id}-${g.campus_id ?? ''}`}>
                     <Table.Td fw={600}>{name}</Table.Td>
                     {genders.map((x) => (
                       <Table.Td key={x}>
-                        <NumberInput aria-label={t('adm.set.seatsOf', { gender: t(`gender.${x}`), grade: name })} value={g[x] ?? ''} onChange={(v) => setGrade(g.grade_id, { [x]: typeof v === 'number' ? v : null })} min={0} max={2000} allowDecimal={false} hideControls w={80} error={clash(g)} />
+                        <NumberInput aria-label={t('adm.set.seatsOf', { gender: t(`gender.${x}`), grade: name })} value={g[x] ?? ''} onChange={(v) => setGrade(g, { [x]: typeof v === 'number' ? v : null })} min={0} max={2000} allowDecimal={false} hideControls w={80} error={clash(g)} />
                       </Table.Td>
                     ))}
                     <Table.Td>
-                      <Checkbox aria-label={t('adm.set.meetingOf', { grade: name })} checked={g.needs_meeting} onChange={(e) => setGrade(g.grade_id, { needs_meeting: e.currentTarget.checked })} />
+                      <Checkbox aria-label={t('adm.set.meetingOf', { grade: name })} checked={g.needs_meeting} onChange={(e) => setGrade(g, { needs_meeting: e.currentTarget.checked })} />
                     </Table.Td>
                     <Table.Td c="dimmed">{s ? genders.filter((x) => s[x] != null).map((x) => `${t(`gender.${x}`)} ${s[x]}`).join(' · ') : '—'}</Table.Td>
                   </Table.Tr>

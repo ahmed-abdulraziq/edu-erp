@@ -10,7 +10,7 @@ import { localized } from '../../i18n';
 import { tokens } from '../../theme/tokens';
 import { FeeYear } from './FeeYear';
 import { money, timeOf } from './money';
-import { can, useMe } from './StaffShell';
+import { can, useMe, wholeSchool } from './StaffShell';
 import { Card, CardTitle, formatDate, isolate, Ltr, PageHeader } from './ui';
 
 type Overview = SisModel<'IssueOverview'>;
@@ -23,15 +23,18 @@ const pageSize = 25;
 /** الفواتير والإشعارات الدائنة: إصدار القسط بعد معاينته، والإصدارات السابقة، وكل الفواتير. */
 export function InvoicesPage() {
   const { t } = useTranslation();
-  const issuer = can(useMe(), 'sis.fees', 'sis.fees.issue');
-  const [tab, setTab] = useState<string | null>('issue');
+  const me = useMe();
+  const issuer = can(me, 'sis.fees', 'sis.fees.issue');
+  // الإصدار للمدرسة كلها، فمن قُصر على فرع يرى فواتير فرعه وحدها
+  const whole = !me.viewed && wholeSchool(me, 'sis.fees.read');
+  const [tab, setTab] = useState<string | null>(whole ? 'issue' : 'invoices');
   return (
     <FeeYear>
       {(yearId, picker) => (
-        <YearInvoices key={yearId} yearId={yearId}>
+        <YearInvoices key={yearId} yearId={yearId} whole={whole}>
           {(overview, notes, reload) => (
             <>
-              <PageHeader title={t('invoices.title')} subtitle={<NextIssue overview={overview} />} actions={
+              <PageHeader title={t('invoices.title')} subtitle={overview && <NextIssue overview={overview} />} actions={
                   <>
                     {picker}
                     {issuer && (
@@ -44,11 +47,11 @@ export function InvoicesPage() {
               />
               <Tabs value={tab} onChange={setTab} keepMounted={false}>
                 <Tabs.List mb="lg">
-                  <Tabs.Tab value="issue">{t('invoices.tab.issue')}</Tabs.Tab>
+                  {overview && <Tabs.Tab value="issue">{t('invoices.tab.issue')}</Tabs.Tab>}
                   <Tabs.Tab value="invoices">{t('invoices.tab.invoices')}</Tabs.Tab>
                   <Tabs.Tab value="notes">{t('invoices.tab.notes')}</Tabs.Tab>
                 </Tabs.List>
-                <Tabs.Panel value="issue">
+                {overview && <Tabs.Panel value="issue">
                   <Stack gap="lg">
                     <Issue overview={overview} onIssued={reload} />
                     <SimpleGrid cols={{ base: 1, md: 2 }} style={{ alignItems: 'start' }}>
@@ -69,7 +72,7 @@ export function InvoicesPage() {
                       </Card>
                     </SimpleGrid>
                   </Stack>
-                </Tabs.Panel>
+                </Tabs.Panel>}
                 <Tabs.Panel value="invoices">
                   <InvoiceList yearId={yearId} />
                 </Tabs.Panel>
@@ -87,14 +90,14 @@ export function InvoicesPage() {
   );
 }
 
-function YearInvoices({ yearId, children }: { yearId: string; children: (overview: Overview, notes: CreditNote[], reload: () => void) => ReactNode }) {
+function YearInvoices({ yearId, whole, children }: { yearId: string; whole: boolean; children: (overview: Overview | null, notes: CreditNote[], reload: () => void) => ReactNode }) {
   const loaded = useLoad(
     () =>
       Promise.all([
-        unwrap(staffApi.sis.GET('/fees/years/{yearId}/issuing', { params: { path: { yearId } } })),
+        whole ? unwrap(staffApi.sis.GET('/fees/years/{yearId}/issuing', { params: { path: { yearId } } })) : null,
         unwrap(staffApi.sis.GET('/fees/credit-notes', { params: { query: { year_id: yearId } } })),
       ]),
-    [yearId],
+    [yearId, whole],
   );
   return <LoadState loaded={loaded}>{([overview, notes]) => children(overview, notes, loaded.reload)}</LoadState>;
 }

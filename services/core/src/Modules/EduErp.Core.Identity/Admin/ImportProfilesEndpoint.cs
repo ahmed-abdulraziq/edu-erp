@@ -99,6 +99,11 @@ internal static class ImportProfilesEndpoint
             }
         }
 
+        if (!request.DryRun && items.Any(i => i.Kind == "guardian"))
+        {
+            await GroupGuardians.LockAsync(tx, ct);
+        }
+
         // كل عنصر: شخص موجود بوسيلة موثّقة، أو بوسيلة أُدخلت في هذه المدرسة، أو شخص جديد. من يُنشأ هنا
         // يُطابَق به ما بعده في الدفعة، فلا يصير الأب المكرر في صفين شخصين.
         var known = await KnownAsync(tx, items, ct);

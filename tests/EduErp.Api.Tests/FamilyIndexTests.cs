@@ -208,6 +208,39 @@ public sealed class FamilyIndexTests(ApiHost host) : FeeTestBase(host)
         Assert.Equal(person, (await Flows.ReadAsync(await Flows.GetAsync(Api.Core, "/auth/me", await Api.GuardianSignInAsync(phone)), HttpStatusCode.OK)).GetProperty("person_id").GetGuid());
     }
 
+    /// <summary>المدرستان تسجّلان الآباء أنفسهم في اللحظة نفسها، كاستيرادين معًا: كل أب شخص واحد، وترتيب ابنيه صحيح من أول فاتورة.</summary>
+    [Fact]
+    public async Task Two_schools_registering_the_same_father_at_the_same_moment_make_one_person()
+    {
+        var (a, b) = (await SetupAsync(), await SetupAsync());
+        var group = await Api.CreateGroupAsync();
+        foreach (var s in (Setup[])[a, b])
+        {
+            await Api.LinkAsync(group, s.School);
+            await SharedAsync(s, false);
+            await ShareAsync(s, true);
+            await SharedAsync(s, true);
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            var phone = Flows.UniquePhone();
+            var pair = await Task.WhenAll(StudentAsync(a, "ريم", "G5", Father(phone)), StudentAsync(b, "محمد", "G12", Father(phone)));
+            Assert.Equal(1, await Host.CoreDb.ScalarAsync($"SELECT count(DISTINCT person_id) FROM identity.person_identifier WHERE value_normalized = '{phone}'"));
+            Assert.Equal((2, 1), (await RankAsync(a, pair[0]), await RankAsync(b, pair[1])));
+        }
+
+        // وموظفان في مدرسة واحدة ليست في مجموعة
+        var c = await SetupAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            var phone = Flows.UniquePhone();
+            var pair = await Task.WhenAll(StudentAsync(c, "ريم", "G5", Father(phone)), StudentAsync(c, "محمد", "G12", Father(phone)));
+            Assert.Equal(1, await Host.CoreDb.ScalarAsync($"SELECT count(DISTINCT person_id) FROM identity.person_identifier WHERE value_normalized = '{phone}'"));
+            Assert.Equal((2, 1), (await RankAsync(c, pair[0]), await RankAsync(c, pair[1])));
+        }
+    }
+
     /// <summary>من دخل به أحد لا يُدمج بلا إنسان يقرر: موظفان بحسابين، والرقم نفسه في ملفيهما كولي أمر.</summary>
     [Fact]
     public async Task Two_people_who_have_accounts_are_never_merged_by_a_phone()

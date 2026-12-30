@@ -106,6 +106,11 @@ internal static class ResolveProfileEndpoint
             }
         }
 
+        if (request.Kind == "guardian")
+        {
+            await GroupGuardians.LockAsync(tx, ct);
+        }
+
         // 1) وسيلة موثّقة لشخص؟ يجب ألا تشير وسيلتان لشخصين مختلفين
         var identifiers = normalized.Select(n => n!.Value).ToList();
         var verifiedPersons = new HashSet<Guid>();

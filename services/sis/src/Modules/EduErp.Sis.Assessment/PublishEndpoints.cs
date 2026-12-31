@@ -269,7 +269,8 @@ internal static class PublishEndpoints
 
     /// <summary>هل رأى ولي الأمر هذه الدرجة؟ أعمال الفصل تظهر في نشرها وفي نتيجة الفصل.</summary>
     public static async Task<bool> IsPublishedAsync(TenantTransaction tx, Guid student, Term term, string part, CancellationToken ct) => (await tx.Command("""
-        SELECT 1 FROM assessment.result r JOIN assessment.release l ON l.tenant_id = r.tenant_id AND l.id = r.release_id WHERE r.student_id = $1 AND l.term_id = $2 AND (l.kind <> 'mid' OR $3 = 'mid') LIMIT 1
+        WITH mine AS MATERIALIZED (SELECT tenant_id, release_id FROM assessment.result WHERE student_id = $1)
+        SELECT 1 FROM mine r CROSS JOIN LATERAL (SELECT x.* FROM assessment.release x WHERE x.tenant_id = r.tenant_id AND x.id = r.release_id LIMIT 1) l WHERE l.term_id = $2 AND (l.kind <> 'mid' OR $3 = 'mid') LIMIT 1
         """, student, term.Id, part).ListAsync(_ => true, ct)).Count > 0;
 
     /// <summary>
@@ -279,9 +280,12 @@ internal static class PublishEndpoints
     public static async Task<bool> RefreshAsync(TenantTransaction tx, Guid student, SheetScope scope, CancellationToken ct)
     {
         var shown = await tx.Command("""
-            SELECT DISTINCT ON (l.id) l.id, l.term_id, l.kind, r.version, r.detail::text, l.published_at FROM assessment.result r JOIN assessment.release l ON l.tenant_id = r.tenant_id AND l.id = r.release_id
+            WITH mine AS MATERIALIZED ( -- نتائج الطالب أولًا، كما في StudentResultEndpoints
+                SELECT DISTINCT ON (release_id) tenant_id, release_id, version, detail FROM assessment.result WHERE student_id = $1 ORDER BY release_id, version DESC)
+            SELECT l.id, l.term_id, l.kind, r.version, r.detail::text, l.published_at
+            FROM mine r CROSS JOIN LATERAL (SELECT x.* FROM assessment.release x WHERE x.tenant_id = r.tenant_id AND x.id = r.release_id LIMIT 1) l
             JOIN academic.term t ON t.tenant_id = l.tenant_id AND t.id = l.term_id
-            WHERE r.student_id = $1 AND t.academic_year_id = $2 AND t.starts_on >= $3 ORDER BY l.id, r.version DESC
+            WHERE t.academic_year_id = $2 AND t.starts_on >= $3
             """, student, scope.Term.YearId, scope.Term.StartsOn)
             .ListAsync(r => (Release: r.GetGuid(0), Term: r.GetGuid(1), Kind: r.GetString(2), Version: r.GetInt16(3), Detail: ResultDetail.Parse(r.GetString(4)), At: r.GetFieldValue<DateTimeOffset>(5)), ct);
         var terms = await Term.OfYearAsync(tx, scope.Term.Id, ct);

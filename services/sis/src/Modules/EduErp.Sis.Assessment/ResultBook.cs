@@ -34,12 +34,17 @@ internal sealed class ResultBook
         (await tx.Command("SELECT basis, scale, has_average, pass_mark, final_min_percent, attendance_periods, conduct_periods FROM assessment.policy WHERE academic_year_id = $1 AND grade_id = $2", year, grade)
             .ListAsync(r => new GradeRules(r.GetString(0), r.GetString(1), r.GetBoolean(2), r.GetInt16(3), r.GetInt16(4), r.GetInt16(5), r.GetInt16(6)), ct)).FirstOrDefault();
 
-    /// <summary>مواد الصف في فصول، بترتيب الفصل ثم المادة، وخاناتها بترتيبها.</summary>
+    /// <summary>
+    /// مواد الصف في فصول، بترتيب الفصل ثم المادة، وخاناتها بترتيبها. البنود تُقرأ بمفتاح مادتها (LATERAL مع OFFSET 0)
+    /// ولو لم تعرف إحصاءات القاعدة المدرسة بعد: الربط المباشر كان يمر حينها على بنود المدرسة كلها.
+    /// </summary>
     public static async Task<List<SubjectPlan>> PlansAsync(TenantTransaction tx, Guid[] terms, Guid? grade, CancellationToken ct, Guid? only = null)
     {
         var items = (await tx.Command("""
-            SELECT i.plan_id, i.id, i.part, i.component, i.name::text, i.max_score FROM assessment.item i JOIN assessment.plan p ON p.tenant_id = i.tenant_id AND p.id = i.plan_id
-            WHERE p.term_id = ANY($1) AND ($2::uuid IS NULL OR p.grade_id = $2) AND ($3::uuid IS NULL OR p.id = $3) ORDER BY i.plan_id, i.part = 'end', i.position, i.id
+            WITH chosen AS MATERIALIZED (
+                SELECT p.tenant_id, p.id FROM assessment.plan p WHERE p.term_id = ANY($1) AND ($2::uuid IS NULL OR p.grade_id = $2) AND ($3::uuid IS NULL OR p.id = $3))
+            SELECT i.plan_id, i.id, i.part, i.component, i.name::text, i.max_score
+            FROM chosen p CROSS JOIN LATERAL (SELECT * FROM assessment.item x WHERE x.tenant_id = p.tenant_id AND x.plan_id = p.id OFFSET 0) i ORDER BY i.plan_id, i.part = 'end', i.position, i.id
             """, terms, Sql.Null(grade), Sql.Null(only))
             .ListAsync(r => (Plan: r.GetGuid(0), Item: new PlanItem(r.GetGuid(1), r.GetString(2), r.GetString(3), r.Text(4), r.Value<decimal>(5))), ct)).ToLookup(x => x.Plan, x => x.Item);
         return await tx.Command("""
@@ -91,13 +96,14 @@ internal sealed class ResultBook
             book._retakes[key] = score;
         }
 
-        // اليوم الواحد مرة وإن سُجّل في شعبتين: الأحدث، كما يراه ولي الأمر في شاشة الحضور
+        // اليوم الواحد مرة وإن سُجّل في شعبتين: الأحدث، كما يراه ولي الأمر في شاشة الحضور. والجلسة بمفتاحها، للسبب نفسه في PlansAsync
         foreach (var (key, d) in await tx.Command("""
             SELECT x.id, t.id, coalesce(a.days, 0), c.positive, c.distinguished, c.note
             FROM unnest($1::uuid[]) AS x (id) CROSS JOIN unnest($2::uuid[], $3::date[], $4::date[]) AS t (id, starts_on, ends_on)
             LEFT JOIN LATERAL (
                 SELECT count(*) FILTER (WHERE d.status = 'absent')::int AS days FROM (
-                    SELECT DISTINCT ON (s.session_date) n.status FROM attendance.entry n JOIN attendance.session s ON s.tenant_id = n.tenant_id AND s.id = n.session_id
+                    SELECT DISTINCT ON (s.session_date) n.status FROM attendance.entry n
+                    CROSS JOIN LATERAL (SELECT q.* FROM attendance.session q WHERE q.tenant_id = n.tenant_id AND q.id = n.session_id LIMIT 1) s
                     WHERE n.student_id = x.id AND s.period IS NULL AND s.session_date BETWEEN t.starts_on AND t.ends_on
                       AND NOT EXISTS (SELECT 1 FROM academic.holiday h WHERE h.tenant_id = s.tenant_id AND s.session_date BETWEEN h.starts_on AND h.ends_on)
                     ORDER BY s.session_date, s.recorded_at DESC) d) a ON true

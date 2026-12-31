@@ -316,7 +316,10 @@ async function main() {
   await guardian.evaluate(() => document.querySelector('flt-semantics-placeholder').click());
   const phoneField = guardian.getByLabel(/رقم الجوال/);
   await phoneField.waitFor({ timeout: 30000 });
-  await phoneField.fill(phone);
+  // ضغطة ثم كتابة: ملء الحقل مباشرة قد يسبق جاهزية التطبيق فيضيع الرقم
+  await phoneField.click();
+  await guardian.waitForTimeout(500);
+  await guardian.keyboard.type(phone, { delay: 30 });
   await guardian.getByRole('button', { name: 'إرسال الرمز' }).click();
   await guardian.getByText('أدخل رمز التحقق').waitFor();
   const e164 = `+966${phone.slice(1)}`;

@@ -61,7 +61,7 @@ internal static class DayEndpoints
                 WHERE s.academic_year_id = $1 AND ($5::uuid IS NULL OR s.id = $5) AND ($3::uuid[] IS NULL OR s.campus_unit_id = ANY($3))
                   AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM academic.teaching_assignment a WHERE a.tenant_id = s.tenant_id AND a.section_id = s.id AND a.teacher_profile_id = $4))
             )
-            SELECT m.id, m.code, g.name::text, m.campus_unit_id, m.gender, m.homeroom, pe.display_name::text, r.students,
+            SELECT m.id, m.code, g.name::text, m.campus_unit_id, m.gender, m.homeroom, (SELECT pe.display_name::text FROM ref.person pe WHERE pe.person_id = pr.person_id), r.students,
                    d.saved_at, c.present, c.absent, c.late, c.excused,
                    $4::uuid IS NULL OR m.homeroom IS NULL OR m.homeroom = $4, z.reminded_at
             FROM mine m JOIN academic.grade g ON g.tenant_id = m.tenant_id AND g.id = m.grade_id
@@ -79,7 +79,7 @@ internal static class DayEndpoints
                 FROM attendance.entry n WHERE n.tenant_id = m.tenant_id AND n.session_id = d.id) c ON true
             LEFT JOIN LATERAL (
                 SELECT max(b.requested_at) AS reminded_at FROM attendance.reminder b WHERE b.tenant_id = m.tenant_id AND b.section_id = m.id AND b.reminder_date = $2) z ON true
-            LEFT JOIN ref.profile pr ON pr.tenant_id = m.tenant_id AND pr.profile_id = m.homeroom LEFT JOIN ref.person pe ON pe.person_id = pr.person_id
+            LEFT JOIN ref.profile pr ON pr.tenant_id = m.tenant_id AND pr.profile_id = m.homeroom
             WHERE r.students > 0 OR d.saved_at IS NOT NULL OR $4::uuid IS NOT NULL OR $5::uuid IS NOT NULL
             ORDER BY g.grade_order, m.code
             """);

@@ -167,6 +167,7 @@ async function main() {
   atAdmin();
   await admin.goto(`${WEB}/collect?guardian=${card.id}`);
   await admin.getByRole('link', { name: 'رد مبلغ' }).click();
+  await admin.getByRole('heading', { name: /^رد مبلغ إلى/ }).waitFor(); // في صفحة التحصيل خانة بالاسم نفسه، وتبقى لحظة بعد الضغط
   await admin.getByLabel('المبلغ (ر.س)').fill('1150');
   await admin.getByLabel('السبب').fill('خصم مُنح بعد السداد');
   await shot(admin, '07-refund-ar', false);

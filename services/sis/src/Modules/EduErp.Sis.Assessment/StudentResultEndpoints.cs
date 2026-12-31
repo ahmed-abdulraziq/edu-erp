@@ -50,14 +50,19 @@ internal static class StudentResultEndpoints
         return await PublishedAsync(tx, studentId, gender[0], published, ct);
     }
 
+    /// <summary>
+    /// نتائج الطالب أولًا، ثم إعلان كل منها بمفتاحه. مدرسة تنشر لأول مرة لا تعرفها إحصاءات القاعدة بعد، وربط عادي
+    /// كان يبدأ حينها بكل إعلانات المدرسة: عشرة أضعاف الزمن في يوم النتائج.
+    /// </summary>
     private static async Task<IResult> PublishedAsync(TenantTransaction tx, Guid studentId, string gender, IPublishedResults published, CancellationToken ct)
     {
         var results = await tx.Command("""
-            SELECT * FROM (
-                SELECT DISTINCT ON (l.id) l.id, y.code, t.id AS term_id, t.code AS term_code, t.starts_on, t.ends_on, r.published_at, r.version > 1, r.detail::text, l.published_at AS released_at
-                FROM assessment.result r JOIN assessment.release l ON l.tenant_id = r.tenant_id AND l.id = r.release_id JOIN academic.term t ON t.tenant_id = l.tenant_id AND t.id = l.term_id
-                JOIN academic.academic_year y ON y.tenant_id = t.tenant_id AND y.id = t.academic_year_id WHERE r.student_id = $1 ORDER BY l.id, r.version DESC) x
-            ORDER BY released_at DESC
+            WITH mine AS MATERIALIZED (
+                SELECT DISTINCT ON (release_id) tenant_id, release_id, version, published_at, detail FROM assessment.result WHERE student_id = $1 ORDER BY release_id, version DESC)
+            SELECT l.id, y.code, t.id, t.code, t.starts_on, t.ends_on, r.published_at, r.version > 1, r.detail::text
+            FROM mine r CROSS JOIN LATERAL (SELECT x.* FROM assessment.release x WHERE x.tenant_id = r.tenant_id AND x.id = r.release_id LIMIT 1) l
+            JOIN academic.term t ON t.tenant_id = l.tenant_id AND t.id = l.term_id JOIN academic.academic_year y ON y.tenant_id = t.tenant_id AND y.id = t.academic_year_id
+            ORDER BY l.published_at DESC
             """, studentId).ListAsync(r => new PublishedResult(r.GetGuid(0), r.GetString(1), new TermRef(r.GetGuid(2), r.GetString(3), r.GetFieldValue<DateOnly>(4), r.GetFieldValue<DateOnly>(5)),
                 r.GetFieldValue<DateTimeOffset>(6), r.GetBoolean(7), ResultDetail.Parse(r.GetString(8))), ct);
         var record = await published.RecordAsync(tx, studentId, ct);

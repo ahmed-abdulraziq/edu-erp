@@ -112,9 +112,15 @@ public sealed partial class ModuleBoundaryTests
     [Fact]
     public void School_wide_queries_look_names_up_instead_of_joining_everybody()
     {
-        var offenders = Directory.GetFiles(Path.Combine(RepoPaths.Root, "services", "sis", "src"), "*.cs", SearchOption.AllDirectories)
-            .Select(f => (Name: Path.GetRelativePath(RepoPaths.Root, f), Text: File.ReadAllText(f)))
-            .Where(f => (f.Text.Contains("SchoolWide.", StringComparison.Ordinal) || f.Name.Contains("Reports", StringComparison.Ordinal)) && JoinPerson().IsMatch(f.Text))
+        var files = Directory.GetFiles(Path.Combine(RepoPaths.Root, "services", "sis", "src"), "*.cs", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetRelativePath(RepoPaths.Root, f), Text: File.ReadAllText(f))).ToList();
+        // لوحة المجموعة تستبعد الحلقات ثم تسأل كل وحدة عن أرقامها (*ForGroup)، فما تناديه هذه يعمل بلا حلقات أيضًا
+        var called = files.Where(f => f.Name.EndsWith("ForGroup.cs", StringComparison.Ordinal))
+            .SelectMany(f => CalledClass().Matches(f.Text)).Select(m => m.Groups[1].Value + ".cs").ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("DayEndpoints.cs", called);
+        var offenders = files
+            .Where(f => (f.Text.Contains("SchoolWide.", StringComparison.Ordinal) || f.Name.Contains("Reports", StringComparison.Ordinal) || f.Name.EndsWith("ForGroup.cs", StringComparison.Ordinal) || called.Contains(Path.GetFileName(f.Name)))
+                && JoinPerson().IsMatch(f.Text))
             .Select(f => f.Name)
             .Where(f => !f.EndsWith("Communication/ReportEndpoints.cs", StringComparison.Ordinal)) // تقرير رسالة واحدة، وبلا استبعاد
             .ToList();
@@ -122,11 +128,36 @@ public sealed partial class ModuleBoundaryTests
         Assert.True(offenders.Count == 0, "Use (SELECT … FROM ref.person WHERE person_id = …) instead of a join:\n" + string.Join("\n", offenders));
     }
 
+    /// <summary>
+    /// نتائج طالب تبدأ بصفوفه (WITH … AS MATERIALIZED) ثم الإعلان بمفتاحه. الربط المباشر يترك الترتيب لإحصاءات القاعدة،
+    /// ومدرسة تنشر لأول مرة ليست فيها: كان كل طلب يمر على إعلانات المدرسة كلها، عشرة أضعاف الزمن في يوم النتائج.
+    /// </summary>
+    [Fact]
+    public void One_students_results_start_from_the_student_not_from_every_release_of_the_school()
+    {
+        var offenders = Directory.GetFiles(Path.Combine(RepoPaths.Root, "services", "sis", "src"), "*.cs", SearchOption.AllDirectories)
+            .SelectMany(f => SqlText().Matches(File.ReadAllText(f)).Select(m => (File: Path.GetFileName(f), Sql: m.Value)))
+            .Where(q => q.Sql.Contains("assessment.release", StringComparison.Ordinal) && ResultJoinedByStudent().IsMatch(q.Sql))
+            .Select(q => q.File)
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "Read the student's own results first (AS MATERIALIZED), then their releases:\n" + string.Join("\n", offenders));
+    }
+
     private static IEnumerable<Assembly> ModuleAssemblies() =>
         ModuleProjects().Select(m => Assembly.Load(m.Project));
 
     [GeneratedRegex(@"CREATE SCHEMA (\w+)")]
     private static partial Regex CreateSchema();
+
+    [GeneratedRegex("\"\"\".*?\"\"\"", RegexOptions.Singleline)]
+    private static partial Regex SqlText();
+
+    [GeneratedRegex(@"assessment\.result r\b.*\br\.student_id = \$1", RegexOptions.Singleline)]
+    private static partial Regex ResultJoinedByStudent();
+
+    [GeneratedRegex(@"\b([A-Z]\w+)\.\w+Async\(")]
+    private static partial Regex CalledClass();
 
     [GeneratedRegex(@"JOIN\s+ref\.person\b")]
     private static partial Regex JoinPerson();

@@ -282,11 +282,12 @@ async function main() {
 
   writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
   const f = (v) => (v ? `${v['p(95)'].toFixed(0)}/${v['p(99)'].toFixed(0)}` : '-');
+  // إصدار مدرسة خمس دقائق (القسم 2). وكل المدارس قبل السابعة، والرفع في نصف مهلة الهيئة (24 ساعة)
   let broken = 0;
   for (const [name, r] of Object.entries(results)) {
     const { endpoints, read, write, broken: missed, ...rest } = r;
     console.log(`\n${name}: قراءة p95/p99 ${f(read)}، وكتابة ${f(write)}\n${JSON.stringify({ ...rest, broken: missed })}`);
-    broken += missed.length + (r.reconciliationDifferences ?? 0) + (r.receiptGaps ?? 0) + (r.allIssuedAfter > 300 ? 1 : 0) + (r.upload?.minutesForAll > 60 ? 1 : 0) + (r.messages && r.messages['fees.receipt'] !== r.payments ? 1 : 0);
+    broken += missed.length + (r.reconciliationDifferences ?? 0) + (r.receiptGaps ?? 0) + (r.perSchool && Math.max(...r.perSchool) > 300 ? 1 : 0) + (r.allIssuedAfter > 3600 ? 1 : 0) + (r.upload?.minutesForAll > 12 * 60 ? 1 : 0) + (r.messages && r.messages['fees.receipt'] !== r.payments ? 1 : 0);
   }
   console.log(broken ? `\nأهداف لم تصمد: ${broken}` : '\nكل الأهداف صمدت.');
   process.exit(broken ? 1 : 0);

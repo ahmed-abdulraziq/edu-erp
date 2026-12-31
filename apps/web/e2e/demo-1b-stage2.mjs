@@ -252,7 +252,7 @@ async function main() {
   await admin.getByRole('dialog').getByRole('button', { name: /إضافة|حفظ/ }).last().click();
   await record.getByText(/24 من 40 ساعة/).waitFor();
   const own = await api('GET', `/students/${eleventh.id}/academic-record`);
-  check('الساعات بدرجتها خارج المعدل', own.record.volunteer.score === 60 && own.record.cumulative.value !== null, `المعدل ${own.record.cumulative.value}، والتطوع 60 من 100`);
+  check('الساعات بدرجتها خارج المعدل', own.record.volunteer.score === 60 && own.record.cumulative.value !== null, `المعدل ${own.record.cumulative.value}، والتطوع ${own.record.volunteer.score} من 100`);
   await shot(admin, '18-secondary-record-ar');
   await switchLanguage(admin);
   await admin.getByRole('group', { name: 'Cumulative average and volunteer hours' }).waitFor();
@@ -276,6 +276,7 @@ async function main() {
     const saved = admin.waitForEvent('download');
     await admin.getByRole('menuitem', { name }).click();
     await (await saved).saveAs(file(target));
+    await admin.getByRole('menuitem', { name }).waitFor({ state: 'detached' }); // القائمة تُغلق بحركة، والضغط أثناءها يضيع
   }
   check('ملف درجات وملف حضور للشعبة', ['noor-marks.xlsx', 'noor-attendance.xlsx'].every((n) => readFileSync(file(n)).subarray(0, 2).toString() === 'PK'));
 

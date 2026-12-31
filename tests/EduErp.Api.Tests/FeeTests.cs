@@ -229,6 +229,12 @@ public sealed class FeeTests(ApiHost host) : FeeTestBase(host)
         ]);
         using var queue = new UploadQueue(Service<TenantDataSource>(), Service<SigningUnits>(), new ScriptedGateways(answers),
             Microsoft.Extensions.Options.Options.Create(new EInvoiceOptions { Environment = "stub" }), Microsoft.Extensions.Logging.Abstractions.NullLogger<UploadQueue>.Instance);
+        using var patient = new UploadQueue(Service<TenantDataSource>(), Service<SigningUnits>(), new ScriptedGateways([]),
+            Microsoft.Extensions.Options.Options.Create(new EInvoiceOptions { Environment = "stub", HoldFor = TimeSpan.FromMinutes(5) }), Microsoft.Extensions.Logging.Abstractions.NullLogger<UploadQueue>.Instance);
+
+        // النسخة لدى المزوّد الثاني تسبق الهيئة إلى المستند
+        await patient.RunTenantAsync(new TenantId(s.School.TenantId), CancellationToken.None);
+        Assert.Equal(2, await PendingAsync());
 
         // الأول تعثر فتوقفت الدفعة، ولا شيء ضاع
         await queue.RunTenantAsync(new TenantId(s.School.TenantId), CancellationToken.None);

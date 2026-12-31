@@ -226,6 +226,29 @@ jobs:
             artifacts/restore-drill/*.log
           retention-days: 30
 
+  region-loss:
+    # فقدان المنطقة (1ب، المرحلة 9): نسخة حية لدى مزوّد ثانٍ، ثم تُقتل المنطقة الأولى وتكمل المدارس من النسخة. أقصى ما يضيع وزمن العودة مقيسان
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Lose the region, carry on from the copy
+        run: ./scripts/region-loss-drill.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: region-loss
+          path: |
+            artifacts/region-loss/summary.json
+            artifacts/region-loss/*.log
+          retention-days: 30
+
   semester:
     # معيار الخروج 8 من الشريحة 1أ: فصل دراسي كامل على الخدمات الحقيقية بساعة متحركة، وكل رقم يُقارن بدفتر مستقل.
     # وفيه تمرين استعادة مدرسة بعد يوم كامل من الفواتير والدفعات

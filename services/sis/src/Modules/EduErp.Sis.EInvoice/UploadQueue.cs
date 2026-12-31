@@ -139,17 +139,18 @@ internal sealed partial class UploadQueue(
         return reported;
     }
 
-    private static async Task<List<Claimed>> ClaimAsync(TenantTransaction tx, string environment, CancellationToken ct)
+    private async Task<List<Claimed>> ClaimAsync(TenantTransaction tx, string environment, CancellationToken ct)
     {
         await using var cmd = tx.CreateCommand("""
             WITH next AS (SELECT tenant_id, icv FROM einvoice.zatca_document
-                          WHERE status = 'pending' AND next_attempt_at <= now() AND environment = $2 ORDER BY icv LIMIT $1 FOR UPDATE SKIP LOCKED),
+                          WHERE status = 'pending' AND next_attempt_at <= now() AND created_at <= now() - $3 AND environment = $2 ORDER BY icv LIMIT $1 FOR UPDATE SKIP LOCKED),
                  taken AS (UPDATE einvoice.zatca_document d SET next_attempt_at = now() + interval '2 minutes', attempts = least(attempts + 1, 1000)
                            FROM next WHERE d.tenant_id = next.tenant_id AND d.icv = next.icv RETURNING d.tenant_id, d.icv, d.uuid, d.invoice_hash, d.attempts)
             SELECT t.icv, t.uuid, t.invoice_hash, f.xml_gzip, t.attempts FROM taken t JOIN einvoice.document_file f ON f.tenant_id = t.tenant_id AND f.icv = t.icv ORDER BY t.icv
             """);
         cmd.Parameters.AddWithValue(BatchSize);
         cmd.Parameters.AddWithValue(environment);
+        cmd.Parameters.AddWithValue(options.Value.HoldFor);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         var batch = new List<Claimed>();
         while (await reader.ReadAsync(ct))

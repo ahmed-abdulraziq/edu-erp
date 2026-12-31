@@ -43,6 +43,7 @@ configMapGenerator:
       # الدلو والمخزن في مكوّن المزوّد. والفاحص داخل العنقود: لا ملف طالب يخرج إلى خدمة فحص خارجية
       - Files__Scanner__Kind=clamav
       - Files__Scanner__Host=clamav
+      - EInvoice__HoldFor=00:05:00   # النسخة لدى المزوّد الثاني تسبق الهيئة إلى المستند
       # تُطبع على الوثائق في رمز QR: تغييرها بعد الإصدار يكسر ما طُبع. تحددها كل بيئة
       - Documents__VerifyPageUrl=https://portal.edu-erp.invalid/verify/
       - Admissions__PageUrl=https://portal.edu-erp.invalid/apply/

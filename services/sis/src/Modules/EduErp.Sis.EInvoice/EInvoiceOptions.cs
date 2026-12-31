@@ -22,5 +22,11 @@ internal sealed class EInvoiceOptions
     /// <summary>زمن رد المحوّل الوهمي، لاختبار الأحمال فقط: كزمن الهيئة. وعندها يسري حد الرفع عليه أيضًا.</summary>
     public TimeSpan StubLatency { get; set; }
 
+    /// <summary>
+    /// لا يُبلَّغ المستند قبلها: النسخة لدى المزوّد الثاني تسبق الهيئة إليه، فمستند ضاع مع المنطقة لم تعرفه الهيئة
+    /// (docs/launch-readiness-ar.md، القسم 6). المهلة النظامية 24 ساعة.
+    /// </summary>
+    public TimeSpan HoldFor { get; set; }
+
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(10);
 }

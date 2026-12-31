@@ -4,7 +4,11 @@
 #   START          أول وقت للساعة
 #   SIS_SETTINGS   إعدادات إدارة الطلاب الخاصة بالمشغّل (مصفوفة NAME=value)
 #   QUIET_LOGS     إن عُرّف: التحذيرات والأخطاء وحدها في السجلات، كالإنتاج تحت الحمل
-# ثم "${clock[@]}" أمر... يشغّل أمرًا بالساعة نفسها. KEEP=1 يبقي الحاويات بعد الخروج.
+#   MORE_CONTAINERS وMORE_VOLUMES  ما يضيفه المشغّل ويُحذف معها
+#   before_services  دالة تُستدعى قبل تشغيل الخدمتين، والساعة جاهزة
+#   SEM_WAL        logical لمن ينسخ القاعدتين نسخًا منطقيًا
+# ثم "${clock[@]}" أمر... يشغّل أمرًا بالساعة نفسها، وstart_services تشغّل الخدمتين مرة أخرى على منافذ وقاعدة أخرى.
+# KEEP=1 يبقي الحاويات بعد الخروج.
 # منافذه وحاوياته له وحده: لا يمس قواعد التطوير المحلية.
 
 PG_IMAGE="${SEM_PG_IMAGE:-postgres:16}" # مبنية على glibc: clock.so نفسها تُحمَّل فيها
@@ -13,19 +17,21 @@ MAIL_IMAGE="${SEM_MAIL_IMAGE:-axllent/mailpit:v1.35.1}"
 FLYWAY_IMAGE="${FLYWAY_IMAGE:-flyway/flyway:13-alpine}"
 export SEM_PG_PORT=55450 SEM_SCRATCH_PORT=55451 SEM_CORE_PORT=8181 SEM_SIS_PORT=8182 SEM_MAIL_PORT=8125 SEM_OUT="$OUT" SEM_PG_IMAGE="$PG_IMAGE"
 
+containers=(edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway "${MORE_CONTAINERS[@]}")
+volumes=(edu-sem-wal edu-sem-backup "${MORE_VOLUMES[@]}")
 pids=()
 cleanup() {
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
   for _ in $(seq 1 20); do kill -0 "${pids[@]}" 2>/dev/null || break; sleep 0.25; done
   for pid in "${pids[@]}"; do kill -9 "$pid" 2>/dev/null || true; done
   if [ -z "${KEEP:-}" ]; then
-    docker rm -fv edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway >/dev/null 2>&1 || true
-    docker volume rm -f edu-sem-wal edu-sem-backup >/dev/null 2>&1 || true
+    docker rm -fv "${containers[@]}" >/dev/null 2>&1 || true
+    docker volume rm -f "${volumes[@]}" >/dev/null 2>&1 || true
   fi
 }
 trap cleanup EXIT
-docker rm -fv edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway >/dev/null 2>&1 || true
-docker volume rm -f edu-sem-wal edu-sem-backup >/dev/null 2>&1 || true
+docker rm -fv "${containers[@]}" >/dev/null 2>&1 || true
+docker volume rm -f "${volumes[@]}" >/dev/null 2>&1 || true
 mkdir -p "$OUT/clock" "$OUT/home"
 rm -f "$OUT"/*.json "$OUT"/*.log
 
@@ -38,7 +44,7 @@ docker run --rm -v edu-sem-wal:/archive -v edu-sem-backup:/backup "$PG_IMAGE" ch
 docker run -d --name edu-sem-pg --user postgres -p "$SEM_PG_PORT:5432" -e POSTGRES_PASSWORD=postgres \
   -v "$PWD/db/bootstrap:/docker-entrypoint-initdb.d:ro" -v edu-sem-wal:/archive -v edu-sem-backup:/backup \
   -v "$OUT/clock:/clock:ro" -e LD_PRELOAD=/clock/clock.so -e SEM_CLOCK=/clock/offset \
-  "$PG_IMAGE" ${SEM_PG_ARGS:-} -c max_connections=200 -c wal_level=replica -c archive_mode=on -c 'archive_command=test ! -f /archive/%f && cp %p /archive/%f' >/dev/null
+  "$PG_IMAGE" ${SEM_PG_ARGS:-} -c max_connections=200 -c "wal_level=${SEM_WAL:-replica}" -c archive_mode=on -c 'archive_command=test ! -f /archive/%f && cp %p /archive/%f' >/dev/null
 docker run -d --name edu-sem-mq -p 5673:5672 "$MQ_IMAGE" >/dev/null
 docker run -d --name edu-sem-mail -p 1125:1025 -p "$SEM_MAIL_PORT:8025" "$MAIL_IMAGE" >/dev/null
 dotnet build edu-erp.slnx -c Release -v quiet -nologo > "$OUT/build.log" 2>&1 || { grep -E "error" "$OUT/build.log" | head; exit 1; }
@@ -53,6 +59,8 @@ wait_for() { # الاسم، ثم أمر ينجح حين يجهز
   echo "$name did not become ready" >&2
   return 1
 }
+# من السجل لا بأمر داخل الحاوية: أمر يسبق الوسيط يكتب ملف سرّه بمالك آخر فلا يقوم
+broker_ready() { [[ "$(docker logs "$1" 2>&1)" == *"Server startup complete"* ]]; }
 wait_for postgres docker exec edu-sem-pg env -u LD_PRELOAD psql -h 127.0.0.1 -U postgres -d edu_sis -c 'select 1'
 migrations=()
 for product in core sis; do
@@ -63,24 +71,28 @@ for product in core sis; do
 done
 for job in "${migrations[@]}"; do wait "$job" || { grep -h "ERROR\|Message" "$OUT"/migrate-*.log >&2; exit 1; }; done
 grep -h "Successfully applied" "$OUT"/migrate-*.log
-wait_for rabbitmq docker exec edu-sem-mq rabbitmq-diagnostics -q check_port_connectivity
+wait_for rabbitmq broker_ready edu-sem-mq
 
 echo "== Core and SIS on the moving clock"
 quiet=()
 [ -z "${QUIET_LOGS:-}" ] || quiet=(Logging__LogLevel__Default=Warning)
 clock=(env "LD_PRELOAD=$OUT/clock/clock.so" "SEM_CLOCK=$OUT/clock/offset" "HOME=$OUT/home")
 # عمر الاتصال (ساعة) يُقاس بساعة اليوم، وقفزة يوم تنهي كل الاتصالات معًا فيُفتح غيرها في لحظة قفزة أخرى
-db() { echo "Host=localhost;Port=$SEM_PG_PORT;Database=edu_$1;Username=edu_$1_$2;Password=dev-only;Connection Lifetime=0"; }
-"${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri=amqp://guest:guest@localhost:5673/ Auth__Issuer="http://localhost:$SEM_CORE_PORT/" \
-  ConnectionStrings__Core="$(db core app)" ConnectionStrings__CoreOps="$(db core ops)" ConnectionStrings__CoreRelay="$(db core relay)" Notifications__Smtp__Port=1125 \
-  Billing__MoyasarUrl="http://localhost:$SEM_CORE_PORT/dev/moyasar/" Billing__PublicApiUrl="http://localhost:$SEM_CORE_PORT/" "${CORE_SETTINGS[@]}" \
-  services/core/src/EduErp.Core.Api/bin/Release/net10.0/EduErp.Core.Api --contentRoot "$PWD"/services/core/src/EduErp.Core.Api --urls "http://localhost:$SEM_CORE_PORT" > "$OUT/core.log" 2>&1 &
-pids+=($!)
-"${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri=amqp://guest:guest@localhost:5673/ Auth__Issuer="http://localhost:$SEM_CORE_PORT/" Core__BaseUrl="http://localhost:$SEM_CORE_PORT/" \
-  ConnectionStrings__Sis="$(db sis app)" ConnectionStrings__SisRelay="$(db sis relay)" \
-  Payments__MoyasarUrl="http://localhost:$SEM_SIS_PORT/dev/moyasar/" Payments__PublicApiUrl="http://localhost:$SEM_SIS_PORT/" \
-  "${SIS_SETTINGS[@]}" \
-  services/sis/src/EduErp.Sis.Api/bin/Release/net10.0/EduErp.Sis.Api --contentRoot "$PWD"/services/sis/src/EduErp.Sis.Api --urls "http://localhost:$SEM_SIS_PORT" > "$OUT/sis.log" 2>&1 &
-pids+=($!)
-wait_for core curl -sf "http://localhost:$SEM_CORE_PORT/health/ready"
-wait_for sis curl -sf "http://localhost:$SEM_SIS_PORT/health/ready"
+db() { echo "Host=localhost;Port=$1;Database=edu_$2;Username=edu_$2_$3;Password=dev-only;Connection Lifetime=0"; }
+start_services() { # منفذ القاعدة، والنواة، وإدارة الطلاب، والوسيط، ولاحقة السجلين
+  local pg="$1" core="http://localhost:$2" sis="http://localhost:$3" mq="amqp://guest:guest@localhost:$4/" log="${5:-}"
+  "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri="$mq" Auth__Issuer="$core/" \
+    ConnectionStrings__Core="$(db "$pg" core app)" ConnectionStrings__CoreOps="$(db "$pg" core ops)" ConnectionStrings__CoreRelay="$(db "$pg" core relay)" Notifications__Smtp__Port=1125 \
+    Billing__MoyasarUrl="$core/dev/moyasar/" Billing__PublicApiUrl="$core/" "${CORE_SETTINGS[@]}" \
+    services/core/src/EduErp.Core.Api/bin/Release/net10.0/EduErp.Core.Api --contentRoot "$PWD"/services/core/src/EduErp.Core.Api --urls "$core" > "$OUT/core$log.log" 2>&1 &
+  pids+=($!)
+  "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri="$mq" Auth__Issuer="$core/" Core__BaseUrl="$core/" \
+    ConnectionStrings__Sis="$(db "$pg" sis app)" ConnectionStrings__SisRelay="$(db "$pg" sis relay)" \
+    Payments__MoyasarUrl="$sis/dev/moyasar/" Payments__PublicApiUrl="$sis/" "${SIS_SETTINGS[@]}" \
+    services/sis/src/EduErp.Sis.Api/bin/Release/net10.0/EduErp.Sis.Api --contentRoot "$PWD"/services/sis/src/EduErp.Sis.Api --urls "$sis" > "$OUT/sis$log.log" 2>&1 &
+  pids+=($!)
+  wait_for core curl -sf "$core/health/ready"
+  wait_for sis curl -sf "$sis/health/ready"
+}
+if declare -F before_services >/dev/null; then before_services; fi
+start_services "$SEM_PG_PORT" "$SEM_CORE_PORT" "$SEM_SIS_PORT" 5673

@@ -50,6 +50,11 @@ resource "google_sql_database_instance" "main" {
       record_client_address   = false
     }
 
+    # النسخة الحية لدى المزوّد الثاني (docs/runbooks/region-loss-ar.md). تغييره يعيد تشغيل القاعدة، فهو من اليوم الأول
+    database_flags {
+      name  = "cloudsql.logical_decoding"
+      value = "on"
+    }
     database_flags {
       name  = "log_min_duration_statement"
       value = "1000"

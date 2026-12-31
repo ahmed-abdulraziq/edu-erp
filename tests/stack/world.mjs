@@ -46,8 +46,9 @@ export async function each(items, run, width = 8) {
 }
 
 // ------------------------------------------------------------- الدخول والواجهات
-const secrets = {};
-const used = {};
+/** أسرار المصادقة وآخر خطوة استُعملت، لمن يكمل بها في عملية أخرى. */
+export const secrets = {};
+export const used = {};
 function totp(secret) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...secret.replace(/=+$/, '')].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');

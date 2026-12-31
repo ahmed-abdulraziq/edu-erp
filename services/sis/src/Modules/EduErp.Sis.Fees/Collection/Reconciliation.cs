@@ -239,12 +239,13 @@ internal sealed partial class Reconciliation : IDisposable
                 UNION ALL SELECT 'RF', number FROM fees.refund
             ), parsed AS MATERIALIZED (SELECT code, split_part(number, '-', 2)::int AS year, split_part(number, '-', 3)::bigint AS n FROM used),
             seen AS (SELECT code, year, count(DISTINCT n) AS n, max(n) AS last FROM parsed GROUP BY code, year)
-            SELECT coalesce(s.code, d.code) || '-' || coalesce(s.year, d.year), (coalesce(d.next_number, 1) - 1)::numeric, coalesce(s.n, 0)::numeric,
+            SELECT coalesce(s.code, d.code) || '-' || coalesce(s.year, d.year), (coalesce(d.next_number, 1) - 1 - left_out.n)::numeric, coalesce(s.n, 0)::numeric,
                    (SELECT string_agg(missing::text, ', ') FROM (
                         SELECT g AS missing FROM generate_series(1, greatest(coalesce(d.next_number, 1) - 1, coalesce(s.last, 0))) g
-                        WHERE NOT EXISTS (SELECT 1 FROM parsed p WHERE p.code = coalesce(s.code, d.code) AND p.year = coalesce(s.year, d.year) AND p.n = g) LIMIT 20) m)
-            FROM platform.document_series d FULL JOIN seen s ON s.code = d.code AND s.year = d.year
-            WHERE coalesce(d.next_number, 1) - 1 <> coalesce(s.n, 0) OR coalesce(s.n, 0) <> coalesce(s.last, 0)
+                        WHERE NOT EXISTS (SELECT 1 FROM parsed p WHERE p.code = coalesce(s.code, d.code) AND p.year = coalesce(s.year, d.year) AND p.n = g) AND NOT g <@ coalesce(d.skipped, '{}') LIMIT 20) m)
+            FROM (SELECT * FROM platform.document_series WHERE code IN ('FEE', 'CN', 'RC', 'RF')) d FULL JOIN seen s ON s.code = d.code AND s.year = d.year
+            CROSS JOIN LATERAL (SELECT coalesce(sum(upper(r) - lower(r)), 0) AS n FROM unnest(d.skipped) r) left_out -- تُركت بعد فقدان المنطقة (V0049)
+            WHERE coalesce(d.next_number, 1) - 1 - left_out.n <> coalesce(s.n, 0) OR coalesce(s.last, 0) > coalesce(d.next_number, 1) - 1
             """),
         ("till_total", """
             SELECT c.id::text, c.opening_float + coalesce(p.total, 0) - coalesce(r.total, 0), c.expected_amount, 'till ' || c.till_number

@@ -26,7 +26,8 @@
 | `tests/load` | اختبار الأحمال (k6): خط الأساس (`docs/load-baseline-ar.md`)، وأيام التشغيل التجريبي `pilot.sh` (`docs/load-pilot-ar.md`) |
 | `tests/semester`, `tests/subscription`, `tests/stack` | محاكاة فصل كامل، وعام اشتراك لثلاث مدارس، كلٌّ بدفتر مستقل، والمنظومة بساعة متحركة التي تعمل عليها هي والأحمال |
 | `scripts/restore-drill.sh`, `scripts/security-scan.sh`, `scripts/einvoice-check.sh`, `scripts/infra-validate.sh` | تمرين الاستعادة، وفحص التبعيات والصور، وتجربة الفاتورة مع أداة الهيئة الرسمية، والتحقق من ملفات النشر؛ كلها في التكامل المستمر |
-| `docs/runbooks` | أدلة التشغيل: استعادة مدرسة، وتدوير المفاتيح، وتجهيز المدرسة التجريبية |
+| `scripts/region-copy.sh`, `scripts/region-keys.sh`, `scripts/region-loss-drill.sh` | النسخة الحية لدى المزوّد الثاني، ومفاتيحها المغلّفة، وتمرين فقدان المنطقة (`docs/runbooks/region-loss-ar.md`) |
+| `docs/runbooks` | أدلة التشغيل: استعادة مدرسة، وفقدان المنطقة، وتدوير المفاتيح، وتجهيز المدرسة التجريبية |
 | `compose.yaml` | المنظومة كاملة محليًا |
 | `.github/workflows/ci.yml` | التكامل المستمر |
 

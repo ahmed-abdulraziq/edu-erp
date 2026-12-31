@@ -650,6 +650,14 @@ public sealed class CollectionTests(ApiHost host) : FeeTestBase(host)
         var last = (await GetAsync("/fees/reconciliation", cashier)).GetProperty("last");
         Assert.Equal((0, "2026-12-24", FirstBill - 1000), (last.GetProperty("difference_count").GetInt32(), last.GetProperty("local_day").GetString(), Num(last, "outstanding")));
 
+        // أرقام الشهادات وطلبات القبول ليست من المالية، وما تُرك بعد فقدان المنطقة موثق: لا فرق
+        await Host.SisDb.ExecuteAsync($"""
+            INSERT INTO platform.document_series (tenant_id, code, year, next_number) VALUES ('{tenant}', 'DOC', 2026, 5), ('{tenant}', 'ADM', 2026, 3);
+            UPDATE platform.document_series SET next_number = 10001, skipped = int8multirange(int8range(next_number, 10001)) WHERE tenant_id = '{tenant}' AND code = 'RC';
+            """);
+        Assert.Equal(0, (await ReconcileAsync(s)).DifferenceCount);
+        await Host.SisDb.ExecuteAsync($"UPDATE platform.document_series SET next_number = 2, skipped = DEFAULT WHERE tenant_id = '{tenant}' AND code = 'RC'");
+
         // فرق مزروع مباشرة في القاعدة: رصيد محفوظ، ورقم إيصال مفقود
         await Host.SisDb.ExecuteAsync($"UPDATE fees.guardian_balance SET billed = billed + 50 WHERE guardian_profile_id = '{family.Guardian}'");
         await Host.SisDb.ExecuteAsync($"UPDATE platform.document_series SET next_number = next_number + 1 WHERE tenant_id = '{tenant}' AND code = 'RC'");

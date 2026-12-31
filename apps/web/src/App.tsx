@@ -1,5 +1,8 @@
 import { Route, Routes } from 'react-router';
+import { opsApi, staffApi, studentApi } from './api/client';
 import { RequireSession } from './components/common';
+import { AuditPage } from './pages/account/AuditPage';
+import { DevicesPage } from './pages/account/DevicesPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AcceptInvitationPage, ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordPages';
 import { ApplyPage } from './pages/public/apply/ApplyPage';
@@ -100,6 +103,8 @@ export function App() {
         <Route path="groups/:groupId" element={<GroupPage />} />
         <Route path="billing" element={<BillingPage />} />
         <Route path="operators" element={<OperatorsPage />} />
+        <Route path="devices" element={<DevicesPage api={opsApi} />} />
+        <Route path="audit" element={<AuditPage app="ops" />} />
       </Route>
       <Route path="/student/login" element={<StudentLoginPage />} />
       <Route
@@ -113,6 +118,7 @@ export function App() {
         <Route index element={<StudentHomePage />} />
         <Route path="attendance" element={<StudentAttendancePage />} />
         <Route path="results" element={<StudentResultsPage />} />
+        <Route path="devices" element={<DevicesPage api={studentApi} />} />
       </Route>
       <Route
         path="/"
@@ -123,6 +129,8 @@ export function App() {
         }
       >
         <Route index element={<HomePage />} />
+        <Route path="devices" element={<DevicesPage api={staffApi} />} />
+        <Route path="audit" element={<AuditPage app="staff" />} />
         <Route path="academic" element={<AcademicPage />} />
         <Route path="students" element={<StudentsPage />} />
         <Route path="academic/rollover" element={<RolloverPage />} />

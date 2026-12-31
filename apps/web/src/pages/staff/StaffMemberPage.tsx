@@ -142,6 +142,7 @@ function MemberView({ first, options }: { first: Member; options: Options }) {
             </Card>
             <ErrorAlert error={error} />
             {member.self && <Alert variant="light">{t('error.own_roles')}</Alert>}
+            {manages && member.status === 'active' && <SignOut member={member} />}
             {manages && <End member={member} />}
           </Stack>
         </Grid.Col>
@@ -226,6 +227,55 @@ function Sees({ member, roles, placeOf, limited }: { member: Member; roles: Role
           </Text>
         )}
       </div>
+    </Card>
+  );
+}
+
+/** جهاز ضاع أو تُرك مفتوحًا: يخرج من كل أجهزته، ويبقى موظفًا كما هو. */
+function SignOut({ member }: { member: Member }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const [asking, setAsking] = useState(false);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const run = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await unwrap(staffApi.core.POST('/staff/{profileId}/sign-out', { params: { path: { profileId: member.profile_id } } }));
+      setDone(true);
+      setAsking(false);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card p="lg">
+      <Text fw={700}>{t('staffPage.signOut')}</Text>
+      <Text fz="sm" c="dimmed" mt={4} mb="md">
+        {t('staffPage.signOutNote')}
+      </Text>
+      {done ? (
+        <Text fz="sm" c="teal" role="status">
+          {t('staffPage.signedOut')}
+        </Text>
+      ) : (
+        <Button variant="default" onClick={() => setAsking(true)}>
+          {t('staffPage.signOut')}
+        </Button>
+      )}
+      <Modal opened={asking} onClose={() => setAsking(false)} title={t('staffPage.signOutAsk', { name: localized(member.display_name, locale) })}>
+        <Stack>
+          <Text fz="sm">{t('staffPage.signOutNote')}</Text>
+          <ErrorAlert error={error} />
+          <Button color="red" loading={busy} onClick={run}>
+            {t('staffPage.signOut')}
+          </Button>
+        </Stack>
+      </Modal>
     </Card>
   );
 }

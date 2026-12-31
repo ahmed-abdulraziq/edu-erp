@@ -31,8 +31,8 @@ internal sealed class DataAccessedSubscriber : IEventSubscriber
 
         await using var cmd = tx.CreateCommand("""
             INSERT INTO audit.event (occurred_at, product, category, action, outcome, actor_person_id, actor_profile_id,
-                                     acting_tenant_id, data_tenant_id, resource_type, resource_id, trace_id, details)
-            VALUES ($1, $2::identity.product_code, $3, $4, $5, $6, $7, $13, $8, $9, $10, $11, $12)
+                                     acting_tenant_id, data_tenant_id, resource_type, resource_id, resource_label, trace_id, details)
+            VALUES ($1, $2::identity.product_code, $3, $4, $5, $6, $7, $13, $8, $9, $10, $14, $11, $12)
             """);
         cmd.Parameters.AddWithValue(entry.OccurredAt);
         cmd.Parameters.AddWithValue(envelope.Producer);
@@ -47,6 +47,7 @@ internal sealed class DataAccessedSubscriber : IEventSubscriber
         cmd.Parameters.AddWithValue(TraceId(envelope.Traceparent));
         cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, JsonSerializer.Serialize(new Dictionary<string, string> { ["event_id"] = envelope.EventId.ToString() }));
         cmd.Parameters.AddWithValue(entry.ActingTenantId ?? tx.Tenant.Value);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)entry.ResourceLabel ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 

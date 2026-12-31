@@ -3356,6 +3356,12 @@ components:
                   oneOf:
                   - $ref: '#/components/schemas/Uuid'
                   - type: 'null'
+                resource_label:
+                  description: رقم السجل كما يعرفه الناس (رقم الطالب، رقم الفاتورة)، لا اسم. غائب لما لا رقم له.
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 60
       examples:
       - name: example
         payload:

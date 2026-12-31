@@ -42,6 +42,12 @@ public interface IRecipientDirectory
     Task<IReadOnlyList<MessageRecipient>> FindAsync(TenantId tenant, IReadOnlyCollection<Guid> profileIds, CancellationToken cancellationToken = default);
 }
 
+/// <summary>تقدمه وحدة الإشعارات: جلسة أُنهيت لا تصل إشعارات إلى جهازها.</summary>
+public interface IPushDevices
+{
+    Task ForgetSessionsAsync(IReadOnlyCollection<Guid> sessions, CancellationToken cancellationToken = default);
+}
+
 public static class MessageChannels
 {
     public const string Sms = "sms";

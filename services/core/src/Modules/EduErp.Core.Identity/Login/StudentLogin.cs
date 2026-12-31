@@ -8,7 +8,6 @@ using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using OpenIddict.Abstractions;
 
 namespace EduErp.Core.Identity.Login;
 
@@ -21,7 +20,7 @@ internal sealed record StudentLoginIssued(string Username, string Code, DateTime
 /// دخول الطالب: اسم مستخدم من رمز المدرسة ورقمه فيها، ورمز لأول مرة يختار به كلمة مروره. المنتج يطلبه بعد موافقة ولي الأمر،
 /// ويوقفه. لا استعادة بالبريد: رمز جديد من ولي الأمر يلغي كلمة المرور السابقة وجلساتها.
 /// </summary>
-internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpenIddictTokenManager tokens, IAuditLog audit)
+internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, Sessions sessions, IAuditLog audit)
 {
     public const int MinPassword = 8;
     private const int CodeDays = 7;
@@ -80,7 +79,7 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
             await tx.CommitAsync(ct);
         }
 
-        await RevokeAsync(person, ct);
+        await sessions.EndPersonAsync(person, Sessions.PasswordReset, ct);
         await throttle.ResetAsync(Key(username), ct);
         await audit.WriteAsync(new AuditEntry("security", "student_login.issued", "success", person, profile, tenant, "profile", profile.ToString()), ct);
         return new StudentLoginIssued(username, $"{plain[..4]}-{plain[4..]}", expires);
@@ -103,7 +102,7 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
             await tx.CommitAsync(ct);
         }
 
-        await RevokeAsync(person, ct);
+        await sessions.EndPersonAsync(person, Sessions.AccountStopped, ct);
         await audit.WriteAsync(new AuditEntry("security", "student_login.stopped", "success", person, profile, tenant, "profile", profile.ToString()), ct);
         return true;
     }
@@ -115,14 +114,6 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, IOpen
               AND NOT EXISTS (SELECT 1 FROM identity.profiles_of_person(p.person_id) o WHERE o.profile_id <> p.id)
               AND NOT EXISTS (SELECT 1 FROM identity.platform_operator o WHERE o.person_id = p.person_id) FOR UPDATE
             """, profile).ListAsync(r => r.GetGuid(0), ct) is [var person] ? person : null;
-
-    private async Task RevokeAsync(Guid person, CancellationToken ct)
-    {
-        await foreach (var token in tokens.FindBySubjectAsync(person.ToString(), ct))
-        {
-            await tokens.TryRevokeAsync(token, ct);
-        }
-    }
 
     /// <summary>
     /// اسم المستخدم مع كلمة المرور، أو مع رمز أول دخول وكلمة المرور الجديدة. خمس محاولات خاطئة تحظر الاسم ربع ساعة،

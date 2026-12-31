@@ -127,7 +127,18 @@ internal static class OpsBilling
                 r.GetBoolean(11), r.Value<DateOnly>(12), r.GetDecimal(13), r.GetDecimal(14), r.GetBoolean(15), r.GetBoolean(16), r.Str(17), r.GetBoolean(18)), ct));
     }
 
-    private static Task<IResult> GetAsync(Guid tenantId, OpsDataSource db, IOptions<BillingOptions> options, CancellationToken ct) => ViewAsync(tenantId, db, options, ct);
+    /// <summary>فتح ملف المدرسة من فريقنا سطر في سجلها، تراه هي.</summary>
+    private static async Task<IResult> GetAsync(Guid tenantId, OpsDataSource db, IAuditLog audit, IOptions<BillingOptions> options, HttpContext http, CancellationToken ct)
+    {
+        var view = await ViewAsync(tenantId, db, options, ct);
+        if (view is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK })
+        {
+            await audit.WriteAsync(new AuditEntry("data_access", "ops.school_viewed", "success", CurrentUser.From(http.User).PersonId, Tenant: new TenantId(tenantId), ResourceType: "subscription",
+                IpAddress: http.Connection.RemoteIpAddress?.ToString()), ct);
+        }
+
+        return view;
+    }
 
     private static async Task<IResult> ViewAsync(Guid tenantId, OpsDataSource db, IOptions<BillingOptions> options, CancellationToken ct, int status = StatusCodes.Status200OK)
     {

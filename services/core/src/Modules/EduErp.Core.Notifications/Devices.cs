@@ -1,3 +1,4 @@
+using EduErp.Core.Contracts;
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
@@ -11,6 +12,16 @@ namespace EduErp.Core.Notifications;
 internal sealed record DeviceRequest(string? Token, string? Platform, string? AppVersion);
 
 internal sealed record DeviceToken(string? Token);
+
+internal sealed class PushDevices(TenantDataSource db) : IPushDevices
+{
+    public async Task ForgetSessionsAsync(IReadOnlyCollection<Guid> sessions, CancellationToken cancellationToken = default)
+    {
+        await using var tx = await db.BeginWithoutTenantAsync(cancellationToken);
+        await tx.Command("DELETE FROM notify.device WHERE session_id = ANY($1)", (object)sessions.ToArray()).RunAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+    }
+}
 
 /// <summary>أجهزة الشخص التي تصلها الإشعارات الفورية. Token: عنوان الجهاز عند الخدمة (معرّف تثبيت التطبيق في Firebase). وهو في جسم الطلب لا في العنوان، فلا يظهر في سجلات الوصول.</summary>
 internal static class DeviceEndpoints
@@ -59,8 +70,8 @@ internal static class DeviceEndpoints
 
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         await using (var cmd = tx.CreateCommand("""
-            INSERT INTO notify.device (person_id, token, platform, app_version) VALUES ($1, $2, $3, $4)
-            ON CONFLICT (token) DO UPDATE SET person_id = EXCLUDED.person_id, platform = EXCLUDED.platform, app_version = EXCLUDED.app_version, last_seen_at = now(),
+            INSERT INTO notify.device (person_id, token, platform, app_version, session_id) VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (token) DO UPDATE SET person_id = EXCLUDED.person_id, platform = EXCLUDED.platform, app_version = EXCLUDED.app_version, session_id = EXCLUDED.session_id, last_seen_at = now(),
                 registered_at = CASE WHEN notify.device.person_id = EXCLUDED.person_id THEN notify.device.registered_at ELSE now() END
             """))
         {
@@ -68,6 +79,7 @@ internal static class DeviceEndpoints
             cmd.Parameters.AddWithValue(request.Token!);
             cmd.Parameters.AddWithValue(request.Platform!);
             cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)request.AppVersion ?? DBNull.Value);
+            cmd.Parameters.Add(Sql.Null(user.SessionId));
             await cmd.ExecuteNonQueryAsync(ct);
         }
 

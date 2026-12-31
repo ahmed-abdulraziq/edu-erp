@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using OpenIddict.Abstractions;
 
 namespace EduErp.Core.Identity.Login;
 
@@ -278,7 +277,7 @@ internal static class LoginEndpoints
     }
 
     private static async Task<IResult> ResetPasswordAsync(
-        ResetPasswordRequest request, TenantDataSource db, IOpenIddictTokenManager tokens, IAuditLog audit,
+        ResetPasswordRequest request, TenantDataSource db, Sessions sessions, IAuditLog audit,
         HttpContext http, CancellationToken ct)
     {
         if (PasswordHasher.Validate(request.Password) is { } error)
@@ -307,11 +306,7 @@ internal static class LoginEndpoints
         }
 
         // كلمة مرور جديدة تُبطل كل الجلسات القائمة والأجهزة الموثوقة
-        await foreach (var token in tokens.FindBySubjectAsync(personId.ToString(), ct))
-        {
-            await tokens.TryRevokeAsync(token, ct);
-        }
-
+        await sessions.EndPersonAsync(personId, Sessions.PasswordReset, ct);
         await audit.WriteAsync(new AuditEntry("security", "password.reset", "success", personId,
             IpAddress: http.Connection.RemoteIpAddress?.ToString()), ct);
         return Results.NoContent();

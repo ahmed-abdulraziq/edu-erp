@@ -63,19 +63,19 @@ internal sealed class StaffOtp(TenantDataSource db, Throttle throttle, IMessageS
         return ok;
     }
 
-    public async Task<string> IssueDeviceAsync(Guid person, CancellationToken ct)
+    public async Task<(Guid Id, string Token)> IssueDeviceAsync(Guid person, CancellationToken ct)
     {
         var token = SecretTokens.New();
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         await using var cmd = tx.CreateCommand("""
-            INSERT INTO identity.trusted_device (person_id, token_hash, expires_at, last_used_at) VALUES ($1, $2, $3, now())
+            INSERT INTO identity.trusted_device (person_id, token_hash, expires_at, last_used_at) VALUES ($1, $2, $3, now()) RETURNING id
             """);
         cmd.Parameters.AddWithValue(person);
         cmd.Parameters.AddWithValue(SecretTokens.Hash(token));
         cmd.Parameters.AddWithValue(DateTimeOffset.UtcNow.Add(DeviceLifetime));
-        await cmd.ExecuteNonQueryAsync(ct);
+        var id = (Guid)(await cmd.ExecuteScalarAsync(ct))!;
         await tx.CommitAsync(ct);
-        return token;
+        return (id, token);
     }
 
     public static async Task RevokeDevicesAsync(DataTransaction tx, Guid person, CancellationToken ct)

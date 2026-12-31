@@ -206,6 +206,14 @@ class ApiClient {
           return value is DateTime ? value : DateTime.tryParse(value);
         case 'AcceptInvitationRequest':
           return AcceptInvitationRequest.fromJson(value);
+        case 'AuditActor':
+          return AuditActor.fromJson(value);
+        case 'AuditItem':
+          return AuditItem.fromJson(value);
+        case 'AuditPage':
+          return AuditPage.fromJson(value);
+        case 'AuditResource':
+          return AuditResource.fromJson(value);
         case 'BillItem':
           return BillItem.fromJson(value);
         case 'BillLineItem':
@@ -244,6 +252,8 @@ class ApiClient {
           return DeviceToken.fromJson(value);
         case 'EndLinkRequest':
           return EndLinkRequest.fromJson(value);
+        case 'EndedSessions':
+          return EndedSessions.fromJson(value);
         case 'ForgotPasswordRequest':
           return ForgotPasswordRequest.fromJson(value);
         case 'GroupAccess':
@@ -394,6 +404,8 @@ class ApiClient {
           return SellerRequest.fromJson(value);
         case 'SellerStatus':
           return SellerStatus.fromJson(value);
+        case 'SessionItem':
+          return SessionItem.fromJson(value);
         case 'SharingRequest':
           return SharingRequest.fromJson(value);
         case 'SignupCodeRequest':

@@ -47,6 +47,9 @@ public sealed class CurrentUser
 
     public string? ProfileKind { get; }
 
+    /// <summary>جلسة الدخول. فارغة لرمز خدمة.</summary>
+    public Guid? SessionId { get; private init; }
+
     public bool IsOperator { get; }
 
     public bool IsService { get; }
@@ -93,7 +96,8 @@ public sealed class CurrentUser
             principal.FindFirst(EduClaims.Service)?.Value == "1",
             permissions,
             principal.FindAll(EduClaims.Feature).Select(c => c.Value).ToHashSet(StringComparer.Ordinal),
-            scopes);
+            scopes)
+        { SessionId = ParseGuid(principal, EduClaims.Session) };
     }
 
     public PermissionScope ScopeOf(string permission) =>

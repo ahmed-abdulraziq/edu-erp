@@ -63,6 +63,105 @@ class AuthApi {
     }
   }
 
+  /// Performs an HTTP 'POST /me/sessions/end-others' operation and returns the [Response].
+  Future<Response> endMyOtherSessionsWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/me/sessions/end-others';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<EndedSessions?> endMyOtherSessions({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await endMyOtherSessionsWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'EndedSessions',
+      ) as EndedSessions;
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /me/sessions/{sessionId}/end' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] sessionId (required):
+  Future<Response> endMySessionWithHttpInfo(
+    String sessionId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path =
+        r'/me/sessions/{sessionId}/end'.replaceAll('{sessionId}', sessionId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] sessionId (required):
+  Future<void> endMySession(
+    String sessionId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await endMySessionWithHttpInfo(
+      sessionId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
   /// Performs an HTTP 'POST /auth/password/forgot' operation and returns the [Response].
   /// Parameters:
   ///
@@ -207,6 +306,57 @@ class AuthApi {
       return (await apiClient.deserializeAsync(
               responseBody, 'List<ProfileItem>') as List)
           .cast<ProfileItem>()
+          .toList(growable: false);
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'GET /me/sessions' operation and returns the [Response].
+  Future<Response> listMySessionsWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/me/sessions';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<List<SessionItem>?> listMySessions({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await listMySessionsWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      final responseBody = await _decodeBodyBytes(response);
+      return (await apiClient.deserializeAsync(
+              responseBody, 'List<SessionItem>') as List)
+          .cast<SessionItem>()
           .toList(growable: false);
     }
     return null;
@@ -531,6 +681,45 @@ class AuthApi {
       ) as TotpSetupResponse;
     }
     return null;
+  }
+
+  /// Performs an HTTP 'POST /auth/sign-out' operation and returns the [Response].
+  Future<Response> signOutWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/auth/sign-out';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<void> signOut({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await signOutWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
   }
 
   /// إصدار الرموز (OAuth 2.0)

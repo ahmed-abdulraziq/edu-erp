@@ -31,7 +31,7 @@ class AppScope extends InheritedWidget {
   /// الخروج بيد ولي الأمر: الجهاز لا تصله إشعاراته بعده.
   Future<void> signOut() async {
     await notices.leave();
-    await session.signOut();
+    await session.leave();
   }
 
   @override

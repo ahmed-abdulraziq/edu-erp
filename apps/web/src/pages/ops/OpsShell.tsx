@@ -1,8 +1,7 @@
 import { Box, Button, Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useNavigate } from 'react-router';
-import { opsApi, unwrap } from '../../api/client';
-import { sessions } from '../../auth/session';
+import { opsApi, signOut, unwrap } from '../../api/client';
 import { Logo, useLoad } from '../../components/common';
 import { LanguageSwitch, useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
@@ -28,6 +27,7 @@ export function OpsShell() {
                 { to: '/ops/groups', label: t('ops.nav.groups') },
                 { to: '/ops/billing', label: t('ops.nav.billing') },
                 { to: '/ops/operators', label: t('ops.nav.operators') },
+                { to: '/ops/audit', label: t('ops.nav.audit') },
               ].map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.to === '/ops'} style={({ isActive }) => ({ color: '#fff', opacity: isActive ? 1 : 0.75, fontWeight: isActive ? 700 : 400, textDecoration: 'none' })}>
                   {item.label}
@@ -37,9 +37,9 @@ export function OpsShell() {
           </Group>
           <Group gap="sm">
             {me.data && (
-              <Text fz="sm" opacity={0.85} data-testid="operator-name">
+              <NavLink to="/ops/devices" title={t('devices.link')} style={{ color: '#fff', opacity: 0.85, fontSize: 14 }} data-testid="operator-name">
                 {localized(me.data.display_name, locale)}
-              </Text>
+              </NavLink>
             )}
             <LanguageSwitch variant="subtle" color="white" />
             <Button
@@ -47,7 +47,7 @@ export function OpsShell() {
               color="gray.2"
               size="sm"
               onClick={() => {
-                sessions.clear('ops');
+                signOut('ops');
                 navigate('/ops/login', { replace: true });
               }}
             >

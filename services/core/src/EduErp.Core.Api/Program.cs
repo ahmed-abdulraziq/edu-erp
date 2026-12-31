@@ -64,6 +64,7 @@ app.MapIdentityEndpoints();
 app.MapTenancyEndpoints();
 app.MapCommerceEndpoints();
 app.MapNotificationsEndpoints();
+app.MapAuditEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapNotificationsDevEndpoints();

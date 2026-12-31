@@ -37,6 +37,7 @@ public static class IdentityModule
             .AddSingleton<MfaTickets>()
             .AddScoped<StaffOtp>()
             .AddScoped<StudentLogin>()
+            .AddScoped<Sessions>()
             .AddSingleton<Invitations>()
             .AddSingleton<IRoleTemplates, RoleTemplates>()
             .AddSingleton<IGroupGuardians, GroupGuardians>()
@@ -44,7 +45,7 @@ public static class IdentityModule
             .AddScoped<PrincipalFactory>();
         services.Configure<SignupOptions>(configuration.GetSection(SignupOptions.Section));
         services.AddFieldEncryption(configuration);
-        services.AddSingleton<Signups>().AddHostedService<SignupCleanup>();
+        services.AddSingleton<Signups>().AddHostedService<SignupCleanup>().AddHostedService<SessionCleanup>();
 
         services.AddDataProtection().SetApplicationName("edu-erp-core");
         services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp =>
@@ -113,6 +114,7 @@ public static class IdentityModule
         TokenEndpoint.Map(endpoints);
         LoginEndpoints.Map(endpoints);
         MeEndpoints.Map(endpoints);
+        SessionEndpoints.Map(endpoints);
         StaffEndpoints.Map(endpoints);
         StaffRoleEndpoints.Map(endpoints);
         RoleEndpoints.Map(endpoints);

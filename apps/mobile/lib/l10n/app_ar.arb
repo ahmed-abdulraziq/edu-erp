@@ -186,6 +186,52 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianDevicesOpen": "الأجهزة التي دخلت بحسابك",
+  "guardianDevicesTitle": "أجهزتي",
+  "guardianDevicesNote": "الجهاز الذي تخرجه لا تصله إشعارات، ويحتاج رمزًا جديدًا ليدخل. ويخرج خلال عشر دقائق على الأكثر.",
+  "guardianDevicesThis": "هذا الجهاز",
+  "guardianDevicesLastSeen": "آخر استخدام {when}",
+  "@guardianDevicesLastSeen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesSignedIn": "دخل {when}",
+  "@guardianDevicesSignedIn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesEnd": "أخرجه",
+  "guardianDevicesEndOthers": "أخرج كل الأجهزة الأخرى",
+  "guardianDevicesEndAsk": "إخراج {device}؟",
+  "@guardianDevicesEndAsk": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesEndOthersAsk": "إخراج كل الأجهزة الأخرى؟",
+  "guardianDevicesUnknown": "جهاز غير معروف",
+  "guardianDevicesBrowserOn": "{browser} على {system}",
+  "@guardianDevicesBrowserOn": {
+    "placeholders": {
+      "browser": {
+        "type": "String"
+      },
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesAppStaff": "بوابة الموظفين",
+  "guardianDevicesAppGuardian": "تطبيق ولي الأمر",
+  "guardianDevicesAppStudent": "بوابة الطالب",
   "guardianSchoolsTitle": "مدارس أبنائك",
   "guardianSchoolsSwitch": "بدّل المدرسة",
   "guardianSchoolsOther": "لك ملف في مدرسة أخرى",

@@ -112,6 +112,19 @@ function authMiddleware(app: App): Middleware {
   };
 }
 
+/** الخروج: الشاشة تعود للدخول فورًا، والخادم ينهي الجلسة. إن لم يصله الطلب انتهت وحدها بعد نصف ساعة. */
+export function signOut(app: App): void {
+  const tokens = sessions.get(app);
+  sessions.clear(app);
+  if (!tokens) return;
+  const end = async () => {
+    const expired = tokens.expiresAt - Date.now() < 5_000 && tokens.refreshToken;
+    const access = expired ? (await requestToken({ grant_type: 'refresh_token', client_id: clientIdOf(app), refresh_token: tokens.refreshToken })).accessToken : tokens.accessToken;
+    await publicCore.POST('/auth/sign-out', { headers: { Authorization: `Bearer ${access}` }, keepalive: true });
+  };
+  void end().catch(() => undefined);
+}
+
 const inside = /^\/in\/([0-9a-f-]{36})(?=\/|$)/;
 
 /** مدرسة يفتحها موظف المجموعة: التطبيق نفسه تحت ‎/in/{المدرسة}، فتبقى الشاشات وروابطها كما هي وتُقرأ من تلك المدرسة. */

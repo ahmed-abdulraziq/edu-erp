@@ -141,7 +141,7 @@ internal static class StaffRoleEndpoints
     private static Task<int> CloseAsync(TenantTransaction tx, IEnumerable<Held> held, CancellationToken ct) =>
         tx.Command("UPDATE identity.role_assignment SET valid_to = greatest(clock_timestamp(), valid_from + interval '1 microsecond') WHERE id = ANY($1)", held.Select(h => h.Id).ToArray()).RunAsync(ct);
 
-    private static async Task<IResult> EndAsync(Guid profileId, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> EndAsync(Guid profileId, TenantDataSource db, Login.Sessions sessions, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         var user = CurrentUser.From(http.User);
         if (profileId == user.ProfileId)
@@ -183,6 +183,7 @@ internal static class StaffRoleEndpoints
 
         await IdentityEvents.ProfileEndedAsync(tx, profileId, member.Person, member.Kind, ended.Version, ended.On, ct);
         await tx.CommitAsync(ct);
+        await sessions.EndProfileAsync(profileId, Login.Sessions.BySchool, ct);
         await audit.WriteAsync(new AuditEntry("admin", "staff.ended", "success", user.PersonId, user.ProfileId, tx.Tenant, "profile", profileId.ToString(), http.Connection.RemoteIpAddress?.ToString()), ct);
         return Results.NoContent();
     }

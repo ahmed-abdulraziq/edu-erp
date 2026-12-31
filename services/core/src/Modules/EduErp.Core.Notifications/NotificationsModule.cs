@@ -23,6 +23,7 @@ public static class NotificationsModule
             .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Sms))
             .AddSingleton<IChannelAdapter, FcmAdapter>()
             .AddSingleton<IChannelAdapter, InAppAdapter>()
+            .AddSingleton<IPushDevices, PushDevices>()
             .AddSingleton<IMessageSender, NotificationSender>();
     }
 

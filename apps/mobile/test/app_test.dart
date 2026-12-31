@@ -52,6 +52,21 @@ class FakeServer {
     {'category': 'messages', 'app': true, 'sms': true, 'app_always': false},
   ];
 
+  final devices = [
+    for (final (id, system, app) in [('here', 'Android', 'guardian-app'), ('lost', 'iOS', 'guardian-app')])
+      {
+        'id': id,
+        'app': app,
+        'browser': null,
+        'system': system,
+        'school': {'ar': 'مدرسة المثال', 'en': 'Example School'},
+        'ip_address': '192.0.2.4',
+        'signed_in_at': '2026-12-30T06:00:00Z',
+        'last_seen_at': '2026-12-31T06:00:00Z',
+        'current': id == 'here',
+      },
+  ];
+
   late final client = MockClient((request) async {
     requests.add(request);
     final path = request.url.path;
@@ -93,6 +108,12 @@ class FakeServer {
       });
     }
     if (path == '/api/core/me/devices' || path == '/api/core/me/devices/forget') return http.Response('', 204);
+    if (path == '/api/core/auth/sign-out') return http.Response('', 204);
+    if (path == '/api/core/me/sessions') return _json(devices);
+    if (path == '/api/core/me/sessions/lost/end') {
+      devices.removeWhere((d) => d['id'] == 'lost');
+      return http.Response('', 204);
+    }
     if (path == '/api/core/me/notification-preferences') {
       if (request.method == 'PUT') {
         final change = jsonDecode(request.body) as Map<String, Object?>;
@@ -665,6 +686,33 @@ void main() {
     expect(jsonDecode(change.body), {'category': 'messages', 'app': true, 'sms': false});
     expect(tester.widget<CheckboxListTile>(_tile('messages-sms')).value, isFalse);
     expect(tester.widget<CheckboxListTile>(_tile('messages-app')).value, isTrue);
+  });
+
+  testWidgets('the guardian signs a lost phone out, and signing out here ends the session on the server', (
+    tester,
+  ) async {
+    final (server, _) = await start(tester, refreshToken: 'refresh');
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-devices')));
+    await tester.pumpAndSettle();
+    expect(find.text('هذا الجهاز'), findsOneWidget);
+    expect(find.byKey(const Key('end-here')), findsNothing);
+    await tester.tap(find.byKey(const Key('end-lost')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-end')));
+    await tester.pumpAndSettle();
+    expect(server.paths, contains('POST /api/core/me/sessions/lost/end'));
+    expect(find.text('iOS'), findsNothing);
+    expect(find.byKey(const Key('end-others')), findsNothing);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('sign-out')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byKey(const Key('sign-out')));
+    await tester.pumpAndSettle();
+    expect(server.paths, contains('POST /api/core/auth/sign-out'));
+    expect(find.byKey(const Key('phone-field')), findsOneWidget);
   });
 
   testWidgets('the guardian consents to a portal account, hands over the code, and stops it', (tester) async {

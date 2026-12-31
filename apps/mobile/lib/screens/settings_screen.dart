@@ -6,6 +6,7 @@ import '../state/scope.dart';
 import '../state/settings.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import 'devices_screen.dart';
 import 'preferences_screen.dart';
 
 /// اللغة، وعنوان الخادم على الجهاز (للتجربة)، والخروج لمن دخل.
@@ -78,6 +79,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PreferencesScreen())),
             icon: const Icon(Icons.notifications_outlined, size: 18),
             label: Text(l.guardianPrefsOpen),
+          ),
+          const SizedBox(height: EduSpace.md),
+          OutlinedButton.icon(
+            key: const Key('open-devices'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DevicesScreen())),
+            icon: const Icon(Icons.devices_outlined, size: 18),
+            label: Text(l.guardianDevicesOpen),
           ),
         ],
         if (!kIsWeb) ...[

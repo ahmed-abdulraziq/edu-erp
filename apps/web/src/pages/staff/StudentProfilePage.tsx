@@ -208,6 +208,11 @@ export function StudentProfilePage() {
                 </Text>
               </div>
               <Group gap="sm">
+                {me.permissions.includes('core.audit.read') && (
+                  <Button component={Link} to={`/audit?record=${encodeURIComponent(p.student_number)}`} variant="default">
+                    {t('audit.ofStudent')}
+                  </Button>
+                )}
                 {canSendMessages(me) && p.status === 'enrolled' && (
                   <Button component={Link} to={`/messages/new?student=${p.id}`} variant="default">
                     {t('student.message')}

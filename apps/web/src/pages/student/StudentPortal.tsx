@@ -2,8 +2,7 @@ import { Alert, Anchor, Badge, Box, Button, Group, SimpleGrid, Stack, Text, Titl
 import { createContext, useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useNavigate } from 'react-router';
-import { ApiError, studentApi, unwrap, type SisModel } from '../../api/client';
-import { sessions } from '../../auth/session';
+import { ApiError, signOut, studentApi, unwrap, type SisModel } from '../../api/client';
 import { LoadState, Logo, useLoad } from '../../components/common';
 import { LanguageSwitch, useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
@@ -31,8 +30,8 @@ export function StudentShell() {
       throw e;
     }
   }, []);
-  const signOut = () => {
-    sessions.clear('student');
+  const leave = () => {
+    signOut('student');
     navigate('/student/login', { replace: true });
   };
   return (
@@ -54,7 +53,10 @@ export function StudentShell() {
           </Group>
           <Group gap="xs" wrap="nowrap">
             <LanguageSwitch variant="subtle" />
-            <Button variant="default" size="sm" onClick={signOut}>
+            <Anchor component={Link} to="/student/devices" fz="sm" style={{ whiteSpace: 'nowrap' }}>
+              {t('devices.link')}
+            </Anchor>
+            <Button variant="default" size="sm" onClick={leave}>
               {t('action.signOut')}
             </Button>
           </Group>

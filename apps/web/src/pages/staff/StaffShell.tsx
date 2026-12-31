@@ -1,10 +1,9 @@
-import { Alert, AppShell, Box, Burger, Button, Center, Group, Loader, NavLink, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, AppShell, Box, Burger, Button, Center, Group, Loader, NavLink, Stack, Text } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink as RouterLink, Outlet, useNavigate } from 'react-router';
-import { ApiError, staffApi, unwrap, viewedSchool, type CoreModel } from '../../api/client';
-import { sessions } from '../../auth/session';
+import { ApiError, signOut, staffApi, unwrap, viewedSchool, type CoreModel } from '../../api/client';
 import { LoadState, Logo, useLoad } from '../../components/common';
 import { LanguageSwitch, useLocale } from '../../components/locale';
 import { localized } from '../../i18n';
@@ -73,6 +72,7 @@ const schoolItems = (me: Me): Item[] => [
   { to: '/staff', label: 'nav.staff', show: me.permissions.includes('core.users.read') },
   { to: '/roles', label: 'nav.roles', show: me.permissions.includes('core.roles.manage') },
   { to: '/group', label: 'nav.group', show: !!me.group },
+  { to: '/audit', label: 'nav.audit', show: me.permissions.includes('core.audit.read') },
   { to: '/subscription', label: 'nav.subscription', show: me.permissions.includes('core.billing.read') },
 ];
 
@@ -102,15 +102,15 @@ export function StaffShell() {
   const desktop = useMediaQuery('(min-width: 48em)'); // نقطة sm: الشريط العلوي للجوال وحده
   const me = useLoad(loadMe, []);
 
-  const signOut = () => {
-    sessions.clear('staff');
+  const leave = () => {
+    signOut('staff');
     navigate('/login', { replace: true });
   };
 
   return (
     <LoadState loaded={me}>
       {(data) => {
-        if (['suspended', 'cancelled', 'terminated'].includes(data.subscription_state ?? '')) return <SuspendedPage me={data} onSignOut={signOut} />;
+        if (['suspended', 'cancelled', 'terminated'].includes(data.subscription_state ?? '')) return <SuspendedPage me={data} onSignOut={leave} />;
         const school = localized(data.profile?.school_name, locale);
         const items = isGroup(data) ? groupItems(data) : data.viewed ? viewItems(data) : schoolItems(data);
         const place = data.campuses?.map((c) => localized(c.name, locale)).join(t('list.separator'));
@@ -161,14 +161,19 @@ export function StaffShell() {
                     </Stack>
                   </nav>
                   <Stack gap="xs" mt="auto" pt="md" style={{ borderTop: `1px solid ${tokens.color.divider}` }}>
-                    <Text fz="xs" c="dimmed" truncate>
-                      {localized(data.display_name, locale)}
-                    </Text>
+                    <Group gap="xs" wrap="nowrap" justify="space-between">
+                      <Text fz="xs" c="dimmed" truncate>
+                        {localized(data.display_name, locale)}
+                      </Text>
+                      <Anchor component={RouterLink} to="/devices" fz="xs" onClick={close} style={{ whiteSpace: 'nowrap' }}>
+                        {t('devices.link')}
+                      </Anchor>
+                    </Group>
                     <Group gap="xs" wrap="nowrap" justify="space-between">
                       <Box visibleFrom="sm">
                         <LanguageSwitch />
                       </Box>
-                      <Button variant="subtle" color="gray" size="sm" px="xs" onClick={signOut}>
+                      <Button variant="subtle" color="gray" size="sm" px="xs" onClick={leave}>
                         {t('action.signOut')}
                       </Button>
                     </Group>

@@ -149,7 +149,7 @@ internal static class OperatorEndpoints
     }
 
     /// <summary>يوقف موظفًا أو يلغي دعوته. رمزه الجاري ينتهي خلال عشر دقائق، والتجديد يرفضه.</summary>
-    private static async Task<IResult> RevokeAsync(Guid personId, OpsDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> RevokeAsync(Guid personId, OpsDataSource db, Login.Sessions sessions, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         var actor = CurrentUser.From(http.User).PersonId!.Value;
         if (personId == actor)
@@ -176,6 +176,7 @@ internal static class OperatorEndpoints
             await tx.CommitAsync(ct);
         }
 
+        await sessions.EndClientAsync(personId, Clients.OpsConsole, Login.Sessions.AccountStopped, ct);
         await AuditAsync(audit, "operator.revoked", actor, personId, http, ct);
         return Results.Ok(await ReadAsync(db, http, ct));
     }

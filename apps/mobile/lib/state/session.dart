@@ -72,6 +72,8 @@ class Session extends ChangeNotifier {
       authentication: accessToken == null ? null : (core.HttpBearerAuth()..accessToken = accessToken),
     );
     if (_client != null) api.client = _client;
+    // يعرف به صاحب الحساب جهازه في «أجهزتي». المتصفح يعرّف نفسه
+    if (!kIsWeb) api.addDefaultHeader('X-Device', defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
     return api;
   }
 
@@ -173,6 +175,15 @@ class Session extends ChangeNotifier {
   Future<void> syncLocale() async {
     if (!signedIn) return;
     await authed((c, _) => core.AuthApi(c).setMyLocale(core.LocaleRequest(locale: settings.locale.languageCode)));
+  }
+
+  /// الخروج بيد صاحبه: ينهي الخادم الجلسة، والجهاز يخرج ولو تعذّر الاتصال.
+  Future<void> leave() async {
+    if (signedIn) {
+      final ended = authed((c, _) => core.AuthApi(c).signOut());
+      await ended.timeout(const Duration(seconds: 5)).catchError((_) {});
+    }
+    await signOut();
   }
 
   Future<void> signOut() async {

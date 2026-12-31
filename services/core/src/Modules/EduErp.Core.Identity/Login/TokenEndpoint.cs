@@ -29,7 +29,7 @@ internal static class TokenEndpoint
 
     private static async Task<IResult> ExchangeAsync(
         HttpContext http, PrincipalFactory factory, MfaTickets tickets, Throttle throttle, TenantDataSource db,
-        StaffOtp staffOtp, StudentLogin studentLogin, IAuditLog audit, CancellationToken ct)
+        StaffOtp staffOtp, StudentLogin studentLogin, Sessions sessions, IAuditLog audit, CancellationToken ct)
     {
         var request = http.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved.");
@@ -45,12 +45,20 @@ internal static class TokenEndpoint
         Guid personId;
         string action;
         var trustDevice = false;
+        Guid? device = null, session = null;
         if (request.IsRefreshTokenGrantType())
         {
             var result = await http.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
             if (!Guid.TryParse(result.Principal?.GetClaim(Claims.Subject), out personId))
             {
                 return Reject("invalid_refresh_token");
+            }
+
+            // جلسة أُنهيت من جهاز آخر لا تُجدَّد. ورمز صدر قبل أن تُعرف الجلسات يبدأ جلسته الآن
+            session = Guid.TryParse(result.Principal?.GetClaim(Platform.Auth.EduClaims.Session), out var open) ? open : null;
+            if (session is { } id && !await sessions.IsOpenAsync(id, personId, ct))
+            {
+                return Reject("session_ended");
             }
 
             // التجديد يبقى على الملف نفسه، إلا إن طلب العميل التبديل لمدرسة أخرى
@@ -90,6 +98,7 @@ internal static class TokenEndpoint
             await throttle.ResetAsync(mfaKey, ct);
             action = ticket.Mode == MfaTicket.Enroll ? "login.mfa_enrolled" : "login.succeeded";
             trustDevice = ticket.Mode == MfaTicket.Sms;
+            device = ticket.Mode == MfaTicket.Device ? ticket.DeviceId : null;
         }
         else if (request.GrantType == Grants.Otp)
         {
@@ -133,15 +142,32 @@ internal static class TokenEndpoint
             return Reject(outcome.Error!);
         }
 
-        await audit.WriteAsync(new AuditEntry("security", action, "success", personId, outcome.ProfileId, outcome.Tenant,
-            IpAddress: ip, Details: new Dictionary<string, string> { ["client"] = request.ClientId ?? "", ["new_device"] = trustDevice ? "1" : "0" }), ct);
-
         // بعد رمز الرسالة يصير الجهاز موثوقًا: يحفظ العميل device_token ويرسله مع كلمة المرور في الدخول التالي
         var properties = new AuthenticationProperties();
         if (trustDevice)
         {
-            properties.Parameters[StaffOtp.DeviceTokenParameter] = await staffOtp.IssueDeviceAsync(personId, ct);
+            (device, var deviceToken) = await staffOtp.IssueDeviceAsync(personId, ct);
+            properties.Parameters[StaffOtp.DeviceTokenParameter] = deviceToken;
         }
+
+        var lifetime = outcome.Principal.GetRefreshTokenLifetime() ?? TimeSpan.FromMinutes(30);
+        if (session is { } known)
+        {
+            if (!await sessions.TouchAsync(known, outcome.ProfileId, http, lifetime, ct))
+            {
+                return Reject("session_ended");
+            }
+        }
+        else
+        {
+            session = await sessions.StartAsync(personId, request.ClientId!, outcome.ProfileId, device, http, lifetime, ct);
+        }
+
+        outcome.Principal.SetClaim(Platform.Auth.EduClaims.Session, session.Value.ToString());
+        outcome.Principal.SetDestinations(static _ => [Destinations.AccessToken]);
+
+        await audit.WriteAsync(new AuditEntry("security", action, "success", personId, outcome.ProfileId, outcome.Tenant,
+            IpAddress: ip, Details: new Dictionary<string, string> { ["client"] = request.ClientId ?? "", ["new_device"] = trustDevice ? "1" : "0" }), ct);
 
         return Results.SignIn(outcome.Principal, properties, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }

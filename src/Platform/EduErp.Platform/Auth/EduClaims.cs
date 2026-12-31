@@ -18,6 +18,9 @@ public static class EduClaims
     /// </summary>
     public const string ActingTenant = "atid";
 
+    /// <summary>جلسة الدخول التي صدر منها الرمز: يعرف بها صاحبها جهازه الحالي، ولا يُجدَّد الرمز بعد إنهائها.</summary>
+    public const string Session = "sid";
+
     /// <summary>نوع الملف: staff، teacher، guardian، ...</summary>
     public const string ProfileKind = "pkd";
 

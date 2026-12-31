@@ -227,6 +227,8 @@ public sealed class LifecycleTests(ApiHost host) : FeeTestBase(host)
         var (tenant, code) = (gone.S.School.TenantId, new { short_code = gone.S.School.ShortCode });
         await StageAsync(tenant, "cancelled", 200);
         var (first, second) = (await Api.OperatorAsync(), await SecondOperatorAsync());
+        // الرفع إلى الهيئة يعمل في الخلفية: لا تُؤخذ بصمة المجاورة قبل أن تُبلَّغ فاتورتها
+        await RegistrationTests.EventuallyAsync(() => SisAsync(stays.S.School.TenantId, "SELECT count(*) FROM einvoice.zatca_document WHERE tenant_id = $T AND status NOT IN ('reported', 'cleared')"), n => n == 0);
         var (sisBefore, coreBefore) = (await FingerprintAsync(SisText, stays.S.School.TenantId), await FingerprintAsync(CoreText, stays.S.School.TenantId));
         var files = Directory.GetFiles(Path.Combine(Host.FilesDirectory, tenant.ToString("N")), "*", SearchOption.AllDirectories).Length;
         Assert.Equal(2, files); // الوثيقة وملف التصدير

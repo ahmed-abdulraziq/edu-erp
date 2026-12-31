@@ -70,7 +70,7 @@ class School {
 
     const structure = await head.call('POST', '/academic/structure/template', { stages: null });
     this.grades = structure.stages.flatMap((s) => s.grades).sort((a, b) => a.order - b.order);
-    const year = await head.call('POST', '/academic/years', { code: '2026-2027', starts_on: '2026-08-23', ends_on: '2027-06-24' });
+    const year = await head.call('POST', '/academic/years', { code: '2026-2027', starts_on: '2026-08-23', ends_on: '2027-06-24', terms: [{ code: 'T1', starts_on: '2026-08-23', ends_on: '2027-01-07' }, { code: 'T2', starts_on: '2027-01-17', ends_on: '2027-06-24' }] });
     await head.call('POST', `/academic/years/${year.id}/status`, { status: 'open' });
 
     const seats = {};
@@ -125,7 +125,7 @@ async function main() {
   let opened = 0;
   await each(schools, async (s) => { await s.open(await operator.token()); if (++opened % 25 === 0) say(`${opened} مدرسة في ${seconds(opening)} ث`); }, Number(process.env.OPENING ?? 2));
   await drained();
-  results.size = { schools: SCHOOLS, students: Number(sis("SELECT count(*) FROM student.student")), guardians: Number(core("SELECT count(*) FROM identity.person_profile WHERE kind = 'guardian'")), sections: schools.reduce((n, s) => n + s.sections.length, 0), openedIn: seconds(opening), broken: [] };
+  results.size = { schools: SCHOOLS, students: Number(sis("SELECT count(*) FROM student.student")), guardians: Number(core("SELECT count(*) FROM identity.profile WHERE kind = 'guardian'")), sections: schools.reduce((n, s) => n + s.sections.length, 0), openedIn: seconds(opening), broken: [] };
   say(JSON.stringify(results.size));
   const interleaved = (list) => Array.from({ length: Math.max(...list.map((l) => l.length)) }, (_, i) => list.map((l) => l[i])).flat().filter(Boolean);
   const phones = interleaved(schools.map((s) => s.phones));
@@ -239,9 +239,9 @@ async function main() {
       INSERT INTO assessment.sheet (id, tenant_id, section_id, plan_id, part, status, version, saved_by, saved_at, submitted_by, submitted_at, approved_by, approved_at)
         SELECT id, '${s.id}', section_id, plan_id, part, 'approved', 2, w, now(), w, now(), w, now() FROM part, gen_random_uuid() w;
       INSERT INTO assessment.score (tenant_id, item_id, student_id, sheet_id, score, level)
-        SELECT '${s.id}', i.id, q.student_id, x.id, CASE WHEN i.component <> 'level' THEN round((i.max_score * (0.45 + 0.55 * random()))::numeric, 0) END, CASE WHEN i.component = 'level' THEN 'advanced' END
+        SELECT '${s.id}', i.id, e.student_id, x.id, CASE WHEN i.component <> 'level' THEN round((i.max_score * (0.45 + 0.55 * random()))::numeric, 0) END, CASE WHEN i.component = 'level' THEN 'advanced' END
         FROM part x JOIN assessment.item i ON i.plan_id = x.plan_id AND i.part = x.part
-        JOIN student.placement q ON q.tenant_id = '${s.id}' AND q.section_id = x.section_id;
+        JOIN student.placement q ON q.tenant_id = '${s.id}' AND q.section_id = x.section_id JOIN student.enrollment e ON e.id = q.enrollment_id;
       COMMIT`), 3);
     sis('ANALYZE assessment.score, assessment.sheet, assessment.plan');
     say(`درجات ${sis('SELECT count(*) FROM assessment.score')} خانة في ${seconds(writing)} ث`);
@@ -270,7 +270,7 @@ async function main() {
 
   // لوحتنا بكل المدارس: وسيط خمس قراءات لكل صفحة
   const pages = {};
-  for (const path of ['/schools', '/subscriptions', '/groups', '/audit']) {
+  for (const path of ['/schools', '/subscriptions', '/groups', `/audit?from=2026-08-16&to=${today}`]) {
     const times = [];
     for (let i = 0; i < 5; i++) { const at = performance.now(); await operator.ops('GET', path); times.push(performance.now() - at); }
     pages[path] = Math.round(times.sort((a, b) => a - b)[2]);

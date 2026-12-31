@@ -24,8 +24,22 @@ public sealed class TenantDataSource : IAsyncDisposable
         _dataSource = dataSource;
     }
 
-    public static TenantDataSource Create(string connectionString) =>
-        new(NpgsqlDataSource.Create(connectionString));
+    public static TenantDataSource Create(string connectionString) => new(Open(connectionString));
+
+    /// <summary>
+    /// مجمّع اتصالات يُبقي خطة ما يتكرر من الاستعلامات على كل اتصال. سياسات الصفوف والفروع تطيل التخطيط حتى يفوق التنفيذ عشر مرات،
+    /// والمستأجر لا يدخل في الخطة (<c>current_tenant()</c> تُحسب عند التنفيذ)، فخطة واحدة تصلح لكل المدارس.
+    /// </summary>
+    private static NpgsqlDataSource Open(string connectionString)
+    {
+        var settings = new NpgsqlConnectionStringBuilder(connectionString);
+        if (settings.MaxAutoPrepare == 0)
+        {
+            settings.MaxAutoPrepare = 200;
+        }
+
+        return NpgsqlDataSource.Create(settings);
+    }
 
     /// <summary>يفتح معاملة لمستأجر واحد. لا يُقرأ ولا يُكتب شيء من بيانات المستأجرين خارجها.</summary>
     public ValueTask<TenantTransaction> BeginAsync(TenantId tenant, CancellationToken cancellationToken = default) =>

@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using EduErp.Core.Identity.Login;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace EduErp.Api.Tests;
 
@@ -57,6 +60,37 @@ public sealed class DeviceSessionTests(ApiHost host)
         Assert.Equal("sms", again.GetProperty("mfa").GetString());
         await Flows.ReadAsync(await RefreshAsync(here), HttpStatusCode.OK);
         await Flows.ReadAsync(await Flows.PostAsync(_api.Core, $"/me/sessions/{lost.Claim("sid")}/end", new { }, here), HttpStatusCode.NotFound);
+    }
+
+    /// <summary>بدور الخدمة نفسه: تنظيف بلا صلاحية يفشل كل يوم، ولا يُرى إلا في السجل.</summary>
+    [Fact]
+    public async Task The_daily_cleaning_removes_what_ended_long_ago_and_nothing_else()
+    {
+        var (_, _, email, phone) = await StaffAsync();
+        var (here, _) = await StaffDeviceAsync(email, phone);
+        var (old, _) = await StaffDeviceAsync(email, phone);
+        await using var conn = new NpgsqlConnection(host.CoreDb.AdminConnection);
+        await conn.OpenAsync();
+        await using (var age = new NpgsqlCommand("""
+            WITH s AS (UPDATE identity.session SET ended_at = now() - interval '91 days', end_reason = 'by_owner' WHERE id = $1 RETURNING trusted_device_id)
+            UPDATE identity.trusted_device d SET revoked_at = now() - interval '91 days' FROM s WHERE d.id = s.trusted_device_id
+            """, conn) { Parameters = { new() { Value = Guid.Parse(old.Claim("sid")!) } } })
+        {
+            Assert.Equal(1, await age.ExecuteNonQueryAsync());
+        }
+
+        await using (var scope = host.Core.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<Sessions>().CleanAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var left = new NpgsqlCommand("""
+            SELECT (SELECT count(*) FROM identity.session s WHERE s.person_id = c.person_id AND s.id = $2)::text || (SELECT count(*) FROM identity.session s WHERE s.id = $1)
+                || (SELECT count(*) FROM identity.trusted_device d WHERE d.person_id = c.person_id)
+            FROM identity.session c WHERE c.id = $2
+            """, conn) { Parameters = { new() { Value = Guid.Parse(old.Claim("sid")!) }, new() { Value = Guid.Parse(here.Claim("sid")!) } } };
+        Assert.Equal("101", await left.ExecuteScalarAsync());
+        await Flows.ReadAsync(await RefreshAsync(here), HttpStatusCode.OK);
     }
 
     [Fact]

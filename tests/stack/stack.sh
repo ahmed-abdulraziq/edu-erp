@@ -98,5 +98,11 @@ start_services() { # منفذ القاعدة، والنواة، وإدارة ا�
   wait_for core curl -sf "$core/health/ready"
   wait_for sis curl -sf "$sis/health/ready"
 }
+# بعد المحاكاة: مهمة في الخلفية فشلت، ولا يراها أحد في الشاشات. المتوقع وحده يمر: تعبير يطابق «الرسالة | الاستثناء».
+no_silent_failures() {
+  local found
+  found="$(cat "$OUT"/core*.log "$OUT"/sis*.log | awk '/^fail:/{n=2; next} n==2{message=$0; n=1; next} n==1{print message " | " $0; n=0}' | sed 's/  */ /g' | { grep -Ev "${1:-^$}" || true; } | sort | uniq -c)"
+  [ -z "$found" ] || { printf 'مهام فشلت في الخلفية:\n%s\n' "$found"; return 1; }
+}
 if declare -F before_services >/dev/null; then before_services; fi
 start_services "$SEM_PG_PORT" "$SEM_CORE_PORT" "$SEM_SIS_PORT" 5673

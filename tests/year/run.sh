@@ -19,3 +19,5 @@ SIS_SETTINGS=(Fees__JobsInterval=00:00:00.150 Students__JobsInterval=00:00:00.50
 . tests/stack/stack.sh
 
 "${clock[@]}" node tests/year/simulate.mjs
+# بوابة الدفع التجريبية داخل الخدمة نفسها، فأول دورة قد تسبقها
+no_silent_failures 'billing step (sweep|hook) failed.*The gateway did not answer'

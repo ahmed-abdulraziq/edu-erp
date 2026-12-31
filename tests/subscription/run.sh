@@ -24,3 +24,5 @@ if [ -n "${SHOTS:-}" ]; then
   wait_for web curl -sf "http://127.0.0.1:$WEB_PORT/"
 fi
 SHOTS="${SHOTS:-}" WEB_URL="http://localhost:$WEB_PORT" "${clock[@]}" node tests/subscription/year.mjs
+# بوابة الدفع التجريبية داخل الخدمة نفسها، فأول دورة قد تسبقها
+no_silent_failures 'billing step (sweep|hook) failed.*The gateway did not answer'

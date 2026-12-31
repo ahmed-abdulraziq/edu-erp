@@ -43,6 +43,7 @@ spec:
             - configMapRef: { name: core-api }
             - secretRef: { name: core-field-keys }   # FieldEncryption__*: مفتاح توقيع فواتيرنا وشهادته
             - secretRef: { name: core-billing }      # Billing__MoyasarSecretKey وBilling__MoyasarPublishableKey لحسابنا نحن
+            - secretRef: { name: core-sms }          # Notifications__Sms__Providers__<0|1>__Key وReceiptKey: الأساسي ثم الاحتياطي
           env:
             - { name: ConnectionStrings__Core, valueFrom: { secretKeyRef: { name: core-api, key: ConnectionStrings__Core } } }
             - { name: ConnectionStrings__CoreOps, valueFrom: { secretKeyRef: { name: core-api, key: ConnectionStrings__CoreOps } } }

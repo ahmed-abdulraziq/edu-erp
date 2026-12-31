@@ -24,5 +24,6 @@
     <Compile Include="../EduErp.Database.Tests/TestDatabase.cs" Link="TestDatabase.cs" />
     <ProjectReference Include="../../services/core/src/EduErp.Core.Api/EduErp.Core.Api.csproj" />
     <ProjectReference Include="../../services/sis/src/EduErp.Sis.Api/EduErp.Sis.Api.csproj" />
+    <ProjectReference Include="../../services/status/src/EduErp.Status/EduErp.Status.csproj" />
   </ItemGroup>
 </Project>

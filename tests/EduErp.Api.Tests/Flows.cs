@@ -49,11 +49,23 @@ public sealed class Flows(ApiHost host)
     public ApiHost Host => host;
 
     /// <summary>تطبيق مصادقة لكل حساب: السر وآخر خطوة زمنية استُخدمت (الرمز لا يُقبل مرتين).</summary>
-    public sealed class TotpState(byte[] secret)
+    public sealed class TotpState(byte[] secret, string text)
     {
         private long _last = long.MinValue;
 
         public byte[] Secret => secret;
+
+        /// <summary>كما يُكتب في تطبيق المصادقة.</summary>
+        public string Text => text;
+
+        /// <summary>رمز الخطوة الحالية لم يُستعمل بعد: لمن يحسبه بنفسه، كفاحص الحالة.</summary>
+        public async Task FreshAsync()
+        {
+            while (Totp.StepAt(DateTimeOffset.UtcNow) <= _last)
+            {
+                await Task.Delay(500);
+            }
+        }
 
         public string Next()
         {
@@ -138,7 +150,7 @@ public sealed class Flows(ApiHost host)
         if (mode == "enroll")
         {
             var setup = await ReadAsync(await PostAsync(Core, "/auth/mfa/totp/setup", new { mfa_token = mfaToken }), HttpStatusCode.OK);
-            Authenticators[login] = new TotpState(Base32Decode(setup.GetProperty("secret").GetString()!));
+            Authenticators[login] = new TotpState(Base32Decode(setup.GetProperty("secret").GetString()!), setup.GetProperty("secret").GetString()!);
             mfaToken = setup.GetProperty("mfa_token").GetString()!;
         }
 

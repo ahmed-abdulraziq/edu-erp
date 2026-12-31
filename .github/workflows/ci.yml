@@ -97,12 +97,13 @@ jobs:
         run: |
           docker build -q -f services/core/Dockerfile -t edu-erp-core-api .
           docker build -q -f services/sis/Dockerfile -t edu-erp-sis-api .
+          docker build -q -f services/status/Dockerfile -t edu-erp-status .
           docker build -q -f services/core/db/Dockerfile -t edu-erp-migrate-core .
           docker build -q -f services/sis/db/Dockerfile -t edu-erp-migrate-sis .
           docker build -q -f infra/otel/Dockerfile -t edu-erp-otel-collector .
 
       - name: Scan service images (a fixable critical vulnerability fails the build)
-        run: ./scripts/security-scan.sh image edu-erp-core-api edu-erp-sis-api edu-erp-migrate-core edu-erp-migrate-sis edu-erp-otel-collector
+        run: ./scripts/security-scan.sh image edu-erp-core-api edu-erp-sis-api edu-erp-status edu-erp-migrate-core edu-erp-migrate-sis edu-erp-otel-collector
 
   web:
     runs-on: ubuntu-24.04

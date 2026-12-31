@@ -19,6 +19,7 @@ internal sealed partial class NotificationSender(
     TenantDataSource db,
     IEnumerable<IChannelAdapter> adapters,
     CapturingMessageSender capture,
+    CodeWatch codes,
     IOptions<NotificationOptions> options,
     ILogger<NotificationSender> logger) : IMessageSender
 {
@@ -51,7 +52,8 @@ internal sealed partial class NotificationSender(
             template.Subject is null ? null : Render(template.Subject, message.Parameters, template.Locale), Render(template.Body, message.Parameters, template.Locale), template.Locale, message.Template, message.Request?.ProfileId);
 
         string status, outcome;
-        string? providerRef = null, error = null;
+        Delivery? delivery = null;
+        string? error = null;
         if (stopped is not null)
         {
             Sent.Add(1, new("channel", message.Channel), new("template", message.Template), new("outcome", "suppressed"));
@@ -66,7 +68,7 @@ internal sealed partial class NotificationSender(
                 throw new NotSupportedException($"No adapter for channel {message.Channel}.");
             }
 
-            providerRef = await adapter.SendAsync(rendered, cancellationToken);
+            delivery = await adapter.SendAsync(rendered, cancellationToken);
             (status, outcome) = ("sent", "sent");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -76,7 +78,12 @@ internal sealed partial class NotificationSender(
         }
 
         Sent.Add(1, new("channel", message.Channel), new("template", message.Template), new("outcome", outcome));
-        await LogAsync(message, rendered, template.Version, status, providerRef, error, cancellationToken);
+        await LogAsync(message, rendered, template.Version, status, delivery, error, cancellationToken);
+        if (delivery?.Provider is { } provider && message.Parameters.ContainsKey("code"))
+        {
+            codes.Watch(rendered, provider);
+        }
+
         return status == "sent";
     }
 
@@ -140,7 +147,7 @@ internal sealed partial class NotificationSender(
             : value);
 
     private async Task LogAsync(
-        OutboundMessage message, RenderedMessage rendered, int templateVersion, string status, string? providerRef, string? error, CancellationToken ct)
+        OutboundMessage message, RenderedMessage rendered, int templateVersion, string status, Delivery? delivery, string? error, CancellationToken ct)
     {
         var payload = JsonSerializer.Serialize(message.Parameters.ToDictionary(p => p.Key, p => SecretParameters.Contains(p.Key) ? "[redacted]" : p.Value));
         await using var tx = message.Tenant is { } tenant
@@ -148,9 +155,9 @@ internal sealed partial class NotificationSender(
             : await db.BeginWithoutTenantAsync(ct);
         await using var cmd = tx.CreateCommand("""
             INSERT INTO notify.message (id, tenant_id, recipient_person_id, recipient_hint, template_code, template_version, channel, locale,
-                                        source_product, idempotency_key, payload, status, provider_ref, sent_at, error, recipient_profile_id, sms_parts, quiet)
+                                        source_product, idempotency_key, payload, status, provider_ref, sent_at, error, recipient_profile_id, sms_parts, quiet, provider)
             VALUES ($1, $2, $3, $4, $5, $6, $7::notify.channel, $8, $13::identity.product_code, $14, $9, $10::notify.delivery_status, $11,
-                    CASE WHEN $10 = 'sent' THEN now() END, $12, $15, $16, $17)
+                    CASE WHEN $10 = 'sent' THEN now() END, $12, $15, $16, $17, $18)
             """);
         cmd.Parameters.AddWithValue(rendered.Id);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)message.Tenant ?? DBNull.Value);
@@ -162,13 +169,14 @@ internal sealed partial class NotificationSender(
         cmd.Parameters.AddWithValue(rendered.Locale);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Jsonb, payload);
         cmd.Parameters.AddWithValue(status);
-        cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)providerRef ?? DBNull.Value);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)delivery?.Reference ?? DBNull.Value);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)error ?? DBNull.Value);
         cmd.Parameters.AddWithValue(message.Request?.SourceProduct ?? "core");
         cmd.Parameters.AddWithValue(message.Request?.IdempotencyKey ?? rendered.Id.ToString());
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, (object?)message.Request?.ProfileId ?? DBNull.Value);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Smallint, message.Channel == MessageChannels.Sms ? (short)SmsText.Parts(rendered.Body) : DBNull.Value);
         cmd.Parameters.AddWithValue(message.Request?.Quiet ?? false);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)delivery?.Provider ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(ct);
         await tx.CommitAsync(ct);
     }

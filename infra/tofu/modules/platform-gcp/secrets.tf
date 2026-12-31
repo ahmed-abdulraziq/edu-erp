@@ -71,6 +71,13 @@ locals {
         FieldEncryption__Keys__1        = random_bytes.core_field_key.base64
       })
       "edu-erp-core-billing" = jsonencode({ Billing__MoyasarSecretKey = "", Billing__MoyasarPublishableKey = "" }) # يُملآن بمفتاحي حسابنا
+      # مزوّدا الرسائل، الأساسي ثم الاحتياطي: تُملأ بعد التعاقد
+      "edu-erp-core-sms" = jsonencode({
+        Notifications__Sms__Providers__0__Key        = ""
+        Notifications__Sms__Providers__0__ReceiptKey = ""
+        Notifications__Sms__Providers__1__Key        = ""
+        Notifications__Sms__Providers__1__ReceiptKey = ""
+      })
       "edu-erp-sis-files" = jsonencode({
         Files__AccessKey = google_storage_hmac_key.files.access_id
         Files__SecretKey = google_storage_hmac_key.files.secret
@@ -82,7 +89,7 @@ locals {
     }) },
   )
   # ما يُدوَّر يدويًا بعد الإنشاء
-  rotated = toset(concat(["edu-erp-smtp", "edu-erp-sis-field-keys", "edu-erp-core-field-keys", "edu-erp-core-billing"], [for name, _ in local.token_keys : "edu-erp-core-token-${name}"]))
+  rotated = toset(concat(["edu-erp-smtp", "edu-erp-sis-field-keys", "edu-erp-core-field-keys", "edu-erp-core-billing", "edu-erp-core-sms"], [for name, _ in local.token_keys : "edu-erp-core-token-${name}"]))
 }
 
 # أسرار إقليمية: القيمة وبياناتها الوصفية داخل المنطقة، لا نسخة عامة بمواقع منسوخة.

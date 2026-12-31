@@ -13,6 +13,10 @@
     <Project Path="services/core/src/Modules/EduErp.Core.Sharing/EduErp.Core.Sharing.csproj" />
     <Project Path="services/core/src/Modules/EduErp.Core.Tenancy/EduErp.Core.Tenancy.csproj" />
   </Folder>
+  <Folder Name="/services/status/" />
+  <Folder Name="/services/status/src/">
+    <Project Path="services/status/src/EduErp.Status/EduErp.Status.csproj" />
+  </Folder>
   <Folder Name="/services/sis/" />
   <Folder Name="/services/sis/src/">
     <Project Path="services/sis/src/EduErp.Sis.Api/EduErp.Sis.Api.csproj" />

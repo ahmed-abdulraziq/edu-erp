@@ -27,6 +27,13 @@ configMapGenerator:
       - Auth__PortalBaseUrl=https://portal.edu-erp.invalid/
       - Notifications__Smtp__Port=587
       - Notifications__Smtp__UseTls=true
+      # الأساسي ثم الاحتياطي. مزوّد بلا مفتاح في core-sms لا يُستعمل. ويؤكَّد الترتيب والعنوانان بعد التعاقد
+      - Notifications__Sms__Providers__0__Name=taqnyat
+      - Notifications__Sms__Providers__0__Kind=taqnyat
+      - Notifications__Sms__Providers__0__BaseUrl=https://api.taqnyat.sa/
+      - Notifications__Sms__Providers__1__Name=unifonic
+      - Notifications__Sms__Providers__1__Kind=unifonic
+      - Notifications__Sms__Providers__1__BaseUrl=https://el.cloud.unifonic.com/
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
   - name: sis-api
     literals:

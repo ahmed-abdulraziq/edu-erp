@@ -6,5 +6,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MailKit" />
+    <InternalsVisibleTo Include="EduErp.Api.Tests" />
   </ItemGroup>
 </Project>

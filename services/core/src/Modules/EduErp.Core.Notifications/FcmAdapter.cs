@@ -28,7 +28,7 @@ internal sealed class FcmAdapter(TenantDataSource db, IHttpClientFactory http, I
 
     public string Channel => MessageChannels.Push;
 
-    public async Task<string> SendAsync(RenderedMessage message, CancellationToken cancellationToken)
+    public async Task<Delivery> SendAsync(RenderedMessage message, CancellationToken cancellationToken)
     {
         var tokens = await TokensAsync(Guid.Parse(message.To), cancellationToken);
         var gone = new List<string>();
@@ -58,7 +58,7 @@ internal sealed class FcmAdapter(TenantDataSource db, IHttpClientFactory http, I
             await ForgetAsync(gone, cancellationToken);
         }
 
-        return accepted ?? throw failure ?? new PushUnreachableException();
+        return new Delivery(accepted ?? throw failure ?? new PushUnreachableException());
     }
 
     /// <summary>اسم الرسالة عند الخدمة، أو null إن كان الرمز لتطبيق أُزيل.</summary>

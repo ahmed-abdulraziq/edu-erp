@@ -61,3 +61,5 @@ configMapGenerator:
       - Billing__SubscriptionPageUrl=https://portal.edu-erp.invalid/subscription
       - Notifications__Smtp__Host=smtp.edu-erp.invalid
       - Notifications__Smtp__From=no-reply@edu-erp.invalid
+      - Notifications__Sms__Providers__0__Sender=EduErp   # اسم المرسل المسجَّل لدى كل مزوّد
+      - Notifications__Sms__Providers__1__Sender=EduErp

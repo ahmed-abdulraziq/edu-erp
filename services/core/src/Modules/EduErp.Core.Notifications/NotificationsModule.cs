@@ -20,11 +20,32 @@ public static class NotificationsModule
         services.TryAddSingleton(TimeProvider.System);
         return services.AddSingleton<CapturingMessageSender>()
             .AddSingleton<IChannelAdapter, SmtpEmailAdapter>()
-            .AddSingleton<IChannelAdapter>(new FakeAdapter(MessageChannels.Sms))
+            .AddSms(configuration)
             .AddSingleton<IChannelAdapter, FcmAdapter>()
             .AddSingleton<IChannelAdapter, InAppAdapter>()
             .AddSingleton<IPushDevices, PushDevices>()
             .AddSingleton<IMessageSender, NotificationSender>();
+    }
+
+    private static IServiceCollection AddSms(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddHttpClient(HttpSmsProvider.ClientName);
+        // بلا مفتاح: لم يُتعاقد معه بعد (infra/k8s/base)
+        List<SmsProviderOptions> providers = [.. (configuration.GetSection(NotificationOptions.Section).Get<NotificationOptions>()?.Sms.Providers ?? []).Where(p => p.Key.Length > 0)];
+        foreach (var provider in providers)
+        {
+            services.AddSingleton<ISmsProvider>(s => new HttpSmsProvider(provider, s.GetRequiredService<IHttpClientFactory>()));
+        }
+
+        if (providers.Count == 0)
+        {
+            services.AddSingleton<ISmsProvider, FakeSms>();
+        }
+
+        return services.AddSingleton<SmsRouter>()
+            .AddSingleton<IChannelAdapter>(s => s.GetRequiredService<SmsRouter>())
+            .AddSingleton<CodeWatch>()
+            .AddHostedService(s => s.GetRequiredService<CodeWatch>());
     }
 
     public static IEndpointRouteBuilder MapNotificationsEndpoints(this IEndpointRouteBuilder endpoints)
@@ -33,6 +54,7 @@ public static class NotificationsModule
         DeviceEndpoints.Map(endpoints);
         InboxEndpoints.Map(endpoints);
         PreferenceEndpoints.Map(endpoints);
+        SmsReceipts.Map(endpoints);
         return endpoints;
     }
 

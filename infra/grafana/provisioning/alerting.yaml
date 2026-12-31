@@ -174,3 +174,96 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [60] }
+  # الرسائل القصيرة: مزوّدان يتبادلان آليًا (docs/launch-readiness-ar.md، القسم 5). التنبيه ليُتابع مع المزوّد، فالرسائل تصل
+  - orgId: 1
+    name: sms
+    folder: edu-erp
+    interval: 1m
+    rules:
+      - uid: edu-sms-provider-failing
+        title: An SMS provider is failing
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "An SMS provider has failed on more than half of its attempts for five minutes."
+          description: >-
+            الرسائل تخرج من الآخر وحدها. افتح لوحة المزوّد المذكور أو اتصل به. وإن فشل الاثنان ففي التنبيه التالي.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum by (provider) (rate(edu_sms_attempts_total{outcome="failed"}[5m])) / sum by (provider) (rate(edu_sms_attempts_total[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.5] }
+      - uid: edu-sms-down
+        title: No SMS is going out
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Messages were tried but no provider accepted any for five minutes."
+          description: >-
+            المزوّدان معًا لا يقبلان: لا رمز دخول يصل. المحاولات تُعاد وحدها. راجع مفتاحي المزوّدين ورصيدهما، ثم اكتب تحديثًا في صفحة الحالة.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: (sum(increase(edu_sms_attempts_total{outcome="failed"}[5m])) > 0) unless (sum(increase(edu_sms_attempts_total{outcome="accepted"}[5m])) > 0)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: edu-sms-code-slow
+        title: Sign-in codes arrive late
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "The 95th percentile of sign-in code delivery has been over 30 seconds for ten minutes."
+          description: >-
+            الهدف 30 ثانية لـ 95%. الرمز الذي لم يصل خلال 25 ثانية يُعاد من الآخر، فالغالب تأخر شبكة جوال أو مزوّد. قارن المزوّدين في edu_sms_delivery.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: histogram_quantile(0.95, sum by (le) (rate(edu_sms_delivery_seconds_bucket{code="true"}[10m])))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }

@@ -61,5 +61,8 @@ describe('the audit log', () => {
     expect(queries[0]?.get('record')).toBe('S-1042');
     expect(Date.parse(queries[0]!.get('to')!) - Date.parse(queries[0]!.get('from')!)).toBe(365 * 86_400_000);
     expect(screen.queryByRole('button', { name: /Excel/ })).toBeNull();
+    // البحث نفسه ثانية: سطر وصل بعد الأول
+    await userEvent.click(screen.getByRole('button', { name: 'ابحث' }));
+    await waitFor(() => expect(queries).toHaveLength(2));
   });
 });

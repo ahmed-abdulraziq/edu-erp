@@ -129,7 +129,13 @@ async function main() {
   await admin.getByRole('link', { name: 'من اطّلع على ملفه' }).click();
   await admin.getByTestId('audit-total').waitFor();
   const total = async () => Number((await admin.getByTestId('audit-total').textContent()).replace(/\D/g, ''));
-  const seen = await wait(async () => (await total()) > 0 && total(), 20, 0.5);
+  // السطر يصل السجل بعد القراءة بلحظة: من سبقه يضغط «ابحث» ثانية
+  const seen = await wait(async () => {
+    if ((await total()) > 0) return total();
+    await admin.getByRole('button', { name: 'ابحث' }).click();
+    await admin.getByTestId('audit-total').waitFor();
+    return false;
+  }, 20, 0.7);
   await shot(admin, '03-audit-student-ar');
   check('من اطّلع على ملف الطالبة: بالاسم والوقت والجهة', seen > 0 && (await admin.getByRole('row').filter({ hasText: 'هند السبيعي' }).count()) > 0, `السطور: ${seen}`);
   await admin.goto(`${WEB}/audit`);

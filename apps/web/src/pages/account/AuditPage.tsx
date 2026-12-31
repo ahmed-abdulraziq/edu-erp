@@ -60,12 +60,13 @@ export function AuditPage({ app }: { app: 'staff' | 'ops' }) {
   const first: Filter = {
     from: riyadh(new Date(Date.now() - (record ? 365 : 6) * 86_400_000)), to: riyadh(new Date()), person: '', category: '', outcome: '', record, school: params.get('school') ?? '',
   };
-  const [filter, setFilter] = useState(first);
+  // عدّاد مع البحث: الضغطة الثانية بالبحث نفسه تجيء بما سُجّل بعد الأولى
+  const [asked, setAsked] = useState({ filter: first, times: 0 });
   return (
     <>
       <PageHeader title={t('audit.title')} subtitle={t('audit.subtitle')} />
-      <Search app={app} first={first} onSearch={setFilter} />
-      <Results key={JSON.stringify(filter)} app={app} filter={filter} />
+      <Search app={app} first={first} onSearch={(filter) => setAsked((old) => ({ filter, times: old.times + 1 }))} />
+      <Results key={asked.times} app={app} filter={asked.filter} />
     </>
   );
 }

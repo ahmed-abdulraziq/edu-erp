@@ -47,7 +47,9 @@ internal static class ReportEndpoints
             await using var tx = await BeginAsync(db, http, ct);
             var language = ReportLanguage.Of(locale);
             var report = await ArrearsReports.ReadAsync(tx, null, 0, ct);
-            return Workbook(spreadsheets, language, language.Pick("المتأخرات", "arrears"), report.AsOf, [ArrearsReports.Sheet(report, language, await SchoolAsync(tx, ct))]);
+            var sheet = ArrearsReports.Sheet(report, language, await SchoolAsync(tx, ct));
+            await ExportedAsync(tx, http, "arrears", ct);
+            return Workbook(spreadsheets, language, language.Pick("المتأخرات", "arrears"), report.AsOf, [sheet]);
         });
 
         endpoints.MapGet("/reports/statement/{guardianId:guid}", async (Guid guardianId, DateOnly? from, DateOnly? to, TenantDataSource db, HttpContext http, CancellationToken ct) =>
@@ -71,7 +73,9 @@ internal static class ReportEndpoints
             await using var tx = await BeginAsync(db, http, ct);
             var language = ReportLanguage.Of(locale);
             var report = await CashReports.ReadAsync(tx, date, ct);
-            return Workbook(spreadsheets, language, language.Pick("الخزينة", "cash"), report.Date, await CashReports.SheetsAsync(tx, report, language, await SchoolAsync(tx, ct), ct));
+            var sheets = await CashReports.SheetsAsync(tx, report, language, await SchoolAsync(tx, ct), ct);
+            await ExportedAsync(tx, http, "cash", ct);
+            return Workbook(spreadsheets, language, language.Pick("الخزينة", "cash"), report.Date, sheets);
         });
     }
 
@@ -84,6 +88,13 @@ internal static class ReportEndpoints
         var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
         await SchoolWide.HintAsync(tx, ct);
         return tx;
+    }
+
+    /// <summary>ملف فيه أسماء أسر: يُكتب من صدّره.</summary>
+    private static async Task ExportedAsync(TenantTransaction tx, HttpContext http, string report, CancellationToken ct)
+    {
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "data_access", "reports.exported", "fees", report, cancellationToken: ct);
+        await tx.CommitAsync(ct);
     }
 
     /// <summary>كشف حساب أسرة: قراءته تُسجَّل كقراءة حسابها.</summary>

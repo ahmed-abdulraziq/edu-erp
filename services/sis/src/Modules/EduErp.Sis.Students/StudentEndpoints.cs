@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -218,9 +219,14 @@ internal static class StudentEndpoints
     {
         var user = CurrentUser.From(http.User);
         await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
-        var profile = await ReadProfileAsync(tx, studentId, user, user.HasPermission("sis.student.write"), ct);
-        await tx.CommitAsync(ct); // قد سأل فهرس العائلات
-        return profile is null ? ApiProblems.NotFound() : Results.Ok(profile);
+        if (await ReadProfileAsync(tx, studentId, user, user.HasPermission("sis.student.write"), ct) is not { } profile)
+        {
+            return ApiProblems.NotFound();
+        }
+
+        await AuditTrail.RecordAsync(tx, user, "data_access", "student.read", "student", studentId.ToString(), cancellationToken: ct);
+        await tx.CommitAsync(ct); // وقد سأل فهرس العائلات
+        return Results.Ok(profile);
     }
 
     /// <summary>رقم الهوية كاملًا لمن يعدّل بيانات الطلاب، ومقنّعًا لغيره.</summary>
@@ -409,7 +415,9 @@ internal static class StudentEndpoints
             return ApiProblems.FromConstraint(ex, Constraints);
         }
 
-        var profile = await ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
+        var user = CurrentUser.From(http.User);
+        var profile = await ReadProfileAsync(tx, studentId, user, fullId: true, ct);
+        await AuditTrail.RecordAsync(tx, user, "admin", "student.updated", "student", studentId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }

@@ -1,4 +1,5 @@
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
@@ -88,7 +89,8 @@ internal static class LeavingEndpoints
             return refused;
         }
 
-        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
+        var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, user, fullId: true, ct);
+        await AuditTrail.RecordAsync(tx, user, "admin", status == "withdrawn" ? "student.withdrawn" : "student.transferred", "student", studentId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }

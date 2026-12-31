@@ -1,4 +1,5 @@
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -180,6 +181,7 @@ internal static class DecisionEndpoints
                         return refused;
                     }
 
+                    await AuditTrail.RecordAsync(tx, user, "admin", "admission.decided", "admission.application", id.ToString(), cancellationToken: ct);
                     await tx.CommitAsync(ct);
                 }
 

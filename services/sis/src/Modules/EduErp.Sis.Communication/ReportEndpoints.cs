@@ -1,5 +1,6 @@
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -171,6 +172,8 @@ internal static partial class ReportEndpoints
             [t.Pick($"أُرسلت {DualDateText(report.CreatedAt, t)}", $"Sent {DualDateText(report.CreatedAt, t)}"), t.Pick($"رسائل نصية من الباقة: {report.SmsParts}", $"Text messages used: {report.SmsParts}"), report.Text],
             [new(t.Pick("ولي الأمر", "Guardian"), Width: 32), new(t.Pick("الأبناء", "Children"), Width: 40), new(t.Pick("الحالة", "Status"), Width: 24), new(t.Pick("ملاحظة", "Note"), Width: 44), new(t.Pick("متى", "When"), ReportFormat.DateTime, 20)],
             [.. rows.Select(r => (IReadOnlyList<object?>)[t.Pick(r.Row.Name), string.Join(t.Pick("، ", ", "), r.Row.Students.Select(s => t.Pick(s))), StateText(r.Row.State), NoteText(r.Row.Note), r.Row.At?.ToOffset(TimeSpan.FromHours(3)).DateTime])]);
+        await AuditTrail.RecordAsync(tx, user, "data_access", "reports.exported", "message", messageId.ToString(), cancellationToken: ct);
+        await tx.CommitAsync(ct);
         return Results.File(spreadsheets.WriteReport(t, [sheet]), ISpreadsheets.ContentType, $"{t.Pick("رسالة", "message")}-{report.CreatedAt.ToOffset(TimeSpan.FromHours(3)):yyyy-MM-dd}.xlsx");
     }
 

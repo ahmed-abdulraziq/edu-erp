@@ -1,4 +1,4 @@
-import { Button, createTheme, Input, PinInput, rem, type MantineColorsTuple } from '@mantine/core';
+import { Button, createTheme, Input, PinInput, rem, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core';
 import { tokens } from './tokens';
 
 // درجات اللون الأساسي حول primary (الدرجة 6) وprimaryStrong (الدرجة 7) من لوحة الشاشات
@@ -35,6 +35,9 @@ export const theme = createTheme({
     PinInput: PinInput.extend({ defaultProps: { size: 'lg' } }),
   },
 });
+
+/** النص الثانوي بلون لوحة الشاشات: رمادي Mantine الافتراضي أفتح من أن يُقرأ على خلفيتنا (3.1 إلى 1). */
+export const resolver: CSSVariablesResolver = () => ({ variables: {}, light: { '--mantine-color-dimmed': tokens.color.textMuted }, dark: {} });
 
 export const cssVariables = `
 :root {

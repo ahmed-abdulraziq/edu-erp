@@ -50,11 +50,27 @@ public sealed partial class AuditSearchTests(ApiHost host)
             """, r => r.GetGuid(0))).Single();
         await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, $"/students/{id}/health", new { allergies = "الفول السوداني" }, nurse), HttpStatusCode.OK);
         await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, $"/students/{id}/health", nurse), HttpStatusCode.OK);
+        var file = await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, $"/students/{id}", admin), HttpStatusCode.OK);
+        await Flows.ReadAsync(await Flows.PutAsync(_api.Sis, $"/students/{id}", new
+        {
+            version = file.GetProperty("version").GetInt32(),
+            legal_name = file.GetProperty("legal_name"),
+            birth_date = "2018-01-02",
+            gender = "male",
+            nationality = "EG",
+            id_type = "passport",
+            id_number = number.Replace("-", "", StringComparison.Ordinal),
+        }, admin), HttpStatusCode.OK);
+        await Flows.ReadAsync(await Flows.GetAsync(_api.Sis, $"/students/{Guid.NewGuid()}", admin), HttpStatusCode.NotFound);
 
-        var page = await EventuallyAsync(admin, $"&record={number}&category=data_access", 2);
-        Assert.Equal(["student.health.read", "student.health.write"], Actions(page).Order());
-        Assert.Equal(2, page.GetProperty("total").GetInt32());
-        var line = page.GetProperty("items")[0];
+        var changed = await EventuallyAsync(admin, $"&record={number}&category=admin", 1);
+        Assert.Equal(["student.updated"], Actions(changed));
+        Assert.Equal("تعديل بيانات طالب", changed.GetProperty("items")[0].GetProperty("action_name").GetProperty("ar").GetString());
+
+        var page = await EventuallyAsync(admin, $"&record={number}&category=data_access", 3);
+        Assert.Equal(["student.health.read", "student.health.write", "student.read"], Actions(page).Order());
+        Assert.Equal(3, page.GetProperty("total").GetInt32());
+        var line = page.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("action").GetString() == "student.health.read");
         Assert.Equal("staff", line.GetProperty("actor").GetProperty("kind").GetString());
         Assert.NotEqual(JsonValueKind.Null, line.GetProperty("actor").GetProperty("name").ValueKind);
         Assert.Equal(number, line.GetProperty("resource").GetProperty("label").GetProperty("ar").GetString());

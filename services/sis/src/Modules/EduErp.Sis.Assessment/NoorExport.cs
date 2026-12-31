@@ -1,5 +1,6 @@
 using System.Globalization;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -86,6 +87,8 @@ internal static class NoorExport
                 [.. students.Select((s, i) => (IReadOnlyList<object?>)[i + 1, s.IdNumber, s.Name, book.DisciplineOf(s.Id, termId).Conduct, book.DisciplineOf(s.Id, termId).Attendance, book.DisciplineOf(s.Id, termId).AbsentDays])]));
         }
 
+        await AuditTrail.RecordAsync(tx, user, "data_access", "reports.exported", "section", sectionId.ToString(), cancellationToken: ct);
+        await tx.CommitAsync(ct);
         return Results.File(spreadsheets.WriteReport(t, sheets), ISpreadsheets.ContentType, $"{t.Pick("نور-درجات", "noor-grades")}-{scope.Code}-{scope.Term.Code}.xlsx");
     }
 

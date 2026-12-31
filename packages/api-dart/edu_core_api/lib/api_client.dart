@@ -358,6 +358,10 @@ class ApiClient {
           return ProofAnswer.fromJson(value);
         case 'ProofChallenge':
           return ProofChallenge.fromJson(value);
+        case 'PublicFeature':
+          return PublicFeature.fromJson(value);
+        case 'PublicPlan':
+          return PublicPlan.fromJson(value);
         case 'Quote':
           return Quote.fromJson(value);
         case 'QuotedSchool':

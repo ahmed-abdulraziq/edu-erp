@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -95,6 +96,7 @@ internal sealed class StudentRegistration(TenantDataSource db, CoreProfiles core
                 await within(tx, registered);
             }
 
+            await AuditTrail.RecordAsync(tx, user, "admin", "student.created", "student", registered.Id.ToString(), cancellationToken: ct);
             await tx.CommitAsync(ct);
             return (registered, null);
         }

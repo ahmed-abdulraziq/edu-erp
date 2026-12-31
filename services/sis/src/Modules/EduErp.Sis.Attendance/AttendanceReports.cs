@@ -1,5 +1,6 @@
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -64,8 +65,11 @@ internal static class AttendanceReports
                 }
 
                 await using var cmd = tx.CreateCommand("SELECT name::text FROM ref.organization");
+                var school = LocalizedText.FromJson((string)(await cmd.ExecuteScalarAsync(ct))!);
+                await AuditTrail.RecordAsync(tx, user, "data_access", "reports.exported", "attendance", "report", cancellationToken: ct);
+                await tx.CommitAsync(ct);
                 var t = ReportLanguage.Of(locale);
-                return Results.File(spreadsheets.WriteReport(t, Sheets(report, t, LocalizedText.FromJson((string)(await cmd.ExecuteScalarAsync(ct))!))), ISpreadsheets.ContentType,
+                return Results.File(spreadsheets.WriteReport(t, Sheets(report, t, school)), ISpreadsheets.ContentType,
                     string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{t.Pick("الحضور", "attendance")}-{report.From:yyyy-MM-dd}-{report.To:yyyy-MM-dd}.xlsx"));
             }).WithName("exportAttendanceReport").WithTags("Reports").Produces<IFormFile>(StatusCodes.Status200OK, ISpreadsheets.ContentType)
             .RequireFeature(AttendanceModule.Feature).RequirePermission(AttendanceModule.ReadAll);

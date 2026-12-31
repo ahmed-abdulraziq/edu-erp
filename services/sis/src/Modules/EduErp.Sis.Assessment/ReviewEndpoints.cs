@@ -89,6 +89,7 @@ internal static class ReviewEndpoints
         await tx.Command("UPDATE assessment.sheet SET status = 'submitted', submitted_by = $2, submitted_at = now(), return_note = NULL, returned_by = NULL, returned_at = NULL WHERE id = $1",
             head.Value.Id, user.ProfileId!.Value).RunAsync(ct);
         var sheet = await SheetEndpoints.ReadAsync(tx, scope, part, user, ct);
+        await AuditTrail.RecordAsync(tx, user, "admin", "results.submit", "grade_sheet", head.Value.Id.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(sheet);
     }

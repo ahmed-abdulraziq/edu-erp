@@ -1,5 +1,6 @@
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Platform.Messaging;
@@ -221,6 +222,7 @@ internal static class RolloverEndpoints
         }
 
         await BulkStatistics.RefreshAsync(tx, "students", counts.Promoted + counts.Repeated, ct);
+        await AuditTrail.RecordAsync(tx, user, "admin", "students.rolled_over", "academic_year", toYearId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(new RolloverResult(counts, placed, counts.Promoted + counts.Repeated - placed, approvedAt));
     }

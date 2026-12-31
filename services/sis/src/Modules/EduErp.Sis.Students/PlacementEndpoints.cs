@@ -1,4 +1,5 @@
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -50,6 +51,7 @@ internal static class PlacementEndpoints
         }
 
         var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "student.section_changed", "student", studentId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }
@@ -63,13 +65,16 @@ internal static class PlacementEndpoints
             return ApiProblems.Invalid(new() { ["items"] = ["1 to 500 items, each with student_id and section_id."] });
         }
 
-        await using var tx = await db.BeginAsync(CurrentUser.From(http.User).RequireTenant(), ct);
+        var user = CurrentUser.From(http.User);
+        await using var tx = await db.BeginAsync(user.RequireTenant(), ct);
         foreach (var item in items)
         {
             if (await MoveAsync(tx, item.StudentId!.Value, item.SectionId!.Value, ct) is { } refused)
             {
                 return refused;
             }
+
+            await AuditTrail.RecordAsync(tx, user, "admin", "student.section_changed", "student", item.StudentId.Value.ToString(), cancellationToken: ct);
         }
 
         var remaining = await UnplacedAsync(tx, null, ct);
@@ -105,6 +110,7 @@ internal static class PlacementEndpoints
         }
 
         var remaining = await UnplacedAsync(tx, request.GradeId, ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "students.placed", "students", request.GradeId?.ToString() ?? "all", cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(new PlacementResult(placed, remaining.Count));
     }

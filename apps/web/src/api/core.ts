@@ -438,6 +438,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublicPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/subscription": {
         parameters: {
             query?: never;
@@ -2085,6 +2101,19 @@ export interface components {
             /** Format: int32 */
             max: number;
         };
+        PublicFeature: {
+            code: string;
+            name: components["schemas"]["LocalizedText"];
+        };
+        PublicPlan: {
+            plan: string;
+            name: components["schemas"]["LocalizedText"];
+            /** Format: double */
+            net: number;
+            /** Format: double */
+            minimum: number;
+            features: components["schemas"]["PublicFeature"][];
+        };
         Quote: {
             /** Format: double */
             list: number;
@@ -2633,6 +2662,8 @@ export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type ProfileItem = components['schemas']['ProfileItem'];
 export type ProofAnswer = components['schemas']['ProofAnswer'];
 export type ProofChallenge = components['schemas']['ProofChallenge'];
+export type PublicFeature = components['schemas']['PublicFeature'];
+export type PublicPlan = components['schemas']['PublicPlan'];
 export type Quote = components['schemas']['Quote'];
 export type QuotedSchool = components['schemas']['QuotedSchool'];
 export type ReadRequest = components['schemas']['ReadRequest'];
@@ -5022,6 +5053,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanItem"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getPublicPlans: {
+        parameters: {
+            query: {
+                students: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPlan"][];
                 };
             };
             /** @description Bad Request */

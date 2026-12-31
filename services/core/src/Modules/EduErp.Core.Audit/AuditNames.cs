@@ -63,6 +63,18 @@ internal static class AuditNames
         ["ops.school_viewed"] = ("فتح ملف اشتراك المدرسة", "Opened the school's subscription file"),
 
         // الطلاب
+        ["student.read"] = ("فتح ملف طالب", "Opened a student's file"),
+        ["student.created"] = ("تسجيل طالب", "Registered a student"),
+        ["student.updated"] = ("تعديل بيانات طالب", "Changed a student's details"),
+        ["student.withdrawn"] = ("انسحاب طالب", "Withdrew a student"),
+        ["student.transferred"] = ("نقل طالب إلى مدرسة أخرى", "Transferred a student out"),
+        ["student.section_changed"] = ("تغيير شعبة طالب", "Moved a student to a section"),
+        ["students.placed"] = ("توزيع الطلاب على الشعب", "Placed students in sections"),
+        ["students.imported"] = ("استيراد طلاب من ملف", "Imported students from a file"),
+        ["students.rolled_over"] = ("ترحيل الطلاب إلى عام جديد", "Moved students to a new year"),
+        ["guardian.linked"] = ("ربط ولي أمر بطالب", "Linked a guardian to a student"),
+        ["guardian.changed"] = ("تعديل صفة ولي أمر", "Changed a guardian's role"),
+        ["guardian.unlinked"] = ("فك ربط ولي أمر", "Unlinked a guardian"),
         ["student.health.read"] = ("الاطلاع على السجل الصحي", "Opened the health record"),
         ["student.health.write"] = ("تعديل السجل الصحي", "Changed the health record"),
         ["student.fees.read"] = ("الاطلاع على رسوم طالب", "Opened a student's fees"),
@@ -85,8 +97,18 @@ internal static class AuditNames
 
         // القبول
         ["admission.view"] = ("الاطلاع على طلب قبول", "Opened an application"),
+        ["admission.decided"] = ("قرار في طلب قبول", "Decided on an application"),
         ["admission.deleted"] = ("حذف طلب قبول", "Deleted an application"),
         ["admissions.setup"] = ("تغيير إعدادات القبول", "Changed the admissions settings"),
+
+        // الهيكل الأكاديمي
+        ["academic.year_created"] = ("إنشاء عام دراسي", "Created a school year"),
+        ["academic.year_changed"] = ("تغيير حالة عام دراسي", "Changed a school year's status"),
+        ["academic.sections_copied"] = ("نسخ الشعب إلى عام جديد", "Copied sections to a new year"),
+        ["academic.structure_changed"] = ("إضافة إلى الهيكل الأكاديمي", "Added to the academic structure"),
+        ["academic.section_created"] = ("إنشاء شعبة", "Created a section"),
+        ["academic.section_changed"] = ("تعديل شعبة", "Changed a section"),
+        ["academic.teachers_assigned"] = ("إسناد معلمين إلى شعبة", "Assigned teachers to a section"),
 
         // الحضور والتقويم والتواصل
         ["attendance.correct"] = ("تصحيح حضور يوم سابق", "Corrected attendance of an earlier day"),
@@ -100,6 +122,7 @@ internal static class AuditNames
         ["announcements.deleted"] = ("حذف إعلان", "Deleted an announcement"),
 
         // النتائج والوثائق
+        ["results.submit"] = ("تسليم كشف درجات", "Submitted a grade sheet"),
         ["results.approve"] = ("اعتماد كشف درجات", "Approved a grade sheet"),
         ["results.return"] = ("إعادة كشف درجات للمعلم", "Returned a grade sheet"),
         ["results.correct"] = ("تصحيح درجة", "Corrected a mark"),
@@ -137,6 +160,8 @@ internal static class AuditNames
         ["privacy.data_corrected"] = ("تصحيح بيان بطلب صاحبه", "Corrected data on request"),
         ["privacy.data_erased"] = ("حذف بيانات بطلب صاحبها", "Deleted personal data on request"),
         ["privacy.account_erased"] = ("حذف حساب الدخول بطلب صاحبه", "Deleted an account on request"),
+
+        ["reports.exported"] = ("تنزيل تقرير بأسماء", "Downloaded a report with names"),
 
         // الرسوم
         ["fees.setup.update"] = ("تعديل إعداد الرسوم", "Changed the fee setup"),

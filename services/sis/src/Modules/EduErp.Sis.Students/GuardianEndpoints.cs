@@ -1,6 +1,7 @@
 using System.Net;
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore.Builder;
@@ -126,6 +127,7 @@ internal static class GuardianEndpoints
         }
 
         var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "guardian.linked", "student", studentId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Created($"/students/{studentId}", profile);
     }
@@ -183,6 +185,7 @@ internal static class GuardianEndpoints
         }
 
         var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "guardian.changed", "student", studentId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }
@@ -215,6 +218,7 @@ internal static class GuardianEndpoints
 
         await StudentEvents.GuardianUnlinkedAsync(tx, studentId, profileId, ct);
         var profile = await StudentEndpoints.ReadProfileAsync(tx, studentId, CurrentUser.From(http.User), fullId: true, ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "guardian.unlinked", "student", studentId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(profile);
     }

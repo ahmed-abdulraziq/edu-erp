@@ -123,7 +123,7 @@ public sealed partial class AccessTests(ApiHost host) : ResultsTestBase(host)
         "POST /auth/invitations/accept", "POST /auth/mfa/sms/resend", "POST /auth/mfa/totp/setup", "POST /auth/otp", "POST /auth/password", "POST /auth/password/forgot",
         "POST /auth/password/reset", "POST /connect/token",
         // تسجيل مدرسة جديدة: لغز وحدود، وجلسة برمز
-        "GET /signup/", "POST /signup/", "POST /signup/complete", "POST /signup/email", "POST /signup/email/code", "POST /signup/phone", "POST /signup/phone/code", "POST /signup/state",
+        "GET /plans", "GET /signup/", "POST /signup/", "POST /signup/complete", "POST /signup/email", "POST /signup/email/code", "POST /signup/phone", "POST /signup/phone/code", "POST /signup/state",
         // فاتورتنا برابطها، وما تخبرنا به البوابة ومزوّد الرسائل: لا يُصدَّق محتواه
         "GET /billing/pay/{id:guid}", "GET /billing/pay/{id:guid}/done", "POST /billing/gateway", "POST /sms/receipts/{provider}",
     ];

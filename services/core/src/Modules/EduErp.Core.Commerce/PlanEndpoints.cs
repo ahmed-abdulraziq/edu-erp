@@ -1,3 +1,4 @@
+using EduErp.Core.Commerce.Billing;
 using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
@@ -10,11 +11,42 @@ namespace EduErp.Core.Commerce;
 
 internal sealed record PlanItem(string Code, string Product, LocalizedText Name, string PricingMetric, decimal? MinimumCharge);
 
-/// <summary>اللوحة الداخلية: الخطط المنشورة، لاختيار خطة الاشتراك عند إنشاء المدرسة.</summary>
+/// <summary>خطة كما يراها من لم يسجّل بعد: Net لعدد الطلاب المطلوب في السنة قبل الضريبة. وFeatures أسماء ما فيها، بلا حدود الاستهلاك.</summary>
+internal sealed record PublicPlan(string Plan, LocalizedText Name, decimal Net, decimal Minimum, IReadOnlyList<PublicFeature> Features);
+
+internal sealed record PublicFeature(string Code, LocalizedText Name);
+
+/// <summary>الخطط المنشورة: للوحة الداخلية عند إنشاء المدرسة، وللصفحة التعريفية بسعرها كما يُحسب في العقد.</summary>
 internal static class PlanEndpoints
 {
-    public static void Map(IEndpointRouteBuilder endpoints) =>
+    public static void Map(IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapGet("/ops/plans", ListAsync).Returns<IReadOnlyList<PlanItem>>("listPlans", "Ops").RequireOperator();
+        endpoints.MapGet("/plans", PublicAsync).Returns<IReadOnlyList<PublicPlan>>("getPublicPlans", "Plans").AllowAnonymous().RequireRateLimiting(PublicLimits.Plans)
+            .OpenInEveryState("أسعارنا المعلنة، بلا مدرسة");
+    }
+
+    private static async Task<IResult> PublicAsync(int students, OpsDataSource db, CancellationToken ct)
+    {
+        if (students is < 1 or > 20_000)
+        {
+            return ApiProblems.Invalid(new() { ["students"] = ["1 to 20000."] });
+        }
+
+        await using var tx = await db.BeginWithoutTenantAsync(ct);
+        var plans = new List<PublicPlan>();
+        foreach (var offer in await Orders.OffersAsync(tx, students, 1, 1, Days.Of(DateTimeOffset.UtcNow), ct))
+        {
+            var id = (await Billing.Contracts.PlanAsync(tx, "sis", offer.Plan, ct))!.Value;
+            var minimum = await tx.Command("SELECT coalesce(minimum_charge, 0) FROM commerce.plan_price WHERE plan_id = $1 AND currency = 'SAR'", id).ListAsync(r => r.GetDecimal(0), ct);
+            var features = await tx.Command("""
+                SELECT f.code, f.name::text FROM commerce.plan_feature x JOIN commerce.feature f ON f.code = x.feature_code WHERE x.plan_id = $1 AND f.metric IS NULL ORDER BY f.code
+                """, id).ListAsync(r => new PublicFeature(r.GetString(0), r.Text(1)), ct);
+            plans.Add(new PublicPlan(offer.Plan, offer.Name, offer.Quote.Net, minimum.Single(), features));
+        }
+
+        return Results.Ok(plans);
+    }
 
     private static async Task<IResult> ListAsync(OpsDataSource db, CancellationToken ct)
     {

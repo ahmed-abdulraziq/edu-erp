@@ -29,6 +29,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict; // الأرقام أرقام في العقد، لا نصوص
 });
 builder.Services.AddProblemDetails();
+builder.Services.AddPublicLimits();
 builder.Services.AddEduErpOpenApi("edu-erp core: app API",
     "الدخول والهوية ولوحة التشغيل، لبوابة الموظفين وتطبيق ولي الأمر. واجهات الخدمات في core-api.openapi.yaml.",
     EduErp.Core.Api.TokenEndpointDocument.Describe);
@@ -53,6 +54,7 @@ var app = builder.Build();
 app.UseEduErpForwardedHeaders(builder.Configuration);
 app.UseNoStore();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseSubscriptionGuard();
 app.UseAuthorization();
 app.UseTenantTelemetry();

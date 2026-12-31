@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -252,6 +253,7 @@ internal static class ImportEndpoints
                 return ApiProblems.Conflict("import_changed", "The school changed while importing; check the file again.");
             }
 
+            await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.section_created", "academic_year", batch.YearId.ToString(), cancellationToken: ct);
             await tx.CommitAsync(ct);
         }
 
@@ -422,6 +424,7 @@ internal static class ImportEndpoints
             }
 
             await BulkStatistics.RefreshAsync(tx, "students", students.Count, ct);
+            await AuditTrail.RecordAsync(tx, user, "admin", "students.imported", "students", importId.ToString(), cancellationToken: ct);
             await tx.CommitAsync(ct);
         }
 

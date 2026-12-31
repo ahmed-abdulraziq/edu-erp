@@ -57,10 +57,12 @@ function totp(secret) {
   const mac = createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)))).update(counter).digest();
   return String((mac.readUInt32BE(mac.at(-1) & 0xf) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
+/** كل طلب من بيت أو مكتب غير الآخر، كما في الحقيقة: حدود الصفحات العامة بالعنوان. */
+const from = () => `10.30.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;
 export async function http(method, url, { body, form, token, raw } = {}) {
   const response = await fetch(url, {
     method, redirect: 'manual',
-    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'X-Forwarded-For': from(), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: form ?? (body ? JSON.stringify(body) : undefined),
   });
   if (raw) return response;

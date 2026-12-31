@@ -104,6 +104,10 @@ export function LoginPage({ app }: { app: App }) {
                 <Anchor component={Link} to="/signup" fz="sm">
                   {t('auth.startTrial')}
                 </Anchor>
+                <br />
+                <Anchor component={Link} to="/plans" fz="sm">
+                  {t('login.plans')}
+                </Anchor>
               </Text>
             )}
           </Stack>

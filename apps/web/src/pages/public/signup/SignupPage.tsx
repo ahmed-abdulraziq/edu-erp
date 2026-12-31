@@ -5,14 +5,15 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, publicCore, unwrap, type CoreModel } from '../../../api/client';
 import { completeMfa, totpSetup } from '../../../auth/login';
 import { CodeInput } from '../../../components/CodeInput';
-import { errorText, ErrorAlert, LoadState, Logo, useLoad } from '../../../components/common';
-import { LanguageSwitch, useLocale } from '../../../components/locale';
+import { errorText, ErrorAlert, LoadState, useLoad } from '../../../components/common';
+import { useLocale } from '../../../components/locale';
 import { totpImage, TotpSecret } from '../../../components/TotpSecret';
 import { tokens } from '../../../theme/tokens';
 import { normalizePhone } from '../../ops/provision';
 import { Card, isolate } from '../../staff/ui';
 import { localPhone } from '../apply/parts';
 import { legalLinks } from '../legal';
+import { PublicHeader } from '../PublicHeader';
 import { solve } from '../proof';
 
 type State = CoreModel<'SignupState'>;
@@ -33,7 +34,6 @@ const steps = ['details', 'email', 'phone', 'password'] as const;
 const latinDigits = (text: string) => text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
 export function SignupPage() {
-  const { t } = useTranslation();
   const loaded = useLoad(async () => {
     const page = await unwrap(publicCore.GET('/signup')).catch((e: unknown) => {
       if (e instanceof ApiError && e.status === 404) return null;
@@ -48,25 +48,7 @@ export function SignupPage() {
   }, []);
   return (
     <Box mih="100vh">
-      <Box component="header" bg={tokens.color.surface} style={{ borderBottom: `1px solid ${tokens.color.border}` }}>
-        <Group maw={1080} mx="auto" px="lg" py={12} justify="space-between">
-          <Group gap={10}>
-            <Logo size={36} />
-            <Text fw={700}>{t('signup.brand')}</Text>
-          </Group>
-          <Group gap="md">
-            <Text fz="sm">
-              <Text span fz="sm" visibleFrom="xs">
-                {t('signup.have')}{' '}
-              </Text>
-              <Anchor component={Link} to="/login" fz="sm">
-                {t('signup.signIn')}
-              </Anchor>
-            </Text>
-            <LanguageSwitch />
-          </Group>
-        </Group>
-      </Box>
+      <PublicHeader />
       <Box component="main" maw={1080} mx="auto" px="lg" py="xl">
         <LoadState loaded={loaded}>{({ page, running }) => (page ? <Signup page={page} first={running} /> : <Closed />)}</LoadState>
       </Box>

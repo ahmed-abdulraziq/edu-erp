@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EduErp.Platform;
 using EduErp.Platform.Api;
+using EduErp.Platform.Audit;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using EduErp.Sis.Contracts;
@@ -194,6 +195,7 @@ internal static class AcademicEndpoints
         }
 
         var year = (await ReadYearsAsync(tx, id, ct)).Single();
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.year_created", "academic_year", id.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Created($"/academic/years/{id}", year);
     }
@@ -248,6 +250,7 @@ internal static class AcademicEndpoints
         }
 
         var year = (await ReadYearsAsync(tx, yearId, ct)).Single();
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.year_changed", "academic_year", yearId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(year);
     }
@@ -279,6 +282,7 @@ internal static class AcademicEndpoints
             copied = await cmd.ExecuteNonQueryAsync(ct);
         }
 
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.sections_copied", "academic_year", yearId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(new CopiedSections(copied));
     }
@@ -459,6 +463,7 @@ internal static class AcademicEndpoints
         }
 
         var structure = await ReadStructureAsync(tx, await ResolveYearAsync(tx, null, ct), ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.structure_changed", "academic", "structure", cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(structure);
     }
@@ -553,6 +558,7 @@ internal static class AcademicEndpoints
             return ApiProblems.FromConstraint(ex, Constraints);
         }
 
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.section_created", "section", id.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Created($"/academic/sections/{id}", new CreatedRef(id));
     }
@@ -607,6 +613,7 @@ internal static class AcademicEndpoints
         }
 
         var detail = await ReadSectionAsync(tx, sectionId, ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.section_changed", "section", sectionId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(detail);
     }
@@ -725,6 +732,7 @@ internal static class AcademicEndpoints
         }
 
         var detail = await ReadSectionAsync(tx, sectionId, ct);
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.teachers_assigned", "section", sectionId.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Ok(detail);
     }
@@ -898,6 +906,7 @@ internal static class AcademicEndpoints
             return ApiProblems.FromConstraint(ex, Constraints);
         }
 
+        await AuditTrail.RecordAsync(tx, CurrentUser.From(http.User), "admin", "academic.structure_changed", "academic", id.ToString(), cancellationToken: ct);
         await tx.CommitAsync(ct);
         return Results.Created((string?)null, new CreatedRef(id));
     }

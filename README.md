@@ -24,7 +24,7 @@
 | `infra/k8s`, `infra/tofu` | ملفات Kubernetes (Kustomize وArgo CD) والبنية بالكود (OpenTofu، Google Cloud في الدمام)، مُتحقق منها ولم تُطبَّق؛ انظر `README-ar.md` في كل منهما |
 | `tools/tenant-restore` | أداة استعادة مدرسة واحدة إلى لحظة سابقة (`docs/runbooks/tenant-restore-ar.md`) |
 | `tests/load` | اختبار الأحمال (k6): خط الأساس (`docs/load-baseline-ar.md`)، وأيام التشغيل التجريبي `pilot.sh` (`docs/load-pilot-ar.md`) |
-| `tests/semester`, `tests/subscription`, `tests/stack` | محاكاة فصل كامل، وعام اشتراك لثلاث مدارس، كلٌّ بدفتر مستقل، والمنظومة بساعة متحركة التي تعمل عليها هي والأحمال |
+| `tests/year`, `tests/subscription`, `tests/stack` | محاكاة عام دراسي كامل لمجموعة ومدرسة مستقلة، وعام اشتراك لثلاث مدارس، كلٌّ بدفتر مستقل، والمنظومة بساعة متحركة التي تعمل عليها هي والأحمال |
 | `scripts/restore-drill.sh`, `scripts/security-scan.sh`, `scripts/einvoice-check.sh`, `scripts/infra-validate.sh` | تمرين الاستعادة، وفحص التبعيات والصور، وتجربة الفاتورة مع أداة الهيئة الرسمية، والتحقق من ملفات النشر؛ كلها في التكامل المستمر |
 | `scripts/region-copy.sh`, `scripts/region-keys.sh`, `scripts/region-loss-drill.sh` | النسخة الحية لدى المزوّد الثاني، ومفاتيحها المغلّفة، وتمرين فقدان المنطقة (`docs/runbooks/region-loss-ar.md`) |
 | `docs/runbooks` | أدلة التشغيل: استعادة مدرسة، وفقدان المنطقة، وتدوير المفاتيح، وتجهيز المدرسة التجريبية |
@@ -138,6 +138,7 @@ dotnet test --solution edu-erp.slnx
 | `docs/phase1b-stage6-report-ar.md` | تقرير المرحلة 6 من الشريحة 1ب: فوترة اشتراك المدارس ومراحله من التجربة إلى الحذف، وعام كامل لثلاث مدارس بدفتر مستقل |
 | `docs/phase1b-stage7-report-ar.md` | تقرير المرحلة 7 من الشريحة 1ب: التسجيل الذاتي للمدارس، والتجربة ومحاكاتها، ودليل البدء، والاشتراك من داخل المنتج |
 | `docs/phase1b-stage8-report-ar.md` | تقرير المرحلة 8 من الشريحة 1ب: مجموعة المدارس وعقدها ولوحتها، والأدوار المخصصة وقصر الموظف على فرع، وخصم الإخوة بين المدارس، ونقل الطالب |
+| `docs/security-review-ar.md` | المراجعة الأمنية الداخلية: ما شملته، وما وُجد وأُغلق، وما يحرس كل نقطة جديدة، وما يُطلب من جهة الاختراق |
 | `docs/launch-readiness-ar.md` | قواعد الجاهزية للإطلاق: الجلسات، وسجل التدقيق، وطلبات أصحاب البيانات، وصفحة الحالة، ومزوّد الرسائل الاحتياطي، وفقدان المنطقة |
 | `docs/runbooks/status-page-ar.md` | دليل صفحة الحالة: مدرسة الفحص، والتركيب، وما يُفعل في العطل والصيانة |
 | `docs/runbooks/school-offboarding-ar.md` | دليل خروج مدرسة: الحذف بشخصين، والشهادة، وأرشيف الفواتير |

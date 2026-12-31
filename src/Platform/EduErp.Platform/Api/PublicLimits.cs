@@ -22,6 +22,9 @@ public static class PublicLimits
     /// <summary>صفحة التقديم وخطواتها: 120 في الدقيقة لكل عنوان. شركات الجوال تجمع مشتركين كثيرين خلف عنوان واحد.</summary>
     public const string Apply = "public.apply";
 
+    /// <summary>صفحة الدفع ووثيقة الفاتورة برابطها: 240 في الدقيقة لكل عنوان. الرابط 128 بتًا فلا يُخمَّن، والحد لمن يستهلك القاعدة والبوابة.</summary>
+    public const string Pay = "public.pay";
+
     /// <summary>طلب رمز على الجوال: 30 كل عشر دقائق لكل عنوان. وحد كل جوال وكل مدرسة في قاعدة البيانات.</summary>
     public const string ApplyCode = "public.apply_code";
 
@@ -34,6 +37,7 @@ public static class PublicLimits
         o.AddPolicy(Verify, http => Window(Address(http), 30, TimeSpan.FromMinutes(1)));
         o.AddPolicy(Check, http => Window(Address(http), 30, TimeSpan.FromMinutes(1)));
         o.AddPolicy(Apply, http => Window(Address(http), 120, TimeSpan.FromMinutes(1)));
+        o.AddPolicy(Pay, http => Window(Address(http), 240, TimeSpan.FromMinutes(1)));
         o.AddPolicy(ApplyCode, http => Window(Address(http), 30, TimeSpan.FromMinutes(10)));
     });
 

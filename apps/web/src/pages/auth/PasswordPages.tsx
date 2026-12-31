@@ -1,7 +1,7 @@
 import { Anchor, Alert, Button, PasswordInput, Stack, TextInput } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { ApiError, publicCore, unwrap } from '../../api/client';
 import { AuthLayout, ErrorAlert } from '../../components/common';
 
@@ -53,8 +53,10 @@ export function ForgotPasswordPage() {
 /** تعيين كلمة مرور برمز من رابط: لقبول الدعوة، ولاستعادة كلمة المرور. */
 function SetPasswordPage({ kind }: { kind: 'invitation' | 'reset' }) {
   const { t } = useTranslation();
+  const { hash } = useLocation();
   const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
+  // بعد # فلا يصل سجل أي خادم. وما أُرسل قبل ذلك كان بعد ?
+  const token = new URLSearchParams(hash.slice(1)).get('token') ?? params.get('token') ?? '';
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [done, setDone] = useState(false);

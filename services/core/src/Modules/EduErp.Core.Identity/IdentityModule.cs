@@ -34,6 +34,7 @@ public static class IdentityModule
         var settings = section.Get<AuthSettings>() ?? new AuthSettings();
 
         services.AddSingleton<Throttle>()
+            .AddSingleton<SameTime>()
             .AddSingleton<MfaTickets>()
             .AddScoped<StaffOtp>()
             .AddScoped<StudentLogin>()
@@ -49,7 +50,7 @@ public static class IdentityModule
 
         services.AddDataProtection().SetApplicationName("edu-erp-core");
         services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp =>
-            new ConfigureOptions<KeyManagementOptions>(o => o.XmlRepository = new DbXmlRepository(sp.GetRequiredService<Platform.Data.TenantDataSource>())));
+            new ConfigureOptions<KeyManagementOptions>(o => o.XmlRepository = new DbXmlRepository(sp.GetRequiredService<Platform.Data.TenantDataSource>(), sp.GetRequiredService<FieldCipher>())));
 
         services.AddDbContext<AuthDbContext>(o =>
         {

@@ -24,7 +24,6 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, Sessi
 {
     public const int MinPassword = 8;
     private const int CodeDays = 7;
-    private const int FailuresPerAddress = 100;
     private static readonly string[] Common = ["password", "passw0rd", "qwerty", "123456", "abcd1234", "abc123", "iloveyou"];
 
     /// <summary>بلا 0 وO و1 وI وL: يُكتب بخط اليد أحيانًا.</summary>
@@ -129,7 +128,7 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, Sessi
         }
 
         var address = $"student-ip:{ip}";
-        if (await throttle.IsBlockedAsync(Key(name), ct) || await throttle.IsBlockedAsync(address, ct))
+        if (await throttle.IsBlockedAsync(address, ct) || !await throttle.TryAsync(Key(name), LoginEndpoints.Attempts, LoginEndpoints.Quarter, ct))
         {
             return (null, "too_many_attempts");
         }
@@ -146,8 +145,7 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, Sessi
         var ok = PasswordHasher.Verify((first ? Clean(code!) : password) ?? "", first ? known.Code : known.Password) && known.Person != Guid.Empty;
         if (!ok)
         {
-            await throttle.HitAsync(Key(name), blockAt: 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15), ct);
-            await throttle.HitAsync(address, FailuresPerAddress, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15), ct);
+            await throttle.HitAsync(address, LoginEndpoints.FailuresPerAddress, LoginEndpoints.Quarter, LoginEndpoints.Quarter, ct);
             return (null, "invalid_credentials");
         }
 
@@ -155,6 +153,7 @@ internal sealed class StudentLogin(TenantDataSource db, Throttle throttle, Sessi
         {
             if (IsWeak(newPassword, name))
             {
+                await throttle.ResetAsync(Key(name), ct);
                 return (null, "weak_password"); // الرمز ما زال صالحًا
             }
 

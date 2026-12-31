@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Admin;
 using EduErp.Core.Identity.Crypto;
@@ -45,6 +46,17 @@ internal static class LoginEndpoints
     /// <summary>رسائل الدخول لكل عنوان كل 10 دقائق.</summary>
     internal const int OtpPerAddress = 300;
 
+    /// <summary>محاولات كلمة المرور أو رمز التحقق للحساب الواحد كل ربع ساعة.</summary>
+    internal const int Attempts = 5;
+
+    /// <summary>
+    /// كلمات مرور خاطئة من عنوان واحد كل ربع ساعة: من يجرب كلمة شائعة على حسابات كثيرة لا يبلغ حد أيٍّ منها.
+    /// واسع لأن أجهزة المدرسة تخرج من عنوان واحد.
+    /// </summary>
+    internal const int FailuresPerAddress = 100;
+
+    internal static readonly TimeSpan Quarter = TimeSpan.FromMinutes(15);
+
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         var auth = endpoints.MapGroup("/auth").OpenInEveryState("الدخول قبل اختيار المدرسة، ومالك الحساب يدخل بعد الإيقاف ليدفع أو يصدّر بياناته");
@@ -69,7 +81,8 @@ internal static class LoginEndpoints
     {
         var login = Identifiers.Normalize(request.Login);
         var throttleKey = $"pwd:{login?.Kind}:{login?.Value ?? request.Login}";
-        if (await throttle.IsBlockedAsync(throttleKey, ct))
+        var address = $"pwd-ip:{PublicLimits.AddressOf(http)}";
+        if (await throttle.IsBlockedAsync(address, ct) || !await throttle.TryAsync(throttleKey, Attempts, Quarter, ct))
         {
             return Problem(StatusCodes.Status429TooManyRequests, "too_many_attempts");
         }
@@ -103,7 +116,7 @@ internal static class LoginEndpoints
         var ok = PasswordHasher.Verify(request.Password ?? string.Empty, hash) && personId is not null;
         if (!ok)
         {
-            await throttle.HitAsync(throttleKey, blockAt: 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15), ct);
+            await throttle.HitAsync(address, FailuresPerAddress, Quarter, Quarter, ct);
             await audit.WriteAsync(new AuditEntry("security", "login.password_failed", "denied", personId,
                 IpAddress: http.Connection.RemoteIpAddress?.ToString()), ct);
             return Problem(StatusCodes.Status400BadRequest, "invalid_credentials");
@@ -183,7 +196,7 @@ internal static class LoginEndpoints
     }
 
     private static async Task<IResult> RequestOtpAsync(
-        OtpRequest request, TenantDataSource db, Throttle throttle, IMessageSender sender, HttpContext http, CancellationToken ct)
+        OtpRequest request, TenantDataSource db, Throttle throttle, SameTime time, IMessageSender sender, HttpContext http, CancellationToken ct)
     {
         var phone = Identifiers.NormalizePhone(request.Phone);
         if (phone is null)
@@ -193,14 +206,15 @@ internal static class LoginEndpoints
 
         // الحد لكل رقم ولكل عنوان: ثلاث رسائل كل 10 دقائق للرقم، و300 للعنوان. العنوان الواحد يجمع كثيرين: شبكة المدرسة
         // يوم التعريف، وشركات الجوال التي تُخرج مشتركيها من عناوين مشتركة. والتكلفة يحدها الرقم: لا رسالة إلا لولي أمر معروف.
-        var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var ip = PublicLimits.AddressOf(http);
         if (!await throttle.HitAsync($"otp-send:{phone}", blockAt: 4, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10), ct)
             || !await throttle.HitAsync($"otp-send-ip:{ip}", blockAt: OtpPerAddress + 1, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10), ct))
         {
             return Results.Accepted();
         }
 
-        // لا رسالة لرقم لا يخص ولي أمر في أي مدرسة (حماية من إغراق الرسائل وتكلفتها)
+        // لا رسالة لرقم لا يخص ولي أمر في أي مدرسة (حماية من إغراق الرسائل وتكلفتها)، وينتظر مثل ما يستغرقه الإرسال
+        var since = Stopwatch.GetTimestamp();
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         await using (var cmd = tx.CreateCommand("""
             SELECT 1 FROM identity.person_identifier i
@@ -214,6 +228,7 @@ internal static class LoginEndpoints
             cmd.Parameters.AddWithValue(phone);
             if (await cmd.ExecuteScalarAsync(ct) is null)
             {
+                await time.WaitAsync("otp", ct);
                 return Results.Accepted();
             }
         }
@@ -234,20 +249,24 @@ internal static class LoginEndpoints
         await tx.CommitAsync(ct);
         await sender.SendAsync(new OutboundMessage(MessageChannels.Sms, phone, "auth.otp", "ar",
             new Dictionary<string, string> { ["code"] = code }), ct);
+        time.Took("otp", Stopwatch.GetElapsedTime(since));
         return Results.Accepted();
     }
 
     internal static byte[] OtpHash(Guid challengeId, string code) => SecretTokens.Hash($"{challengeId:N}:{code}");
 
     private static async Task<IResult> ForgotPasswordAsync(
-        ForgotPasswordRequest request, TenantDataSource db, Throttle throttle, IMessageSender sender,
-        IOptions<AuthSettings> settings, CancellationToken ct)
+        ForgotPasswordRequest request, TenantDataSource db, Throttle throttle, SameTime time, IMessageSender sender,
+        IOptions<AuthSettings> settings, HttpContext http, CancellationToken ct)
     {
         if (Identifiers.Normalize(request.Login) is not { } login
-            || !await throttle.HitAsync($"reset:{login.Value}", blockAt: 4, TimeSpan.FromHours(1), TimeSpan.FromHours(1), ct))
+            || !await throttle.HitAsync($"reset:{login.Value}", blockAt: 4, TimeSpan.FromHours(1), TimeSpan.FromHours(1), ct)
+            || !await throttle.HitAsync($"reset-ip:{PublicLimits.AddressOf(http)}", FailuresPerAddress, TimeSpan.FromHours(1), TimeSpan.FromHours(1), ct))
         {
             return Results.Accepted();
         }
+
+        var since = Stopwatch.GetTimestamp();
 
         var token = SecretTokens.New();
         await using var tx = await db.BeginWithoutTenantAsync(ct);
@@ -263,6 +282,7 @@ internal static class LoginEndpoints
         cmd.Parameters.AddWithValue(SecretTokens.Hash(token));
         if (await cmd.ExecuteScalarAsync(ct) is not Guid person)
         {
+            await time.WaitAsync("reset", ct);
             return Results.Accepted();
         }
 
@@ -270,9 +290,10 @@ internal static class LoginEndpoints
         await sender.SendAsync(new OutboundMessage(login.Kind == "email" ? MessageChannels.Email : MessageChannels.Sms, login.Value,
             "auth.password_reset", "ar", new Dictionary<string, string>
             {
-                ["link"] = new Uri(settings.Value.PortalBaseUrl, $"reset-password?token={token}").ToString(),
+                ["link"] = new Uri(settings.Value.PortalBaseUrl, $"reset-password#token={token}").ToString(),
                 ["token"] = token,
             }, PersonId: person), ct);
+        time.Took("reset", Stopwatch.GetElapsedTime(since));
         return Results.Accepted();
     }
 
@@ -300,6 +321,8 @@ internal static class LoginEndpoints
             }
 
             personId = id;
+            // رسائل أخرى طلبها هو أو غيره في نصف الساعة: لا يبقى منها رابط يغيّر الكلمة الجديدة
+            await tx.Command("UPDATE identity.password_reset SET used_at = now() WHERE person_id = $1 AND used_at IS NULL", personId).RunAsync(ct);
             await SetPasswordAsync(tx, personId, request.Password!, ct);
             await StaffOtp.RevokeDevicesAsync(tx, personId, ct);
             await tx.CommitAsync(ct);
@@ -324,11 +347,23 @@ internal static class LoginEndpoints
     }
 
     /// <summary>شخص له حساب (في مدرسة أخرى مثلًا) يثبت نفسه بكلمة مروره، ولا تُستبدل. ومن لا حساب له يختار كلمة.</summary>
-    internal static async Task<IResult?> ProveAsync(DataTransaction tx, Guid person, string? existingHash, string? password, CancellationToken ct)
+    internal static async Task<IResult?> ProveAsync(DataTransaction tx, Throttle throttle, Guid person, string? existingHash, string? password, CancellationToken ct)
     {
         if (existingHash is not null)
         {
-            return PasswordHasher.Verify(password ?? string.Empty, existingHash) ? null : Problem(StatusCodes.Status400BadRequest, "invalid_credentials");
+            var key = $"pwd-prove:{person}";
+            if (!await throttle.TryAsync(key, Attempts, Quarter, ct))
+            {
+                return Problem(StatusCodes.Status429TooManyRequests, "too_many_attempts");
+            }
+
+            if (!PasswordHasher.Verify(password ?? string.Empty, existingHash))
+            {
+                return Problem(StatusCodes.Status400BadRequest, "invalid_credentials");
+            }
+
+            await throttle.ResetAsync(key, ct);
+            return null;
         }
 
         if (PasswordHasher.Validate(password) is { } error)
@@ -341,12 +376,12 @@ internal static class LoginEndpoints
     }
 
     private static async Task<IResult> AcceptInvitationAsync(
-        AcceptInvitationRequest request, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
+        AcceptInvitationRequest request, TenantDataSource db, Throttle throttle, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         var parts = request.Token?.Split('.', 2);
         if (parts is [OperatorEndpoints.TokenPrefix, var operatorSecret])
         {
-            return await OperatorEndpoints.AcceptAsync(operatorSecret, request.Password, db, audit, http, ct);
+            return await OperatorEndpoints.AcceptAsync(operatorSecret, request.Password, db, throttle, audit, http, ct);
         }
 
         if (parts is not [var tenantPart, var secret] || !Guid.TryParseExact(tenantPart, "N", out var tenantId) || tenantId == Guid.Empty)
@@ -378,7 +413,7 @@ internal static class LoginEndpoints
             existingHash = reader.IsDBNull(4) ? null : reader.GetString(4);
         }
 
-        if (await ProveAsync(tx, personId, existingHash, request.Password, ct) is { } refused)
+        if (await ProveAsync(tx, throttle, personId, existingHash, request.Password, ct) is { } refused)
         {
             return refused;
         }

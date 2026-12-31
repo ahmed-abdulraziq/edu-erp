@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { sessions } from '../auth/session';
 import { LoginPage } from '../pages/auth/LoginPage';
+import { AcceptInvitationPage } from '../pages/auth/PasswordPages';
 import { fakeJwt, json, mockApi } from './api';
 import { renderAt, Route } from './render';
 
@@ -70,5 +71,18 @@ describe('staff sign-in', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('الرمز غير صحيح أو انتهت صلاحيته.');
     await waitFor(() => expect(sessions.get('staff')).toBeNull());
+  });
+
+  it.each(['#token=T-1.a~b', '?token=T-1.a~b'])('takes the invitation from the link: %s', async (link) => {
+    const calls = mockApi({ 'POST /api/core/auth/invitations/accept': () => new Response(null, { status: 204 }) });
+    const user = userEvent.setup();
+    renderAt(`/accept-invitation${link}`, <Route path="/accept-invitation" element={<AcceptInvitationPage />} />);
+
+    await user.type(screen.getByLabelText(/^كلمة المرور الجديدة/), 'admin-password-1');
+    await user.type(screen.getByLabelText(/^تأكيد كلمة المرور/), 'admin-password-1');
+    await user.click(screen.getByRole('button', { name: 'تعيين كلمة المرور' }));
+
+    expect(await screen.findByText(/حسابك جاهز/)).toBeInTheDocument();
+    expect(JSON.parse(calls[0]!.body)).toEqual({ token: 'T-1.a~b', password: 'admin-password-1' });
   });
 });

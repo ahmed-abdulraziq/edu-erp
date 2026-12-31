@@ -6,6 +6,9 @@ namespace EduErp.Platform.Auth;
 /// <summary>إذن تشترطه النقطة: واحد من هذه. نقطة بإذنين منفصلين تحمل اثنتين.</summary>
 public sealed record PermissionRule(IReadOnlyList<string> AnyOf);
 
+/// <summary>النطاق الذي تطلبه نقطة للخدمات وحدها.</summary>
+public sealed record ServiceScopeRule(string Scope);
+
 /// <summary>
 /// فروع الطلب الجاري. يحسبها الوسيط من إذن النقطة قبل أن تبدأ، وتقرؤها <see cref="Data.TenantDataSource"/> عند فتح كل
 /// معاملة، فتفرضها القاعدة على كل استعلام في الطلب، ومنه ما لم يُكتب بعد. الوظائف الخلفية بلا نطاق: ترى المدرسة كلها.

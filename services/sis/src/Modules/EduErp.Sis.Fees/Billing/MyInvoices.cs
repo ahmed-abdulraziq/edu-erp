@@ -55,7 +55,7 @@ internal static class MyInvoiceEndpoints
         endpoints.MapPost("/my/payments/{paymentId:guid}/link", ReceiptLinkAsync).Returns<DocumentLink>("createMyReceiptLink", "Guardian")
             .RequireFeature("sis.fees").RequirePermission(Permission).WritableWhenReadOnly("رابط مؤقت لعرض إيصال صدر؛ لا يكتب شيئًا");
         // بلا دخول: الرابط نفسه هو الإذن، مشفّر وموثّق ومنتهٍ بعد دقائق
-        endpoints.MapGet("/documents/{token}", OpenAsync).WithName("openDocument").WithTags("Guardian").AllowAnonymous()
+        endpoints.MapGet("/documents/{token}", OpenAsync).WithName("openDocument").WithTags("Guardian").AllowAnonymous().RequireRateLimiting(PublicLimits.Pay)
             .OpenInEveryState("رابط لدقائق أنشأه طلب مرّ على الفحص")
             .Produces<IFormFile>(StatusCodes.Status200OK, "application/pdf").ProducesProblem(StatusCodes.Status404NotFound);
     }

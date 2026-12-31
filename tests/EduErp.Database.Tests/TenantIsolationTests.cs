@@ -64,6 +64,26 @@ public sealed class TenantIsolationTests
         }
     }
 
+    /// <summary>
+    /// دالة بصلاحية مالكها تتجاوز أمان الصفوف: لا ينفذها إلا من مُنحها (PostgreSQL يمنح الكل عند الإنشاء)، ومسار بحثها ثابت
+    /// فلا يضع من يستدعيها جدولًا أو دالة مكان ما تقصده.
+    /// </summary>
+    [Theory]
+    [InlineData("core")]
+    [InlineData("sis")]
+    public async Task Functions_with_the_owners_rights_are_granted_by_name_and_fix_their_search_path(string product)
+    {
+        await using var db = await TestDatabase.CreateAsync(product);
+        var functions = await db.QueryAsync("""
+            SELECT n.nspname || '.' || p.proname, p.proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0),
+                   coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=%'
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1
+            """, r => (Name: r.GetString(0), Public: r.GetBoolean(1), Fixed: r.GetBoolean(2)));
+
+        Assert.NotEmpty(functions);
+        Assert.Empty(functions.Where(f => f.Public || !f.Fixed).Select(f => f.Name));
+    }
+
     /// <summary>عرض بصلاحية مالكه يتجاوز أمان الصفوف، فيرى من نسي شرط المستأجر صفوف غيره.</summary>
     [Theory]
     [InlineData("core")]

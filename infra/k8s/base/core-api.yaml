@@ -41,7 +41,7 @@ spec:
             - { name: http, containerPort: 8080 }
           envFrom:
             - configMapRef: { name: core-api }
-            - secretRef: { name: core-field-keys }   # FieldEncryption__*: مفتاح توقيع فواتيرنا وشهادته
+            - secretRef: { name: core-field-keys }   # FieldEncryption__*: توقيع فواتيرنا، ومفاتيح أسرار تطبيق المصادقة
             - secretRef: { name: core-billing }      # Billing__MoyasarSecretKey وBilling__MoyasarPublishableKey لحسابنا نحن
             - secretRef: { name: core-sms }          # Notifications__Sms__Providers__<0|1>__Key وReceiptKey: الأساسي ثم الاحتياطي
           env:

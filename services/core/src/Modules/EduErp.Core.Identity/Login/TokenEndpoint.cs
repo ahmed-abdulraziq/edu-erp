@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Crypto;
 using EduErp.Core.Identity.Storage;
+using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
 using EduErp.Platform.Data;
 using Microsoft.AspNetCore;
@@ -75,7 +76,7 @@ internal static class TokenEndpoint
 
             personId = ticket.PersonId;
             var mfaKey = $"mfa:{personId}";
-            if (await throttle.IsBlockedAsync(mfaKey, ct))
+            if (!await throttle.TryAsync(mfaKey, LoginEndpoints.Attempts, LoginEndpoints.Quarter, ct))
             {
                 return Reject("too_many_attempts");
             }
@@ -90,7 +91,6 @@ internal static class TokenEndpoint
             };
             if (!verified)
             {
-                await throttle.HitAsync(mfaKey, blockAt: 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15), ct);
                 await audit.WriteAsync(new AuditEntry("security", "login.mfa_failed", "denied", personId, IpAddress: ip), ct);
                 return Reject("invalid_code");
             }
@@ -103,7 +103,7 @@ internal static class TokenEndpoint
         else if (request.GrantType == Grants.Otp)
         {
             var phone = Identifiers.NormalizePhone((string?)request["phone"]);
-            var verified = phone is null ? null : await VerifyOtpAsync(db, throttle, phone, (string?)request["code"], ct);
+            var verified = phone is null ? null : await VerifyOtpAsync(db, throttle, phone, (string?)request["code"], PublicLimits.AddressOf(http), ct);
             if (verified is not { } id)
             {
                 await audit.WriteAsync(new AuditEntry("security", "login.otp_failed", "denied", IpAddress: ip), ct);
@@ -119,7 +119,7 @@ internal static class TokenEndpoint
         }
         else if (request.GrantType == Grants.Student)
         {
-            var (person, error) = await studentLogin.VerifyAsync((string?)request["username"], (string?)request["password"], (string?)request["code"], (string?)request["new_password"], ip, ct);
+            var (person, error) = await studentLogin.VerifyAsync((string?)request["username"], (string?)request["password"], (string?)request["code"], (string?)request["new_password"], PublicLimits.AddressOf(http), ct);
             if (person is not { } id)
             {
                 await audit.WriteAsync(new AuditEntry("security", "login.student_failed", "denied", IpAddress: ip), ct);
@@ -245,13 +245,14 @@ internal static class TokenEndpoint
     }
 
     /// <summary>
-    /// رمز OTP لآخر تحدٍّ لم يُستهلك: خمس محاولات للرمز الواحد، وعشر أخطاء في الساعة تحظر الرقم.
+    /// رمز OTP لآخر تحدٍّ لم يُستهلك: خمس محاولات للرمز الواحد تُعد وصف الرمز مقفل، وعشر أخطاء في الساعة تحظر الرقم،
+    /// وثلاثمئة تحظر العنوان (من يخمّن على أرقام كثيرة).
     /// عند النجاح يُعاد الشخص صاحب الرقم، ويُوثَّق الرقم إن لم يكن موثقًا ولا يخص غيره.
     /// </summary>
-    private static async Task<(Guid Person, IReadOnlyList<Guid> Merged)?> VerifyOtpAsync(TenantDataSource db, Throttle throttle, string phone, string? code, CancellationToken ct)
+    private static async Task<(Guid Person, IReadOnlyList<Guid> Merged)?> VerifyOtpAsync(TenantDataSource db, Throttle throttle, string phone, string? code, string address, CancellationToken ct)
     {
-        var failKey = $"otp-verify:{phone}";
-        if (code is null || await throttle.IsBlockedAsync(failKey, ct))
+        var (failKey, addressKey) = ($"otp-verify:{phone}", $"otp-verify-ip:{address}");
+        if (code is null || await throttle.IsBlockedAsync(failKey, ct) || await throttle.IsBlockedAsync(addressKey, ct))
         {
             return null;
         }
@@ -283,6 +284,7 @@ internal static class TokenEndpoint
             await fail.ExecuteNonQueryAsync(ct);
             await tx.CommitAsync(ct);
             await throttle.HitAsync(failKey, blockAt: 10, TimeSpan.FromHours(1), TimeSpan.FromHours(1), ct);
+            await throttle.HitAsync(addressKey, LoginEndpoints.OtpPerAddress, TimeSpan.FromHours(1), TimeSpan.FromHours(1), ct);
             return null;
         }
 

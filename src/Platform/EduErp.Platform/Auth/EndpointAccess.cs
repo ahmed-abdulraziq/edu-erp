@@ -67,7 +67,7 @@ public static class EndpointAccess
     /// <summary>رمز خدمة بالنطاق المطلوب؛ رموز المستخدمين لا تصل واجهات الخدمات.</summary>
     public static TBuilder RequireServiceScope<TBuilder>(this TBuilder builder, string scope)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.WithMetadata(OutsideSchools.Instance).Require("service_scope_required", u => u.HasScope(scope));
+        builder.WithMetadata(OutsideSchools.Instance, new ServiceScopeRule(scope)).Require("service_scope_required", u => u.HasScope(scope));
 
     private static TBuilder Require<TBuilder>(this TBuilder builder, string code, Func<CurrentUser, bool> allowed)
         where TBuilder : IEndpointConventionBuilder

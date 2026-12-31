@@ -51,6 +51,7 @@ builder.Services
 var app = builder.Build();
 
 app.UseEduErpForwardedHeaders(builder.Configuration);
+app.UseNoStore();
 app.UseAuthentication();
 app.UseSubscriptionGuard();
 app.UseAuthorization();

@@ -1,5 +1,8 @@
 using System.Net;
 using EduErp.Core.Identity.Crypto;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace EduErp.Api.Tests;
 
@@ -37,6 +40,94 @@ public sealed class LoginSecurityTests(ApiHost host)
         // حتى كلمة المرور الصحيحة تُرفض أثناء الحظر
         await Flows.ReadAsync(await Flows.PostAsync(_api.Core, "/auth/password",
             new { login = email, password = "admin-password-1" }), HttpStatusCode.TooManyRequests);
+    }
+
+    /// <summary>
+    /// ما يُخمَّن يُعد قبل فحصه: طلبات في اللحظة نفسها لا تمر معًا قبل أن يُسجَّل أولها. من كلمة المرور، ومن رمز تطبيق المصادقة
+    /// (مليون احتمال: بلا حد يصمد أمام التزامن يُخمَّن في دقائق لمن عرف كلمة المرور).
+    /// </summary>
+    [Fact]
+    public async Task Guesses_sent_together_are_counted_one_by_one()
+    {
+        var school = await _api.CreateSchoolAsync();
+        var (email, _) = await _api.SchoolAdminAsync(school);
+        var ticket = (await Flows.ReadAsync(await Flows.PostAsync(_api.Core, "/auth/password",
+            new { login = email, password = "admin-password-1" }), HttpStatusCode.OK)).GetProperty("mfa_token").GetString()!;
+
+        var codes = await Task.WhenAll(Enumerable.Range(0, 15).Select(async i => (await Flows.ReadAsync(
+            await _api.TokenAsync(("grant_type", "urn:edu-erp:grant-type:mfa"), ("client_id", "staff-portal"), ("mfa_token", ticket), ("code", "x" + i)),
+            HttpStatusCode.BadRequest)).GetProperty("error_description").GetString()));
+        Assert.Equal((5, 10), (codes.Count(c => c == "invalid_code"), codes.Count(c => c == "too_many_attempts")));
+
+        var passwords = await Task.WhenAll(Enumerable.Range(0, 15).Select(async i =>
+        {
+            using var response = await Flows.PostAsync(_api.Core, "/auth/password", new { login = email, password = $"wrong-password-{i}" });
+            return response.StatusCode;
+        }));
+        Assert.Equal((5, 10), (passwords.Count(s => s == HttpStatusCode.BadRequest), passwords.Count(s => s == HttpStatusCode.TooManyRequests)));
+    }
+
+    /// <summary>كلمة شائعة على حسابات كثيرة لا تبلغ حد أيٍّ منها، فللعنوان حده. وغيره من العناوين لا يتأثر.</summary>
+    [Fact]
+    public async Task One_address_cannot_try_a_password_on_many_accounts()
+    {
+        async Task<HttpStatusCode> TryAsync(string address)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/auth/password")
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(new { login = Flows.UniqueEmail("spray"), password = "Password-2026" }),
+            };
+            request.Headers.Add(ApiHost.ClientIpHeader, address);
+            using var response = await _api.Core.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await TryAsync("203.0.113.77"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await TryAsync("203.0.113.77"));
+        Assert.Equal(HttpStatusCode.BadRequest, await TryAsync("203.0.113.78"));
+    }
+
+    [Fact]
+    public async Task A_used_reset_link_kills_the_others()
+    {
+        var school = await _api.CreateSchoolAsync();
+        var (email, _) = await _api.SchoolAdminAsync(school);
+        async Task<string> LinkAsync()
+        {
+            await Flows.ReadAsync(await Flows.PostAsync(_api.Core, "/auth/password/forgot", new { login = email }), HttpStatusCode.Accepted);
+            return _api.LastToken(email);
+        }
+
+        var (first, second) = (await LinkAsync(), await LinkAsync());
+        Assert.NotEqual(first, second);
+        await Flows.ReadAsync(await Flows.PostAsync(_api.Core, "/auth/password/reset", new { token = second, password = "admin-password-2" }), HttpStatusCode.NoContent);
+        await Flows.ReadAsync(await Flows.PostAsync(_api.Core, "/auth/password/reset", new { token = first, password = "admin-password-3" }), HttpStatusCode.BadRequest);
+        await Flows.ReadAsync(await Flows.PostAsync(_api.Core, "/auth/password", new { login = email, password = "admin-password-2" }), HttpStatusCode.OK);
+    }
+
+    /// <summary>من حصل على نسخة من القاعدة وحدها لا يفتح أسرار تطبيق المصادقة التي فيها. وما حُفظ نصًا من قبل يُشفَّر عند قراءته.</summary>
+    [Fact]
+    public async Task The_keys_that_open_authenticator_secrets_are_never_stored_in_the_clear()
+    {
+        var school = await _api.CreateSchoolAsync();
+        await _api.SchoolAdminAsync(school); // سجّل تطبيق مصادقة
+        Assert.True(await host.CoreDb.ScalarAsync("SELECT count(*) FROM identity.data_protection_key") > 0);
+        Assert.Equal(0, await host.CoreDb.ScalarAsync("SELECT count(*) FROM identity.data_protection_key WHERE xml IS NOT NULL OR position('<key'::bytea in xml_enc) > 0"));
+
+        var name = $"old-{Guid.NewGuid():N}";
+        await host.CoreDb.ExecuteAsync($"INSERT INTO identity.data_protection_key (friendly_name, xml) VALUES ('{name}', '<old name=\"{name}\" />')");
+        var store = host.Core.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!;
+        for (var read = 0; read < 2; read++) // الثانية من المشفَّر
+        {
+            Assert.Contains(store.GetAllElements(), e => e.Attribute("name")?.Value == name);
+            Assert.Equal(1, await host.CoreDb.ScalarAsync($"SELECT count(*) FROM identity.data_protection_key WHERE friendly_name = '{name}' AND xml IS NULL AND xml_enc IS NOT NULL"));
+        }
+
+        await host.CoreDb.ExecuteAsync($"DELETE FROM identity.data_protection_key WHERE friendly_name = '{name}'");
     }
 
     [Fact]

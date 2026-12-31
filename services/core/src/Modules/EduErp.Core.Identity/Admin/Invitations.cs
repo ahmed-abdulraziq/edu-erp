@@ -113,7 +113,8 @@ internal sealed class Invitations(IMessageSender sender, IOptions<AuthSettings> 
         return sender.SendAsync(new OutboundMessage(MessageChannels.Email, invitation.Email, "auth.invitation", locale,
             new Dictionary<string, string>
             {
-                ["link"] = new Uri(settings.Value.PortalBaseUrl, $"accept-invitation?token={invitation.Token}").ToString(),
+                // الرمز بعد #: لا يصل خادمًا ولا سجل وصول ولا موازن أحمال، ويقرؤه المتصفح وحده
+                ["link"] = new Uri(settings.Value.PortalBaseUrl, $"accept-invitation#token={invitation.Token}").ToString(),
                 ["token"] = invitation.Token,
             }, invitation.Tenant, invitation.PersonId), ct);
     }

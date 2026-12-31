@@ -6,6 +6,7 @@ namespace EduErp.Core.Identity.Storage;
 /// <summary>
 /// حدود المحاولات في القاعدة، فتسري على كل نسخ الخدمة. المفتاح يُخزَّن ملخّصًا.
 /// كل ضربة تُحسب في نافذة؛ عند بلوغ <c>blockAt</c> يُحظر المفتاح مدة <c>block</c>.
+/// ما يُخمَّن (كلمة مرور أو رمز) يُعد قبل فحصه بـ <see cref="TryAsync"/>: لو عُدّ بعده لمرّت طلبات متزامنة كثيرة قبل أن يُسجَّل أولها.
 /// </summary>
 internal sealed class Throttle(TenantDataSource db)
 {
@@ -42,6 +43,12 @@ internal sealed class Throttle(TenantDataSource db)
         await tx.CommitAsync(ct);
         return !blocked && hits < blockAt;
     }
+
+    /// <summary>
+    /// محاولة تُعد قبل أن يُنظر فيها: يسمح بـ <paramref name="attempts"/> في النافذة، ثم يحظر المفتاح مثلها.
+    /// من نجح يمسح ما عُدّ عليه بـ <see cref="ResetAsync"/>.
+    /// </summary>
+    public Task<bool> TryAsync(string key, int attempts, TimeSpan window, CancellationToken ct) => HitAsync(key, attempts + 1, window, window, ct);
 
     public async Task<bool> IsBlockedAsync(string key, CancellationToken ct)
     {

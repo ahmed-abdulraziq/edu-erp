@@ -55,6 +55,19 @@ public sealed class SessionTests(ApiHost host)
         Assert.Equal(schoolB.TenantId, me.GetProperty("tenant_id").GetGuid());
     }
 
+    /// <summary>ردود فيها بيانات طلاب وأسر لا تبقى في متصفح جهاز مشترك بعد الخروج.</summary>
+    [Fact]
+    public async Task Answers_are_never_stored_on_the_way()
+    {
+        var school = await _api.CreateSchoolAsync();
+        var (_, admin) = await _api.SchoolAdminAsync(school);
+        foreach (var (client, path) in new[] { (_api.Core, "/auth/me"), (_api.Sis, "/me"), (_api.Sis, "/students"), (_api.Sis, "/no-such-page") })
+        {
+            using var response = await Flows.GetAsync(client, path, admin);
+            Assert.True(response.Headers.CacheControl?.NoStore, path);
+        }
+    }
+
     [Fact]
     public async Task Switching_to_a_profile_of_someone_else_is_refused()
     {

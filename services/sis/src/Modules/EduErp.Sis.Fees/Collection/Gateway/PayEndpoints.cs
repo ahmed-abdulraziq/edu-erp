@@ -37,15 +37,15 @@ internal static class PayEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/pay/{token}", PageAsync).Returns<PayPage>("getPayPage", "Pay").AllowAnonymous()
+        endpoints.MapGet("/pay/{token}", PageAsync).Returns<PayPage>("getPayPage", "Pay").AllowAnonymous().RequireRateLimiting(PublicLimits.Pay)
             .OpenInEveryState("ولي الأمر يرى فاتورته، وزر الدفع يختفي إن توقفت الكتابة");
-        endpoints.MapPost("/pay/{token}/checkout", LinkCheckoutAsync).Returns<CheckoutLink>("startLinkCheckout", "Pay").AllowAnonymous()
+        endpoints.MapPost("/pay/{token}/checkout", LinkCheckoutAsync).Returns<CheckoutLink>("startLinkCheckout", "Pay").AllowAnonymous().RequireRateLimiting(PublicLimits.Pay)
             .ChecksSubscriptionItself("المدرسة من رابط الرسالة: لا دفعة جديدة في القراءة فقط");
-        endpoints.MapPost("/pay/{token}/sadad", LinkSadadAsync).Returns<SadadBill>("getLinkSadadNumber", "Pay").AllowAnonymous()
+        endpoints.MapPost("/pay/{token}/sadad", LinkSadadAsync).Returns<SadadBill>("getLinkSadadNumber", "Pay").AllowAnonymous().RequireRateLimiting(PublicLimits.Pay)
             .ChecksSubscriptionItself("المدرسة من رابط الرسالة: لا دفعة جديدة في القراءة فقط");
-        endpoints.MapPost("/pay/{token}/refresh", RefreshAsync).Returns<PayPage>("refreshPayPage", "Pay").AllowAnonymous()
+        endpoints.MapPost("/pay/{token}/refresh", RefreshAsync).Returns<PayPage>("refreshPayPage", "Pay").AllowAnonymous().RequireRateLimiting(PublicLimits.Pay)
             .OpenInEveryState("يسأل البوابة عن دفعة بدأت: مال وصل حساب المدرسة يُسجَّل دائمًا");
-        endpoints.MapPost("/pay/{token}/trial", TrialPaymentAsync).Returns<PayPage>("payTrialInvoice", "Pay").AllowAnonymous()
+        endpoints.MapPost("/pay/{token}/trial", TrialPaymentAsync).Returns<PayPage>("payTrialInvoice", "Pay").AllowAnonymous().RequireRateLimiting(PublicLimits.Pay)
             .ChecksSubscriptionItself("المدرسة من رابط الفاتورة، والدفعة التجريبية لا تُسجل إلا في التجربة");
         endpoints.MapGet("/fees/invoices/{invoiceId:guid}/pay-link", PayLinkAsync).Returns<CheckoutLink>("getInvoicePayLink", "Collection").RequireFeature(Feature).RequirePermission("sis.fees.collect");
         endpoints.MapPost("/pay/notifications/{checkoutId:guid}", NotifiedAsync).ExcludeFromDescription().AllowAnonymous()

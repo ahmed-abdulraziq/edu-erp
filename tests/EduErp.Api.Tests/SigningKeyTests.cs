@@ -85,6 +85,8 @@ public sealed class SigningKeyTests(ApiHost host) : IDisposable
         b.UseSetting("Auth:Issuer", ApiHost.Issuer);
         b.UseSetting("Auth:RequireHttps", "false");
         b.UseSetting("Auth:SisServiceSecret", ApiHost.SisServiceSecret);
+        b.UseSetting("FieldEncryption:CurrentVersion", "1");
+        b.UseSetting("FieldEncryption:Keys:1", ApiHost.FieldKeyV1);
         b.ConfigureTestServices(s => s.RemoveAll<IHostedService>());
     }
 

@@ -159,7 +159,7 @@ async function main() {
   );
   check('الدعوة وصلت بالبريد', Boolean(mail), mail?.Subject);
   const body = await json(`${MAILPIT}/api/v1/message/${mail.ID}`);
-  const link = body.Text.match(/https?:\/\/\S+accept-invitation\?token=[\w.~%-]+/)?.[0]?.replace(/^https?:\/\/[^/]+/, WEB); // على البوابة التي يعمل عليها العرض
+  const link = body.Text.match(/https?:\/\/\S+accept-invitation#token=[\w.~%-]+/)?.[0]?.replace(/^https?:\/\/[^/]+/, WEB); // على البوابة التي يعمل عليها العرض
   check('رابط الدعوة إلى البوابة', Boolean(link), link?.replace(/token=.*/, 'token=…'));
 
   const admin = await (await browser.newContext(desktop)).newPage();

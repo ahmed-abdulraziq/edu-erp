@@ -99,8 +99,8 @@ async function apiSignIn(login, password, clientId) {
 async function invitationLink(email) {
   const mail = await wait(async () => (await json(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).messages?.[0], 30);
   const body = await json(`${MAILPIT}/api/v1/message/${mail.ID}`);
-  const link = new URL(body.Text.match(/https?:\/\/\S+accept-invitation\?token=[\w.~%-]+/)[0]);
-  return `${WEB}${link.pathname}${link.search}`; // الرابط على البوابة التي يعمل عليها العرض
+  const link = new URL(body.Text.match(/https?:\/\/\S+accept-invitation#token=[\w.~%-]+/)[0]);
+  return `${WEB}${link.pathname}${link.hash}`; // الرابط على البوابة التي يعمل عليها العرض
 }
 
 /** قبول الدعوة في المتصفح ثم الدخول بكلمة المرور وتطبيق المصادقة. */

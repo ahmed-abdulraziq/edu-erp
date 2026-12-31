@@ -1,6 +1,7 @@
 using EduErp.Core.Contracts;
 using EduErp.Core.Identity.Crypto;
 using EduErp.Core.Identity.Login;
+using EduErp.Core.Identity.Storage;
 using EduErp.Platform;
 using EduErp.Platform.Api;
 using EduErp.Platform.Auth;
@@ -99,7 +100,7 @@ internal static class OperatorEndpoints
 
         var token = $"{TokenPrefix}.{secret}";
         await sender.SendAsync(new OutboundMessage(MessageChannels.Email, email!, "auth.operator_invitation", request.Locale == "en" ? "en" : "ar",
-            new Dictionary<string, string> { ["link"] = new Uri(settings.Value.PortalBaseUrl, $"accept-invitation?token={token}").ToString(), ["token"] = token }, null, person), ct);
+            new Dictionary<string, string> { ["link"] = new Uri(settings.Value.PortalBaseUrl, $"accept-invitation#token={token}").ToString(), ["token"] = token }, null, person), ct);
         await AuditAsync(audit, "operator.invited", actor, person, http, ct);
         return Results.Json(await ReadAsync(db, http, ct), statusCode: StatusCodes.Status201Created);
     }
@@ -111,7 +112,7 @@ internal static class OperatorEndpoints
     private static Task<List<bool>> LockAsync(DataTransaction tx, CancellationToken ct) => tx.Command("SELECT pg_advisory_xact_lock(hashtextextended('operators', 0))").ListAsync(_ => true, ct);
 
     /// <summary>من صفحة قبول الدعوة نفسها. البريد يوثَّق، والصلاحية تبدأ.</summary>
-    public static async Task<IResult> AcceptAsync(string secret, string? password, TenantDataSource db, IAuditLog audit, HttpContext http, CancellationToken ct)
+    public static async Task<IResult> AcceptAsync(string secret, string? password, TenantDataSource db, Throttle throttle, IAuditLog audit, HttpContext http, CancellationToken ct)
     {
         await using var tx = await db.BeginWithoutTenantAsync(ct);
         var found = await tx.Command("""
@@ -124,7 +125,7 @@ internal static class OperatorEndpoints
             return LoginEndpoints.Problem(StatusCodes.Status400BadRequest, "invalid_token");
         }
 
-        if (await LoginEndpoints.ProveAsync(tx, invitation.Person, invitation.Hash, password, ct) is { } refused)
+        if (await LoginEndpoints.ProveAsync(tx, throttle, invitation.Person, invitation.Hash, password, ct) is { } refused)
         {
             return refused;
         }

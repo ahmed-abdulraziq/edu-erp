@@ -262,6 +262,8 @@ class ApiClient {
           return AppliedTemplate.fromJson(value);
         case 'ApplyPageInfo':
           return ApplyPageInfo.fromJson(value);
+        case 'ApproveCorrection':
+          return ApproveCorrection.fromJson(value);
         case 'ApproveRolloverRequest':
           return ApproveRolloverRequest.fromJson(value);
         case 'ArrearsAging':
@@ -384,6 +386,14 @@ class ApiClient {
           return CumulativeAverage.fromJson(value);
         case 'CumulativeYear':
           return CumulativeYear.fromJson(value);
+        case 'DataRequestDetail':
+          return DataRequestDetail.fromJson(value);
+        case 'DataRequestList':
+          return DataRequestList.fromJson(value);
+        case 'DataRequestRow':
+          return DataRequestRow.fromJson(value);
+        case 'DataSubject':
+          return DataSubject.fromJson(value);
         case 'DecisionRequest':
           return DecisionRequest.fromJson(value);
         case 'DeclineMoveRequest':
@@ -418,8 +428,16 @@ class ApiClient {
           return EInvoiceStatus.fromJson(value);
         case 'EnrollmentInfo':
           return EnrollmentInfo.fromJson(value);
+        case 'EraseData':
+          return EraseData.fromJson(value);
+        case 'ErasureItem':
+          return ErasureItem.fromJson(value);
+        case 'ErasurePreview':
+          return ErasurePreview.fromJson(value);
         case 'ExportPartInfo':
           return ExportPartInfo.fromJson(value);
+        case 'ExtendRequest':
+          return ExtendRequest.fromJson(value);
         case 'FeeItem':
           return FeeItem.fromJson(value);
         case 'FeeOptions':
@@ -622,6 +640,8 @@ class ApiClient {
           return MovedStudent.fromJson(value);
         case 'MyApplication':
           return MyApplication.fromJson(value);
+        case 'MyDataRequests':
+          return MyDataRequests.fromJson(value);
         case 'MyInvoice':
           return MyInvoice.fromJson(value);
         case 'MyInvoiceDetail':
@@ -640,12 +660,16 @@ class ApiClient {
           return MyStep.fromJson(value);
         case 'MyTill':
           return MyTill.fromJson(value);
+        case 'NewDataRequest':
+          return NewDataRequest.fromJson(value);
         case 'NewDocumentRequest':
           return NewDocumentRequest.fromJson(value);
         case 'NewRefundRequest':
           return NewRefundRequest.fromJson(value);
         case 'NextInstallment':
           return NextInstallment.fromJson(value);
+        case 'OpenCorrection':
+          return OpenCorrection.fromJson(value);
         case 'OpenGrade':
           return OpenGrade.fromJson(value);
         case 'OpenRound':
@@ -732,6 +756,8 @@ class ApiClient {
           return ReconciliationRun.fromJson(value);
         case 'ReconciliationStatus':
           return ReconciliationStatus.fromJson(value);
+        case 'RecordDataRequest':
+          return RecordDataRequest.fromJson(value);
         case 'RecordFoundRequest':
           return RecordFoundRequest.fromJson(value);
         case 'RecordMark':
@@ -750,6 +776,8 @@ class ApiClient {
           return Refundable.fromJson(value);
         case 'RefundablePayment':
           return RefundablePayment.fromJson(value);
+        case 'RefuseRequest':
+          return RefuseRequest.fromJson(value);
         case 'RegisterRequest':
           return RegisterRequest.fromJson(value);
         case 'RegistrationPreview':

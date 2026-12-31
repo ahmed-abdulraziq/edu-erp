@@ -8,7 +8,8 @@
 #   5) أداة edu-tenant-restore تنقل صفوف المدرسة المتضررة من المؤقتة إلى الحية في معاملة واحدة.
 #   6) التحقق: كل جدول للمدرسة المستعادة يطابق بصمته عند T، وبصمة الأخرى كما كانت قبل الاستعادة (بنشاطها بعد T).
 #   7) وملفات المدرسة (شهاداتها) في مخزنها المستقل: كل صف استُعيد يجد ملفه كما كُتب، وملف ناقص أو متغير يُكتشف.
-#   8) وإصدار مستند مالي أو شهادة بعد T يجعل الأداة ترفض الاستعادة.
+#   8) ومن حُذفت بياناته بطلبه بعد T لا تعيده الاستعادة، في القاعدتين.
+#   9) وإصدار مستند مالي أو شهادة بعد T يجعل الأداة ترفض الاستعادة.
 #
 # يحتاج docker وdotnet. يكتب الأدلة في artifacts/restore-drill/ ويخرج بغير صفر عند أي اختلاف.
 set -euo pipefail
@@ -95,6 +96,20 @@ INSERT INTO admission.application (id, tenant_id, academic_year_id, grade_id, ph
   FROM (SELECT id FROM academic.academic_year WHERE tenant_id = '$SIS_DAMAGED' LIMIT 1) y, (SELECT id FROM academic.grade WHERE tenant_id = '$SIS_DAMAGED' LIMIT 1) g;
 INSERT INTO admission.session (token_hash, tenant_id, phone, expires_at) VALUES (sha256('applicant'), '$SIS_DAMAGED', '+966500000009', now() + interval '2 hours');
 SQL
+# طالبة غادرت وأمها، وتطلب الأم بعد T حذف بياناتهما (الخطوة 8)
+psql_primary -d edu_sis <<SQL
+INSERT INTO student.student (id, tenant_id, profile_id, person_id, student_number, legal_name, birth_date, gender, nationality, id_type, id_number, status)
+  VALUES ('d9000000-0000-0000-0000-000000000001', '$SIS_DAMAGED', 'd9100000-0000-0000-0000-000000000001', 'd9200000-0000-0000-0000-000000000001', 'A-9009', '{"ar":"طالبة غادرت"}', '2016-02-02', 'female', 'EG', 'passport', 'P9009', 'withdrawn');
+INSERT INTO ref.person (person_id, display_name, preferred_locale, status, version) VALUES ('e9200000-0000-0000-0000-000000000001', '{"ar":"أم الطالبة"}', 'ar', 'active', 1);
+INSERT INTO ref.profile (tenant_id, profile_id, person_id, kind, status, version) VALUES ('$SIS_DAMAGED', 'e9100000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000001', 'guardian', 'active', 1);
+INSERT INTO student.guardian_link (tenant_id, student_id, guardian_profile_id, guardian_person_id, relationship, is_financially_responsible, is_authorized_pickup, is_primary_contact, valid_from)
+  VALUES ('$SIS_DAMAGED', 'd9000000-0000-0000-0000-000000000001', 'e9100000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000001', 'mother', true, true, true, '2027-08-01');
+SQL
+psql_primary -d edu_core <<SQL
+INSERT INTO identity.person (id, display_name) VALUES ('e9200000-0000-0000-0000-000000000001', '{"ar":"أم الطالبة"}');
+INSERT INTO identity.person_identifier (person_id, kind, value_normalized, verified_at) VALUES ('e9200000-0000-0000-0000-000000000001', 'phone', '+966500009009', now());
+INSERT INTO identity.profile (id, person_id, tenant_id, kind, status) VALUES ('e9100000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000001', '$CORE_DAMAGED', 'guardian', 'active');
+SQL
 sleep 1
 T=$(psql_primary -d postgres -tAc "SELECT now()")
 sleep 1
@@ -118,6 +133,14 @@ SQL
 psql_primary -d edu_core <<SQL
 DELETE FROM identity.role_assignment WHERE tenant_id = '$CORE_DAMAGED';
 UPDATE identity.profile SET status = 'ended', valid_to = current_date + 1 WHERE tenant_id = '$CORE_DAMAGED';
+-- موظف أُضيف بعد T، وله جلسة ودعوة وإشعار: لا يعود، ولا يمنع الاستعادة
+INSERT INTO identity.person (id, display_name) VALUES ('e9200000-0000-0000-0000-000000000002', '{"ar":"موظف جديد"}');
+INSERT INTO identity.person_identifier (id, person_id, kind, value_normalized, verified_at) VALUES ('e9300000-0000-0000-0000-000000000002', 'e9200000-0000-0000-0000-000000000002', 'email', 'new@school.test', now());
+INSERT INTO identity.profile (id, person_id, tenant_id, kind, status) VALUES ('e9100000-0000-0000-0000-000000000002', 'e9200000-0000-0000-0000-000000000002', '$CORE_DAMAGED', 'staff', 'active');
+INSERT INTO identity.session (id, person_id, client_id, profile_id, expires_at) VALUES (gen_random_uuid(), 'e9200000-0000-0000-0000-000000000002', 'staff-portal', 'e9100000-0000-0000-0000-000000000002', now() + interval '1 hour');
+INSERT INTO identity.invitation (tenant_id, profile_id, identifier_id, token_hash, expires_at) VALUES ('$CORE_DAMAGED', 'e9100000-0000-0000-0000-000000000002', 'e9300000-0000-0000-0000-000000000002', sha256('x'), now() + interval '1 day');
+INSERT INTO notify.message (tenant_id, recipient_person_id, recipient_profile_id, template_code, channel, source_product, idempotency_key, payload, locale, recipient_hint)
+  VALUES ('$CORE_DAMAGED', 'e9200000-0000-0000-0000-000000000002', 'e9100000-0000-0000-0000-000000000002', 'x', 'in_app', 'core', 'drill', '{}', 'ar', 'x');
 INSERT INTO org.org_unit (tenant_id, kind, name, code) VALUES ('$CORE_OTHER', 'campus', '{"ar":"فرع جديد"}', 'new-campus');
 SQL
 "$TOOL" snapshot --db "$(conn "$PRIMARY_PORT" edu_sis)" --tenant "$SIS_DAMAGED" > "$OUT/sis-damaged-after-mistake.json"
@@ -166,6 +189,9 @@ echo "   sis: $rows rows in $tables non-empty tables restored"
 applicant=$(psql_primary -d edu_sis -tAc "SELECT (SELECT count(*) FROM admission.application WHERE tenant_id = '$SIS_DAMAGED') || ' ' || (SELECT count(*) FROM admission.session) || ' ' || (SELECT count(*) FROM admission.deletion WHERE tenant_id = '$SIS_DAMAGED')")
 if [ "$applicant" = "1 0 1" ]; then echo "   OK    the application is back, its ended session is not, and the deletion log keeps its line"; else echo "   FAIL  application, sessions, deletion log: $applicant"; fail=1; fi
 
+staff=$(psql_primary -d edu_core -tAc "SELECT (SELECT count(*) FROM identity.profile WHERE id = 'e9100000-0000-0000-0000-000000000002') || ' ' || (SELECT count(*) FROM identity.session WHERE person_id = 'e9200000-0000-0000-0000-000000000002' AND ended_at IS NULL) || ' ' || (SELECT count(*) FROM notify.message WHERE idempotency_key = 'drill')")
+if [ "$staff" = "0 0 1" ]; then echo "   OK    a member of staff added after T is gone, their session is ended, the message sent stays"; else echo "   FAIL  profile, open sessions, messages: $staff"; fail=1; fi
+
 step "7) The restored school's files: every row finds its file as it was stored"
 expect() { # رمز الخروج المتوقع، والوصف، والأمر
   local want=$1 what=$2; shift 2
@@ -180,7 +206,29 @@ one="$STORE/${SIS_DAMAGED//-/}/f0000000000000000000000000000001"
 mv "$one" "$one.away"; expect 4 "a missing file is reported" files; mv "$one.away" "$one"
 cp "$one" "$OUT/one"; printf x >> "$one"; expect 4 "a changed file is reported" files; mv "$OUT/one" "$one"
 
-step "8) A certificate, or a financial document, issued after T blocks the restore"
+step "8) Someone erased at their own request after T stays erased"
+psql_primary -d edu_sis >/dev/null <<SQL
+INSERT INTO privacy.request (id, tenant_id, number, kind, student_id, requester_profile_id, source, status, received_on, due_on, created_by)
+  VALUES ('f9000000-0000-0000-0000-000000000001', '$SIS_DAMAGED', 'DR-2027-000007', 'erasure', 'd9000000-0000-0000-0000-000000000001', 'e9100000-0000-0000-0000-000000000001', 'app', 'open', current_date, current_date + 15, gen_random_uuid());
+BEGIN;
+SELECT set_config('app.tenant_id', '$SIS_DAMAGED', true);
+SELECT privacy.erase('f9000000-0000-0000-0000-000000000001', true, true, gen_random_uuid());
+COMMIT;
+SQL
+psql_primary -d edu_core -c "SELECT identity.erase('f9000000-0000-0000-0000-000000000001', '$CORE_DAMAGED', ARRAY['e9100000-0000-0000-0000-000000000001']::uuid[], 'd9000000-0000-0000-0000-000000000001', true)" >/dev/null
+"$TOOL" restore --source "$(conn "$SCRATCH_PORT" edu_sis)" --target "$(conn "$PRIMARY_PORT" edu_sis)" --tenant "$SIS_DAMAGED" | tail -1
+"$TOOL" restore --source "$(conn "$SCRATCH_PORT" edu_core)" --target "$(conn "$PRIMARY_PORT" edu_core)" --tenant "$CORE_DAMAGED" | tail -1
+for db in sis core; do
+  docker exec edu-drill-primary pg_dump -U postgres --data-only --inserts "edu_$db" > "$OUT/$db.sql" 2>/dev/null
+  [ "$(grep -c '^INSERT' "$OUT/$db.sql")" -gt 50 ] || { echo "   FAIL  $db: the dump is empty"; fail=1; }
+  if grep -qE "طالبة غادرت|أم الطالبة|P9009|966500009009" "$OUT/$db.sql"; then echo "   FAIL  $db: the erased person is back"; grep -nE "طالبة غادرت|أم الطالبة|P9009|966500009009" "$OUT/$db.sql" | cut -c1-120; fail=1
+  else echo "   OK    $db: no row of the whole database names the erased mother or student"; fi
+  rm -f "$OUT/$db.sql"
+done
+number=$(psql_primary -d edu_sis -tAc "SELECT platform.next_document_number('$SIS_DAMAGED', 'DR', 2027)")
+if [ "$number" = DR-2027-000008 ]; then echo "   OK    the next request number is new ($number)"; else echo "   FAIL  request number $number is used twice"; fail=1; fi
+
+step "9) A certificate, or a financial document, issued after T blocks the restore"
 restore_sis() { "$TOOL" restore --source "$(conn "$SCRATCH_PORT" edu_sis)" --target "$(conn "$PRIMARY_PORT" edu_sis)" --tenant "$SIS_DAMAGED"; }
 psql_primary -d edu_sis -c "INSERT INTO documents.document (id, tenant_id, number, kind, student_id, snapshot, checks, verify_code, file_id, sha256, visible_to_guardian)
   VALUES ('f1000000-0000-0000-0000-000000000001', '$SIS_DAMAGED', 'DOC-2027-000001', 'enrollment', 'd0000000-0000-0000-0000-000000000001', '{}', '{}',
@@ -199,7 +247,7 @@ COMMIT;
 SQL
 expect 3 "refused after a credit note, nothing changed" restore_sis
 
-step "9) A school deleted by an approved request never comes back from a backup"
+step "10) A school deleted by an approved request never comes back from a backup"
 psql_primary -d edu_sis -c "INSERT INTO lifecycle.deletion (request_id, tenant_id, requested_by, approved_by, retention_ended_on)
   VALUES (gen_random_uuid(), '$SIS_DAMAGED', gen_random_uuid(), gen_random_uuid(), current_date - 1)"
 expect 3 "refused after an approved deletion, nothing changed" restore_sis

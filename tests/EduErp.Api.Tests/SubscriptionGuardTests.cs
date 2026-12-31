@@ -57,6 +57,16 @@ public sealed partial class SubscriptionGuardTests(ApiHost host) : ResultsTestBa
         return (response.StatusCode, text.StartsWith('{') && System.Text.Json.JsonDocument.Parse(text).RootElement.TryGetProperty("code", out var code) ? code.GetString() : null);
     }
 
+    private static readonly string[] WritableWhenReadOnly =
+    [
+        "POST /my/children/{studentId:guid}/results/{releaseId:guid}/notice", "POST /my/invoices/{invoiceId:guid}/link", "POST /my/payments/{paymentId:guid}/link",
+        // حق نظامي لصاحب البيانات، بموعد لا يوقفه تأخر المدرسة عن السداد
+        "POST /data-requests", "POST /data-requests/{requestId:guid}/correct", "POST /data-requests/{requestId:guid}/deliver", "POST /data-requests/{requestId:guid}/erase",
+        "POST /data-requests/{requestId:guid}/extend", "POST /data-requests/{requestId:guid}/file", "POST /data-requests/{requestId:guid}/refuse",
+        "POST /my/data-requests", "POST /my/data-requests/{requestId:guid}/cancel", "POST /my/data-requests/{requestId:guid}/file",
+        "POST /student/data-requests", "POST /student/data-requests/{requestId:guid}/cancel", "POST /student/data-requests/{requestId:guid}/file",
+    ];
+
     [Fact]
     public void Every_endpoint_is_guarded_or_says_why_not()
     {
@@ -66,7 +76,7 @@ public sealed partial class SubscriptionGuardTests(ApiHost host) : ResultsTestBa
         Assert.Empty(all.Where(r => r.Exempt is { Reason.Length: < 20 }).Select(r => $"{r}: a reason, please"));
         // «ReadOnly» للعرض وحده: كل كتابة مستثناة من القراءة فقط مذكورة هنا بالاسم، فلا يُضاف استثناء دون أن يراه مراجع
         Assert.Equal(
-            ["POST /my/children/{studentId:guid}/results/{releaseId:guid}/notice", "POST /my/invoices/{invoiceId:guid}/link", "POST /my/payments/{paymentId:guid}/link"],
+            WritableWhenReadOnly.Order(StringComparer.Ordinal),
             all.Where(r => r is { Reads: false, Exempt.Scope: SubscriptionScope.ReadOnly }).Select(r => $"{r.Method} {r.Path}").Order(StringComparer.Ordinal));
     }
 

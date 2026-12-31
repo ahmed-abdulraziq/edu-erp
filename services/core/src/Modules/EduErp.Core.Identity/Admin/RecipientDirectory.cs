@@ -32,4 +32,14 @@ internal sealed class RecipientDirectory(TenantDataSource db) : IRecipientDirect
 
         return recipients;
     }
+
+    public async Task<IReadOnlyList<Guid>> HoldersAsync(TenantId tenant, string permission, CancellationToken cancellationToken = default)
+    {
+        await using var tx = await db.BeginAsync(tenant, cancellationToken);
+        return await tx.Command("""
+            SELECT DISTINCT p.id FROM identity.profile p JOIN identity.role_assignment a ON a.tenant_id = p.tenant_id AND a.profile_id = p.id JOIN identity.role_permission x ON x.role_id = a.role_id
+            WHERE p.status = 'active' AND (p.valid_to IS NULL OR p.valid_to > current_date) AND x.permission_code = $1 AND a.scope_unit_id IS NULL AND (a.valid_to IS NULL OR a.valid_to > now())
+            LIMIT 50
+            """, permission).ListAsync(r => r.GetGuid(0), cancellationToken);
+    }
 }

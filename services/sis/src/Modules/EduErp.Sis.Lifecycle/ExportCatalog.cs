@@ -94,6 +94,8 @@ internal static class ExportCatalog
         new("comms.announcement", "الإعلانات", "Announcements"),
         new("comms.broadcast", "الرسائل الجماعية", "Broadcasts"),
         new("comms.recipient", "مستلمو الرسائل", "Broadcast recipients"),
+        new("privacy.request", "طلبات أصحاب البيانات", "Personal data requests"),
+        new("privacy.erasure", "سجل ما حُذف بطلب أصحابه", "Log of data deleted on request"),
         new("platform.document_series", "تسلسل أرقام المستندات", "Document number series"),
         new("ref.organization", "بيانات المدرسة", "School details"),
         new("ref.campus", "فروع المدرسة", "Campuses"),
@@ -132,5 +134,5 @@ internal static class ExportCatalog
     };
 
     /// <summary>ملفات يعاد صنعها متى طُلبت.</summary>
-    public static readonly string[] ExcludedFiles = ["batch", "export"];
+    public static readonly string[] ExcludedFiles = ["batch", "export", "privacy"];
 }

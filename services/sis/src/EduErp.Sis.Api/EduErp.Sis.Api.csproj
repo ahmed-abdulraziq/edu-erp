@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <ProjectReference Include="../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Privacy/EduErp.Sis.Privacy.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Reference/EduErp.Sis.Reference.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Academic/EduErp.Sis.Academic.csproj" />
     <ProjectReference Include="../Modules/EduErp.Sis.Students/EduErp.Sis.Students.csproj" />

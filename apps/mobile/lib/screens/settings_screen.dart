@@ -7,6 +7,7 @@ import '../state/settings.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import 'devices_screen.dart';
+import 'my_data_screen.dart';
 import 'preferences_screen.dart';
 
 /// اللغة، وعنوان الخادم على الجهاز (للتجربة)، والخروج لمن دخل.
@@ -87,6 +88,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DevicesScreen())),
             icon: const Icon(Icons.devices_outlined, size: 18),
             label: Text(l.guardianDevicesOpen),
+          ),
+          const SizedBox(height: EduSpace.md),
+          OutlinedButton.icon(
+            key: const Key('open-data'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyDataScreen())),
+            icon: const Icon(Icons.folder_shared_outlined, size: 18),
+            label: Text(l.guardianDataOpen),
           ),
         ],
         if (!kIsWeb) ...[

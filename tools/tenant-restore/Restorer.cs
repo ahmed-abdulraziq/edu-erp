@@ -87,14 +87,9 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
             }
         }
 
-        mismatches.AddRange(await DanglingForeignKeysAsync(tables, tx));
-        if (mismatches.Count > 0)
-        {
-            await tx.RollbackAsync();
-            throw new VerificationFailedException("Verification failed, nothing was changed:\n  " + string.Join("\n  ", mismatches));
-        }
+        await ThrowIfAnyAsync(mismatches, tx);
 
-        // بعد البصمات: ما تغيّر خارج المدرسة منذ اللحظة (شخص دُمج، وفهرس عائلات مجموعتها)
+        // بعد البصمات، وقبل المفاتيح: ما تغيّر منذ اللحظة خارج ما يُستعاد (شخص دُمج، أو حُذف بطلبه، وفهرس عائلات مجموعتها)
         await using (var after = new NpgsqlCommand("SELECT to_regprocedure('platform.after_restore(uuid)') IS NOT NULL", target, tx))
         {
             if ((bool)(await after.ExecuteScalarAsync())!)
@@ -102,6 +97,8 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
                 await ExecAsync($"SELECT platform.after_restore('{tenant}')", tx);
             }
         }
+
+        await ThrowIfAnyAsync(await DanglingForeignKeysAsync(tables, tx), tx);
 
         if (dryRun)
         {
@@ -118,7 +115,15 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
         return tables.Count;
     }
 
-    /// <summary>كل مفتاح أجنبي يمس جدولًا مستعادًا: لا صف للمستأجر يشير إلى غير موجود، ولا صف يشير إلى صف حُذف.</summary>
+    private static async Task ThrowIfAnyAsync(List<string> problems, NpgsqlTransaction tx)
+    {
+        if (problems.Count > 0)
+        {
+            await tx.RollbackAsync();
+            throw new VerificationFailedException("Verification failed, nothing was changed:\n  " + string.Join("\n  ", problems));
+        }
+    }
+
     /// <summary>حُذفت بموافقة شخصين وصدرت لها شهادة، أو حذفها جارٍ.</summary>
     private async Task<bool> DeletedAsync()
     {
@@ -146,6 +151,7 @@ internal sealed class Restorer(NpgsqlConnection source, NpgsqlConnection target,
         return false;
     }
 
+    /// <summary>كل مفتاح أجنبي يمس جدولًا مستعادًا: لا صف للمستأجر يشير إلى غير موجود، ولا صف يشير إلى صف حُذف.</summary>
     private async Task<List<string>> DanglingForeignKeysAsync(List<TenantTable> tables, NpgsqlTransaction tx)
     {
         var names = tables.Select(t => t.ToString()).ToArray();

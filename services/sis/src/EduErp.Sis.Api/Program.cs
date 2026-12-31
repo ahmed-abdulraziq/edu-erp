@@ -16,6 +16,7 @@ using EduErp.Sis.Fees;
 using EduErp.Sis.Files;
 using EduErp.Sis.Groups;
 using EduErp.Sis.Lifecycle;
+using EduErp.Sis.Privacy;
 using EduErp.Sis.Reference;
 using EduErp.Sis.Students;
 
@@ -57,7 +58,8 @@ builder.Services
     .AddFeesModule(builder.Configuration)
     .AddEInvoiceModule(builder.Configuration)
     .AddLifecycleModule(builder.Configuration)
-    .AddGroupsModule();
+    .AddGroupsModule()
+    .AddPrivacyModule();
 
 var app = builder.Build();
 
@@ -95,6 +97,7 @@ app.MapFeesEndpoints();
 app.MapEInvoiceEndpoints();
 app.MapLifecycleEndpoints();
 app.MapGroupsEndpoints();
+app.MapPrivacyEndpoints();
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapEduErpOpenApi();

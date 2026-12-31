@@ -47,6 +47,8 @@ import { SectionResultsPage } from './pages/staff/results/SectionResultsPage';
 import { TemplatePage } from './pages/staff/results/TemplatePage';
 import { RefundPage } from './pages/staff/RefundPage';
 import { RejectedDocumentPage } from './pages/staff/RejectedDocumentPage';
+import { DataRequestPage } from './pages/staff/privacy/DataRequestPage';
+import { DataRequestsPage } from './pages/staff/privacy/DataRequestsPage';
 import { ReportsPage } from './pages/staff/reports/ReportsPage';
 import { StaffShell } from './pages/staff/StaffShell';
 import { GroupReports } from './pages/staff/group/GroupReports';
@@ -66,6 +68,7 @@ import { CalendarPage } from './pages/staff/CalendarPage';
 import { MessageReportPage } from './pages/staff/messages/MessageReportPage';
 import { MessagesPage } from './pages/staff/messages/MessagesPage';
 import { NewMessagePage } from './pages/staff/messages/NewMessagePage';
+import { StudentDataPage } from './pages/student/StudentDataPage';
 import { StudentLoginPage } from './pages/student/StudentLoginPage';
 import { StudentAttendancePage, StudentHomePage, StudentResultsPage, StudentShell } from './pages/student/StudentPortal';
 
@@ -119,6 +122,7 @@ export function App() {
         <Route path="attendance" element={<StudentAttendancePage />} />
         <Route path="results" element={<StudentResultsPage />} />
         <Route path="devices" element={<DevicesPage api={studentApi} />} />
+        <Route path="data" element={<StudentDataPage />} />
       </Route>
       <Route
         path="/"
@@ -131,6 +135,8 @@ export function App() {
         <Route index element={<HomePage />} />
         <Route path="devices" element={<DevicesPage api={staffApi} />} />
         <Route path="audit" element={<AuditPage app="staff" />} />
+        <Route path="data-requests" element={<DataRequestsPage />} />
+        <Route path="data-requests/:requestId" element={<DataRequestPage />} />
         <Route path="academic" element={<AcademicPage />} />
         <Route path="students" element={<StudentsPage />} />
         <Route path="academic/rollover" element={<RolloverPage />} />

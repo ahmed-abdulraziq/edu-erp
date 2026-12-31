@@ -15,5 +15,6 @@ public interface ISchoolDirectory
     /// <summary>صفحة تلي <paramref name="after"/>. فارغة: انتهوا.</summary>
     Task<IReadOnlyList<SchoolPerson>> PeopleAsync(Guid tenant, Guid? after, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<HealthRow>> HealthAsync(TenantTransaction tx, CancellationToken cancellationToken);
+    /// <summary>كل السجلات، أو سجل طالب واحد.</summary>
+    Task<IReadOnlyList<HealthRow>> HealthAsync(TenantTransaction tx, Guid? student, CancellationToken cancellationToken);
 }

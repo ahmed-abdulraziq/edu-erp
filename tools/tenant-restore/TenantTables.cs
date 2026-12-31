@@ -31,6 +31,7 @@ internal static class TenantTables
         "admission.phone_code", "admission.session", "admission.spent_proof",
         "einvoice.retained_document", // أرشيف لا يُكتب إلا مرة
         "family.member", // فهرس المجموعة يُعاد بناؤه من بيانات كل مدرسة
+        "privacy.request", "privacy.erasure", // طلبات أصحاب البيانات وسجل ما حُذف بها: منه يُعاد الحذف بعد الاستعادة
         "admission.deletion", // سجل ما حُذف، كالتدقيق: ما أعادته الاستعادة تحذفه المهمة ثانية، ويُسجَّل حذفه الثاني
     ];
 

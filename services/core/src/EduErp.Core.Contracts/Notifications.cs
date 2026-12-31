@@ -40,6 +40,9 @@ public sealed record MessageRecipient(Guid ProfileId, Guid PersonId, string Loca
 public interface IRecipientDirectory
 {
     Task<IReadOnlyList<MessageRecipient>> FindAsync(TenantId tenant, IReadOnlyCollection<Guid> profileIds, CancellationToken cancellationToken = default);
+
+    /// <summary>ملفات من يحمل هذا الإذن في المدرسة كلها.</summary>
+    Task<IReadOnlyList<Guid>> HoldersAsync(TenantId tenant, string permission, CancellationToken cancellationToken = default);
 }
 
 /// <summary>تقدمه وحدة الإشعارات: جلسة أُنهيت لا تصل إشعارات إلى جهازها.</summary>

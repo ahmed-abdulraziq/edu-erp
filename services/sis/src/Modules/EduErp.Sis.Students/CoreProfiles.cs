@@ -37,7 +37,7 @@ internal sealed class CoreRejectedException(HttpStatusCode status, string code, 
 /// وresolveProfile، وimportProfiles للدفعات)، ويرسل قراءة الاستخدام اليومية (reportUsage) ورسائل أولياء الأمور (sendNotification).
 /// برمز خدمة (client_credentials) يُجدَّد قبل انتهائه، وبمفتاح تكرار يجعل إعادة المحاولة آمنة.
 /// </summary>
-internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options, TenantDataSource db) : IProfileNotifier, IApplicantMessenger, ISchoolMessenger, IDisposable
+internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClientOptions> options, TenantDataSource db) : IProfileNotifier, IApplicantMessenger, ISchoolMessenger, IPersonalAccounts, IDisposable
 {
     public const string ClientName = "core";
 
@@ -194,6 +194,57 @@ internal sealed class CoreProfiles(IHttpClientFactory clients, IOptions<CoreClie
     public async Task StopStudentLoginAsync(Guid tenant, Guid profile, CancellationToken ct)
     {
         using var response = await CallAsync(HttpMethod.Delete, $"tenants/{tenant}/profiles/{profile}/student-login", new { }, null, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
+    // ---------------------------------------------------------------- طلبات أصحاب البيانات
+
+    public async Task<AccountData?> ReadAsync(Guid tenant, Guid profile, CancellationToken cancellationToken)
+    {
+        using var response = await CallAsync(HttpMethod.Get, $"tenants/{tenant}/profiles/{profile}/personal-data", null, null, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<AccountData>(Json, cancellationToken);
+    }
+
+    private sealed record Messages(IReadOnlyList<AccountMessage> Items);
+
+    public async Task<IReadOnlyList<AccountMessage>> MessagesAsync(Guid tenant, Guid profile, string locale, CancellationToken cancellationToken)
+    {
+        using var response = await CallAsync(HttpMethod.Get, $"tenants/{tenant}/profiles/{profile}/messages?locale={locale}", null, null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<Messages>(Json, cancellationToken))!.Items;
+    }
+
+    public async Task<bool> RenameAsync(Guid tenant, Guid profile, LocalizedText name, bool fromOwner, CancellationToken cancellationToken)
+    {
+        using var response = await CallAsync(HttpMethod.Put, $"tenants/{tenant}/profiles/{profile}/name", new { display_name = name.ToJsonElement(), from_owner = fromOwner }, null, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            return false;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
+
+    public async Task EraseAsync(Guid tenant, Guid request, IReadOnlyCollection<Guid> profiles, Guid? student, bool academic, CancellationToken cancellationToken)
+    {
+        using var response = await CallAsync(HttpMethod.Put, $"tenants/{tenant}/erasures/{request}", new { profile_ids = profiles, student_id = student, academic }, null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static readonly string[] StaffChannels = ["in_app", "email"];
+
+    public async Task TellHoldersAsync(
+        Guid tenant, string permission, string templateCode, string category, IReadOnlyDictionary<string, string> variables, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        using var response = await CallAsync(HttpMethod.Post, "notifications",
+            new { tenant_id = tenant, template_code = templateCode, category, holders = permission, channels = StaffChannels, variables, trial = await TrialAsync(tenant, cancellationToken) }, idempotencyKey, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 

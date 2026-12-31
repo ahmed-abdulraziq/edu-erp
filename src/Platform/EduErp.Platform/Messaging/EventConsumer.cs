@@ -49,6 +49,8 @@ public static class MessagingServiceCollectionExtensions
         services.AddSingleton(_ => new RelayDataSource(TenantDataSource.Create(relayConnectionString)));
         services.AddHostedService<OutboxRelay>();
         services.AddHostedService<EventConsumer>();
+        services.AddSingleton<MessageCleanup>();
+        services.AddHostedService(sp => sp.GetRequiredService<MessageCleanup>());
         return services;
     }
 

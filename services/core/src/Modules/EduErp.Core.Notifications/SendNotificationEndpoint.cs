@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EduErp.Core.Contracts;
 using EduErp.Platform;
 using EduErp.Platform.Auth;
@@ -12,7 +13,7 @@ internal sealed record NotificationRecipient(Guid ProfileId);
 
 internal sealed record NotificationRequest(
     Guid TenantId, string? TemplateCode, string? Category, IReadOnlyList<NotificationRecipient>? Recipients, IReadOnlyList<string>? Channels,
-    IReadOnlyDictionary<string, string>? Variables, string? Link, bool? Trial = null);
+    IReadOnlyDictionary<string, string>? Variables, string? Link, bool? Trial = null, string? Holders = null);
 
 internal sealed record DirectMessageRequest(Guid TenantId, string? TemplateCode, string? Phone, string? Locale, IReadOnlyDictionary<string, string>? Variables, string? Link, bool? Trial = null);
 
@@ -24,6 +25,10 @@ internal sealed record RecipientOutcome(Guid ProfileId, Guid? InAppId, bool Mute
 
 /// <summary>Recipients لا يضم ملفًا أُوقف.</summary>
 internal sealed record NotificationAccepted(IReadOnlyList<Guid> MessageIds, IReadOnlyList<RecipientOutcome> Recipients);
+
+internal sealed record SentMessage(DateTimeOffset SentAt, string Channel, string Status, string? Subject, string Body, DateTimeOffset? ReadAt);
+
+internal sealed record SentMessages(IReadOnlyList<SentMessage> Items);
 
 /// <summary>
 /// sendNotification من عقد النواة: المنتج يقرر متى وما القالب، والنواة تعرف وجهة المستلم ولغته وتفضيلاته وتملك السجل.
@@ -41,6 +46,7 @@ internal static class SendNotificationEndpoint
     {
         endpoints.MapPost("/notifications", SendAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
         endpoints.MapPost("/notifications/direct", SendDirectAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
+        endpoints.MapGet("/tenants/{tenantId:guid}/profiles/{profileId:guid}/messages", OfProfileAsync).RequireServiceScope("core.notifications.send").ExcludeFromDescription();
         AudienceEndpoints.Map(endpoints);
     }
 
@@ -122,9 +128,9 @@ internal static class SendNotificationEndpoint
             errors["template_code"] = ["A template and its category."];
         }
 
-        if (request.Recipients is not { Count: > 0 and <= 1000 })
+        if (request.Holders is null ? request.Recipients is not { Count: > 0 and <= 1000 } : request.Recipients is not null)
         {
-            errors["recipients"] = ["1 to 1000 profiles."];
+            errors["recipients"] = ["1 to 1000 profiles, or the holders of one permission."];
         }
 
         if (channels.Count == 0 || channels.Any(c => !Allowed.Contains(c)))
@@ -144,7 +150,8 @@ internal static class SendNotificationEndpoint
         }
 
         var tenant = new TenantId(request.TenantId);
-        var recipients = await directory.FindAsync(tenant, [.. request.Recipients!.Select(r => r.ProfileId).Distinct()], ct);
+        var recipients = await directory.FindAsync(
+            tenant, request.Holders is { } permission ? await directory.HoldersAsync(tenant, permission, ct) : [.. request.Recipients!.Select(r => r.ProfileId).Distinct()], ct);
         var parameters = new Dictionary<string, string>(request.Variables ?? new Dictionary<string, string>());
         if (request.Link is not null)
         {
@@ -220,6 +227,24 @@ internal static class SendNotificationEndpoint
             MessageChannels.Sms => outcome with { Sms = message.Sent ? "sent" : message.Status == "suppressed" ? "trial" : "failed" },
             _ => outcome,
         };
+    }
+
+    /// <summary>كل ما أُرسل لملف من مدرسته، بنصه، لنسخة بياناته. ورموز الدخول ليست منها: لا تُحفظ، ولا مدرسة لها.</summary>
+    private static async Task<IResult> OfProfileAsync(Guid tenantId, Guid profileId, string? locale, TenantDataSource db, CancellationToken ct)
+    {
+        var language = locale == "en" ? "en" : "ar";
+        await using var tx = await db.BeginAsync(new TenantId(tenantId), ct);
+        return Results.Ok(new SentMessages(await tx.Command("""
+            SELECT m.created_at, m.channel::text, m.status::text, m.payload::text, t.subject, t.body, m.read_at
+            FROM (SELECT * FROM notify.message WHERE tenant_id = $1 AND recipient_profile_id = $2 AND channel <> 'push' AND status <> 'suppressed' ORDER BY created_at DESC LIMIT 5000) m
+            CROSS JOIN LATERAL (SELECT subject, body FROM notify.template x WHERE x.code = m.template_code AND x.channel = m.channel ORDER BY x.locale <> $3, x.tenant_id IS NULL LIMIT 1) t
+            ORDER BY m.created_at DESC
+            """, tenantId, profileId, language).ListAsync(r =>
+        {
+            var payload = JsonSerializer.Deserialize<Dictionary<string, string>>(r.GetString(3))!;
+            var subject = r.Str(4) is { } s ? NotificationSender.Render(s, payload, language) : null;
+            return new SentMessage(r.GetFieldValue<DateTimeOffset>(0), r.GetString(1), r.GetString(2), subject, NotificationSender.Render(r.GetString(5), payload, language), r.Value<DateTimeOffset>(6));
+        }, ct)));
     }
 
     private static string Key(string request, Guid profile) => $"{request}:{profile:N}";

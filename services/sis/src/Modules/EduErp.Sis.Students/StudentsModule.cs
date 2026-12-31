@@ -24,6 +24,8 @@ public static class StudentsModule
         services.AddSingleton<IProfileNotifier>(sp => sp.GetRequiredService<CoreProfiles>());
         services.AddSingleton<IApplicantMessenger>(sp => sp.GetRequiredService<CoreProfiles>());
         services.AddSingleton<ISchoolMessenger>(sp => sp.GetRequiredService<CoreProfiles>());
+        services.AddSingleton<IPersonalAccounts>(sp => sp.GetRequiredService<CoreProfiles>());
+        services.AddSingleton<IStudentCorrections, StudentCorrections>();
         services.AddSingleton<IStudentPortal, StudentPortal>();
         services.AddSingleton(_ => new PortalPage(new Uri(configuration["Students:PortalUrl"] is { Length: > 0 } url
             ? url : throw new InvalidOperationException("Students:PortalUrl is required."))));

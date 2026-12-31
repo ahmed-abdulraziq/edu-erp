@@ -53,6 +53,9 @@ export function StudentShell() {
           </Group>
           <Group gap="xs" wrap="nowrap">
             <LanguageSwitch variant="subtle" />
+            <Anchor component={Link} to="/student/data" fz="sm" style={{ whiteSpace: 'nowrap' }}>
+              {t('mydata.title')}
+            </Anchor>
             <Anchor component={Link} to="/student/devices" fz="sm" style={{ whiteSpace: 'nowrap' }}>
               {t('devices.link')}
             </Anchor>
@@ -81,7 +84,7 @@ export function StudentShell() {
   );
 }
 
-function Head({ title, note, back }: { title: string; note?: ReactNode; back?: boolean }) {
+export function Head({ title, note, back }: { title: string; note?: ReactNode; back?: boolean }) {
   const { t } = useTranslation();
   return (
     <div>

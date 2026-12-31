@@ -128,7 +128,7 @@ internal static class StudentEndpoints
                 LEFT JOIN academic.grade gr ON gr.tenant_id = s.tenant_id AND gr.id = cur.grade_id
                 LEFT JOIN academic.section sec ON sec.tenant_id = s.tenant_id AND sec.id = cur.section_id
                 LEFT JOIN fin ON fin.student_id = s.id
-                WHERE ($2::text IS NULL OR s.legal_name::text ILIKE '%' || $2 || '%' OR s.student_number ILIKE $2 || '%' OR s.id_number LIKE $2 || '%')
+                WHERE s.erased_at IS NULL AND ($2::text IS NULL OR s.legal_name::text ILIKE '%' || $2 || '%' OR s.student_number ILIKE $2 || '%' OR s.id_number LIKE $2 || '%')
                   AND ($3::uuid IS NULL OR cur.grade_id = $3)
                   AND ($4::uuid IS NULL OR cur.section_id = $4)
                   AND ($5::text IS NULL OR s.status = $5)

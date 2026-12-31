@@ -12,6 +12,7 @@ import { NotificationsBell } from './NotificationsBell';
 import { canSeeAdmissions } from './admissions/shared';
 import { canSeeDocuments } from './documents/shared';
 import { canSeeMessages } from './messages/shared';
+import { canManageData } from './privacy/shared';
 import { reportsOf } from './reports/access';
 import { StageBanner } from './subscription/StageBanner';
 import { SuspendedPage } from './subscription/SuspendedPage';
@@ -73,6 +74,7 @@ const schoolItems = (me: Me): Item[] => [
   { to: '/roles', label: 'nav.roles', show: me.permissions.includes('core.roles.manage') },
   { to: '/group', label: 'nav.group', show: !!me.group },
   { to: '/audit', label: 'nav.audit', show: me.permissions.includes('core.audit.read') },
+  { to: '/data-requests', label: 'nav.data', show: canManageData(me) },
   { to: '/subscription', label: 'nav.subscription', show: me.permissions.includes('core.billing.read') },
 ];
 

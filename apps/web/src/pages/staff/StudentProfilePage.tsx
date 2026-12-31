@@ -19,6 +19,7 @@ import { StudentAdmissionCard } from './admissions/StudentAdmissionCard';
 import { StudentDocumentsTab } from './documents/StudentDocumentsTab';
 import { StudentFeesTab } from './StudentFeesTab';
 import { StudentResultsTab } from './StudentResultsTab';
+import { canManageData } from './privacy/shared';
 import { canSeeAll } from './results/shared';
 import { Card, CardTitle, formatDate, isolate, Ltr, StatusBadge } from './ui';
 
@@ -176,6 +177,8 @@ export function StudentProfilePage() {
   const moves = useMoves();
   const moving = moves.data?.outgoing.find((m) => m.student_id === studentId && m.status === 'waiting');
 
+  const corrections = useLoad(() => unwrap(staffApi.sis.GET('/students/{studentId}/corrections', { params: { path: { studentId } } })), [studentId]);
+
   const unlink = async (linkId: string) => {
     try {
       setCurrent(await unwrap(staffApi.sis.DELETE('/students/{studentId}/guardians/{linkId}', { params: { path: { studentId, linkId } } })));
@@ -247,6 +250,16 @@ export function StudentProfilePage() {
                 <Anchor component={Link} to="/student-moves" fz="sm" fw={600}>
                   {t('moves.title')}
                 </Anchor>
+              </Alert>
+            )}
+            {!!corrections.data?.length && (
+              <Alert color="yellow" variant="light" data-testid="corrections">
+                {t('data.pending', { fields: corrections.data.map((c) => t(`data.field.${c.field}`)).join(t('list.separator')) })}{' '}
+                {canManageData(me) && (
+                  <Anchor component={Link} to={`/data-requests/${corrections.data[0]!.id}`} fz="sm" fw={600}>
+                    {t('data.openRequest')}
+                  </Anchor>
+                )}
               </Alert>
             )}
 

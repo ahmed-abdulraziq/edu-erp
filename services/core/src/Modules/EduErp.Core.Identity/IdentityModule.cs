@@ -126,6 +126,7 @@ public static class IdentityModule
         StudentLogin.Map(endpoints);
         ImportProfilesEndpoint.Map(endpoints);
         PeopleEndpoint.Map(endpoints);
+        PersonalDataEndpoints.Map(endpoints);
         SignupEndpoints.Map(endpoints);
         return endpoints;
     }

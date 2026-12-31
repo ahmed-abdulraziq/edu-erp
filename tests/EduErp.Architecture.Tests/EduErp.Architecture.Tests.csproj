@@ -19,6 +19,7 @@
     <ProjectReference Include="../../services/core/src/Modules/EduErp.Core.Sharing/EduErp.Core.Sharing.csproj" />
     <ProjectReference Include="../../services/core/src/Modules/EduErp.Core.Notifications/EduErp.Core.Notifications.csproj" />
     <ProjectReference Include="../../services/core/src/Modules/EduErp.Core.Audit/EduErp.Core.Audit.csproj" />
+    <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Privacy/EduErp.Sis.Privacy.csproj" />
     <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Reference/EduErp.Sis.Reference.csproj" />
     <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Academic/EduErp.Sis.Academic.csproj" />
     <ProjectReference Include="../../services/sis/src/Modules/EduErp.Sis.Students/EduErp.Sis.Students.csproj" />

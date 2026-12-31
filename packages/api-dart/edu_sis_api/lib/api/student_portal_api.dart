@@ -76,6 +76,114 @@ class StudentPortalApi {
     return null;
   }
 
+  /// Performs an HTTP 'POST /student/data-requests/{requestId}/cancel' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] requestId (required):
+  Future<Response> cancelMyDataRequestAsStudentWithHttpInfo(
+    String requestId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/student/data-requests/{requestId}/cancel'
+        .replaceAll('{requestId}', requestId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] requestId (required):
+  Future<void> cancelMyDataRequestAsStudent(
+    String requestId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await cancelMyDataRequestAsStudentWithHttpInfo(
+      requestId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+  }
+
+  /// Performs an HTTP 'POST /student/data-requests' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [NewDataRequest] newDataRequest (required):
+  Future<Response> createMyDataRequestAsStudentWithHttpInfo(
+    NewDataRequest newDataRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/student/data-requests';
+
+    // ignore: prefer_final_locals
+    Object? postBody = newDataRequest;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>['application/json'];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [NewDataRequest] newDataRequest (required):
+  Future<DataRequestRow?> createMyDataRequestAsStudent(
+    NewDataRequest newDataRequest, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await createMyDataRequestAsStudentWithHttpInfo(
+      newDataRequest,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'DataRequestRow',
+      ) as DataRequestRow;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /students/{studentId}/portal' operation and returns the [Response].
   /// Parameters:
   ///
@@ -359,6 +467,56 @@ class StudentPortalApi {
     return null;
   }
 
+  /// Performs an HTTP 'GET /student/data-requests' operation and returns the [Response].
+  Future<Response> listMyDataRequestsAsStudentWithHttpInfo({
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/student/data-requests';
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'GET',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  Future<MyDataRequests?> listMyDataRequestsAsStudent({
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await listMyDataRequestsAsStudentWithHttpInfo(
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'MyDataRequests',
+      ) as MyDataRequests;
+    }
+    return null;
+  }
+
   /// Performs an HTTP 'GET /student/announcements' operation and returns the [Response].
   Future<Response> listStudentAnnouncementsWithHttpInfo({
     Future<void>? abortTrigger,
@@ -406,6 +564,66 @@ class StudentPortalApi {
               responseBody, 'List<Announcement>') as List)
           .cast<Announcement>()
           .toList(growable: false);
+    }
+    return null;
+  }
+
+  /// Performs an HTTP 'POST /student/data-requests/{requestId}/file' operation and returns the [Response].
+  /// Parameters:
+  ///
+  /// * [String] requestId (required):
+  Future<Response> openMyDataFileAsStudentWithHttpInfo(
+    String requestId, {
+    Future<void>? abortTrigger,
+  }) async {
+    // ignore: prefer_const_declarations
+    final path = r'/student/data-requests/{requestId}/file'
+        .replaceAll('{requestId}', requestId);
+
+    // ignore: prefer_final_locals
+    Object? postBody;
+
+    final queryParams = <QueryParam>[];
+    final headerParams = <String, String>{};
+    final formParams = <String, String>{};
+
+    const contentTypes = <String>[];
+
+    return apiClient.invokeAPI(
+      path,
+      'POST',
+      queryParams,
+      postBody,
+      headerParams,
+      formParams,
+      contentTypes.isEmpty ? null : contentTypes.first,
+      abortTrigger: abortTrigger,
+    );
+  }
+
+  /// Parameters:
+  ///
+  /// * [String] requestId (required):
+  Future<FileLink?> openMyDataFileAsStudent(
+    String requestId, {
+    Future<void>? abortTrigger,
+  }) async {
+    final response = await openMyDataFileAsStudentWithHttpInfo(
+      requestId,
+      abortTrigger: abortTrigger,
+    );
+    if (response.statusCode >= HttpStatus.badRequest) {
+      throw ApiException(response.statusCode, await _decodeBodyBytes(response));
+    }
+    // When a remote server returns no body with a status of 204, we shall not decode it.
+    // At the time of writing this, `dart:convert` will throw an "Unexpected end of input"
+    // FormatException when trying to decode an empty string.
+    if (response.body.isNotEmpty &&
+        response.statusCode != HttpStatus.noContent) {
+      return await apiClient.deserializeAsync(
+        await _decodeBodyBytes(response),
+        'FileLink',
+      ) as FileLink;
     }
     return null;
   }

@@ -67,6 +67,35 @@ class FakeServer {
       },
   ];
 
+  final dataRequests = <Map<String, Object?>>[];
+
+  Map<String, Object?> dataRequest(Map<String, Object?> ask) => {
+    'id': 'dr${dataRequests.length + 1}',
+    'number': 'DR-2026-00000${dataRequests.length + 1}',
+    'kind': ask['kind'],
+    'student_id': ask['student_id'],
+    'student_name': ask['student_id'] == null ? null : {'ar': 'سارة القحطاني', 'en': 'Sara Alqahtani'},
+    'student_number': null,
+    'requester_profile_id': 'g1',
+    'requester': {'ar': 'عبدالله القحطاني', 'en': 'Abdullah Alqahtani'},
+    'requester_kind': 'guardian',
+    'source': 'app',
+    'field': ask['field'],
+    'proposed': ask['proposed'],
+    'proposed_en': null,
+    'note': ask['note'],
+    'status': 'open',
+    'received_on': '2026-12-31',
+    'due_on': '2027-01-15',
+    'extended': false,
+    'extension_reason': null,
+    'refusal': null,
+    'answer': null,
+    'handled_at': null,
+    'file_until': null,
+    'created_at': '2026-12-31T06:00:00Z',
+  };
+
   late final client = MockClient((request) async {
     requests.add(request);
     final path = request.url.path;
@@ -123,6 +152,38 @@ class FakeServer {
         });
       }
       return _json({'categories': preferences});
+    }
+    if (path == '/api/sis/my/data-requests') {
+      if (request.method == 'POST') {
+        final saved = dataRequest(jsonDecode(request.body) as Map<String, Object?>);
+        dataRequests.insert(0, saved);
+        return _json(saved, 201);
+      }
+      Map<String, Object?> subject(String? id, String ar, {bool adult = false}) => {
+        'student_id': id,
+        'name': {'ar': ar, 'en': ar},
+        'enrolled': id != null,
+        'adult': id == null || adult,
+        'birth_date': id == null ? null : '2016-03-14',
+        'gender': id == null ? null : 'female',
+        'nationality': id == null ? null : 'SA',
+        'id_number': id == null ? null : '1000000008',
+      };
+      return _json({
+        'subjects': [
+          subject(null, 'عبدالله القحطاني'),
+          subject('s1', 'سارة القحطاني'),
+          subject('s2', 'نورة القحطاني', adult: true),
+        ],
+        'requests': dataRequests,
+      });
+    }
+    if (path == '/api/sis/my/data-requests/dr1/cancel') {
+      dataRequests.removeWhere((r) => r['id'] == 'dr1');
+      return http.Response('', 204);
+    }
+    if (path == '/api/sis/my/data-requests/dr2/file') {
+      return _json({'path': 'files/f2?t=x', 'expires_at': '2026-12-31T06:05:00Z'});
     }
     if (path == '/api/sis/my/announcements') return _json(announcements);
     if (path == '/api/sis/my/children/s1/portal') {
@@ -713,6 +774,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.paths, contains('POST /api/core/auth/sign-out'));
     expect(find.byKey(const Key('phone-field')), findsOneWidget);
+  });
+
+  testWidgets('the guardian asks for a correction and a copy, cancels one, and downloads the other', (tester) async {
+    final launcher = FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    final (server, _) = await start(tester, refreshToken: 'refresh');
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('open-data')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-data')));
+    await tester.pumpAndSettle();
+    expect(find.text('لم تطلب شيئًا بعد.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('ask-correction')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('نورة القحطاني: بلغ 18'), findsOneWidget); // ولا تظهر في الاختيار
+    expect(find.byKey(const Key('about-2')), findsNothing);
+    await tester.tap(find.byKey(const Key('field-gender')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.byKey(const Key('send'))).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('field-id_number')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1000000008'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('proposed')), '1000000016');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('send')));
+    await tester.pumpAndSettle();
+    expect(server.dataRequests.single, containsPair('field', 'id_number'));
+    expect(server.dataRequests.single, containsPair('student_id', 's1'));
+    expect(find.text('تصحيح رقم الهوية: سارة القحطاني'), findsOneWidget);
+    expect(find.text('ترد المدرسة قبل 15 يناير 2027'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('ask-access')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ask-access')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('about-0'))); // نفسه
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('send')));
+    await tester.pumpAndSettle();
+    expect(server.dataRequests.first, containsPair('student_id', null));
+
+    server.dataRequests.first.addAll({'status': 'done', 'file_until': '2027-01-14T06:00:00Z'});
+    // رسالتا «وصل طلبك» فوق أسفل الشاشة حتى تختفيا
+    for (var i = 0; i < 2; i++) {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.byKey(const Key('cancel-dr1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cancel-dr1')));
+    await tester.pumpAndSettle();
+    expect(find.text('تصحيح رقم الهوية: سارة القحطاني'), findsNothing);
+    expect(find.text('نسخة من البيانات: بياناتي'), findsOneWidget);
+    expect(find.text('جاهزة حتى 14 يناير 2027'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('download-dr2')));
+    await tester.pumpAndSettle();
+    expect(launcher.opened.last, endsWith('/api/sis/files/f2?t=x'));
   });
 
   testWidgets('the guardian consents to a portal account, hands over the code, and stops it', (tester) async {

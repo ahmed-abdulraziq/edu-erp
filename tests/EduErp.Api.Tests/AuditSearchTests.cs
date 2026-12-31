@@ -248,7 +248,8 @@ public sealed partial class AuditSearchTests(ApiHost host)
             }
         }
 
-        string[] notActions = ["core.billing.read"];
+        // إذن، وقوالب رسائل تُمرَّر بجوار اسم الفعل
+        string[] notActions = ["core.billing.read", "privacy.corrected", "privacy.ready", "privacy.refused"];
         Assert.True(found.Count > 100, $"{found.Count}");
         Assert.Empty(found.Where(c => !AuditNames.Knows(c) && !AuditNames.KnowsResource(c)).Except(notActions).Order());
     }

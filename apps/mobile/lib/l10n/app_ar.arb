@@ -12,7 +12,7 @@
   "errorFileEmpty": "الملف فارغ.",
   "errorScannerUnavailable": "تعذّر فحص الملف الآن. حاول بعد قليل.",
   "errorLinkExpired": "انتهت مدة رابط الملف. افتحه مرة أخرى.",
-  "errorRequestOpen": "لديك طلب قائم لهذه الوثيقة.",
+  "errorRequestOpen": "يوجد طلب مفتوح من النوع نفسه.",
   "errorRequestClosed": "أُجيب هذا الطلب أو أُلغي. حدّث الصفحة.",
   "errorNoResult": "لا نتيجة منشورة لهذه الوثيقة بعد.",
   "errorNoEnrollment": "لا قيد للطالب في المدرسة لتُثبته الوثيقة.",
@@ -186,6 +186,131 @@
   "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
   "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
   "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianDataOpen": "بياناتي عند المدرسة",
+  "guardianDataTitle": "بياناتي",
+  "guardianDataAsk": "اطلب من المدرسة",
+  "guardianDataAskNote": "ترد خلال 15 يومًا.",
+  "guardianDataAccess": "نسخة من البيانات",
+  "guardianDataAccessNote": "ملف Excel فيه كل ما تحفظه المدرسة عنك أو عن ابنك",
+  "guardianDataCorrection": "تصحيح بيان",
+  "guardianDataCorrectionNote": "اسم أو تاريخ ميلاد أو رقم هوية",
+  "guardianDataErasure": "حذف البيانات",
+  "guardianDataErasureNote": "بعد أن يترك ابنك المدرسة",
+  "guardianDataMine": "طلباتي",
+  "guardianDataNone": "لم تطلب شيئًا بعد.",
+  "guardianDataAbout": "عن من؟",
+  "guardianDataMe": "عني أنا",
+  "guardianDataOfMe": "{kind}: بياناتي",
+  "@guardianDataOfMe": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataOfChild": "{kind}: {name}",
+  "@guardianDataOfChild": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataCorrectOf": "تصحيح {field}",
+  "@guardianDataCorrectOf": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataAdult": "{name}: بلغ 18 عامًا، فيطلب بياناته بنفسه من المدرسة أو من بوابة الطالب.",
+  "@guardianDataAdult": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataWhat": "ما الذي يُصحح؟",
+  "guardianDataFieldLegalName": "الاسم",
+  "guardianDataFieldBirthDate": "تاريخ الميلاد",
+  "guardianDataFieldGender": "الجنس",
+  "guardianDataFieldNationality": "الجنسية",
+  "guardianDataFieldIdNumber": "رقم الهوية",
+  "guardianDataFieldContact": "الجوال أو البريد",
+  "guardianDataFieldOther": "بيان آخر",
+  "guardianDataMale": "ذكر",
+  "guardianDataFemale": "أنثى",
+  "guardianDataNow": "المسجل الآن: {value}",
+  "@guardianDataNow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataProposed": "القيمة الصحيحة",
+  "guardianDataPickDate": "اختر التاريخ",
+  "guardianDataNote": "ملاحظة للمدرسة (اختياري)",
+  "guardianDataCorrectionHow": "تراجع المدرسة الأصل، مثل الهوية أو شهادة الميلاد، ثم تصحح.",
+  "guardianDataEraseEnrolled": "ابنك مسجل في المدرسة الآن. يُحذف سجله الصحي وعنوانه وحسابه في بوابة الطالب، ويبقى ملفه ما دام فيها.",
+  "guardianDataEraseLeft": "تُحذف بيانات ابنك، وحسابك معها إن لم يكن لك ابن آخر في المدرسة. وتبقى الفواتير 6 سنوات بحكم النظام، وقد تبقي المدرسة السجل الدراسي. الحذف نهائي.",
+  "guardianDataEraseMe": "يُحذف حسابك ورسائلك إن لم يكن لك ابن مسجل في المدرسة. وتبقى الفواتير 6 سنوات بحكم النظام. الحذف نهائي.",
+  "guardianDataSend": "أرسل الطلب",
+  "guardianDataSent": "وصل طلبك إلى المدرسة. ترد قبل {date}.",
+  "@guardianDataSent": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataAnswerBy": "ترد المدرسة قبل {date}",
+  "@guardianDataAnswerBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataExtended": "مدّدت المدرسة الموعد إلى {date}: {reason}",
+  "@guardianDataExtended": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataReady": "جاهزة حتى {date}",
+  "@guardianDataReady": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataExpired": "انتهت مدة تنزيلها",
+  "guardianDataDownload": "نزّلها",
+  "guardianDataReview": "قيد المراجعة",
+  "guardianDataDone": "تم",
+  "guardianDataRefused": "اعتذرت المدرسة",
+  "guardianDataAnswered": "رد المدرسة: {answer}",
+  "@guardianDataAnswered": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataCancel": "ألغِ الطلب",
+  "guardianDataAdultError": "بلغ ابنك 18 عامًا، فيطلب بياناته بنفسه.",
   "guardianDevicesOpen": "الأجهزة التي دخلت بحسابك",
   "guardianDevicesTitle": "أجهزتي",
   "guardianDevicesNote": "الجهاز الذي تخرجه لا تصله إشعارات، ويحتاج رمزًا جديدًا ليدخل. ويخرج خلال عشر دقائق على الأكثر.",

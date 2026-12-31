@@ -116,7 +116,7 @@ internal sealed class SchoolExport(TenantDataSource db, IFileStore files, ISchoo
     {
         await using var target = zip.Text("data/student/health_record.csv");
         await RowAsync(target, "student_id", "allergies", "conditions", "medications", "transport_safety_notes", "updated_at");
-        var rows = await directory.HealthAsync(tx, ct);
+        var rows = await directory.HealthAsync(tx, null, ct);
         foreach (var h in rows)
         {
             await RowAsync(target, $"{h.StudentId}", h.Allergies, h.Conditions, h.Medications, h.TransportSafetyNotes, h.UpdatedAt?.ToString("O", CultureInfo.InvariantCulture));

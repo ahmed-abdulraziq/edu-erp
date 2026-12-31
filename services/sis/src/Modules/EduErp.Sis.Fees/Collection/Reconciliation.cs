@@ -541,7 +541,7 @@ internal sealed partial class Reconciliation : IDisposable
         var differences = new List<Difference>();
         await using var read = tx.CreateCommand("""
             SELECT d.kind, d.subject, d.expected, d.actual, d.detail, d.guardian_profile_id, pe.display_name::text FROM fees.reconciliation_difference d
-            LEFT JOIN ref.profile p ON p.profile_id = d.guardian_profile_id LEFT JOIN ref.person pe ON pe.person_id = p.person_id
+            LEFT JOIN ref.profile p ON p.profile_id = d.guardian_profile_id LEFT JOIN LATERAL (SELECT (SELECT n.display_name FROM ref.person n WHERE n.person_id = p.person_id) AS display_name) pe ON true
             WHERE d.reconciliation_id = $1 ORDER BY d.kind, d.subject LIMIT 50
             """);
         read.Parameters.AddWithValue(run.Id);

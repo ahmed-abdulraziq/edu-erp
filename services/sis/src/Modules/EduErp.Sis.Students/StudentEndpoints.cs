@@ -114,16 +114,15 @@ internal static class StudentEndpoints
                 WHERE e.academic_year_id = $1
                 ORDER BY e.student_id, p.valid_from DESC
             ), fin AS (
-                SELECT DISTINCT ON (g.student_id) g.student_id, g.guardian_profile_id, pe.display_name
+                SELECT DISTINCT ON (g.student_id) g.student_id, g.guardian_profile_id, pr.person_id
                 FROM student.guardian_link g
                 LEFT JOIN ref.profile pr ON pr.tenant_id = g.tenant_id AND pr.profile_id = g.guardian_profile_id
-                LEFT JOIN ref.person pe ON pe.person_id = pr.person_id
                 WHERE g.is_financially_responsible AND g.valid_to IS NULL
                 ORDER BY g.student_id, g.is_primary_contact DESC, g.valid_from
             ), rows AS (
                 SELECT s.id, s.student_number, s.legal_name, s.nationality, s.id_type, s.id_number, s.status,
                        gr.id AS grade_id, gr.code AS grade_code, gr.grade_order, gr.name AS grade_name, cur.section_id, sec.code AS section_code,
-                       fin.guardian_profile_id, fin.display_name AS guardian_name
+                       fin.guardian_profile_id, (SELECT pe.display_name FROM ref.person pe WHERE pe.person_id = fin.person_id) AS guardian_name
                 FROM student.student s
                 LEFT JOIN cur ON cur.student_id = s.id
                 LEFT JOIN academic.grade gr ON gr.tenant_id = s.tenant_id AND gr.id = cur.grade_id

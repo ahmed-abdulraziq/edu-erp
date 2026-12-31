@@ -54,7 +54,7 @@ internal static class ArrearsReports
                    coalesce(sum(l.owed) FILTER (WHERE l.days <= 30), 0), coalesce(sum(l.owed) FILTER (WHERE l.days BETWEEN 31 AND 60), 0),
                    coalesce(sum(l.owed) FILTER (WHERE l.days BETWEEN 61 AND 90), 0), coalesce(sum(l.owed) FILTER (WHERE l.days > 90), 0),
                    count(DISTINCT l.guardian_profile_id)::int, coalesce(max(ch.numbers), '')
-            FROM late l LEFT JOIN children ch USING (guardian_profile_id) LEFT JOIN ref.profile pr ON pr.profile_id = l.guardian_profile_id LEFT JOIN ref.person pe ON pe.person_id = pr.person_id
+            FROM late l LEFT JOIN children ch USING (guardian_profile_id) LEFT JOIN ref.profile pr ON pr.profile_id = l.guardian_profile_id LEFT JOIN LATERAL (SELECT (SELECT n.display_name FROM ref.person n WHERE n.person_id = pr.person_id) AS display_name) pe ON true
             GROUP BY GROUPING SETS ((l.guardian_profile_id), ())
             ORDER BY l.guardian_profile_id IS NOT NULL, owed DESC, 2, 1
             """);

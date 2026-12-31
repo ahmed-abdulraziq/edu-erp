@@ -104,14 +104,13 @@ internal static class BillingPlanner
             )
             SELECT e.id, s.id, s.student_number, s.legal_name::text, s.nationality, s.id_type, s.id_number,
                    p.grade_id, g.name::text, i.plan_id, i.seq, i.before, i.percent, b.enrollment_id IS NOT NULL,
-                   payer.guardian_profile_id, coalesce(pe.display_name, '{}')::text, coalesce(r.sibling_rank, 1)
+                   payer.guardian_profile_id, coalesce((SELECT pe.display_name FROM ref.person pe WHERE pe.person_id = payer.guardian_person_id), '{}')::text, coalesce(r.sibling_rank, 1)
             FROM student.enrollment e
             JOIN student.student s ON s.tenant_id = e.tenant_id AND s.id = e.student_id
             JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id AND p.valid_to IS NULL
             JOIN academic.grade g ON g.tenant_id = p.tenant_id AND g.id = p.grade_id
             JOIN shares i ON i.due_on = $2 AND (i.plan_id = e.installment_plan_id OR (e.installment_plan_id IS NULL AND i.is_default))
             LEFT JOIN payer ON payer.student_id = e.student_id
-            LEFT JOIN ref.person pe ON pe.person_id = payer.guardian_person_id
             LEFT JOIN student.sibling_ranks() r ON r.student_id = e.student_id AND r.guardian_person_id = payer.guardian_person_id
             LEFT JOIN fees.billed_installment b ON b.tenant_id = e.tenant_id AND b.enrollment_id = e.id AND b.installment_seq = i.seq AND b.released_by IS NULL
             WHERE e.academic_year_id = $1 AND e.ended_on IS NULL AND ($3::uuid IS NULL OR e.student_id = $3)

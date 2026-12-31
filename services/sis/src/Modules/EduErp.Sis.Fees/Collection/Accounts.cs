@@ -70,11 +70,13 @@ internal static class CollectEndpoints
             WITH links AS MATERIALIZED (
                 SELECT DISTINCT g.guardian_profile_id, g.student_id FROM student.guardian_link g WHERE g.is_financially_responsible AND g.valid_to IS NULL
                 UNION SELECT i.guardian_profile_id, l.student_id FROM fees.invoice i JOIN fees.invoice_line l ON l.tenant_id = i.tenant_id AND l.invoice_id = i.id WHERE i.status = 'issued'
+            ), people AS MATERIALIZED (
+                SELECT pr.profile_id, (SELECT pe.display_name FROM ref.person pe WHERE pe.person_id = pr.person_id) AS display_name FROM ref.profile pr
             ), named AS MATERIALIZED (
                 SELECT k.guardian_profile_id, pe.display_name, s.legal_name, s.student_number,
                        pe.display_name::text ILIKE '%' || $1 || '%' OR s.legal_name::text ILIKE '%' || $1 || '%' OR s.student_number ILIKE $1 || '%' OR s.id_number LIKE $1 || '%' AS hit
                 FROM links k JOIN student.student s ON s.id = k.student_id
-                JOIN ref.profile pr ON pr.profile_id = k.guardian_profile_id JOIN ref.person pe ON pe.person_id = pr.person_id
+                JOIN people pe ON pe.profile_id = k.guardian_profile_id AND pe.display_name IS NOT NULL
             ), hits AS (
                 SELECT guardian_profile_id FROM named WHERE hit
                 UNION SELECT guardian_profile_id FROM fees.invoice WHERE number ILIKE '%' || $1
@@ -273,7 +275,7 @@ internal static class CollectEndpoints
         decimal outstanding, credit;
         await using (var cmd = tx.CreateCommand("""
             SELECT coalesce(pe.display_name, '{}')::text, (SELECT currency FROM fees.settings), coalesce(b.outstanding, 0), coalesce(b.credit, 0)
-            FROM ref.profile pr LEFT JOIN ref.person pe ON pe.person_id = pr.person_id LEFT JOIN fees.guardian_balance b ON b.guardian_profile_id = pr.profile_id
+            FROM ref.profile pr LEFT JOIN LATERAL (SELECT (SELECT n.display_name FROM ref.person n WHERE n.person_id = pr.person_id) AS display_name) pe ON true LEFT JOIN fees.guardian_balance b ON b.guardian_profile_id = pr.profile_id
             WHERE pr.profile_id = $1
             """))
         {
@@ -347,7 +349,7 @@ internal static class CollectEndpoints
 
     private const string PaymentsFrom = """
         FROM fees.payment p
-        LEFT JOIN ref.profile gp ON gp.tenant_id = p.tenant_id AND gp.profile_id = p.guardian_profile_id LEFT JOIN ref.person g ON g.person_id = gp.person_id
+        LEFT JOIN ref.profile gp ON gp.tenant_id = p.tenant_id AND gp.profile_id = p.guardian_profile_id LEFT JOIN LATERAL (SELECT (SELECT n.display_name FROM ref.person n WHERE n.person_id = gp.person_id) AS display_name) g ON true
         WHERE p.status = 'succeeded' AND ($1::uuid IS NULL OR p.id = $1) AND ($2::uuid IS NULL OR p.guardian_profile_id = $2) AND ($3::uuid IS NULL OR p.cash_session_id = $3)
           AND ($4::text IS NULL OR p.receipt_number ILIKE '%' || $4 || '%' OR p.reference ILIKE '%' || $4 || '%' OR g.display_name::text ILIKE '%' || $4 || '%')
           AND ($5::text IS NULL OR ($5 = 'online') = (p.gateway IS NOT NULL))
@@ -371,7 +373,7 @@ internal static class CollectEndpoints
                    coalesce(a.invoices, '{"{}"}'), coalesce(a.numbers, '{"{}"}'), coalesce(a.amounts, '{"{}"}'),
                    coalesce((SELECT sum(r.amount) FROM fees.credit_refund r WHERE r.tenant_id = p.tenant_id AND r.payment_id = p.id), 0)
             FROM page p LEFT JOIN fees.cash_session c ON c.tenant_id = p.tenant_id AND c.id = p.cash_session_id
-            LEFT JOIN ref.profile bp ON bp.tenant_id = p.tenant_id AND bp.profile_id = p.recorded_by LEFT JOIN ref.person by ON by.person_id = bp.person_id
+            LEFT JOIN ref.profile bp ON bp.tenant_id = p.tenant_id AND bp.profile_id = p.recorded_by LEFT JOIN LATERAL (SELECT (SELECT n.display_name FROM ref.person n WHERE n.person_id = bp.person_id) AS display_name) by ON true
             LEFT JOIN LATERAL (
                 SELECT array_agg(n.invoice_id ORDER BY i.due_on, i.number) AS invoices, array_agg(i.number ORDER BY i.due_on, i.number) AS numbers, array_agg(n.amount ORDER BY i.due_on, i.number) AS amounts
                 FROM (SELECT x.invoice_id, sum(x.amount) AS amount FROM fees.allocation x WHERE x.tenant_id = p.tenant_id AND x.payment_id = p.id GROUP BY x.invoice_id HAVING sum(x.amount) > 0) n

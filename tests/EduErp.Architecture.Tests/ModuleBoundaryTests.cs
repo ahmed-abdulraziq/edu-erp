@@ -105,9 +105,29 @@ public sealed partial class ModuleBoundaryTests
         Assert.Equal("StudentMoves.cs", Assert.Single(users));
     }
 
+    /// <summary>
+    /// ref.person فيه أشخاص المدارس كلها. ربطه في استعلام يستبعد الحلقات (SchoolWide) يقرؤه كاملًا في كل طلب:
+    /// 30 ملي ثانية عند 300 مدرسة، وتزيد مع كل مدرسة. فالاسم هناك بحث بالمفتاح.
+    /// </summary>
+    [Fact]
+    public void School_wide_queries_look_names_up_instead_of_joining_everybody()
+    {
+        var offenders = Directory.GetFiles(Path.Combine(RepoPaths.Root, "services", "sis", "src"), "*.cs", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetRelativePath(RepoPaths.Root, f), Text: File.ReadAllText(f)))
+            .Where(f => (f.Text.Contains("SchoolWide.", StringComparison.Ordinal) || f.Name.Contains("Reports", StringComparison.Ordinal)) && JoinPerson().IsMatch(f.Text))
+            .Select(f => f.Name)
+            .Where(f => !f.EndsWith("Communication/ReportEndpoints.cs", StringComparison.Ordinal)) // تقرير رسالة واحدة، وبلا استبعاد
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "Use (SELECT … FROM ref.person WHERE person_id = …) instead of a join:\n" + string.Join("\n", offenders));
+    }
+
     private static IEnumerable<Assembly> ModuleAssemblies() =>
         ModuleProjects().Select(m => Assembly.Load(m.Project));
 
     [GeneratedRegex(@"CREATE SCHEMA (\w+)")]
     private static partial Regex CreateSchema();
+
+    [GeneratedRegex(@"JOIN\s+ref\.person\b")]
+    private static partial Regex JoinPerson();
 }

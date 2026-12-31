@@ -73,7 +73,7 @@ async function main() {
   await admin.getByTestId('school-name').waitFor();
   const guide = admin.getByTestId('start-guide');
   await guide.waitFor({ timeout: 30_000 });
-  check('المدرسة أنشأت نفسها ودخلت صفحتها، ودليل البدء أمامها', await admin.getByText(/باقٍ 30 يومًا/).isVisible(), `${seconds(started)} ث على الآلة، بأربع خطوات ورمزين`);
+  check('المدرسة أنشأت نفسها ودخلت صفحتها، ودليل البدء أمامها', await admin.getByText(/باقٍ 30 يومًا/).waitFor().then(() => true, () => false), `${seconds(started)} ث على الآلة، بأربع خطوات ورمزين`);
   await shot(admin, '04-trial-home-start-ar');
   const refused = await fetch(`${CORE}/signup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ school_name: { ar: 'مدرسة آلية' }, commercial_registration: `40${digits(8)}`, students: 10, admin_name: 'برنامج آلي', email: `bot.${digits(6)}@x.test`, phone: `05${digits(8)}`, locale: 'ar', terms_version: (await json(`${CORE}/signup`)).terms_version, proof: null }) });
   check('ومن يرسل النموذج بلا حل التحدي يُرفض قبل أي رسالة', refused.status === 409, (await refused.json()).code);

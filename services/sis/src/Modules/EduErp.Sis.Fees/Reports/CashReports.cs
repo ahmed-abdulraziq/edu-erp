@@ -31,13 +31,15 @@ internal static class CashReports
         const string Bounds = "WITH z AS (SELECT coalesce((SELECT timezone FROM ref.organization), 'Asia/Riyadh') AS zone), d AS MATERIALIZED (SELECT $1::timestamp AT TIME ZONE zone AS start, ($1::timestamp + interval '1 day') AT TIME ZONE zone AS stop FROM z)";
         // تقرير الفرع خزائنه وحدها: الدفع الإلكتروني وخزائن المدرسة في تقرير المدرسة كلها، فمجموعهما مع الفروع يومها كله
         const string OwnTills = "(platform.current_campuses() IS NULL OR c.id IS NOT NULL)";
+        // بحث بالمفتاح لا ربط: انظر SchoolWide
+        static string Named(string profile, string person) => $"LEFT JOIN LATERAL (SELECT (SELECT n.display_name FROM ref.person n WHERE n.person_id = {profile}.person_id) AS display_name) {person} ON true";
         var payments = new List<CashReceipt>();
         await using (var cmd = tx.CreateCommand($$"""
             {{Bounds}}
             SELECT p.id, p.receipt_number, p.received_at, coalesce(g.display_name, '{}')::text, p.method, p.gateway IS NOT NULL, c.till_number, k.display_name::text, p.reference, p.amount
             FROM fees.payment p LEFT JOIN fees.cash_session c ON c.id = p.cash_session_id
-            LEFT JOIN ref.profile gp ON gp.profile_id = p.guardian_profile_id LEFT JOIN ref.person g ON g.person_id = gp.person_id
-            LEFT JOIN ref.profile kp ON kp.profile_id = c.cashier_profile_id LEFT JOIN ref.person k ON k.person_id = kp.person_id
+            LEFT JOIN ref.profile gp ON gp.profile_id = p.guardian_profile_id {{Named("gp", "g")}}
+            LEFT JOIN ref.profile kp ON kp.profile_id = c.cashier_profile_id {{Named("kp", "k")}}
             WHERE p.status = 'succeeded' AND p.received_at >= (SELECT start FROM d) AND p.received_at < (SELECT stop FROM d) AND {{OwnTills}} ORDER BY p.received_at, p.receipt_number
             """))
         {
@@ -55,8 +57,8 @@ internal static class CashReports
             {{Bounds}}
             SELECT r.id, r.number, r.finished_at, coalesce(g.display_name, '{}')::text, p.receipt_number, r.way, c.till_number, k.display_name::text, r.reference, r.amount
             FROM fees.refund r JOIN fees.payment p ON p.id = r.payment_id LEFT JOIN fees.cash_session c ON c.id = r.cash_session_id
-            LEFT JOIN ref.profile gp ON gp.profile_id = r.guardian_profile_id LEFT JOIN ref.person g ON g.person_id = gp.person_id
-            LEFT JOIN ref.profile kp ON kp.profile_id = r.requested_by LEFT JOIN ref.person k ON k.person_id = kp.person_id
+            LEFT JOIN ref.profile gp ON gp.profile_id = r.guardian_profile_id {{Named("gp", "g")}}
+            LEFT JOIN ref.profile kp ON kp.profile_id = r.requested_by {{Named("kp", "k")}}
             WHERE r.status = 'succeeded' AND r.finished_at >= (SELECT start FROM d) AND r.finished_at < (SELECT stop FROM d) AND {{OwnTills}} ORDER BY r.finished_at, r.number
             """))
         {
@@ -79,7 +81,7 @@ internal static class CashReports
                 WHERE cash_session_id IS NOT NULL AND finished_at >= (SELECT start FROM d) AND finished_at < (SELECT stop FROM d) GROUP BY cash_session_id)
             SELECT c.till_number, k.display_name::text, c.opened_at, c.closed_at, c.opening_float, coalesce(day.n, 0), coalesce(day.amount, 0), coalesce(day.cash, 0),
                    c.expected_amount, c.counted_amount, c.difference, c.close_note, coalesce(o.amount, 0)
-            FROM fees.cash_session c LEFT JOIN day ON day.cash_session_id = c.id LEFT JOIN paid_out o ON o.cash_session_id = c.id LEFT JOIN ref.profile kp ON kp.profile_id = c.cashier_profile_id LEFT JOIN ref.person k ON k.person_id = kp.person_id
+            FROM fees.cash_session c LEFT JOIN day ON day.cash_session_id = c.id LEFT JOIN paid_out o ON o.cash_session_id = c.id LEFT JOIN ref.profile kp ON kp.profile_id = c.cashier_profile_id {{Named("kp", "k")}}
             WHERE day.n IS NOT NULL OR o.amount IS NOT NULL OR (c.opened_at >= (SELECT start FROM d) AND c.opened_at < (SELECT stop FROM d)) ORDER BY c.till_number, c.opened_at
             """))
         {

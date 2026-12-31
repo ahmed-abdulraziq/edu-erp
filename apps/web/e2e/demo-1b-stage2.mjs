@@ -77,12 +77,13 @@ async function main() {
   await admin.goto(`${WEB}/documents/settings`);
   await admin.locator('input[type=file]').setInputFiles({ name: 'شعار.png', mimeType: 'image/png', buffer: logo });
   await admin.getByRole('button', { name: 'حذف الشعار' }).waitFor();
-  await admin.getByLabel('الاسم بالعربية').fill('منى الشهري');
-  await admin.getByLabel('الاسم بالإنجليزية').fill('Mona Alshehri');
-  await admin.getByLabel('المسمى بالعربية').fill('مديرة المدارس');
-  await admin.getByLabel('المسمى بالإنجليزية').fill('Principal');
+  const signatory = admin.getByRole('group', { name: 'الموقِّع للمدرسة كلها' });
+  await signatory.getByLabel('الاسم بالعربية').fill('منى الشهري');
+  await signatory.getByLabel('الاسم بالإنجليزية').fill('Mona Alshehri');
+  await signatory.getByLabel('المسمى بالعربية').fill('مديرة المدارس');
+  await signatory.getByLabel('المسمى بالإنجليزية').fill('Principal');
   const signed = admin.waitForResponse((r) => r.url().includes('/document-settings/signatory') && r.request().method() === 'PUT');
-  await admin.getByRole('button', { name: 'حفظ', exact: true }).click();
+  await signatory.getByRole('button', { name: 'حفظ', exact: true }).click();
   check('الشعار والموقّع محفوظان', (await signed).ok());
   await shot(admin, '01-settings-ar', false);
   const evil = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';

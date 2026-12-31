@@ -241,7 +241,7 @@ internal static class OpeningBalanceEndpoints
                 SELECT DISTINCT ON (g.student_id) g.student_id, g.guardian_profile_id, g.guardian_person_id
                 FROM student.guardian_link g WHERE g.is_financially_responsible AND g.valid_to IS NULL
                 ORDER BY g.student_id, g.is_primary_contact DESC, g.valid_from, g.id)
-            SELECT s.id, s.student_number, s.id_number, s.legal_name::text, gr.name::text, e.id, payer.guardian_profile_id, coalesce(pe.display_name, '{}')::text,
+            SELECT s.id, s.student_number, s.id_number, s.legal_name::text, gr.name::text, e.id, payer.guardian_profile_id, coalesce((SELECT pe.display_name FROM ref.person pe WHERE pe.person_id = payer.guardian_person_id), '{}')::text,
                    b.enrollment_id IS NOT NULL
             FROM student.student s
             LEFT JOIN academic.academic_year y ON y.tenant_id = s.tenant_id AND y.status = 'open'
@@ -249,7 +249,6 @@ internal static class OpeningBalanceEndpoints
             LEFT JOIN student.placement p ON p.tenant_id = e.tenant_id AND p.enrollment_id = e.id AND p.valid_to IS NULL
             LEFT JOIN academic.grade gr ON gr.tenant_id = p.tenant_id AND gr.id = p.grade_id
             LEFT JOIN payer ON payer.student_id = s.id
-            LEFT JOIN ref.person pe ON pe.person_id = payer.guardian_person_id
             LEFT JOIN fees.billed_installment b ON b.tenant_id = e.tenant_id AND b.enrollment_id = e.id AND b.installment_seq = 0 AND b.released_by IS NULL
             ORDER BY s.student_number
             """);

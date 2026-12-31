@@ -29,7 +29,7 @@ internal static class StatementReports
                        SELECT g.student_id FROM student.guardian_link g WHERE g.guardian_profile_id = $1 AND g.is_financially_responsible AND g.valid_to IS NULL
                        UNION SELECT l.student_id FROM fees.invoice i JOIN fees.invoice_line l ON l.tenant_id = i.tenant_id AND l.invoice_id = i.id WHERE i.guardian_profile_id = $1 AND i.status = 'issued')
                        ORDER BY s.birth_date, s.student_number)
-            FROM ref.profile pr LEFT JOIN ref.person pe ON pe.person_id = pr.person_id
+            FROM ref.profile pr LEFT JOIN LATERAL (SELECT (SELECT n.display_name FROM ref.person n WHERE n.person_id = pr.person_id) AS display_name) pe ON true
             WHERE pr.profile_id = $1 AND (EXISTS (SELECT 1 FROM fees.guardian_balance WHERE guardian_profile_id = $1) OR EXISTS (SELECT 1 FROM student.guardian_link WHERE guardian_profile_id = $1))
             """))
         {

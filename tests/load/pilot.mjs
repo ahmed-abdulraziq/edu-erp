@@ -244,7 +244,7 @@ async function main() {
         JOIN student.placement q ON q.tenant_id = '${s.id}' AND q.section_id = x.section_id JOIN student.enrollment e ON e.id = q.enrollment_id;
       COMMIT`), 3);
     // فصل كامل كُتب في دقائق: ما تؤجله القاعدة من ترتيبه يُنجز الآن، كما تنجزه ليلًا طوال الفصل، فلا يُحسب على يوم النشر
-    sis('VACUUM (ANALYZE) assessment.score, assessment.sheet, assessment.plan');
+    sis('VACUUM (ANALYZE, PARALLEL 0) assessment.score, assessment.sheet, assessment.plan'); // بلا توازٍ: ذاكرة الحاوية المشتركة 64 ميغابايت
     sis('CHECKPOINT');
     say(`درجات ${sis('SELECT count(*) FROM assessment.score')} خانة في ${seconds(writing)} ث`);
     const term = Object.fromEntries(sis("SELECT tenant_id, id FROM academic.term WHERE code = 'T1'").split('\n').map((r) => r.split('|')));

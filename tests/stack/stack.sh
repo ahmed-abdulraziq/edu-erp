@@ -42,7 +42,10 @@ python3 -c 'import struct,sys; sys.stdout.buffer.write(struct.pack("<q", int(sys
 docker volume create edu-sem-wal >/dev/null
 docker volume create edu-sem-backup >/dev/null
 docker run --rm -v edu-sem-wal:/archive -v edu-sem-backup:/backup "$PG_IMAGE" chown postgres:postgres /archive /backup
-docker run -d --name edu-sem-pg --user postgres -p "$SEM_PG_PORT:5432" -e POSTGRES_PASSWORD=postgres \
+# SEM_PG_HOST_NET: على شبكة الجهاز مباشرة. وسيط منافذ Docker ينسخ كل رزمة، وهذه تكلفة لا وجود لها في الإنتاج (اختبار الأحمال)
+pg_net=(-p "$SEM_PG_PORT:5432")
+[ -n "${SEM_PG_HOST_NET:-}" ] && pg_net=(--network host -e PGPORT="$SEM_PG_PORT") && SEM_PG_ARGS="${SEM_PG_ARGS:-} -c listen_addresses=localhost"
+docker run -d --name edu-sem-pg --user postgres "${pg_net[@]}" -e POSTGRES_PASSWORD=postgres \
   -v "$PWD/db/bootstrap:/docker-entrypoint-initdb.d:ro" -v edu-sem-wal:/archive -v edu-sem-backup:/backup \
   -v "$OUT/clock:/clock:ro" -e LD_PRELOAD=/clock/clock.so -e SEM_CLOCK=/clock/offset \
   "$PG_IMAGE" ${SEM_PG_ARGS:-} -c max_connections=200 -c "wal_level=${SEM_WAL:-replica}" -c "archive_mode=${SEM_ARCHIVE:-on}" -c 'archive_command=test ! -f /archive/%f && cp %p /archive/%f' >/dev/null
@@ -82,12 +85,12 @@ clock=(env "LD_PRELOAD=$OUT/clock/clock.so" "SEM_CLOCK=$OUT/clock/offset" "HOME=
 db() { echo "Host=localhost;Port=$1;Database=edu_$2;Username=edu_$2_$3;Password=dev-only;Connection Lifetime=0"; }
 start_services() { # منفذ القاعدة، والنواة، وإدارة الطلاب، والوسيط، ولاحقة السجلين
   local pg="$1" core="http://localhost:$2" sis="http://localhost:$3" mq="amqp://guest:guest@localhost:$4/" log="${5:-}"
-  "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri="$mq" Auth__Issuer="$core/" \
+  "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8,::1/128 Messaging__Uri="$mq" Auth__Issuer="$core/" \
     ConnectionStrings__Core="$(db "$pg" core app)" ConnectionStrings__CoreOps="$(db "$pg" core ops)" ConnectionStrings__CoreRelay="$(db "$pg" core relay)" Notifications__Smtp__Port=1125 \
     Billing__MoyasarUrl="$core/dev/moyasar/" Billing__PublicApiUrl="$core/" "${CORE_SETTINGS[@]}" \
     services/core/src/EduErp.Core.Api/bin/Release/net10.0/EduErp.Core.Api --contentRoot "$PWD"/services/core/src/EduErp.Core.Api --urls "$core" > "$OUT/core$log.log" 2>&1 &
   pids+=($!)
-  "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8 Messaging__Uri="$mq" Auth__Issuer="$core/" Core__BaseUrl="$core/" \
+  "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8,::1/128 Messaging__Uri="$mq" Auth__Issuer="$core/" Core__BaseUrl="$core/" \
     ConnectionStrings__Sis="$(db "$pg" sis app)" ConnectionStrings__SisRelay="$(db "$pg" sis relay)" \
     Payments__MoyasarUrl="$sis/dev/moyasar/" Payments__PublicApiUrl="$sis/" "${SIS_SETTINGS[@]}" \
     services/sis/src/EduErp.Sis.Api/bin/Release/net10.0/EduErp.Sis.Api --contentRoot "$PWD"/services/sis/src/EduErp.Sis.Api --urls "$sis" > "$OUT/sis$log.log" 2>&1 &

@@ -14,16 +14,18 @@ cd "$(dirname "$0")/../.."
 OUT="$PWD/artifacts/load-pilot"
 if [ -n "${FULL:-}" ]; then
   OUT="$PWD/artifacts/load-full"
-  export SCHOOLS="${SCHOOLS:-300}" STUDENTS="${STUDENTS:-800}" TEACHERS="${TEACHERS:-3}" OPENING="${OPENING:-3}"
+  export SCHOOLS="${SCHOOLS:-300}" STUDENTS="${STUDENTS:-800}" TEACHERS="${TEACHERS:-3}" OPENING="${OPENING:-3}" JOBS_EVERY="${JOBS_EVERY:-10}"
   # ذاكرة خادم صغير بدل 128 ميغابايت، وبلا أرشيف: لا استعادة في هذا الاختبار
   SEM_PG_ARGS="${SEM_PG_ARGS:--c shared_buffers=2GB -c effective_cache_size=6GB -c work_mem=16MB -c max_wal_size=2GB}" SEM_ARCHIVE=off
 fi
 START="2026-08-16T06:00:00Z"
 export K6="${K6:-k6}" GATEWAY_PORT=8180
 "$K6" version >/dev/null
-# الإصدار الآلي يُفحص كل ثانيتين بدل عشر دقائق ليبدأ في وقت الاختبار. والرفع بإعداد الإنتاج، ورد المحوّل الوهمي بزمن الهيئة (0.4 ث)
+# المهام اليومية تُفحص كل ثانيتين بدل عشر دقائق لتبدأ في وقت الاختبار، وكل عشر في الحجم الكامل: كل فحص يمر على المدارس كلها.
+# والرفع بإعداد الإنتاج، ورد المحوّل الوهمي بزمن الهيئة (0.4 ث)
+export SEM_PG_HOST_NET=1
 CORE_SETTINGS=()
-SIS_SETTINGS=(Fees__JobsInterval=00:00:02 EInvoice__StubLatency=00:00:00.400)
+SIS_SETTINGS=("Fees__JobsInterval=00:00:${JOBS_EVERY:-02}" EInvoice__StubLatency=00:00:00.400)
 QUIET_LOGS=1
 . tests/stack/stack.sh
 

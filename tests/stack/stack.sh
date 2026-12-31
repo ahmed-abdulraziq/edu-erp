@@ -81,8 +81,8 @@ echo "== Core and SIS on the moving clock"
 quiet=()
 [ -z "${QUIET_LOGS:-}" ] || quiet=(Logging__LogLevel__Default=Warning)
 clock=(env "LD_PRELOAD=$OUT/clock/clock.so" "SEM_CLOCK=$OUT/clock/offset" "HOME=$OUT/home")
-# عمر الاتصال (ساعة) يُقاس بساعة اليوم، وقفزة يوم تنهي كل الاتصالات معًا فيُفتح غيرها في لحظة قفزة أخرى
-db() { echo "Host=localhost;Port=$1;Database=edu_$2;Username=edu_$2_$3;Password=dev-only;Connection Lifetime=0"; }
+# عمر الاتصال (ساعة) ومهلة فتحه (15 ثانية) يُقاسان بساعة اليوم: قفزة يوم تنهي كل الاتصالات معًا، وتُسقط ما كان يُفتح لحظتها
+db() { echo "Host=localhost;Port=$1;Database=edu_$2;Username=edu_$2_$3;Password=dev-only;Connection Lifetime=0;Timeout=0"; }
 start_services() { # منفذ القاعدة، والنواة، وإدارة الطلاب، والوسيط، ولاحقة السجلين
   local pg="$1" core="http://localhost:$2" sis="http://localhost:$3" mq="amqp://guest:guest@localhost:$4/" log="${5:-}"
   "${clock[@]}" "${quiet[@]}" ASPNETCORE_ENVIRONMENT=Development ForwardedHeaders__KnownNetworks=127.0.0.0/8,::1/128 Messaging__Uri="$mq" Auth__Issuer="$core/" \
@@ -98,11 +98,15 @@ start_services() { # منفذ القاعدة، والنواة، وإدارة ا�
   wait_for core curl -sf "$core/health/ready"
   wait_for sis curl -sf "$sis/health/ready"
 }
-# بعد المحاكاة: مهمة في الخلفية فشلت، ولا يراها أحد في الشاشات. المتوقع وحده يمر: تعبير يطابق «الرسالة | الاستثناء».
+# بعد المحاكاة: ما فشل في الخدمتين ولا يراه أحد في الشاشات. المتوقع وحده يمر: تعبير يطابق «الرسالة | الاستثناء | أول ما في مساره».
 no_silent_failures() {
   local found
-  found="$(cat "$OUT"/core*.log "$OUT"/sis*.log | awk '/^fail:/{n=2; next} n==2{message=$0; n=1; next} n==1{print message " | " $0; n=0}' | sed 's/  */ /g' | { grep -Ev "${1:-^$}" || true; } | sort | uniq -c)"
-  [ -z "$found" ] || { printf 'مهام فشلت في الخلفية:\n%s\n' "$found"; return 1; }
+  found="$(cat "$OUT"/core*.log "$OUT"/sis*.log | awk '
+    function out() { if (line != "") print line; line = ""; n = 0 }
+    /^[a-z]+: /{ out(); if (/^fail:|^crit:/) n = 1; next }
+    n == 1 { line = $0; n = 2; next } n == 2 { line = line " | " $0; n = 3; next }
+    n >= 3 && /^ +at / && n < 11 { line = line " | " $0; n++ } END { out() }' | sed 's/  */ /g' | { grep -Ev "${1:-^$}" || true; } | sort | uniq -c)"
+  [ -z "$found" ] || { printf 'أعطال في الخلفية:\n%s\n' "${found// | /$'\n'      }"; return 1; }
 }
 if declare -F before_services >/dev/null; then before_services; fi
 start_services "$SEM_PG_PORT" "$SEM_CORE_PORT" "$SEM_SIS_PORT" 5673

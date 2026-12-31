@@ -1,7 +1,7 @@
 // معيار الخروج من الشريحة 1أ (docs/phase1a-build-plan-ar.md، القسم 1) في عرض واحد: مدرسة من 3,000 طالب من أول ملف Excel
 // حتى إقفال اليوم. كل رقم مالي يُقارن بحساب مستقل من ملف المدرسة ومما دفعه هذا العرض، لا من الخدمة.
 //   1. التجهيز من Excel   2. إصدار القسط   3. الدفع الإلكتروني   4. الخزينة   5. الانسحاب بالسياستين   6. الحضور   7. التقارير
-//   8. محاكاة الفصل اختبار قائم بذاته (tests/semester/run.sh)، وتُقرأ هنا نتيجة آخر تشغيل كامل.
+//   8. محاكاة العام، وفيها الفصل الأول، اختبار قائم بذاته (tests/year/run.sh)، وتُقرأ هنا نتيجة آخر تشغيل كامل.
 // اللقطات في artifacts/1a-exit/. وفواتير المدرسة كلها موقعةً في artifacts/einvoice/school/ لأداة الهيئة:
 //
 //   cd apps/web && npm run demo:1a-exit               (STUDENTS لعدد آخر، وSKIP_SDK=1 بلا أداة الهيئة)
@@ -430,9 +430,9 @@ async function main() {
 
   // ------------------------------------------------------------- 8. محاكاة الفصل
   console.log('8) محاكاة فصل دراسي كامل');
-  const summary = join(ROOT, 'artifacts', 'semester', 'summary.json');
+  const summary = join(ROOT, 'artifacts', 'year', 'summary.json');
   const term = existsSync(summary) ? JSON.parse(readFileSync(summary, 'utf8')) : null;
-  check('آخر محاكاة كاملة بلا فرق بين المنتج والحساب المستقل', term?.differences === 0 && term.to >= '2027-01-07', term ? `من ${term.from} إلى ${term.to}: ${money(term.checks)} مقارنة، والفروق ${term.differences}` : 'شغّل tests/semester/run.sh أولًا');
+  check('آخر محاكاة كاملة بلا فرق بين المنتج والحساب المستقل', term?.differences === 0 && term.to >= '2027-01-07', term ? `من ${term.from} إلى ${term.to}: ${money(term.checks)} مقارنة، والفروق ${term.differences}` : 'شغّل tests/year/run.sh أولًا');
 
   await browser.close();
   console.log(`\nاللقطات في ${SHOTS}\ntenant ${school.tenant_id}`);

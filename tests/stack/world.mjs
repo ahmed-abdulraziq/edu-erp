@@ -82,10 +82,10 @@ export async function signIn(login, password, clientId = 'staff-portal') {
 }
 /** موظف يدخل حين يحتاج: رمزه عشر دقائق، والساعة تقفز. */
 export class Person {
-  constructor(login, password) { Object.assign(this, { login, password, until: 0 }); }
+  constructor(login, password, client = 'staff-portal') { Object.assign(this, { login, password, client, until: 0 }); }
   async token() {
     if (Date.now() > this.until) {
-      this.signing ??= signIn(this.login, this.password).then((t) => { this.value = t; this.until = Date.now() + 8 * 60_000; }).finally(() => { this.signing = null; });
+      this.signing ??= signIn(this.login, this.password, this.client).then((t) => { this.value = t; this.until = Date.now() + 8 * 60_000; }).finally(() => { this.signing = null; });
       await this.signing;
     }
     return this.value;
@@ -98,11 +98,16 @@ export class Person {
     return http('POST', `${SIS}${path}`, { form, token: await this.token() });
   }
 }
+/** من فريقنا، يعمل على لوحتنا. */
+export class Operator extends Person {
+  constructor(login, password) { super(login, password, 'ops-console'); }
+  async ops(method, path, body) { return http(method, `${CORE}/ops${path}`, { body, token: await this.token() }); }
+}
 export async function hire(email, password, invite) {
   await invite();
   const mail = await until(`دعوة ${email}`, async () => (await http('GET', `${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).messages?.[0]);
   const { Text } = await http('GET', `${MAIL}/api/v1/message/${mail.ID}`);
-  await http('POST', `${CORE}/auth/invitations/accept`, { body: { token: decodeURIComponent(Text.match(/accept-invitation\?token=([\w.~%-]+)/)[1]), password } });
+  await http('POST', `${CORE}/auth/invitations/accept`, { body: { token: decodeURIComponent(Text.match(/accept-invitation#token=([\w.~%-]+)/)[1]), password } });
   return new Person(email, password);
 }
 

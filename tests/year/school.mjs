@@ -1,74 +1,84 @@
-// يعيش الفصل يومًا بيوم على الخدمات الحقيقية (يشغّله run.sh)، ويقارنها كل يوم بالدفتر المستقل.
-// كل يوم: الساعة 2 صباحًا المطابقة اليومية، ثم 9 صباحًا الإصدار والتذكيرات الآلية، ثم ما يفعله الناس: حضور، ودفع، وتسجيل، وخروج.
-import { execFileSync } from 'node:child_process';
+// مدرسة تعيش على الخدمات الحقيقية كما يعيش أهلها، ومعها دفترها المستقل: ما يفعله الناس يُكتب في الاثنين، ثم تُقارن الأرقام.
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { readSheet } from '../../apps/web/e2e/xlsx.mjs';
-import { addDays, Ledger, PLANS, riyals } from './ledger.mjs';
-import { Families, idNumber, random as seeded } from '../stack/school.mjs';
-import { clockTo, CORE, each, goLive, hire, http, pg, setToday, signIn, sis, SIS, sleep, today, until } from '../stack/world.mjs';
+import { addDays, Ledger, riyals } from './ledger.mjs';
+import { Results } from './results.mjs';
+import { Families, random as seeded } from '../stack/school.mjs';
+import { CORE, each, hire, http, SIS, sis, today, until } from '../stack/world.mjs';
+import { check, same, say } from '../stack/checks.mjs';
 
-const OUT = process.env.SEM_OUT;
-const TERM = { from: '2026-08-23', to: '2027-01-07' };
-const UNTIL = process.env.UNTIL ?? TERM.to;
-const RESTORE_DAY = '2027-01-03'; // يوم إصدار القسط الثاني
-const NO_SCHOOL = new Set(['2026-09-23', ...[...Array(5).keys()].map((i) => addDays('2026-11-22', i))]); // اليوم الوطني، وإجازة الخريف
-const started = performance.now();
-
-// ------------------------------------------------------------- الفحوص والساعة
-const failed = [];
-let checks = 0;
-const check = (label, ok, detail = '') => {
-  checks++;
-  if (!ok) failed.push(`${label}: ${detail}`);
-  return ok;
-};
-const say = (text) => console.log(`${today}  ${text}`);
-const same = (label, product, ledger) => check(label, JSON.stringify(product) === JSON.stringify(ledger), `المنتج ${JSON.stringify(product)}، والدفتر ${JSON.stringify(ledger)}`);
+/** يوم تمرين الاستعادة: يوم إصدار القسط الثاني، ويدفع فيه كثيرون. */
+export const RESTORE_DAY = '2027-01-03';
 
 // ------------------------------------------------------------- المدرسة
-const GRADE_FEES = (g) => (g === 0 ? { tuition: 12_350.55, books: 400, activities: 612.35, uniform: 350 } : g <= 6 ? { tuition: 15_275.25, books: 512.5, activities: 800, uniform: 400 }
+const FEES = (g) => (g === 0 ? { tuition: 12_350.55, books: 400, activities: 612.35, uniform: 350 } : g <= 6 ? { tuition: 15_275.25, books: 512.5, activities: 800, uniform: 400 }
   : g <= 9 ? { tuition: 18_333.33, books: 650, activities: 925.75, uniform: 450 } : { tuition: 21_499.99, books: 800, activities: 1_000, uniform: 450 });
+/** رسوم كل صف في عام: 4% زيادة على ما قبله. */
+const feesOf = (n) => Object.fromEntries([...Array(13).keys()].map((g) => [g, Object.fromEntries(Object.entries(FEES(g)).map(([item, amount]) => [item, Math.round(amount * (1 + 0.04 * n) * 100) / 100]))]));
+/** العامان: الدراسة بفصليها، وإجازات العام (تواريخ مفترضة). */
+export const YEARS = [
+  {
+    code: '2026-2027', starts_on: '2026-08-23', ends_on: '2027-06-24', terms: [{ code: 'T1', starts_on: '2026-08-23', ends_on: '2027-01-07' }, { code: 'T2', starts_on: '2027-01-17', ends_on: '2027-06-24' }],
+    holidays: [['اليوم الوطني', '2026-09-23', '2026-09-23'], ['إجازة الخريف', '2026-11-22', '2026-11-26'], ['يوم التأسيس', '2027-02-22', '2027-02-22'], ['إجازة عيد الفطر', '2027-03-07', '2027-03-13'], ['إجازة عيد الأضحى', '2027-05-14', '2027-05-20']],
+  },
+  { code: '2027-2028', starts_on: '2027-08-22', ends_on: '2028-06-22', terms: [{ code: 'T1', starts_on: '2027-08-22', ends_on: '2028-01-06' }, { code: 'T2', starts_on: '2028-01-16', ends_on: '2028-06-22' }], holidays: [['اليوم الوطني', '2027-09-23', '2027-09-23']] },
+];
 
-class School {
-  constructor({ key, name, families, prefix, seed, policy, cap }) {
-    Object.assign(this, { key, name, policy, cap, prefix });
-    this.people = new Families(seed, prefix);
+export class School {
+  /** @param stages مراحلها، وفارغة لكل المراحل. @param first رقم أول أسرة: مدارس المجموعة لا تتكرر فيها الأسماء. */
+  constructor({ key, name, families, prefix, seed, policy, cap, stages = null, range = [0, 12], first = 0 }) {
+    Object.assign(this, { key, name, policy, cap, prefix, stages });
+    this.people = new Families(seed, prefix, { range, first });
     this.random = this.people.random;
     this.families = Array.from({ length: families }, () => this.people.family());
-    this.ledger = new Ledger({ fees: Object.fromEntries([...Array(13).keys()].map((g) => [g, GRADE_FEES(g)])), cap, policy, startsOn: TERM.from, months: 10 });
+    this.children = this.families.flatMap((f) => f.children);
+    this.ledger = new Ledger({ cap, policy, months: 10 });
     this.agenda = new Map(); // يوم ← ما سيحدث فيه
     this.attendance = { sheets: 0, present: 0, absent: 0, late: 0, excused: 0 };
-    this.tills = [];
+    this.tills = 0;
     this.online = 0;
+    this.opens(0);
+    this.results = new Results(this);
+  }
+
+  /** العام رقم n في الدفتر: رسومه ومواعيده. */
+  opens(n) {
+    this.nth = n;
+    this.termsOfYear = YEARS[n].terms;
+    this.ledger.open({ code: YEARS[n].code, startsOn: YEARS[n].starts_on, fees: feesOf(n) });
+    this.attendance = { sheets: 0, present: 0, absent: 0, late: 0, excused: 0 };
   }
 
   plan(day, run) { this.agenda.set(day, [...(this.agenda.get(day) ?? []), run]); }
   get tenant() { return this.id; }
 
-  /** أسبوع التجهيز: كل شيء من ملفات Excel، كما في دليل تجهيز المدرسة. */
-  async open(operator) {
-    const created = await http('POST', `${CORE}/ops/schools`, { body: { name: this.name, short_code: this.key, campuses: [{ code: 'main', name: { ar: 'المبنى الرئيسي', en: 'Main' } }] }, token: operator });
-    this.id = created.tenant_id;
-    await http('POST', `${CORE}/ops/schools/${this.id}/trial`, { body: { plan: 'sis-complete', committed_quantity: 500 }, token: operator });
-    await goLive(this.id, operator, 500);
-    const mail = (role) => `${role}@${this.key}.test`;
-    this.admin = await hire(mail('head'), 'semester-head-password', () => http('POST', `${CORE}/ops/schools/${this.id}/admins`, { body: { email: mail('head'), display_name: { ar: 'مديرة المدرسة', en: 'Head' } }, token: operator }));
-    this.cashier = await hire(mail('cashier'), 'semester-cashier-password', async () => http('POST', `${CORE}/staff/invitations`, { body: { email: mail('cashier'), display_name: { ar: 'أمين الصندوق', en: 'Cashier' }, role: 'cashier' }, token: await this.admin.token() }));
-    const admin = this.admin;
-    await until('وصول المدرسة إلى إدارة الطلاب', async () => { try { return (await admin.call('GET', '/fees/settings')).configured; } catch { return false; } });
+  grade(order) { return this.grades.find((g) => g.order === order); }
 
-    const structure = await admin.call('POST', '/academic/structure/template', { stages: null });
+  /** مدرسة في تجربتها بلوحتنا، ومديرتها. */
+  async create(op) {
+    const created = await op.ops('POST', '/schools', { name: this.name, short_code: this.key, campuses: [{ code: 'main', name: { ar: 'المبنى الرئيسي', en: 'Main' } }] });
+    this.id = created.tenant_id;
+    await op.ops('POST', `/schools/${this.id}/trial`, { plan: 'sis-complete', committed_quantity: 100 });
+    const mail = `head@${this.key}.test`;
+    this.admin = await hire(mail, 'year-head-password', () => op.ops('POST', `/schools/${this.id}/admins`, { email: mail, display_name: { ar: 'مديرة المدرسة', en: 'Head' } }));
+    await until('وصول المدرسة إلى إدارة الطلاب', async () => { try { return (await this.admin.call('GET', '/fees/settings')).configured; } catch { return false; } });
+  }
+
+  /** أسبوع التجهيز بعد العقد: كل شيء من ملفات Excel، كما في دليل تجهيز المدرسة. */
+  async open() {
+    const { admin, children } = this;
+    const mail = `cashier@${this.key}.test`;
+    this.cashier = await hire(mail, 'year-cashier-password', async () => http('POST', `${CORE}/staff/invitations`, { body: { email: mail, display_name: { ar: 'أمين الصندوق', en: 'Cashier' }, role: 'cashier' }, token: await admin.token() }));
+
+    const structure = await admin.call('POST', '/academic/structure/template', { stages: this.stages });
     this.grades = structure.stages.flatMap((s) => s.grades).sort((a, b) => a.order - b.order);
-    this.year = await admin.call('POST', '/academic/years', { code: '2026-2027', starts_on: TERM.from, ends_on: '2027-06-24', terms: [{ code: 'T1', starts_on: TERM.from, ends_on: TERM.to }, { code: 'T2', starts_on: '2027-01-17', ends_on: '2027-06-24' }] });
+    this.year = await this.startYear(0);
     await admin.call('POST', `/academic/years/${this.year.id}/status`, { status: 'open' });
 
     // الطلاب من ملف المدرسة، وفيه خطأ واحد معروف وشعب لا وجود لها بعد
-    const children = this.families.flatMap((f) => f.children);
-    const section = (c) => `${this.grades[c.grade].code}-${c.male ? 'ب' : 'أ'}`;
+    const section = (c) => `${this.grade(c.grade).code}-${c.male ? 'ب' : 'أ'}`;
     const file = (wrong) => [['اسم الطالب', 'رقم الهوية', 'الجنسية', 'تاريخ الميلاد', 'الجنس', 'الصف', 'الفصل', 'ولي الأمر', 'القرابة', 'الجوال'],
-      ...children.map((c, i) => [c.name, wrong && i === 5 ? '1234567890' : c.id, c.saudi ? 'سعودي' : 'مصري', c.birth, c.male ? 'ذكر' : 'أنثى', this.grades[c.grade].name.ar, section(c), c.guardian, 'أب', `0${c.phone.slice(1)}`])];
+      ...children.map((c, i) => [c.name, wrong && i === 5 ? '1234567890' : c.id, c.saudi ? 'سعودي' : 'مصري', c.birth, c.male ? 'ذكر' : 'أنثى', this.grade(c.grade).name.ar, section(c), c.guardian, 'أب', `0${c.phone.slice(1)}`])];
     const bad = await admin.upload('/imports/students', file(true));
     check('الملف بخطأ معروف يُرفض بسببه', bad.issues.some((i) => i.code === 'invalid_id_number'), JSON.stringify(bad.issues.slice(0, 2)));
     let good = await admin.upload('/imports/students', file(false));
@@ -82,16 +92,11 @@ class School {
     await this.learnIds();
 
     // الرسوم والفوترة والبوابة
-    const setup = await admin.call('GET', `/fees/years/${this.year.id}/setup`);
-    await admin.call('PUT', `/fees/years/${this.year.id}/setup`, {
-      ...setup, approve: true, options: { ...setup.options, discount_cap_percent: this.cap, withdrawal_policy: this.policy },
-      grades: this.grades.map((g) => ({ grade_id: g.id, amounts: Object.entries(GRADE_FEES(g.order)).map(([item_code, amount]) => ({ item_code, amount })) })),
-    });
+    await this.setFees();
     await admin.call('PUT', '/einvoice/seller', { registration_name: this.name.ar, vat_number: '399999999900003', commercial_registration: '1010010000', street: 'طريق الملك فهد', building_number: '1234', district: 'العليا', city: 'الرياض', postal_zone: '12211' });
-    const plans = (await admin.call('GET', `/fees/years/${this.year.id}/setup`)).plans;
-    await each([...this.ledger.students.values()].filter((s) => s.plan !== 'termly'), (s) => admin.call('PUT', `/students/${s.id}/fees/plan`, { plan_id: plans.find((p) => p.code === s.plan).id }));
+    await this.choosePlans([...this.ledger.students.values()].filter((s) => s.plan !== 'termly'));
 
-    await admin.call('PUT', '/fees/gateway', { secret_key: `sk_test_${this.key}_semester_simulation` });
+    await admin.call('PUT', '/fees/gateway', { secret_key: `sk_test_${this.key}_year_simulation` });
 
     // خصومات ممنوحة: التفوق يُجمع مع الإخوة، والموظفون والمنحة يُقارنان بهما
     const list = [...this.ledger.students.values()];
@@ -100,13 +105,36 @@ class School {
     await each(list.filter((_, i) => i % 97 === 11), (s) => this.grant(s, 'scholarship', 40));
 
     // أرصدة النظام السابق
-    const owing = this.families.filter((_, i) => i % 8 === 3).map((f, i) => [f, 750 + i * 312.45]);
+    const owing = this.families.filter((f, i) => i % 8 === 3 && children.includes(f.children[0])).map((f, i) => [f, 750 + i * 312.45]);
     const balances = [['رقم الهوية', 'الاسم', 'الرصيد'], ...owing.map(([f, amount]) => [f.children[0].id, f.children[0].name, amount.toFixed(2)])];
     const reply = await admin.upload('/fees/opening-balances/check', balances);
     same('فحص الأرصدة الافتتاحية', [reply.issues.length, reply.ready.length], [0, owing.length]);
     await admin.upload('/fees/opening-balances', balances, { due_on: '2026-10-01' });
     await this.invoicesArrived(owing.map(([f, amount]) => this.ledger.opening(f.phone, Number(amount.toFixed(2)), '2026-10-01', today)));
-    say(`${this.name.ar}: ${children.length} طالبًا لـ ${this.families.length} أسرة في ${this.sectionCount} شعبة من ملفها، و${owing.length} رصيدًا افتتاحيًا`);
+    await this.results.setUp();
+    say(`${this.name.ar}: ${children.length} طالبًا لـ ${this.ledger.guardians.size} ولي أمر في ${this.sectionCount} شعبة من ملفها، و${owing.length} رصيدًا افتتاحيًا`);
+  }
+
+  /** عام دراسي بفصليه وإجازاته. */
+  async startYear(n) {
+    const { holidays, ...year } = YEARS[n];
+    const made = await this.admin.call('POST', '/academic/years', year);
+    await this.admin.call('POST', `/academic/years/${made.id}/holidays`, { holidays: holidays.map(([ar, starts_on, ends_on]) => ({ name: { ar }, kind: 'official', starts_on, ends_on })) });
+    return made;
+  }
+
+  /** رسوم العام المفتوح في الدفتر، معتمدة. */
+  async setFees() {
+    const setup = await this.admin.call('GET', `/fees/years/${this.year.id}/setup`);
+    await this.admin.call('PUT', `/fees/years/${this.year.id}/setup`, {
+      ...setup, approve: true, options: { ...setup.options, discount_cap_percent: this.cap, withdrawal_policy: this.policy },
+      grades: this.grades.map((g) => ({ grade_id: g.id, amounts: Object.entries(this.ledger.year.fees[g.order]).map(([item_code, amount]) => ({ item_code, amount })) })),
+    });
+  }
+
+  async choosePlans(students) {
+    const { plans } = await this.admin.call('GET', `/fees/years/${this.year.id}/setup`);
+    await each(students, (s) => this.admin.call('PUT', `/students/${s.id}/fees/plan`, { plan_id: plans.find((p) => p.code === s.plan).id }));
   }
 
   async learnIds() {
@@ -181,7 +209,7 @@ class School {
     const left = Ledger.open(invoice);
     if (left < 100) return;
     const messages = await http('GET', `${CORE}/dev/messages?to=${encodeURIComponent(`+966${invoice.phone.slice(1)}`)}`);
-    const link = messages.find((m) => m.parameters.number === invoice.number && m.parameters.link)?.parameters.link;
+    const link = messages.find((m) => m.tenant === this.id && m.parameters.number === invoice.number && m.parameters.link)?.parameters.link;
     if (!check('رابط الدفع وصل في رسالة الفاتورة', link, invoice.number)) return;
     const token = link.split('/pay/')[1];
     const pay = async (outcome) => {
@@ -217,14 +245,14 @@ class School {
     if (!this.till) return;
     const { open } = await this.cashier.call('GET', '/fees/till');
     same('النقد المتوقع في الخزينة', Math.round(open.expected_cash * 100), 30_000 + this.till.cash);
-    const short = this.tills.length % 17 === 9 ? 5 : 0; // عجز خمسة ريالات بملاحظة، كما يحدث
+    const short = this.tills % 17 === 9 ? 5 : 0; // عجز خمسة ريالات بملاحظة، كما يحدث
     await this.cashier.call('POST', '/fees/till/close', { counted_cash: riyals(30_000 + this.till.cash) - short, note: short ? 'نقص خمسة ريالات في العد' : null });
-    this.tills.push(this.till.cash);
+    this.tills++;
     this.till = null;
   }
 
   async register(guardian, child, enrolledOn = today) {
-    const g = this.grades[child.grade];
+    const g = this.grade(child.grade);
     const existing = this.ledger.account(guardian.phone).id;
     const structure = await this.admin.call('GET', '/academic/structure');
     const section = structure.stages.flatMap((s) => s.grades).find((x) => x.id === g.id).sections.find((s) => s.gender === (child.male ? 'boys' : 'girls') && s.enrolled < s.capacity);
@@ -256,12 +284,32 @@ class School {
     await this.admin.call('POST', `/students/${student.id}/${transfer ? 'transfer' : 'withdrawal'}`, transfer ? { ...body, destination_name: 'مدارس الأفق' } : { ...body, reason_code: 'relocation', note: null });
     const before = this.ledger.invoices.length;
     this.ledger.leave(student, on, today, policy);
-    student.transferred = !!transfer;
+    Object.assign(student, { transferred: !!transfer, leftYear: this.ledger.year.code });
     this.rosters = null;
     const final = this.ledger.invoices.filter((i) => !i.id && i.kind === 'final');
     await this.invoicesArrived(final);
     say(`${this.name.ar}: ${transfer ? 'نقل' : 'انسحاب'} ${student.name}${this.ledger.invoices.length > before ? ' بفاتورة ختامية' : ''}`);
     await this.compareGuardian(student.phone);
+  }
+
+  /** ينتقل إلى مدرسة أخرى في المجموعة: تطلبه مدرسته، وتقبله الأخرى بصف وشعبة، فيخرج هنا ويُسجَّل هناك في اللحظة نفسها. */
+  async moveTo(other, student) {
+    const profile = await this.admin.call('GET', `/students/${student.id}`);
+    const asked = await this.admin.call('POST', `/students/${student.id}/move`, { school_id: other.id, guardian_profile_id: profile.guardians[0].profile_id, note: 'ينتقل إلى المبنى الأقرب' });
+    const grade = other.grade(student.grade);
+    const { sections } = (await other.admin.call('GET', '/academic/structure')).stages.flatMap((s) => s.grades).find((g) => g.id === grade.id);
+    const { move } = await other.admin.call('GET', `/student-moves/${asked.id}`);
+    const { student_id: id } = await other.admin.call('POST', `/student-moves/${asked.id}/accept`, { version: move.version, grade_id: grade.id, section_id: sections.find((s) => s.gender === (student.male ? 'boys' : 'girls'))?.id ?? null, first_day: today });
+    this.ledger.leave(student, today, today);
+    Object.assign(student, { transferred: true, leftYear: this.ledger.year.code });
+    const { name, phone, guardian, grade: order, male, saudi, birth } = student;
+    other.ledger.enroll({ name, phone, guardian, grade: order, male, saudi, birth, id });
+    await this.invoicesArrived(this.ledger.invoices.filter((i) => !i.id && i.kind === 'final'));
+    await other.learnIds();
+    [this.rosters, other.rosters] = [null, null];
+    say(`${this.name.ar}: ${name} ينتقل إلى ${other.name.ar}`);
+    await this.compareGuardian(phone);
+    return other.ledger.students.get(name);
   }
 
   /** أول طالب بخطة وحال: لاختيار حالات خروج مختلفة. */
@@ -294,8 +342,12 @@ class School {
   }
 
   // ----------------------------------------------------------- الحضور
+  isSchoolDay(day) {
+    return this.results.termOf(day) && !YEARS[this.nth].holidays.some(([, from, to]) => from <= day && day <= to);
+  }
+
   async attend() {
-    if (NO_SCHOOL.has(today) || today < TERM.from) return;
+    if (!this.isSchoolDay(today)) return;
     if (!this.rosters) {
       this.rosters = (await this.admin.call('GET', `/attendance/sections?date=${today}`)).sections.map((x) => x.section_id);
     }
@@ -317,8 +369,56 @@ class School {
         this.corrected = (this.corrected ?? 0) + 1;
       }
       totals.sheets++;
-      for (const m of marks) totals[m.status]++;
-    }, 6);
+      for (const m of marks) {
+        totals[m.status]++;
+        if (m.status === 'absent') this.results.absent(m.student_id, today);
+      }
+    }, 4);
+  }
+
+  // ----------------------------------------------------------- العام الجديد
+  /** إعادة التسجيل: مصير كل طالب من نتيجته، والمدرسة تحسم ما لم تحسمه النتيجة ومن لن يعود، ثم تنتقل كلها. */
+  async turnYear() {
+    const { admin, ledger, results } = this;
+    const next = await this.startYear(1);
+    await admin.call('POST', `/academic/years/${next.id}/copy-sections`);
+    const [here, lastGrade] = [[...ledger.students.values()].filter((s) => !s.left), this.grades.at(-1).order];
+    const fate = (s) => {
+      const outcome = s.grade < 1 ? 'passed' : results.fates[s.id]; // التمهيدي بلا نجاح ورسوب. والأول والثاني فيهما مادتان بالدرجات
+      const up = s.grade === lastGrade ? 'graduate' : 'promote';
+      return outcome === 'passed' ? up : outcome === 'promoted' ? (up === 'graduate' ? 'undecided' : 'promote') : outcome === 'repeat' ? 'repeat' : 'undecided';
+    };
+    const listed = await admin.call('GET', `/rollovers/${next.id}/students`);
+    same('مصير كل طالب من نتيجته', Object.fromEntries(listed.map((x) => [x.id, x.action]).sort()), Object.fromEntries(here.map((s) => [s.id, fate(s)]).sort()));
+    const [gone, waiting] = [here.filter((s, i) => i % 53 === 20 && fate(s) === 'promote'), here.filter((s) => fate(s) === 'undecided')];
+    const choices = [...gone.map((s) => ({ student_id: s.id, action: 'leave' })), ...waiting.map((s) => ({ student_id: s.id, action: 'repeat' }))];
+    const preview = choices.length ? await admin.call('PUT', `/rollovers/${next.id}/students`, { items: choices }) : await admin.call('GET', `/rollovers/${next.id}`);
+    const final = (s) => (gone.includes(s) ? 'leave' : waiting.includes(s) ? 'repeat' : fate(s));
+    const count = (action) => here.filter((s) => final(s) === action).length;
+    this.turned = { promoted: count('promote'), repeated: count('repeat'), graduated: count('graduate'), leaving: count('leave'), undecided: 0 };
+    same('أعداد إعادة التسجيل', preview.counts, this.turned);
+    await admin.call('POST', `/rollovers/${next.id}/approve`, { counts: preview.counts });
+    for (const s of here) {
+      const action = final(s);
+      if (action === 'promote') s.grade++;
+      if (action === 'graduate' || action === 'leave') Object.assign(s, { left: YEARS[0].ends_on, leftYear: YEARS[0].code, graduated: action === 'graduate' });
+    }
+    this.year = next;
+    this.opens(1);
+    this.rosters = null;
+    await this.learnIds();
+    say(`${this.name.ar}: العام الجديد، ${Object.entries(this.turned).map(([k, v]) => `${k} ${v}`).join('، ')}`);
+  }
+
+  /** رسوم العام الجديد وخططه وخصوماته: ما مُنح لعام لا يُحمل إلى غيره. */
+  async newFees() {
+    await this.setFees();
+    const here = [...this.ledger.students.values()].filter((s) => !s.left);
+    const monthly = here.filter((_, i) => i % 9 === 5);
+    for (const s of monthly) s.plan = 'monthly';
+    await this.choosePlans(monthly);
+    await each(here.filter((_, i) => i % 29 === 8), (s) => this.grant(s, 'merit'));
+    await each(here.filter((_, i) => i % 43 === 9), (s) => this.grant(s, 'staff'));
   }
 
   // ----------------------------------------------------------- المقارنة بالدفتر
@@ -337,10 +437,10 @@ class School {
     same(`مطابقة ${today} (${this.key})`, { differences, outstanding, credit }, { differences: 0, ...this.ledger.totals() });
   }
 
-  async closeTerm() {
-    const ledger = this.ledger;
-    const admin = this.admin;
-    say(`إقفال الفصل: ${this.name.ar}`);
+  /** إقفال: كل حساب وكشف وتقرير ومستند كما في الدفتر. */
+  async close(what) {
+    const { ledger, admin } = this;
+    say(`${what}: ${this.name.ar}`);
     await this.closeTill();
     const manual = (await admin.call('POST', '/fees/reconciliation')).last;
     same('مطابقة يوم الإقفال', manual.difference_count, 0);
@@ -348,14 +448,15 @@ class School {
     // كل ولي أمر: حسابه وكشفه
     await each(ledger.guardians.values(), async (g) => {
       await this.compareGuardian(g.phone);
-      const statement = await admin.call('GET', `/reports/statement/${g.id}?from=2026-08-01&to=${today}`);
+      const statement = await admin.call('GET', `/reports/statement/${g.id}?from=${addDays(today, -300)}&to=${today}`);
       same(`كشف حساب ${g.phone}`, Math.round(statement.closing_balance * 100), ledger.outstanding(g.phone) - g.free);
     });
 
     // التقارير
-    for (const slot of [1, 2]) {
+    const billed = ledger.invoices.filter((i) => i.year === ledger.year.code);
+    for (const slot of [...new Set(billed.map((i) => i.firstSeq).filter(Boolean))].sort((a, b) => a - b)) {
       const report = await admin.call('GET', `/reports/collection?installment=${slot}`);
-      const mine = ledger.invoices.filter((i) => i.firstSeq === slot);
+      const mine = billed.filter((i) => i.firstSeq === slot);
       const sum = (f) => mine.reduce((s, i) => s + f(i), 0);
       same(`تقرير تحصيل القسط ${slot}`, [report.totals.invoices, Math.round(report.totals.billed * 100), Math.round(report.totals.collected * 100)], [mine.length, sum((i) => i.total - i.credited), sum((i) => i.paid)]);
     }
@@ -364,23 +465,25 @@ class School {
     same('تقرير المتأخرات', [arrears.guardians, Math.round(arrears.overdue * 100), ...Object.values(arrears.aging).map((v) => Math.round(v * 100))], [late.guardians, late.overdue, ...Object.values(late.aging)]);
     const excel = readSheet(Buffer.from(await (await http('GET', `${SIS}/reports/arrears/excel?locale=ar`, { token: await admin.token(), raw: true })).arrayBuffer()));
     check('المتأخرات في ملف Excel بالإجمالي نفسه', excel.some((row) => row.some((c) => Math.round(Number(c) * 100) === late.overdue)), String(riyals(late.overdue)));
-    await each(ledger.days, async ([day, methods]) => {
+    await each([...ledger.days].filter(([day]) => !this.closed?.has(day)), async ([day, methods]) => {
       const report = await admin.call('GET', `/reports/cash?date=${day}`);
       const theirs = Object.fromEntries(report.methods.filter((m) => m.receipts && m.method !== 'online').map((m) => [m.method, [m.receipts, Math.round(m.amount * 100)]]));
       const total = Object.values(methods).reduce((s, m) => [s[0] + m.receipts, s[1] + m.amount], [0, 0]);
       same(`التحصيل اليومي ${day}`, [report.receipts, Math.round(report.total * 100), Math.round(report.online_total * 100)], [...total, methods.online?.amount ?? 0]);
       if (methods.cash) same(`نقد ${day}`, theirs.cash, [methods.cash.receipts, methods.cash.amount]);
     });
+    this.closed = new Set(ledger.days.keys());
     const students = [...ledger.students.values()];
+    const gone = students.filter((s) => s.left && s.leftYear === ledger.year.code);
     const heads = (await admin.call('GET', '/reports/students')).totals;
     same('أعداد الطلاب', [heads.enrolled, heads.male, heads.saudi, heads.withdrawn, heads.transferred],
-      [students.filter((s) => !s.left).length, students.filter((s) => !s.left && s.male).length, students.filter((s) => !s.left && s.saudi).length, students.filter((s) => s.left && !s.transferred).length, students.filter((s) => s.transferred).length]);
-    const attendance = (await admin.call('GET', `/reports/attendance?from=${TERM.from}&to=${today}`)).totals;
+      [students.filter((s) => !s.left).length, students.filter((s) => !s.left && s.male).length, students.filter((s) => !s.left && s.saudi).length, gone.filter((s) => !s.transferred).length, gone.filter((s) => s.transferred).length]);
+    const attendance = today < YEARS[this.nth].starts_on ? this.attendance : (await admin.call('GET', `/reports/attendance?from=${YEARS[this.nth].starts_on}&to=${today}`)).totals;
     const kinds = ['sheets', 'present', 'absent', 'late', 'excused'];
     same('تقرير الحضور', kinds.map((k) => attendance[k]), kinds.map((k) => this.attendance[k]));
 
     // المستندات: ترقيم بلا فجوة، وسلسلة فاتورة كاملة مبلَّغة، ورسائل كل حدث
-    const numbers = (table, column, where = 'true') => sis(`SELECT count(*), coalesce(max(right(${column}, 6)::int), 0) FROM ${table} WHERE tenant_id = '${this.id}' AND ${where}`).split('|').map(Number);
+    const numbers = (table, column, where = 'true') => sis(`SELECT sum(n), sum(last) FROM (SELECT count(*) AS n, max(right(${column}, 6)::int) AS last FROM ${table} WHERE tenant_id = '${this.id}' AND ${where} GROUP BY left(${column}, -6)) x`).split('|').map(Number);
     const payments = [...ledger.days.values()].flatMap((d) => Object.values(d)).reduce((s, m) => s + m.receipts, 0);
     same('الفواتير بلا فجوة', numbers('fees.invoice', 'number', "status = 'issued'"), [ledger.invoices.length, ledger.invoices.length]);
     same('الإيصالات بلا فجوة', numbers('fees.payment', 'receipt_number', "status = 'succeeded'"), [payments, payments]);
@@ -393,116 +496,13 @@ class School {
     same('رسائل الفواتير والإيصالات', [templates['fees.invoice_issued'], templates['fees.receipt']], [ledger.invoices.filter((i) => i.kind !== 'opening').length, payments]);
     same('لا رسالة عالقة', sis(`SELECT (SELECT count(*) FROM fees.guardian_message WHERE tenant_id = '${this.id}' AND status NOT IN ('sent', 'skipped')) + (SELECT count(*) FROM attendance.notice WHERE tenant_id = '${this.id}' AND status NOT IN ('sent', 'skipped'))`), '0');
     const t = ledger.totals();
-    const billed = ledger.invoices.reduce((s, i) => s + i.total, 0);
     const summary = {
-      school: this.name.ar, students: students.length, guardians: ledger.guardians.size, invoices: ledger.invoices.length, billed: riyals(billed), credit_notes: ledger.creditNotes.length, credited: riyals(ledger.creditNotes.reduce((s, n) => s + n.total, 0)),
+      school: this.name.ar, students: students.length, guardians: ledger.guardians.size, invoices: ledger.invoices.length, billed: riyals(ledger.invoices.reduce((s, i) => s + i.total, 0)), credit_notes: ledger.creditNotes.length, credited: riyals(ledger.creditNotes.reduce((s, n) => s + n.total, 0)),
       payments, online: this.online, collected: riyals([...ledger.guardians.values()].reduce((s, g) => s + g.paid, 0)), outstanding: riyals(t.outstanding), credit: riyals(t.credit), left: students.filter((s) => s.left).length,
-      tills: this.tills.length, attendance: this.attendance, reminders: ledger.reminders, messages: templates,
+      tills: this.tills, attendance: this.attendance, reminders: ledger.reminders, messages: templates,
     };
     console.log(`    ${JSON.stringify(summary)}`);
     return summary;
   }
 }
 
-// ------------------------------------------------------------- الفصل
-async function main() {
-  const operator = await signIn('ops@edu-erp.local', 'dev-only-operator', 'ops-console');
-  const big = new School({ key: 'nukhba', name: { ar: 'مدارس النخبة', en: 'Al-Nukhba Schools' }, families: 165, prefix: '11', seed: 2026, policy: 'prorate_credit', cap: 18 });
-  const small = new School({ key: 'riyada', name: { ar: 'مدرسة الريادة', en: 'Al-Riyada School' }, families: 32, prefix: '22', seed: 7, policy: 'cancel_unissued', cap: 30 });
-  const schools = [big, small];
-  for (const s of schools) await s.open(operator);
-
-  // تسجيل أثناء العام: أسرة قبل الاستحقاق (تصدر فاتورتها آليًا)، وأخ لمسجلين، وأسرة بعد الموعد (بطلب)
-  big.plan('2026-09-08', async () => { const f = big.people.family(1); await big.register(f, f.children[0]); });
-  big.plan('2026-10-12', async () => {
-    const f = big.families.find((x) => x.children.length === 2);
-    const child = big.people.child(f);
-    f.children.push(child);
-    await big.register(f, { ...child, id: idNumber(child.saudi ? 1 : 2, 11_900_001), name: `${child.name} الصغير` });
-    await big.issueLate('2026-09-15');
-  });
-  big.plan('2026-11-03', async () => { const f = big.people.family(2); for (const c of f.children) await big.register(f, c); await big.issueLate('2026-09-15'); });
-  small.plan('2026-10-05', async () => { const f = small.people.family(1); await small.register(f, f.children[0]); await small.issueLate('2026-09-15'); });
-
-  // خروج في كل حال: مدفوع بالكامل، وغير مدفوع، وبدفعة واحدة، وشهري، وله إخوة، وبفاتورة ختامية، وبسياسة غير سياسة المدرسة
-  const billed = (s) => s.billed.size > 0;
-  const settled = (a) => a.invoices.every((i) => Ledger.open(i) === 0);
-  const siblings = (school, s) => [...school.ledger.students.values()].filter((x) => x.phone === s.phone && !x.left).length;
-  big.plan('2026-08-30', () => big.leave(big.find((s) => siblings(big, s) === 3)));
-  big.plan('2026-09-27', () => big.leave(big.find((s, a) => s.plan === 'termly' && billed(s) && settled(a) && siblings(big, s) === 1)));
-  big.plan('2026-10-06', () => big.leave(big.find((s, a) => s.plan === 'single' && settled(a)), { on: '2026-10-01' }));
-  big.plan('2026-10-20', () => big.leave(big.find((s, a) => billed(s) && !settled(a) && siblings(big, s) === 2)));
-  big.plan('2026-11-10', () => big.leave(big.find((s) => s.plan === 'monthly' && billed(s)), { transfer: true }));
-  big.plan('2026-11-17', () => big.leave(big.find((s) => s.plan === 'termly' && billed(s)), { policy: 'cancel_unissued' }));
-  big.plan('2026-12-27', () => big.leave(big.find((s) => s.plan === 'termly' && billed(s) && !s.grants.scholarship)));
-  big.plan('2026-12-28', () => big.leave(big.find((s) => s.plan === 'termly' && billed(s) && siblings(big, s) > 1)));
-  big.plan('2027-01-05', () => big.leave(big.find((s, a) => s.plan === 'termly' && s.billed.size === 2 && !settled(a))));
-  small.plan('2026-09-29', () => small.leave(small.find((s) => s.plan === 'termly' && billed(s))));
-  small.plan('2026-11-29', () => small.leave(small.find((s) => s.plan === 'monthly' && billed(s))));
-  small.plan('2026-12-15', () => small.leave(small.find((s) => billed(s)), { policy: 'prorate_credit' }));
-
-  big.plan('2026-10-14', () => big.correct());
-  big.plan('2026-10-28', () => big.refund());
-  big.plan('2026-11-01', () => big.grant(big.find((s) => !s.grants.merit), 'merit')); // يسري على القسط التالي وحده
-  big.plan('2026-12-02', () => big.correct());
-
-  const spent = {};
-  let mark = performance.now();
-  const lap = (phase) => { const now = performance.now(); spent[phase] = (spent[phase] ?? 0) + now - mark; mark = now; };
-  for (setToday(addDays(today, 1)); today <= UNTIL; ) {
-    const day = today;
-    mark = performance.now();
-    await clockTo(day, '02:01');
-    for (const s of schools) await s.reconciled();
-    lap('night');
-    if (day === RESTORE_DAY) (await import('./restore.mjs')).backup({ pg, say });
-    await clockTo(day, '09:01');
-    for (const s of schools) {
-      await until('الإصدار والتذكير الآليان', () => sis(`SELECT count(*) FROM fees.settings WHERE tenant_id = '${s.id}' AND reminded_on = '${day}' ${Ledger.inLead(day).length ? `AND auto_issued_on = '${day}'` : ''}`) === '1');
-    }
-    lap('morning');
-    for (const s of schools) {
-      const due = s.ledger.remind(day);
-      const issued = s.ledger.autoIssue(day);
-      if (issued.length) say(`${s.name.ar}: صدر آليًا ${issued.length} فاتورة${due ? `، و${due} تذكيرًا` : ''}`);
-      await s.invoicesArrived(issued);
-      const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-      lap('invoices');
-      if (weekday < 5) await s.attend();
-      lap('attendance');
-      if (issued.length) await until('رسائل الفواتير', () => sis(`SELECT count(*) FROM fees.guardian_message WHERE tenant_id = '${s.id}' AND status = 'waiting'`) === '0');
-      const events = s.agenda.get(day) ?? [];
-      for (const run of events) await run();
-      await s.closeTill();
-      lap('people');
-    }
-    if (day === RESTORE_DAY) await (await import('./restore.mjs')).drill({ pg, sis, say, check, same, until, each, big, small, sleep });
-    if (day === addDays(RESTORE_DAY, 1)) (await import('./restore.mjs')).refused({ say, same, big });
-    if (day.endsWith('-01')) say(`${checks} فحصًا حتى الآن، والفروق ${failed.length}، في ${((performance.now() - started) / 1000).toFixed(0)} ث`);
-    if (failed.length > 20) break;
-    if (process.env.LAPS && day.endsWith('-10')) console.log(Object.entries(spent).map(([k, v]) => `${k} ${(v / 1000).toFixed(0)}s`).join(', '));
-    if (day === UNTIL) break;
-    setToday(addDays(day, 1));
-  }
-
-  const summaries = [];
-  if (UNTIL === TERM.to) {
-    for (const s of schools) summaries.push(await s.closeTerm());
-    const waiting = () => [sis('SELECT count(*) FROM platform.outbox WHERE published_at IS NULL'), pg('edu_core', 'SELECT count(*) FROM platform.outbox WHERE published_at IS NULL')];
-    await until('نشر كل الأحداث', () => waiting().every((n) => n === '0')).catch(() => {});
-    same('لا حدث لم يُنشر', waiting(), ['0', '0']);
-    const dead = execFileSync('docker', ['exec', 'edu-sem-mq', 'rabbitmqctl', '-q', 'list_queues', 'name', 'messages']).toString().split('\n').filter((l) => /dlq|dead/i.test(l) && !/\t0$/.test(l));
-    same('لا حدث في طابور الرسائل الفاشلة', dead, []);
-  }
-  console.log(Object.entries(spent).map(([k, v]) => `${k} ${(v / 1000).toFixed(0)}s`).join(', '));
-  const seconds = Math.round((performance.now() - started) / 1000);
-  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ from: '2026-08-16', to: UNTIL, checks, differences: failed.length, seconds, schools: summaries }, null, 1));
-  console.log(failed.length ? `\nفروق (${failed.length} من ${checks} فحصًا):\n${failed.slice(0, 30).join('\n')}` : `\nالفصل اكتمل بلا فرق: ${checks} فحصًا في ${seconds} ث.`);
-  process.exit(failed.length ? 1 : 0);
-}
-
-main().catch((e) => {
-  console.error(e);
-  for (const f of failed.slice(0, 20)) console.error(f);
-  process.exit(1);
-});

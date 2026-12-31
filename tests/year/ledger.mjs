@@ -13,11 +13,12 @@ const addMonths = (day, n) => {
 export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-export const PLANS = {
-  termly: [['2026-09-15', 40], ['2027-01-17', 30], ['2027-03-15', 30]],
-  single: [['2026-09-15', 100]],
-  monthly: [...Array(10).keys()].map((i) => [addMonths('2026-09-15', i), 10]),
-};
+/** خطط تقسيط عام يبدأ في سنة: كما في القالب. */
+export const plansOf = (year) => ({
+  termly: [[`${year}-09-15`, 40], [`${year + 1}-01-17`, 30], [`${year + 1}-03-15`, 30]],
+  single: [[`${year}-09-15`, 100]],
+  monthly: [...Array(10).keys()].map((i) => [addMonths(`${year}-09-15`, i), 10]),
+});
 const ITEMS = {
   tuition: { education: true, spread: true, order: 0 },
   books: { spread: false, order: 1 },
@@ -33,14 +34,21 @@ const GRANTS = {
 const REMINDERS = [-3, 0, 7];
 
 export class Ledger {
-  /** @param {{fees: Record<number, Record<string, number>>, cap: number, policy: string, startsOn: string, months: number}} rules */
+  /** @param {{cap: number, policy: string, months: number}} rules */
   constructor(rules) {
     this.rules = rules;
+    this.family = [this]; // دفاتر مدارس المجموعة التي وافقت على فهرس العائلات، ومنها هذه
     this.students = new Map(); // اسم الطالب ← بياناته
     this.guardians = new Map(); // جوال ولي الأمر ← حسابه
     this.reminders = { 'fees.reminder_before': 0, 'fees.reminder_due': 0, 'fees.reminder_overdue': 0 };
     this.creditNotes = [];
     this.days = new Map(); // دفعات كل يوم بطريقتها
+  }
+
+  /** عام دراسي برسومه ومواعيده. ما يخص العام السابق من خطة وخصم ممنوح ينتهي معه، والحساب يبقى. */
+  open(year) {
+    this.year = { ...year, plans: plansOf(Number(year.startsOn.slice(0, 4))) };
+    for (const s of this.students.values()) Object.assign(s, { plan: 'termly', grants: {}, billed: new Set() });
   }
 
   account(phone) {
@@ -53,16 +61,16 @@ export class Ledger {
     this.account(student.phone);
   }
 
-  /** الإخوة المسجلون بترتيب الصف من الأكبر. لا أخوين في صف واحد هنا. */
+  /** الإخوة المسجلون في مدارس المجموعة بترتيب الصف من الأكبر، ثم الأسن إن جمعهما صف بعد إعادة. */
   rank(student) {
-    const family = [...this.students.values()].filter((s) => s.phone === student.phone && !s.left).sort((a, b) => b.grade - a.grade);
+    const family = this.family.flatMap((ledger) => [...ledger.students.values()]).filter((s) => s.phone === student.phone && !s.left).sort((a, b) => b.grade - a.grade || a.birth.localeCompare(b.birth));
     return family.indexOf(student) + 1;
   }
 
   /** نسبة الخصم على كل بند: المتراكم مجموعًا حتى الحد، أو أكبر ما لا يتراكم، أيهما أكبر أثرًا على العام. */
   discounts(student) {
     const rank = this.rank(student);
-    const fees = this.rules.fees[student.grade];
+    const fees = this.year.fees[student.grade];
     const zero = () => Object.fromEntries(Object.keys(ITEMS).map((i) => [i, 0]));
     const stacked = zero();
     stacked.tuition += rank === 2 ? 10 : rank > 2 ? 15 : 0;
@@ -80,11 +88,11 @@ export class Ledger {
 
   /** سطور الطالب في قسط: البند الموزّع فرقُ تراكميين، فمجموع الأقساط هو السنوي بالهللة. */
   lines(student, seq) {
-    const plan = PLANS[student.plan];
+    const plan = this.year.plans[student.plan];
     const before = plan.slice(0, seq).reduce((sum, [, p]) => sum + p, 0);
     const rates = this.discounts(student);
     return Object.entries(ITEMS).flatMap(([item, { education, spread }]) => {
-      const yearly = cents(this.rules.fees[student.grade][item] ?? 0);
+      const yearly = cents(this.year.fees[student.grade][item] ?? 0);
       const amount = spread ? part(yearly, before + plan[seq][1]) - part(yearly, before) : seq === 0 ? yearly : 0;
       if (!amount) return [];
       const net = amount - part(amount, rates[item]);
@@ -96,7 +104,7 @@ export class Ledger {
   addInvoice(phone, invoice, day) {
     const account = this.account(phone);
     const total = invoice.lines.reduce((sum, l) => sum + l.net + l.tax, 0);
-    const added = { phone, issuedOn: day, total, credited: 0, paid: 0, reminded: new Set(), order: account.invoices.length, ...invoice };
+    const added = { phone, year: this.year?.code, issuedOn: day, total, credited: 0, paid: 0, reminded: new Set(), order: account.invoices.length, ...invoice };
     account.invoices.push(added);
     this.settle(account);
     return added;
@@ -107,7 +115,7 @@ export class Ledger {
     const families = new Map();
     for (const student of this.students.values()) {
       if (student.left) continue;
-      const seq = PLANS[student.plan].findIndex(([due]) => due === dueOn);
+      const seq = this.year.plans[student.plan].findIndex(([due]) => due === dueOn);
       if (seq < 0 || student.billed.has(seq)) continue;
       const lines = this.lines(student, seq);
       student.billed.add(seq);
@@ -118,10 +126,10 @@ export class Ledger {
   }
 
   /** الأقساط التي دخلت مدة الإصدار (قبل الاستحقاق بـ 14 يومًا). */
-  autoIssue(day) { return Ledger.inLead(day).flatMap((due) => this.issue(due, day)); }
+  autoIssue(day) { return this.inLead(day).flatMap((due) => this.issue(due, day)); }
 
-  static inLead(day, leadDays = 14) {
-    const dues = [...new Set(Object.values(PLANS).flat().map(([due]) => due))].sort();
+  inLead(day, leadDays = 14) {
+    const dues = [...new Set(Object.values(this.year.plans).flat().map(([due]) => due))].sort();
     return dues.filter((due) => due >= day && addDays(due, -leadDays) <= day);
   }
 
@@ -179,9 +187,9 @@ export class Ledger {
 
   /** أشهر الدراسة حتى اليوم، والجزئي كامل. الأشهر من بداية العام. */
   monthsUntil(day) {
-    if (day < this.rules.startsOn) return 0;
+    if (day < this.year.startsOn) return 0;
     let n = 1;
-    while (n < this.rules.months && addMonths(this.rules.startsOn, n) <= day) n++;
+    while (n < this.rules.months && addMonths(this.year.startsOn, n) <= day) n++;
     return n;
   }
 
@@ -191,8 +199,8 @@ export class Ledger {
     let final = null;
     if (policy === 'prorate_credit') {
       const months = this.monthsUntil(on);
-      const mine = account.invoices.filter((i) => i.kind === 'installment').flatMap((i) => i.lines.filter((l) => l.student === student.name).map((line) => [i, line]));
-      const unbilled = PLANS[student.plan].flatMap((_, seq) => (student.billed.has(seq) ? [] : this.lines(student, seq)));
+      const mine = account.invoices.filter((i) => i.kind === 'installment' && i.year === this.year.code).flatMap((i) => i.lines.filter((l) => l.student === student.name).map((line) => [i, line]));
+      const unbilled = this.year.plans[student.plan].flatMap((_, seq) => (student.billed.has(seq) ? [] : this.lines(student, seq)));
       const extra = [];
       const notes = new Map();
       for (const item of Object.keys(ITEMS)) {

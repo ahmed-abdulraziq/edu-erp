@@ -3,22 +3,14 @@
 import { execFileSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { core, expected, product } from './compare.mjs';
 import { addDays, EXAMPLES, price, riyals, Subscription, withTax } from './ledger.mjs';
+import { check, failed, same, say, tally } from '../stack/checks.mjs';
 import { Families } from '../stack/school.mjs';
-import { cleared, clockTo, CORE, hire, http, MAIL, pg, Person, setToday, SIS, sis, sleep, today, until } from '../stack/world.mjs';
+import { cleared, clockTo, CORE, hire, http, MAIL, Operator, pg, setToday, SIS, sis, sleep, today, until } from '../stack/world.mjs';
 
 const OUT = process.env.SEM_OUT;
-const core = (sql) => pg('edu_core', sql);
 const started = performance.now();
-const failed = [];
-let checks = 0;
-const check = (label, ok, detail = '') => {
-  checks++;
-  if (!ok) { failed.push(`${today} ${label}: ${detail}`); console.log(`  ✗ ${label}: ${detail}`); }
-  return ok;
-};
-const say = (text) => console.log(`${today}  ${text}`);
-const same = (label, product, ledger) => check(label, JSON.stringify(product) === JSON.stringify(ledger), `المنتج ${JSON.stringify(product)}، والدفتر ${JSON.stringify(ledger)}`);
 /** ما رد به الخادم: رمز الخطأ، أو الحالة إن نجح. */
 const answer = async (method, url, options) => {
   const response = await http(method, url, { ...options, raw: true });
@@ -26,18 +18,6 @@ const answer = async (method, url, options) => {
   return response.ok ? 'ok' : JSON.parse(text || '{}').code ?? String(response.status);
 };
 const signed = async (who) => ({ token: await who.token() });
-
-class Operator extends Person {
-  async token() {
-    if (Date.now() > this.until) {
-      const { signIn } = await import('../stack/world.mjs');
-      this.value = await signIn(this.login, this.password, 'ops-console');
-      this.until = Date.now() + 8 * 60_000;
-    }
-    return this.value;
-  }
-  async ops(method, path, body) { return http(method, `${CORE}/ops${path}`, { body, token: await this.token() }); }
-}
 
 const TRIAL = 90; // التجربة حتى 100 طالب
 
@@ -129,15 +109,6 @@ class School {
 }
 
 // ------------------------------------------------------------- المقارنة اليومية
-const product = () => new Map(core(`
-  SELECT c.tenant_id, s.state, p.code, s.committed_quantity::int, COALESCE((
-    SELECT string_agg(concat_ws(':', i.reason, round(i.subtotal_amount * 100), round(i.total_amount * 100), i.due_on, i.e_invoice_status), ' ' ORDER BY i.number)
-    FROM commerce.saas_invoice i WHERE i.customer_account_id = s.customer_account_id), '')
-  FROM commerce.subscription s JOIN commerce.subscription_coverage c ON c.subscription_id = s.id JOIN commerce.plan p ON p.id = s.plan_id`).split('\n').map((row) => { const [id, ...rest] = row.split('|'); return [id, rest.join('|')]; }));
-const expected = (school) => {
-  const { state, plan, students, invoices } = school.sub.on(today);
-  return `${state}|${plan}|${students}|${invoices.map((i) => `${i.reason}:${i.net}:${withTax(i.net)}:${i.due}:cleared`).join(' ')}`;
-};
 /** آخر يوم أتمّ فيه كل محرك دورة بدأت فيه، من سجل خدمته: فالأيام لا تسبق المحرك على جهاز بطيء. */
 const engines = [['core', 'engine'], ['sis', 'reminders']].map(([service, job]) => ({ file: join(OUT, `${service}.log`), done: new RegExp(`The ${job} job finished its round of (\\S+)Z`, 'g'), at: 0, last: '' }));
 function rounds() {
@@ -157,8 +128,8 @@ function rounds() {
 
 async function compare(schools) {
   let now;
-  await until('التطابق', () => { now = product(); return schools.every((s) => now.get(s.id) === expected(s)); }, 8).catch(() => {});
-  for (const s of schools) check(`اشتراك ${s.name.ar}`, now.get(s.id) === expected(s), `\n      المنتج ${now.get(s.id)}\n      الدفتر ${expected(s)}`);
+  await until('التطابق', () => { now = product(); return schools.every((s) => now.get(s.id) === expected(s.sub, today)); }, 8).catch(() => {});
+  for (const s of schools) check(`اشتراك ${s.name.ar}`, now.get(s.id) === expected(s.sub, today), `\n      المنتج ${now.get(s.id)}\n      الدفتر ${expected(s.sub, today)}`);
 }
 /** ما لمدرسة في كل جدول، بعدده وبصمته: لتُقارن قبل حذف جارتها وبعده. */
 function fingerprint(school) {
@@ -348,7 +319,7 @@ async function main() {
     const paid = performance.now();
     await http('POST', `${CORE}/dev/moyasar/bank`, { form: new URLSearchParams({ number: sadad.number }), raw: true });
     late.sub.back(today);
-    late.sub.counted(121, today); // سُجل طالب في السماح، قبل يوم العد. والسعر حده الأدنى فلا فاتورة
+    late.sub.counted(121, { on: today }); // سُجل طالب في السماح، قبل يوم العد. والسعر حده الأدنى فلا فاتورة
     await late.arrived('active');
     const took = ((performance.now() - paid) / 1000).toFixed(1);
     same('التسجيل عاد', await late.register(late.people.family(1).children[0]), 'ok');
@@ -467,8 +438,8 @@ async function main() {
   same('لا حدث لم يُنشر', waiting(), ['0', '0']);
   await browser?.close();
   const seconds = Math.round((performance.now() - started) / 1000);
-  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ from: '2026-08-16', to: today, checks, differences: failed.length, seconds, invoices: Object.fromEntries(schools.map((s) => [s.key, s.sub.invoices.map((i) => ({ ...i, net: i.net / 100, total: withTax(i.net) / 100 }))])) }, null, 1));
-  console.log(failed.length ? `\nفروق (${failed.length} من ${checks} فحصًا):\n${failed.slice(0, 30).join('\n')}` : `\nالقصة اكتملت بلا فرق: ${checks} فحصًا في ${seconds} ث.`);
+  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ from: '2026-08-16', to: today, checks: tally.checks, differences: failed.length, seconds, invoices: Object.fromEntries(schools.map((s) => [s.key, s.sub.invoices.map((i) => ({ ...i, net: i.net / 100, total: withTax(i.net) / 100 }))])) }, null, 1));
+  console.log(failed.length ? `\nفروق (${failed.length} من ${tally.checks} فحصًا):\n${failed.slice(0, 30).join('\n')}` : `\nالقصة اكتملت بلا فرق: ${tally.checks} فحصًا في ${seconds} ث.`);
   process.exit(failed.length ? 1 : 0);
 }
 

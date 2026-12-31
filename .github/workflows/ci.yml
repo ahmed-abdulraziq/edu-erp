@@ -249,11 +249,11 @@ jobs:
             artifacts/region-loss/*.log
           retention-days: 30
 
-  semester:
-    # معيار الخروج 8 من الشريحة 1أ: فصل دراسي كامل على الخدمات الحقيقية بساعة متحركة، وكل رقم يُقارن بدفتر مستقل.
-    # وفيه تمرين استعادة مدرسة بعد يوم كامل من الفواتير والدفعات
+  year:
+    # معيار القبول الأول في المرحلة 9 من 1ب: عام دراسي كامل لمجموعة ومدرسة مستقلة، برسوم ونتائج واشتراك وانتقال، على الخدمات
+    # الحقيقية بساعة متحركة. كل رقم يُقارن بدفتر مستقل، وكل نتيجة بحساب مستقل. وفيه تمرين استعادة مدرسة بعد يوم كامل من العمل
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -262,15 +262,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: A whole semester, compared with an independent ledger every day
-        run: ./tests/semester/run.sh
+      - name: A whole school year, compared with an independent ledger every day
+        run: ./tests/year/run.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: semester
+          name: year
           path: |
-            artifacts/semester/*.json
-            artifacts/semester/*.log
+            artifacts/year/*.json
+            artifacts/year/*.log
           retention-days: 30
 
   subscription:

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """حساب مستقل لنتائج مدرسة كاملة، من قواعد docs/assessment-rules-ar.md وحدها وبكسور تامة، ومقارنته بما نشرته المنصة.
 
-    python3 -I scripts/results-check.py entered.json published.json
+    python3 -I scripts/results-check.py entered.json published.json [outcomes.json]
 
 entered.json:   ما رُصد (الدرجات الخام والغياب والسلوك والدور الثاني)، كما يكتبه العرض لا كما تقرؤه المنصة.
+                terms فصوله التي رُصدت له عندنا: من التحق في الثاني له فصل واحد، ومن خرج بعد الأول يُكتب له last آخر فصول العام.
 published.json: كل نتيجة منشورة لكل طالب.
+outcomes.json:  يُكتب فيه حكم كل طالب من آخر نتائجه، لمن يكمل به إلى العام الجديد.
 """
 import json
 import math
@@ -68,7 +70,8 @@ class Subject:
 
 def expected(student):
     """يعيد {(الفصل، النوع): نتيجة} و{(الفصل، الجولة): إعادات} لطالب واحد."""
-    grade, terms = student["grade"], list(student["terms"])
+    grade, terms = student["grade"], sorted(student["terms"])
+    final_term = student.get("last", terms[-1])
     out, resits = {}, {}
     book = {t: {code: Subject(raw) for code, raw in student["terms"][t]["subjects"].items() if raw["model"] != "levels"} for t in terms}
     attendance = {t: max(0, 100 - student["terms"][t]["absent_days"]) for t in terms}
@@ -104,14 +107,14 @@ def expected(student):
         return "passed" if all(results) else "promoted" if 2 * sum(results) >= len(results) else "repeat"
 
     def snapshot(t, kind, outcome):
-        last = t == terms[-1]
+        last = t == final_term
         lines = {}
         for code, s in book[t].items():
             lines[code] = (s.mark, letter(s.mark, grade) if s.mark is not None else None, year_mark(code) if last and (grade < 10 or s.extended) else None)
         out[t, kind] = dict(outcome=outcome, average=term_average(t), year_average=year_average() if last else None, lines=lines)
 
     for t in terms:
-        last = t == terms[-1]
+        last = t == final_term
         owed = {}
         if grade >= 10:
             owed = {(t, c): s.need() for c, s in book[t].items() if not s.passed(last and by_average(c))}
@@ -135,7 +138,7 @@ def expected(student):
                 outcome = "passed" if all((year_mark(c) or 0) >= 50 and all(book[x][c].resat or (book[x][c].first is not None and not (x == t and book[x][c].low_final)) for x in terms) for c in book[t]) else "repeat"
             snapshot(t, "second", outcome)
 
-    if grade >= 10:
+    if grade >= 10 and final_term in terms:
         owed = {(t, c): ("failed", 100, F(0)) for t in terms for c, s in book[t].items() if not s.passed(by_average(c))}
         if owed:
             resits[terms[-1], "carry"] = owed
@@ -149,7 +152,7 @@ def expected(student):
 def main():
     entered, published = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:3])
     wrong, outcomes, marks, checked = [], Counter(), 0, 0
-    rounds = Counter()
+    rounds, fates = Counter(), {}
     for student_id, student in entered["students"].items():
         out, resits = expected(student)
         got = {(r["term_code"], r["kind"]): r for r in published[student_id] if r["kind"] != "mid"}
@@ -177,6 +180,10 @@ def main():
         rounds.update({kind: len(v) for (_, kind), v in resits.items()})
         final = max(out, key=lambda k: (k[0], ["end", "second", "carry"].index(k[1])))
         outcomes[out[final]["outcome"]] += 1
+        fates[student_id] = out[final]["outcome"]
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], "w", encoding="utf-8") as file:
+            json.dump(fates, file)
     print(json.dumps({
         "students": len(entered["students"]), "marks": marks, "figures": checked, "second_round": rounds["second"], "make_up": rounds["carry"],
         "outcomes": outcomes, "mismatches": len(wrong), "examples": wrong[:12],

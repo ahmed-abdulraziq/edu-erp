@@ -19,12 +19,19 @@ export function price(plan, students) {
   }
   return Math.max(total, least) * 100;
 }
+/** حصة كل مدرسة من فاتورة المجموعة بنسبة طلابها، والكسر الباقي على الأخيرة. */
+export function shares(net, students) {
+  const total = students.reduce((a, b) => a + b, 0);
+  const parts = students.map((n) => Math.round((net * n) / total));
+  parts[parts.length - 1] += net - parts.reduce((a, b) => a + b, 0);
+  return parts;
+}
 export const withTax = (net) => net + Math.round(net * 0.15);
 
 /** الأمثلة المنشورة في نموذج التسعير، كما كُتبت فيه. */
 export const EXAMPLES = [[150, 6_000, 9_000], [400, 12_000, 18_000], [600, 17_500, 26_300], [1_200, 32_500, 49_100], [3_000, 70_000, 105_500]];
 
-const COUNT_AFTER = 45; const GRACE = 30; const READ_ONLY = 60; const SUSPENDED = 60; const RETENTION = 180;
+const SMS = 12; const COUNT_AFTER = 45; const GRACE = 30; const READ_ONLY = 60; const SUSPENDED = 60; const RETENTION = 180;
 
 /** اشتراك واحد: ما وقع له، وما يلزم عنه. */
 export class Subscription {
@@ -51,19 +58,23 @@ export class Subscription {
     if (this.installments === 2) this.invoices.push({ on: addDays(middle, -30), reason: 'installment', net: all - first, due: middle });
   }
 
-  /** في اليوم التالي للعد: من زاد يدفع الفرق عن السنة كلها، ومن نقص لا يُرد له شيء. */
-  counted(students, on = addDays(this.start, COUNT_AFTER + 1)) {
-    if (students <= this.now.students) return;
-    const more = price(this.now.plan, students) - price(this.now.plan, this.now.students);
-    if (more > 0) this.invoices.push({ on, reason: 'count', net: more, due: addDays(on, 15) });
-    this.terms.push({ ...this.now, on, students });
+  /** في اليوم التالي للعد: من زاد يدفع الفرق عن السنة كلها، ومن نقص لا يُرد له شيء. ومعه ما زاد من رسائلها حتى يومها. */
+  counted(students, { on = addDays(this.start, COUNT_AFTER + 1), messages = 0 } = {}) {
+    const more = students > this.now.students ? price(this.now.plan, students) - price(this.now.plan, this.now.students) : 0;
+    if (students > this.now.students) this.terms.push({ ...this.now, on, students });
+    this.billed = Subscription.extra(messages, this.now.students);
+    const net = more + this.billed * SMS;
+    if (net > 0) this.invoices.push({ on, reason: 'count', net, due: addDays(on, 15) });
   }
 
-  /** بعد آخر يوم: ما زاد من رسائلها على عشر لكل طالب، بـ 0.12 ريال للرسالة. */
-  settled(messages) {
-    const extra = messages - this.now.students * 10;
-    if (extra > 0) this.invoices.push({ on: this.end, reason: 'settlement', net: extra * 12, due: addDays(this.end, 15) });
-    return Math.max(extra, 0);
+  /** ما زاد من رسائلها على عشر لكل طالب في السنة. */
+  static extra(messages, students) { return Math.max(messages - students * 10, 0); }
+
+  /** بعد آخر يوم من سنتها: ما زاد من رسائلها ولم يُفوتر مع العد، بـ 0.12 ريال للرسالة. */
+  settled(messages, end = this.end) {
+    const extra = Math.max(Subscription.extra(messages, this.terms.filter((t) => t.on < end).at(-1).students) - (this.billed ?? 0), 0);
+    if (extra > 0) this.invoices.push({ on: end, reason: 'settlement', net: extra * SMS, due: addDays(end, 15) });
+    return extra;
   }
 
   /** ترقية فورية: فرق الخطتين عن الأشهر الباقية، والشهر الذي بدأ محسوب. */

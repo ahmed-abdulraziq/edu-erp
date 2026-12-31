@@ -28,10 +28,12 @@ const FATHERS = ['عبدالله', 'محمد', 'سعد', 'إبراهيم', 'نا
 const FAMILIES = ['القحطاني', 'العتيبي', 'الشمري', 'الدوسري', 'الزهراني', 'الغامدي', 'الحربي', 'المطيري', 'السبيعي', 'العنزي', 'الشهري', 'البقمي'];
 
 export class Families {
-  constructor(seed, prefix) {
+  /** @param range أول صف وآخر صف. @param first رقم الأسرة قبل أولها: مدارس المجموعة لا تتكرر فيها الأسماء. */
+  constructor(seed, prefix, { range = [0, 12], first = 0 } = {}) {
     this.random = random(seed);
-    this.prefix = prefix; // خانتان تفصلان جوالات المدرسة وهوياتها عن غيرها
-    this.count = 0;
+    this.prefix = prefix; // خانتان أو ثلاث تفصل جوالات المدرسة وهوياتها عن غيرها
+    this.range = range;
+    this.count = first;
   }
 
   /** أسرة بأبنائها، كل ابن في صف غير أخيه. الاسم الكامل فريد في المدرسة: به يطابق الدفتر المنتج. */
@@ -40,15 +42,15 @@ export class Families {
     const r = this.random;
     // اسم الأب وأبيه وعائلته من رقم الأسرة: 1,200 اسم بلا تكرار
     const father = `${FATHERS[n % 10]} ${FATHERS[Math.floor(n / 10) % 10]} ${FAMILIES[Math.floor(n / 100) * 5 % 12]}`;
-    const guardian = { name: father, phone: `05${this.prefix}${String(n).padStart(6, '0')}`, saudi: !r.chance(0.2), children: [] };
+    const guardian = { name: father, phone: `05${this.prefix}${String(n).padStart(8 - this.prefix.length, '0')}`, saudi: !r.chance(0.2), children: [] };
     for (let i = 0; i < children; i++) guardian.children.push(this.child(guardian));
     return guardian;
   }
 
   child(guardian) {
     const r = this.random;
-    let grade = r.int(0, 12);
-    while (guardian.children.some((c) => c.grade === grade)) grade = r.int(0, 12);
+    let grade = r.int(...this.range);
+    while (guardian.children.some((c) => c.grade === grade)) grade = r.int(...this.range);
     const male = r.chance(0.5);
     const first = r.pick((male ? BOYS : GIRLS).filter((name) => !guardian.children.some((c) => c.name.startsWith(`${name} `))));
     const serial = Number(`${this.prefix}${String(guardian.children.length * 10_000 + this.count).padStart(5, '0')}`);

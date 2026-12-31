@@ -18,11 +18,12 @@ const rate = (perSecond, fn, options = {}) => ({
 const SCENARIOS = {
   login: { login: rate(17, 'login') }, // 1,000 رمز في الدقيقة
   morning: {
-    sheets: { executor: 'constant-arrival-rate', rate: 15, timeUnit: '1s', duration: `${Math.floor(fixture.sections / 15)}s`, preAllocatedVUs: 40, maxVUs: 200, exec: 'sheet' },
+    sheets: { executor: 'constant-arrival-rate', rate: 15, timeUnit: '1s', duration: `${Math.min(SECONDS, Math.floor(fixture.sections / 15))}s`, preAllocatedVUs: 40, maxVUs: 200, exec: 'sheet' },
     guardians: rate(10, 'open'),
     heads: rate(3, 'head'),
   },
   issue: { guardians: rate(31, 'open'), staff: rate(5, 'staff') },
+  results: { publish: rate(3, 'publish'), guardians: rate(42, 'openResults'), staff: rate(3, 'staff') },
   due: { links: rate(6, 'payByLink'), app: rate(6, 'payInApp'), tills: rate(2, 'till'), guardians: rate(31, 'open'), staff: rate(3, 'staff') },
 };
 
@@ -42,6 +43,7 @@ const names = {
   login: ['POST /auth/otp', 'POST /connect/token'],
   morning: ['GET /attendance/sections', 'GET /attendance/sections/{id}/days/{date}', 'PUT /attendance/sections/{id}/days/{date}', 'GET /my/attendance/today'],
   issue: ['GET /my/invoices', 'GET /students', 'GET /fees/invoices'],
+  results: ['POST /assessment/sections/{id}/terms/{id}/publish', 'GET /my/children/{id}/results', 'POST /my/children/{id}/results/{id}/notice', 'GET /my/children'],
   due: ['GET /pay/{token}', 'POST /pay/{token}/checkout', 'POST /pay/{token}/refresh', 'POST /my/invoices/{id}/checkout', 'POST /fees/payments', 'GET /my/invoices'],
 }[NAME];
 for (const name of names) options.thresholds[`http_req_duration{name:${name}}`] = [name.startsWith('GET') ? 'p(95)<300' : 'p(95)<500'];
@@ -79,17 +81,36 @@ export function login() {
   verify(response, 'POST /connect/token');
 }
 
-/** فتح تطبيق ولي الأمر: طلبات الشاشة الأولى الخمسة معًا، كما في home_screen.dart. */
+/** فتح تطبيق ولي الأمر: طلبات الشاشة الأولى معًا، ثم نتيجة كل ابن، كما في home_screen.dart. ويعيد أبناءه بنتائجهم. */
 export function open_() {
   const { token } = any(fixture.guardians);
   const batch = [
     request('GET', `${CORE}/auth/me`, '/auth/me', token), request('GET', `${SIS}/my/children`, '/my/children', token),
     request('GET', `${SIS}/my/invoices`, '/my/invoices', token), request('GET', `${SIS}/my/attendance/today`, '/my/attendance/today', token),
-    request('GET', `${CORE}/me/notifications?limit=3`, '/me/notifications', token),
+    request('GET', `${CORE}/me/notifications?limit=3`, '/me/notifications', token), request('GET', `${SIS}/my/announcements`, '/my/announcements', token),
+    request('GET', `${CORE}/auth/profiles`, '/auth/profiles', token),
   ];
-  http.batch(batch).forEach((r, i) => verify(r, batch[i][3].tags.name));
+  const [, mine] = http.batch(batch).map((r, i) => { verify(r, batch[i][3].tags.name); return r; });
+  const children = mine.status === 200 ? mine.json() : [];
+  const results = children.map((c) => request('GET', `${SIS}/my/children/${c.id}/results`, '/my/children/{id}/results', token));
+  if (!results.length) return { token, children: [] };
+  return { token, children: http.batch(results).map((r, i) => { verify(r, results[i][3].tags.name); return { id: children[i].id, results: r.status === 200 ? r.json('results') : [] }; }) };
 }
 export { open_ as open };
+
+/** يوم النتائج: يفتح التطبيق، ثم صفحة نتيجة ابنه، وواحد من عشرة يفتح إشعار النتيجة بصيغة PDF. */
+export function openResults() {
+  const { token, children } = open_();
+  const child = children.find((c) => c.results.length);
+  if (!child) return;
+  send('GET', `${SIS}/my/children/${child.id}/results`, '/my/children/{id}/results', token);
+  if (Math.random() < 0.1) send('POST', `${SIS}/my/children/${child.id}/results/${child.results[0].release_id}/notice`, '/my/children/{id}/results/{id}/notice', token, {});
+}
+
+export function publish() {
+  const { section, term, token } = next(fixture.publish);
+  send('POST', `${SIS}/assessment/sections/${section}/terms/${term}/publish`, '/assessment/sections/{id}/terms/{id}/publish', token, { kind: 'end' });
+}
 
 export function sheet() {
   const { section, token } = next(fixture.sheets);

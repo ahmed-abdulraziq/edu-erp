@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 # اختبار الأحمال قبل التشغيل التجريبي (docs/quality-targets-ar.md، القسمان 3 و12): مدرستا التجربة ×3، أي ست مدارس بـ 18,000 طالب،
 # والمنظومة كلها بنسخ Release خلف البوابة نفسها (nginx بإعداداتها)، وساعتها تنتقل إلى اليوم المقصود (tests/stack):
-# أول أسبوع (الدخول)، وصباح الحضور، ويوم إصدار القسط، ويوم الاستحقاق. الحمل من k6 على البوابة كما يصل المستخدم.
+# أول أسبوع (الدخول)، وصباح الحضور، ويوم إصدار القسط، ويوم الاستحقاق، ويوم نشر النتائج. الحمل من k6 على البوابة كما يصل المستخدم.
 #
-#   tests/load/pilot.sh              ONLY=login,morning,issue,due يختار، وSCHOOLS وSTUDENTS للحجم، وSECONDS_EACH لمدة كل حمل.
+#   tests/load/pilot.sh              ONLY=login,morning,issue,due,results يختار، وSCHOOLS وSTUDENTS للحجم، وSECONDS_EACH لمدة كل حمل.
 #
-# النتائج في artifacts/load-pilot. يحتاج ما تحتاجه tests/semester، وk6 (K6=مساره).
+#   FULL=1 tests/load/pilot.sh       الحجم المستهدف ×3 كاملًا: 300 مدرسة بـ 240,000 طالب. ساعة ونحو 10 غيغابايت.
+#
+# النتائج في artifacts/load-pilot (وartifacts/load-full). يحتاج ما تحتاجه tests/year، وk6 (K6=مساره).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 OUT="$PWD/artifacts/load-pilot"
+if [ -n "${FULL:-}" ]; then
+  OUT="$PWD/artifacts/load-full"
+  export SCHOOLS="${SCHOOLS:-300}" STUDENTS="${STUDENTS:-800}" TEACHERS="${TEACHERS:-3}" OPENING="${OPENING:-3}"
+  # ذاكرة خادم صغير بدل 128 ميغابايت، وبلا أرشيف: لا استعادة في هذا الاختبار
+  SEM_PG_ARGS="${SEM_PG_ARGS:--c shared_buffers=2GB -c effective_cache_size=6GB -c work_mem=16MB -c max_wal_size=2GB}" SEM_ARCHIVE=off
+fi
 START="2026-08-16T06:00:00Z"
 export K6="${K6:-k6}" GATEWAY_PORT=8180
 "$K6" version >/dev/null

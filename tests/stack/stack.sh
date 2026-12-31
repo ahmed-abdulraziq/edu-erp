@@ -6,6 +6,7 @@
 #   QUIET_LOGS     إن عُرّف: التحذيرات والأخطاء وحدها في السجلات، كالإنتاج تحت الحمل
 #   MORE_CONTAINERS وMORE_VOLUMES  ما يضيفه المشغّل ويُحذف معها
 #   before_services  دالة تُستدعى قبل تشغيل الخدمتين، والساعة جاهزة
+#   SEM_ARCHIVE    off لمن لا يستعيد، فلا يُحفظ سجل القاعدة
 #   SEM_WAL        logical لمن ينسخ القاعدتين نسخًا منطقيًا
 # ثم "${clock[@]}" أمر... يشغّل أمرًا بالساعة نفسها، وstart_services تشغّل الخدمتين مرة أخرى على منافذ وقاعدة أخرى.
 # KEEP=1 يبقي الحاويات بعد الخروج.
@@ -44,7 +45,7 @@ docker run --rm -v edu-sem-wal:/archive -v edu-sem-backup:/backup "$PG_IMAGE" ch
 docker run -d --name edu-sem-pg --user postgres -p "$SEM_PG_PORT:5432" -e POSTGRES_PASSWORD=postgres \
   -v "$PWD/db/bootstrap:/docker-entrypoint-initdb.d:ro" -v edu-sem-wal:/archive -v edu-sem-backup:/backup \
   -v "$OUT/clock:/clock:ro" -e LD_PRELOAD=/clock/clock.so -e SEM_CLOCK=/clock/offset \
-  "$PG_IMAGE" ${SEM_PG_ARGS:-} -c max_connections=200 -c "wal_level=${SEM_WAL:-replica}" -c archive_mode=on -c 'archive_command=test ! -f /archive/%f && cp %p /archive/%f' >/dev/null
+  "$PG_IMAGE" ${SEM_PG_ARGS:-} -c max_connections=200 -c "wal_level=${SEM_WAL:-replica}" -c "archive_mode=${SEM_ARCHIVE:-on}" -c 'archive_command=test ! -f /archive/%f && cp %p /archive/%f' >/dev/null
 docker run -d --name edu-sem-mq -p 5673:5672 "$MQ_IMAGE" >/dev/null
 docker run -d --name edu-sem-mail -p 1125:1025 -p "$SEM_MAIL_PORT:8025" "$MAIL_IMAGE" >/dev/null
 dotnet build edu-erp.slnx -c Release -v quiet -nologo > "$OUT/build.log" 2>&1 || { grep -E "error" "$OUT/build.log" | head; exit 1; }

@@ -11,8 +11,9 @@ cd "$(dirname "$0")/.."
 MINIO_IMAGE="${MINIO_IMAGE:-mirror.gcr.io/bitnamilegacy/minio:latest}"
 CLAMAV_IMAGE="${CLAMAV_IMAGE:-mirror.gcr.io/clamav/clamav:stable}"
 CONFIG="${CONFIG:-Debug}"
-S3_PORT="${S3_PORT:-59000}"
-CLAMAV_PORT="${CLAMAV_PORT:-53310}"
+# المنافذ الثابتة أقل من 32768: ما فوقه يوزّعه لينكس على الاتصالات الخارجة، فقد يكون مشغولًا قبلنا
+S3_PORT="${S3_PORT:-19000}"
+CLAMAV_PORT="${CLAMAV_PORT:-13310}"
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}" PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}"
 DBNAME=edu_files_check
 BUCKET=edu-erp-test

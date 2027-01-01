@@ -61,7 +61,7 @@ docker exec -d -e MC_CONFIG_DIR=/tmp/mc edu-dr-files-b mc mirror -q --watch --re
 scripts/region-keys.sh new "$OUT/offline"
 tar -C "$OUT/keys" -cf - . | scripts/region-keys.sh wrap "$OUT/offline/recovery.crt" > "$OUT/keys.wrapped"
 docker network connect edu-dr edu-sem-pg
-docker run -d --name edu-dr-pg --network edu-dr --user postgres -p 55460:5432 -e POSTGRES_PASSWORD=postgres -v "$PWD/db/bootstrap:/docker-entrypoint-initdb.d:ro" \
+docker run -d --name edu-dr-pg --network edu-dr --user postgres -p 15460:5432 -e POSTGRES_PASSWORD=postgres -v "$PWD/db/bootstrap:/docker-entrypoint-initdb.d:ro" \
   -v "$OUT/clock:/clock:ro" -e LD_PRELOAD=/clock/clock.so -e SEM_CLOCK=/clock/offset "$PG_IMAGE" -c max_connections=200 >/dev/null
 wait_for "second postgres" docker exec edu-dr-pg env -u LD_PRELOAD psql -h 127.0.0.1 -U postgres -d edu_sis -c 'select 1'
 # والنسخة على إصدار قادم لم ينزل على الأصل بعد: عمود، وجدول بصفوفه، وتعديل صفوف قائمة
@@ -78,7 +78,7 @@ release() { # الخادم، والقاعدة
 }
 release edu-dr-pg core; release edu-dr-pg sis
 url() { echo "postgresql://postgres:postgres@$1/edu_$2"; }
-copy() { FROM="$(url "localhost:$SEM_PG_PORT" "$2")" SEEN="$(url edu-sem-pg:5432 "$2")" TO="$(url localhost:55460 "$2")" scripts/region-copy.sh "$1"; }
+copy() { FROM="$(url "localhost:$SEM_PG_PORT" "$2")" SEEN="$(url edu-sem-pg:5432 "$2")" TO="$(url localhost:15460 "$2")" scripts/region-copy.sh "$1"; }
 first work & busy=$! # المدرسة تعمل والنسخة تُملأ
 copy build core; copy build sis
 wait "$busy"
@@ -91,7 +91,7 @@ copy status core; copy status sis
 first same
 
 step "4) The link of one database breaks, work goes on, then the region is gone"
-psql -X -q -d "$(url localhost:55460 sis)" -c "ALTER SUBSCRIPTION edu_copy_main_edu_sis DISABLE"
+psql -X -q -d "$(url localhost:15460 sis)" -c "ALTER SUBSCRIPTION edu_copy_main_edu_sis DISABLE"
 if copy status sis; then echo "   FAIL  a stopped copy looks healthy" >&2; exit 1; else echo "   OK    a stopped copy raises the alert"; fi
 if copy promote core 2> "$OUT/refused.log"; then echo "   FAIL  promoted while the primary answers" >&2; exit 1; else echo "   OK    refused: $(cat "$OUT/refused.log")"; fi
 first cut
@@ -105,12 +105,12 @@ step "5) The copy becomes the primary"
 mkdir -p "$OUT/keys"
 scripts/region-keys.sh unwrap "$OUT/offline/recovery.crt" "$OUT/offline/recovery.key" < "$OUT/keys.wrapped" | tar -C "$OUT/keys" -xf -
 copy promote core; copy promote sis
-CORE="$(url localhost:55460 core)" SIS="$(url localhost:55460 sis)" scripts/region-copy.sh compare > "$OUT/compare.log"; sed -n '1,6p;$p' "$OUT/compare.log"
+CORE="$(url localhost:15460 core)" SIS="$(url localhost:15460 sis)" scripts/region-copy.sh compare > "$OUT/compare.log"; sed -n '1,6p;$p' "$OUT/compare.log"
 docker run -d --name edu-dr-mq -p 5674:5672 "$MQ_IMAGE" >/dev/null
 wait_for "second broker" broker_ready edu-dr-mq
 region_settings "$OUT/keys" 59002
 # العنوان العام نفسه، كما ينتقل به DNS: رموز الدخول القائمة صادرة باسمه
-start_services 55460 "$SEM_CORE_PORT" "$SEM_SIS_PORT" 5674 -second
+start_services 15460 "$SEM_CORE_PORT" "$SEM_SIS_PORT" 5674 -second
 
 step "6) People carry on"
-DRILL_LOST_AT="$lost" drill 55460 after
+DRILL_LOST_AT="$lost" drill 15460 after

@@ -17,8 +17,9 @@ cd "$(dirname "$0")/.."
 
 PG_IMAGE="${PG_IMAGE:-postgres:16-alpine}"
 FLYWAY_IMAGE="${FLYWAY_IMAGE:-flyway/flyway:13-alpine}"
-PRIMARY_PORT="${PRIMARY_PORT:-55432}"
-SCRATCH_PORT="${SCRATCH_PORT:-55433}"
+# المنافذ الثابتة أقل من 32768: ما فوقه يوزّعه لينكس على الاتصالات الخارجة، فقد يكون مشغولًا قبلنا
+PRIMARY_PORT="${PRIMARY_PORT:-15432}"
+SCRATCH_PORT="${SCRATCH_PORT:-15433}"
 OUT=artifacts/restore-drill
 SIS_DAMAGED=a0000000-0000-0000-0000-000000000001
 SIS_OTHER=a0000000-0000-0000-0000-000000000002

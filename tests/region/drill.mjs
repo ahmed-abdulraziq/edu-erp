@@ -9,7 +9,7 @@ import { CORE, each, goLive, hire, http, Person, secrets, setToday, signIn, SIS,
 
 const phase = process.argv[2];
 const FILE = join(process.env.SEM_OUT, 'state.json');
-const COPY_PORT = '55460';
+const COPY_PORT = '15460';
 const DUE = ['2026-09-15', '2027-01-17'];
 const FEE = (g) => 12_000 + g * 500;
 const state = existsSync(FILE) && phase !== 'open' ? JSON.parse(readFileSync(FILE, 'utf8')) : { schools: {}, secrets: {}, used: {} };

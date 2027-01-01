@@ -16,7 +16,8 @@ PG_IMAGE="${SEM_PG_IMAGE:-postgres:16}" # مبنية على glibc: clock.so نف
 MQ_IMAGE="${SEM_MQ_IMAGE:-rabbitmq:4.4-management-alpine}"
 MAIL_IMAGE="${SEM_MAIL_IMAGE:-axllent/mailpit:v1.35.1}"
 FLYWAY_IMAGE="${FLYWAY_IMAGE:-flyway/flyway:13-alpine}"
-export SEM_PG_PORT=55450 SEM_SCRATCH_PORT=55451 SEM_CORE_PORT=8181 SEM_SIS_PORT=8182 SEM_MAIL_PORT=8125 SEM_OUT="$OUT" SEM_PG_IMAGE="$PG_IMAGE"
+# المنافذ الثابتة أقل من 32768: ما فوقه يوزّعه لينكس على الاتصالات الخارجة، فقد يكون مشغولًا قبلنا
+export SEM_PG_PORT=15450 SEM_SCRATCH_PORT=15451 SEM_CORE_PORT=8181 SEM_SIS_PORT=8182 SEM_MAIL_PORT=8125 SEM_OUT="$OUT" SEM_PG_IMAGE="$PG_IMAGE"
 
 containers=(edu-sem-pg edu-sem-scratch edu-sem-mq edu-sem-mail edu-sem-gateway "${MORE_CONTAINERS[@]}")
 volumes=(edu-sem-wal edu-sem-backup "${MORE_VOLUMES[@]}")

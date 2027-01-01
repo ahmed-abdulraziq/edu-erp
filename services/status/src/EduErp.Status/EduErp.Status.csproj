@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- صفحة الحالة: خدمة مستقلة لدى المزوّد الثاني، بلا قاعدة بيانات ولا مرجع إلى أي مشروع في المنصة -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="EduErp.Api.Tests" />
+  </ItemGroup>
+</Project>

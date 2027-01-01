@@ -1,0 +1,150 @@
+# المنظومة كاملة محليًا بأمر واحد:  docker compose up --build
+# البوابات: النواة http://localhost:8081  إدارة الطلاب http://localhost:8082
+#           RabbitMQ http://localhost:15672 (guest/guest)  البريد التجريبي http://localhost:8025
+name: edu-erp
+
+x-flyway: &flyway
+  image: flyway/flyway:13-alpine
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/bootstrap:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d edu_sis"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate-core:
+    <<: *flyway
+    command: -url=jdbc:postgresql://postgres:5432/edu_core -user=postgres -password=postgres -locations=filesystem:/flyway/sql migrate
+    volumes: ["./services/core/db/migrations:/flyway/sql:ro"]
+
+  migrate-sis:
+    <<: *flyway
+    command: -url=jdbc:postgresql://postgres:5432/edu_sis -user=postgres -password=postgres -locations=filesystem:/flyway/sql migrate
+    volumes: ["./services/sis/db/migrations:/flyway/sql:ro"]
+
+  rabbitmq:
+    image: rabbitmq:4.4-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otel/collector.yaml"]
+    volumes: ["./infra/otel/collector.yaml:/etc/otel/collector.yaml:ro"]
+    ports: ["4317:4317", "4318:4318"]
+    depends_on: [lgtm]
+
+  # Grafana مع Tempo وPrometheus وLoki في حاوية واحدة (للتطوير فقط). Grafana: http://localhost:3000 (admin/admin)
+  lgtm:
+    image: grafana/otel-lgtm:0.44.0
+    volumes:
+      - ./infra/grafana/provisioning/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/edu-erp.yaml:ro
+      - ./infra/grafana/provisioning/alerting.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/edu-erp.yaml:ro
+      - ./infra/grafana/dashboards:/edu-erp/dashboards:ro
+    ports: ["3000:3000"]
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports: ["1025:1025", "8025:8025"]
+
+  core-api:
+    build:
+      context: .
+      dockerfile: services/core/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development   # يفعّل /dev/messages وموظف التشغيل الأول (appsettings.Development.json)
+      ConnectionStrings__Core: Host=postgres;Database=edu_core;Username=edu_core_app;Password=dev-only;Gss Encryption Mode=Disable
+      ConnectionStrings__CoreOps: Host=postgres;Database=edu_core;Username=edu_core_ops;Password=dev-only;Gss Encryption Mode=Disable
+      ConnectionStrings__CoreRelay: Host=postgres;Database=edu_core;Username=edu_core_relay;Password=dev-only;Gss Encryption Mode=Disable
+      Messaging__Uri: amqp://guest:guest@rabbitmq:5672/
+      Notifications__Smtp__Host: mailpit
+      Auth__Issuer: http://core-api:8080/     # المُصدِر ثابت؛ إدارة الطلاب تجلب المفاتيح منه داخل الشبكة
+      Auth__PortalBaseUrl: http://localhost:8080/   # روابط الدعوة واستعادة كلمة المرور في الرسائل
+      Billing__MoyasarUrl: http://localhost:8080/dev/moyasar/   # بوابة الدفع التجريبية داخل الحاوية نفسها
+      ForwardedHeaders__KnownNetworks: 172.16.0.0/12   # عنوان العميل من nginx (شبكة Docker)، لحدود المحاولات لكل عنوان
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
+    ports: ["8081:8080"]
+    depends_on:
+      migrate-core:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  sis-api:
+    build:
+      context: .
+      dockerfile: services/sis/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Sis: Host=postgres;Database=edu_sis;Username=edu_sis_app;Password=dev-only;Gss Encryption Mode=Disable
+      ConnectionStrings__SisRelay: Host=postgres;Database=edu_sis;Username=edu_sis_relay;Password=dev-only;Gss Encryption Mode=Disable
+      Messaging__Uri: amqp://guest:guest@rabbitmq:5672/
+      Auth__Issuer: http://core-api:8080/
+      Core__BaseUrl: http://core-api:8080/
+      Core__ServiceSecret: dev-only-sis-secret   # كما في appsettings.Development للنواة
+      ForwardedHeaders__KnownNetworks: 172.16.0.0/12
+      # مفتاح تطوير فقط؛ في الإنتاج من خزنة الأسرار
+      FieldEncryption__CurrentVersion: "1"
+      FieldEncryption__Keys__1: ZGV2LW9ubHktZmllbGQta2V5LXZlcnNpb24tMS0tLS0=
+      # الملفات في وحدة تخزين محلية وبفاحص يعرف توقيع الاختبار وحده؛ في الإنتاج مخزن S3 وClamAV (infra/k8s/base)
+      Files__Directory: /files
+      Files__Scanner__Kind: test-signature
+      Documents__VerifyPageUrl: http://localhost:8080/verify/
+      Admissions__PageUrl: http://localhost:8080/apply/
+      Students__PortalUrl: http://localhost:8080/student
+      EInvoice__Environment: stub   # محوّل وهمي داخلي؛ لا يُرسل شيء إلى الهيئة
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"   # كل 5 ثوانٍ محليًا، ليظهر التنبيه سريعًا
+    ports: ["8082:8080"]
+    volumes: ["files:/files"]
+    depends_on:
+      files-owner:
+        condition: service_completed_successfully
+      migrate-sis:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      core-api:
+        condition: service_started
+
+  # وحدة التخزين تبدأ ملكًا لـ root، والخدمة تعمل بمستخدم app (1654)
+  files-owner:
+    image: postgres:16-alpine
+    entrypoint: ["chown", "1654:1654", "/files"]
+    volumes: ["files:/files"]
+
+  # بوابة الموظفين (/) ولوحة التشغيل (/ops): http://localhost:8080
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports: ["8080:8080"]
+    depends_on: [core-api, sis-api, otel-collector]
+
+  guardian:
+    build:
+      context: .
+      dockerfile: apps/mobile/Dockerfile
+    ports: ["8083:8080"]
+    depends_on: [core-api, sis-api, otel-collector]
+
+volumes:
+  pgdata:
+  files:

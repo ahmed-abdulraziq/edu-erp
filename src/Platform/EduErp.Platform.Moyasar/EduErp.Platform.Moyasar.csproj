@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- محوّل ميسر وبوابته التجريبية. تستعملهما رسوم المدارس (بمفتاح كل مدرسة) وفواتيرنا للمدارس (بمفتاحنا)، ولا يصلهما غير الوحدتين -->
+  <ItemGroup>
+    <ProjectReference Include="../EduErp.Platform/EduErp.Platform.csproj" />
+    <InternalsVisibleTo Include="EduErp.Sis.Fees" />
+    <InternalsVisibleTo Include="EduErp.Core.Commerce" />
+    <InternalsVisibleTo Include="EduErp.Api.Tests" />
+  </ItemGroup>
+</Project>

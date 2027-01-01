@@ -1,0 +1,17 @@
+# إعداد gitleaks: القواعد الافتراضية كلها، واستثناءان ضيقان.
+[extend]
+useDefault = true
+
+[[allowlists]]
+# مفاتيح التطوير المحلي في compose وappsettings.Development.json قيمتها Base64 لنص يبدأ بـ «dev-only-»،
+# فلا يطابق الاستثناء إلا ما يُعلن نفسه مفتاح تطوير. أي مفتاح حقيقي بشكل آخر يُكشف.
+description = "Development-only keys: base64 of text starting with dev-only-"
+regexTarget = "match"
+regexes = ['''ZGV2LW9ubHkt[A-Za-z0-9+/]*={0,2}''']
+
+[[allowlists]]
+# القاعدة العامة تعدّ ما يلي كلمة «key» سرًا، فتلتقط اسم النوع في «ECDsa key, X509Certificate2 certificate».
+# اسم نوع في ‎.NET لا يكون سرًا؛ الاستثناء يطابق الاسم كاملًا وحده.
+description = ".NET type name after a parameter called key"
+regexTarget = "secret"
+regexes = ['''^X509Certificate2$''']

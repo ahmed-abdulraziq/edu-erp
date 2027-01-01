@@ -1,0 +1,855 @@
+{
+  "@@locale": "ar",
+  "docKindResultNotice": "إشعار نتيجة",
+  "docKindTranscript": "سجل أكاديمي",
+  "docKindEnrollment": "شهادة قيد",
+  "docKindConduct": "شهادة حسن سيرة وسلوك",
+  "docKindStatement": "إفادة",
+  "docStatusValid": "سارية",
+  "docStatusRevoked": "مُلغاة",
+  "docStatusSuperseded": "حلّت محلها أحدث",
+  "errorFileInfected": "رُفض الملف: فيه برنامج ضار.",
+  "errorFileEmpty": "الملف فارغ.",
+  "errorScannerUnavailable": "تعذّر فحص الملف الآن. حاول بعد قليل.",
+  "errorLinkExpired": "انتهت مدة رابط الملف. افتحه مرة أخرى.",
+  "errorRequestOpen": "يوجد طلب مفتوح من النوع نفسه.",
+  "errorRequestClosed": "أُجيب هذا الطلب أو أُلغي. حدّث الصفحة.",
+  "errorNoResult": "لا نتيجة منشورة لهذه الوثيقة بعد.",
+  "errorNoEnrollment": "لا قيد للطالب في المدرسة لتُثبته الوثيقة.",
+  "letterA": "أ",
+  "letterAp": "أ+",
+  "letterB": "ب",
+  "letterBp": "ب+",
+  "letterC": "ج",
+  "letterCp": "ج+",
+  "letterD": "د",
+  "letterDp": "د+",
+  "letterE": "ض",
+  "letterF": "ر",
+  "levelNotMet": "غير مجتاز",
+  "levelProficient": "متمكن",
+  "levelAdvanced": "متقدم",
+  "levelDistinguished": "متفوق",
+  "resultPartTasks": "المهام والمشاركة",
+  "resultPartTests": "التقويمات القصيرة",
+  "resultPartFinal": "الاختبار النهائي",
+  "resultKindMid": "أعمال الفصل",
+  "resultKindEnd": "نهاية الفصل",
+  "resultKindSecond": "الدور الثاني",
+  "resultKindCarry": "اختبار التعثر",
+  "resultOutcomeInProgress": "لم يكتمل العام",
+  "resultOutcomePassed": "نجاح",
+  "resultOutcomePromoted": "انتقال مع مواد متعثرة",
+  "resultOutcomeRepeat": "إعادة الصف",
+  "resultOutcomeRetake": "له دور ثانٍ",
+  "resultOutcomeCarry": "له اختبار تعثر",
+  "resultAverageTerm": "معدل {term}",
+  "@resultAverageTerm": {
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "resultAverageYear": "معدل العام",
+  "resultConduct": "السلوك",
+  "resultAttendance": "المواظبة",
+  "resultAbsentDays": "أيام الغياب بلا عذر",
+  "resultNotPassed": "لم تُجتز",
+  "resultYearMark": "درجة العام {mark}",
+  "@resultYearMark": {
+    "placeholders": {
+      "mark": {
+        "type": "String"
+      }
+    }
+  },
+  "resultExcluded": "خارج المعدل",
+  "resultAbsentAbsent": "غياب بلا عذر",
+  "resultAbsentExcused": "غياب بعذر",
+  "resultRetakeFrom": "دور ثانٍ في {term} من {out_of}، ومعه {kept} من أعمال الفصل",
+  "@resultRetakeFrom": {
+    "placeholders": {
+      "kept": {
+        "type": "String"
+      },
+      "out_of": {
+        "type": "String"
+      },
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "resultRetakeWhole": "دور ثانٍ في {term} من 100",
+  "@resultRetakeWhole": {
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "resultOfficial": "هذا إشعار نتيجة من المدرسة، والشهادة الرسمية من نظام نور.",
+  "resultBasisYear": "النجاح يُحكم على متوسط فصول العام في نهايته.",
+  "resultBasisTerm": "النجاح يُحكم في كل فصل على حدة.",
+  "resultCorrected": "صُححت بعد النشر",
+  "attendPresentM": "حاضر",
+  "attendPresentF": "حاضرة",
+  "attendAbsentM": "غائب",
+  "attendAbsentF": "غائبة",
+  "attendLateM": "متأخر",
+  "attendLateF": "متأخرة",
+  "attendExcusedM": "مستأذن",
+  "attendExcusedF": "مستأذنة",
+  "attendLateBy": "{status} {minutes} د",
+  "@attendLateBy": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "appName": "منصة المدرسة",
+  "langSwitch": "English",
+  "langSwitchLabel": "التبديل إلى الإنجليزية",
+  "actionContinue": "متابعة",
+  "actionBack": "رجوع",
+  "actionCancel": "إلغاء",
+  "actionSave": "حفظ",
+  "actionRetry": "إعادة المحاولة",
+  "actionSignOut": "تسجيل الخروج",
+  "greetingMorning": "صباح الخير، {name}",
+  "@greetingMorning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "greetingEvening": "مساء الخير، {name}",
+  "@greetingEvening": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLabel": "رمز التحقق",
+  "otpDigit": "الرقم {n}",
+  "@otpDigit": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "otpResendIn": "إعادة الإرسال بعد {time}",
+  "@otpResendIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "otpResend": "إعادة إرسال الرمز",
+  "otpResent": "أرسلنا رمزًا جديدًا",
+  "errorGeneric": "تعذّر إتمام الطلب. حاول مرة أخرى.",
+  "errorNetwork": "تعذّر الاتصال بالخادم. تحقق من الاتصال وحاول مرة أخرى.",
+  "errorInvalidCredentials": "بيانات الدخول غير صحيحة.",
+  "errorDocumentChecksSpent": "قورنت هذه الوثيقة مرات كثيرة اليوم. حاول غدًا، أو اختر ملف PDF الأصلي.",
+  "errorTooManyAttempts": "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.",
+  "errorInvalidCode": "الرمز غير صحيح أو انتهت صلاحيته.",
+  "errorInvalidMfaToken": "انتهت مهلة الدخول. ابدأ من جديد.",
+  "errorInvalidToken": "الرابط غير صالح أو انتهت صلاحيته.",
+  "errorIdentifierTaken": "البريد أو الجوال مستخدم لحساب آخر.",
+  "errorShortCodeTaken": "الرمز المختصر مستخدم لمدرسة أخرى.",
+  "errorNoProfile": "لا يوجد حساب فعّال لهذا الدخول في أي مدرسة.",
+  "errorProfileNotAvailable": "هذا الحساب غير متاح الآن.",
+  "errorForbidden": "ليست لديك صلاحية لهذا.",
+  "errorValidation": "راجع الحقول المظللة.",
+  "errorNotFound": "لم يُعثر على المطلوب. ربما حُذف أو نُقل.",
+  "errorStaleVersion": "عدّل غيرك هذا السجل للتو. أعد التحميل ثم عدّل.",
+  "errorStudentExists": "طالب آخر مسجل بهذا الرقم.",
+  "errorSectionFull": "الشعبة مكتملة العدد.",
+  "errorSectionGenderMismatch": "الشعبة لا تناسب جنس الطالب.",
+  "errorSectionNotInGrade": "الشعبة ليست في هذا الصف أو العام.",
+  "errorNoOpenYear": "لا يوجد عام دراسي مفتوح. افتحه من الهيكل الأكاديمي.",
+  "errorAlreadyLinked": "ولي الأمر مرتبط بالطالب من قبل.",
+  "errorSectionExists": "رمز الشعبة مستخدم في هذا العام.",
+  "errorYearExists": "رمز العام مستخدم.",
+  "errorAnotherYearOpen": "يوجد عام مفتوح آخر. أغلقه أولًا.",
+  "errorTermsOverlap": "الفصول متداخلة في التواريخ.",
+  "errorCapacityBelowEnrolled": "السعة أقل من عدد الطلاب في الشعبة.",
+  "errorOneTeacherPerSubject": "لكل مادة معلم واحد في الشعبة.",
+  "errorNotEnrolledThisYear": "الطالب غير مسجل في العام المفتوح.",
+  "errorIdentifierConflict": "الجوال أو البريد لشخص آخر في النظام.",
+  "guardianDataOpen": "بياناتي عند المدرسة",
+  "guardianDataTitle": "بياناتي",
+  "guardianDataAsk": "اطلب من المدرسة",
+  "guardianDataAskNote": "ترد خلال 15 يومًا.",
+  "guardianDataAccess": "نسخة من البيانات",
+  "guardianDataAccessNote": "ملف Excel فيه كل ما تحفظه المدرسة عنك أو عن ابنك",
+  "guardianDataCorrection": "تصحيح بيان",
+  "guardianDataCorrectionNote": "اسم أو تاريخ ميلاد أو رقم هوية",
+  "guardianDataErasure": "حذف البيانات",
+  "guardianDataErasureNote": "بعد أن يترك ابنك المدرسة",
+  "guardianDataMine": "طلباتي",
+  "guardianDataNone": "لم تطلب شيئًا بعد.",
+  "guardianDataAbout": "عن من؟",
+  "guardianDataMe": "عني أنا",
+  "guardianDataOfMe": "{kind}: بياناتي",
+  "@guardianDataOfMe": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataOfChild": "{kind}: {name}",
+  "@guardianDataOfChild": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataCorrectOf": "تصحيح {field}",
+  "@guardianDataCorrectOf": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataAdult": "{name}: بلغ 18 عامًا، فيطلب بياناته بنفسه من المدرسة أو من بوابة الطالب.",
+  "@guardianDataAdult": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataWhat": "ما الذي يُصحح؟",
+  "guardianDataFieldLegalName": "الاسم",
+  "guardianDataFieldBirthDate": "تاريخ الميلاد",
+  "guardianDataFieldGender": "الجنس",
+  "guardianDataFieldNationality": "الجنسية",
+  "guardianDataFieldIdNumber": "رقم الهوية",
+  "guardianDataFieldContact": "الجوال أو البريد",
+  "guardianDataFieldOther": "بيان آخر",
+  "guardianDataMale": "ذكر",
+  "guardianDataFemale": "أنثى",
+  "guardianDataNow": "المسجل الآن: {value}",
+  "@guardianDataNow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataProposed": "القيمة الصحيحة",
+  "guardianDataPickDate": "اختر التاريخ",
+  "guardianDataNote": "ملاحظة للمدرسة (اختياري)",
+  "guardianDataCorrectionHow": "تراجع المدرسة الأصل، مثل الهوية أو شهادة الميلاد، ثم تصحح.",
+  "guardianDataEraseEnrolled": "ابنك مسجل في المدرسة الآن. يُحذف سجله الصحي وعنوانه وحسابه في بوابة الطالب، ويبقى ملفه ما دام فيها.",
+  "guardianDataEraseLeft": "تُحذف بيانات ابنك، وحسابك معها إن لم يكن لك ابن آخر في المدرسة. وتبقى الفواتير 6 سنوات بحكم النظام، وقد تبقي المدرسة السجل الدراسي. الحذف نهائي.",
+  "guardianDataEraseMe": "يُحذف حسابك ورسائلك إن لم يكن لك ابن مسجل في المدرسة. وتبقى الفواتير 6 سنوات بحكم النظام. الحذف نهائي.",
+  "guardianDataSend": "أرسل الطلب",
+  "guardianDataSent": "وصل طلبك إلى المدرسة. ترد قبل {date}.",
+  "@guardianDataSent": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataAnswerBy": "ترد المدرسة قبل {date}",
+  "@guardianDataAnswerBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataExtended": "مدّدت المدرسة الموعد إلى {date}: {reason}",
+  "@guardianDataExtended": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataReady": "جاهزة حتى {date}",
+  "@guardianDataReady": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataExpired": "انتهت مدة تنزيلها",
+  "guardianDataDownload": "نزّلها",
+  "guardianDataReview": "قيد المراجعة",
+  "guardianDataDone": "تم",
+  "guardianDataRefused": "اعتذرت المدرسة",
+  "guardianDataAnswered": "رد المدرسة: {answer}",
+  "@guardianDataAnswered": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDataCancel": "ألغِ الطلب",
+  "guardianDataAdultError": "بلغ ابنك 18 عامًا، فيطلب بياناته بنفسه.",
+  "guardianDevicesOpen": "الأجهزة التي دخلت بحسابك",
+  "guardianDevicesTitle": "أجهزتي",
+  "guardianDevicesNote": "الجهاز الذي تخرجه لا تصله إشعارات، ويحتاج رمزًا جديدًا ليدخل. ويخرج خلال عشر دقائق على الأكثر.",
+  "guardianDevicesThis": "هذا الجهاز",
+  "guardianDevicesLastSeen": "آخر استخدام {when}",
+  "@guardianDevicesLastSeen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesSignedIn": "دخل {when}",
+  "@guardianDevicesSignedIn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesEnd": "أخرجه",
+  "guardianDevicesEndOthers": "أخرج كل الأجهزة الأخرى",
+  "guardianDevicesEndAsk": "إخراج {device}؟",
+  "@guardianDevicesEndAsk": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesEndOthersAsk": "إخراج كل الأجهزة الأخرى؟",
+  "guardianDevicesUnknown": "جهاز غير معروف",
+  "guardianDevicesBrowserOn": "{browser} على {system}",
+  "@guardianDevicesBrowserOn": {
+    "placeholders": {
+      "browser": {
+        "type": "String"
+      },
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDevicesAppStaff": "بوابة الموظفين",
+  "guardianDevicesAppGuardian": "تطبيق ولي الأمر",
+  "guardianDevicesAppStudent": "بوابة الطالب",
+  "guardianSchoolsTitle": "مدارس أبنائك",
+  "guardianSchoolsSwitch": "بدّل المدرسة",
+  "guardianSchoolsOther": "لك ملف في مدرسة أخرى",
+  "guardianSchoolsOpen": "افتحها",
+  "errorServicePaused": "الخدمة غير متاحة الآن. حاول لاحقًا أو تواصل مع المدرسة.",
+  "guardianMethodSadad": "سداد",
+  "guardianSadadGet": "ادفع بسداد",
+  "guardianSadadTitle": "رقم السداد",
+  "guardianSadadCopy": "نسخ الرقم",
+  "guardianSadadCopied": "نُسخ رقم السداد",
+  "guardianSadadBiller": "المفوتر",
+  "guardianSadadAmount": "المبلغ",
+  "guardianSadadUntil": "صالح حتى",
+  "guardianSadadHow": "افتح «سداد الفواتير» في تطبيق بنكك، واختر المفوتر، وأدخل الرقم. يصلك سند القبض بعد دقائق من الدفع.",
+  "guardianReceiptsRefunded": "رُد لك منها {amount} ر.س في {date} · السند {number}",
+  "@guardianReceiptsRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianReceiptsRefunding": "جارٍ رد {amount} ر.س إلى بطاقتك",
+  "@guardianReceiptsRefunding": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianErrorSadad": "سداد غير متاح الآن. ادفع بالبطاقة أو في المدرسة.",
+  "guardianErrorSadadMinimum": "سداد لا يقبل أقل من 100 ريال. ادفع بالبطاقة أو في المدرسة.",
+  "guardianNavPreferences": "الإشعارات",
+  "guardianPrefsOpen": "ما يصلك من إشعارات",
+  "guardianPrefsIntro": "اختر ما يصلك وكيف. ما أوقفته يبقى في صندوق الإشعارات بلا تنبيه.",
+  "guardianPrefsApp": "إشعار التطبيق",
+  "guardianPrefsSms": "رسالة نصية",
+  "guardianPrefsAlways": "يبقى دائمًا",
+  "guardianPrefsAttendance": "الحضور والغياب",
+  "guardianPrefsAttendanceNote": "غياب ابنك أو تأخره",
+  "guardianPrefsFees": "الفواتير والسداد",
+  "guardianPrefsFeesNote": "فاتورة جديدة، وتذكير بموعدها، وسند قبض",
+  "guardianPrefsResults": "النتائج",
+  "guardianPrefsResultsNote": "عند نشر نتيجة",
+  "guardianPrefsDocuments": "الوثائق",
+  "guardianPrefsDocumentsNote": "حين تجهز وثيقة طلبتها",
+  "guardianPrefsMessages": "رسائل المدرسة",
+  "guardianPrefsMessagesNote": "ما ترسله الإدارة لأولياء الأمور",
+  "guardianAnnouncements": "إعلانات المدرسة",
+  "guardianHomeHoliday": "إجازة اليوم: {name}",
+  "@guardianHomeHoliday": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalLink": "بوابة الطالب",
+  "guardianPortalOf": "بوابة {name}",
+  "@guardianPortalOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalCreate": "حساب {name} في بوابة الطالب",
+  "@guardianPortalCreate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalWhat": "يدخل من المتصفح ويرى نتائجه المنشورة وحضوره وإعلانات المدرسة. لا يرى الفواتير ولا بيانات إخوته.",
+  "guardianPortalConsent": "أوافق على إنشاء حساب لابني، ويمكنني إيقافه متى شئت",
+  "guardianPortalCreateButton": "إنشاء الحساب",
+  "guardianPortalClosed": "البوابة غير مفتوحة لصف ابنك الآن. تفتحها المدرسة من الصف الذي تحدده.",
+  "guardianPortalFirst": "أول دخول",
+  "guardianPortalFirstNote": "أعطه هذه البيانات، وهو يختار كلمة مروره. الرمز لمرة واحدة، وينتهي في {date}. لا يظهر هنا مرة أخرى.",
+  "@guardianPortalFirstNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalAddress": "العنوان",
+  "guardianPortalUsername": "اسم الدخول",
+  "guardianPortalCode": "الرمز",
+  "guardianPortalCopy": "نسخ البيانات",
+  "guardianPortalCopied": "نُسخت",
+  "guardianPortalActive": "الحساب نشط",
+  "guardianPortalActiveNote": "وافقت عليه في {date}.",
+  "@guardianPortalActiveNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalForgot": "نسي كلمة مروره؟",
+  "guardianPortalForgotNote": "رمز جديد يوقف كلمة المرور القديمة.",
+  "guardianPortalNewCode": "رمز جديد",
+  "guardianPortalStop": "إيقاف الحساب",
+  "guardianPortalStopAsk": "إيقاف حساب {name}؟",
+  "@guardianPortalStopAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalStopNote": "يخرج من البوابة الآن ولا يستطيع الدخول. تعيده متى شئت برمز جديد.",
+  "guardianPortalStopped": "الحساب متوقف",
+  "guardianPortalStoppedNote": "أُوقف في {date}. لإعادته أنشئه من جديد.",
+  "@guardianPortalStoppedNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianPortalStoppedBySchool": "أوقفت المدرسة هذا الحساب. تواصل معها إن أردت إعادته.",
+  "guardianResultsCumulative": "المعدل التراكمي",
+  "guardianResultsCumulativeSoFar": "حتى الآن، ولم تكتمل السنوات",
+  "guardianResultsVolunteer": "العمل التطوعي: {hours} من 40 ساعة",
+  "@guardianResultsVolunteer": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianNavDocuments": "الوثائق",
+  "guardianDocsOf": "وثائق {name}",
+  "@guardianDocsOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDocsReady": "الجاهزة",
+  "guardianDocsEmpty": "لا وثائق بعد. اطلب ما تحتاجه من هنا.",
+  "guardianDocsOpen": "فتح",
+  "guardianDocsTo": "موجهة إلى {to}",
+  "@guardianDocsTo": {
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDocsRequests": "طلباتك",
+  "guardianDocsRequestedOn": "طُلبت {date}",
+  "@guardianDocsRequestedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianDocsStatusOpen": "قيد التجهيز",
+  "guardianDocsStatusDeclined": "تعذّر إصدارها",
+  "guardianDocsCancel": "إلغاء الطلب",
+  "guardianDocsNew": "طلب وثيقة",
+  "guardianDocsAddressedTo": "موجهة إلى (اختياري)",
+  "guardianDocsAnyone": "إلى من يهمه الأمر",
+  "guardianDocsNote": "ماذا تريد أن تقول الإفادة؟",
+  "guardianDocsSend": "إرسال الطلب",
+  "guardianDocsSent": "وصل طلبك إلى المدرسة. يصلك إشعار حين تجهز.",
+  "guardianDocsNotice": "الوثائق",
+  "guardianResultsPdf": "تنزيل الإشعار PDF",
+  "guardianNavResults": "النتائج",
+  "guardianResultsEmpty": "لا نتائج منشورة بعد. تظهر هنا حين تنشرها المدرسة، ويصلك إشعار.",
+  "guardianResultsOf": "{kind} · {term}",
+  "@guardianResultsOf": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsTerm": "الفصل {n}",
+  "@guardianResultsTerm": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsSubjects": "المواد",
+  "guardianResultsOutOf": "{score} من {max}",
+  "@guardianResultsOutOf": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsPart": "{name}: {score} من {max}",
+  "@guardianResultsPart": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsTerms": "درجات الفصول: {marks}",
+  "@guardianResultsTerms": {
+    "placeholders": {
+      "marks": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianResultsNone": "لا درجة",
+  "guardianResultsNotice": "النتائج",
+  "guardianResultsRetake": "عليه الدور الثاني في مواد. التفصيل تحت كل مادة، والموعد من المدرسة.",
+  "guardianResultsCarry": "عليه اختبار تعثر أول العام القادم في المواد التي لم يجتزها.",
+  "guardianNavNotices": "الإشعارات",
+  "guardianNoticesLatest": "آخر الإشعارات",
+  "guardianNoticesAll": "عرض الكل",
+  "guardianNoticesEmpty": "لا إشعارات بعد. يصلك هنا ما يخص أبناءك من حضور ورسوم.",
+  "guardianNoticesToday": "اليوم {time}",
+  "@guardianNoticesToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianNoticesMore": "عرض الأقدم",
+  "guardianNoticesView": "عرض",
+  "guardianNoticesAttendance": "الحضور",
+  "guardianNoticesFees": "الرسوم",
+  "guardianNoticesSchool": "المدرسة",
+  "guardianNoticesUnread": "غير مقروء",
+  "guardianNoticesBlocked": "إشعارات الجهاز مغلقة لهذا التطبيق. افتح إعدادات الهاتف وفعّلها ليصلك التنبيه وقت حدوثه.",
+  "guardianReceiptsTitle": "الإيصالات",
+  "guardianReceiptsEmpty": "لا دفعات بعد. يظهر هنا إيصال كل دفعة.",
+  "guardianReceiptsFor": "عن {invoices}",
+  "@guardianReceiptsFor": {
+    "placeholders": {
+      "invoices": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianReceiptsCredit": "رصيد لك من هذه الدفعة: {amount} ر.س",
+  "@guardianReceiptsCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianReceiptsOpen": "فتح الإيصال {number}",
+  "@guardianReceiptsOpen": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianNavAttendance": "الحضور",
+  "guardianFeesFinal": "فاتورة ختامية",
+  "guardianHomeToday": "أبنائي اليوم",
+  "guardianHomeNotRecorded": "لم يُسجَّل بعد",
+  "guardianAttendAt": "{status} {time}",
+  "@guardianAttendAt": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianAttendTerm": "هذا الفصل",
+  "guardianAttendRecent": "آخر 90 يومًا",
+  "guardianAttendDays": "الأيام المسجَّلة: {count}",
+  "@guardianAttendDays": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianAttendEmpty": "لم تسجّل المدرسة حضورًا بعد.",
+  "guardianAttendLog": "الأيام",
+  "guardianAttendContact": "إن كان في الحضور خطأ فتواصل مع المدرسة، وهي تصححه ويصلك التصحيح.",
+  "guardianPhoneTitle": "الدخول برقم الجوال",
+  "guardianPhoneHint": "أدخل الرقم المسجّل لدى المدرسة. سنرسل رمز تحقق، ولا تحتاج كلمة مرور.",
+  "guardianPhoneLabel": "رقم الجوال",
+  "guardianPhoneInvalid": "أدخل جوالًا سعوديًا يبدأ بـ 05",
+  "guardianPhoneSend": "إرسال الرمز",
+  "guardianOtpTitle": "أدخل رمز التحقق",
+  "guardianOtpHint": "أرسلنا رمزًا من 6 أرقام إلى {phone}. لا تحتاج كلمة مرور.",
+  "@guardianOtpHint": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianOtpChange": "تغيير الرقم",
+  "guardianOtpConfirm": "تأكيد والدخول",
+  "guardianOtpFooter": "الرقم مسجّل لدى المدرسة باسم ولي الأمر. إن لم يصلك الرمز تواصل مع المدرسة لتحديث رقمك.",
+  "guardianHomeMorning": "صباح الخير",
+  "guardianHomeEvening": "مساء الخير",
+  "guardianHomeChildren": "أبنائي",
+  "guardianHomeNoChildren": "لا يوجد أبناء مرتبطون بحسابك بعد. تواصل مع المدرسة.",
+  "guardianHomeStudentNumber": "رقم الطالب {number}",
+  "@guardianHomeStudentNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianHomeGradeSection": "{grade} · الشعبة {section}",
+  "@guardianHomeGradeSection": {
+    "placeholders": {
+      "grade": {
+        "type": "String"
+      },
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianHomeNoSection": "{grade} · لم تُحدَّد الشعبة بعد",
+  "@guardianHomeNoSection": {
+    "placeholders": {
+      "grade": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianNavHome": "الرئيسية",
+  "guardianNavSettings": "الإعدادات",
+  "guardianNavInvoices": "الفواتير",
+  "guardianFeesDue": "المستحق على الأسرة",
+  "guardianFeesNothingDue": "لا مبالغ مستحقة الآن.",
+  "guardianFeesDueOn": "يستحق {date}",
+  "@guardianFeesDueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesDueOnBoth": "يستحق {date} · {hijri}",
+  "@guardianFeesDueOnBoth": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "hijri": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesOverdue": "تأخر سداده منذ {date}",
+  "@guardianFeesOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesView": "عرض الفاتورة والدفع",
+  "guardianFeesSar": "{amount} ر.س",
+  "@guardianFeesSar": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesInstallment": "فاتورة القسط {n}",
+  "@guardianFeesInstallment": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesOpening": "رصيد سابق",
+  "guardianFeesOpeningNote": "ما بقي عليك من النظام السابق للمدرسة. ليس فاتورة ضريبية.",
+  "guardianFeesNumberIssued": "{number} · صدرت {date}",
+  "@guardianFeesNumberIssued": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesEmpty": "لا فواتير بعد. تصلك هنا قبل موعد كل قسط.",
+  "guardianFeesRemaining": "المتبقي {amount}",
+  "@guardianFeesRemaining": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesSettled": "لا متبقي",
+  "guardianFeesVat": "ضريبة القيمة المضافة",
+  "guardianFeesVatCitizen": "ضريبة القيمة المضافة 0% · تعليم المواطنين",
+  "guardianFeesTotal": "إجمالي الفاتورة",
+  "guardianFeesCredited": "إشعار دائن {number}",
+  "@guardianFeesCredited": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesPaidOn": "مدفوع في {date} · {method}",
+  "@guardianFeesPaidOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesCredit": "رصيد دائن لك: {amount} ر.س. يُخصم من فاتورتك القادمة.",
+  "@guardianFeesCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesPay": "ادفع {amount} ر.س",
+  "@guardianFeesPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guardianFeesPayDirect": "الدفع يذهب مباشرة إلى حساب المدرسة",
+  "guardianFeesChecking": "نتأكد من الدفع. يظهر هنا خلال لحظات.",
+  "guardianFeesDone": "تم الدفع. تجد الإيصال في الإيصالات.",
+  "guardianFeesPayFailed": "تعذّر فتح صفحة الدفع. حاول مرة أخرى.",
+  "guardianMethodCash": "نقدي",
+  "guardianMethodMada": "مدى",
+  "guardianMethodTransfer": "تحويل بنكي",
+  "guardianMethodCard": "بطاقة ائتمانية",
+  "guardianErrorGateway": "بوابة الدفع لا تجيب الآن. حاول بعد دقائق.",
+  "guardianErrorMinimum": "الدفع الإلكتروني يبدأ من ريال واحد. ادفع المتبقي في المدرسة.",
+  "guardianErrorSettled": "الفاتورة مسددة.",
+  "guardianFeesLeft": "المتبقي",
+  "guardianFeesQr": "رمز الفاتورة الإلكترونية",
+  "guardianFeesQrNote": "فاتورة إلكترونية. امسح الرمز بتطبيق الهيئة للتحقق منها.",
+  "guardianFeesPdf": "فتح PDF",
+  "guardianFeesPdfFailed": "تعذّر فتح الملف. حاول مرة أخرى.",
+  "guardianSettingsLanguage": "اللغة",
+  "guardianSettingsServer": "عنوان الخادم (للتجربة)",
+  "guardianSettingsServerHint": "مثل http://192.168.1.10:8080",
+  "guardianSettingsServerInvalid": "أدخل عنوانًا يبدأ بـ http:// أو https://",
+  "guardianSettingsSaved": "حُفظ",
+  "guardianStatusActive": "منتظم",
+  "guardianStatusWithdrawn": "منسحب",
+  "guardianStatusTransferred": "منقول",
+  "guardianStatusGraduated": "متخرج"
+}

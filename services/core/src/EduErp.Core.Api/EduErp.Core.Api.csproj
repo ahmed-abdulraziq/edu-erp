@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Core.Tenancy/EduErp.Core.Tenancy.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Core.Identity/EduErp.Core.Identity.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Core.Commerce/EduErp.Core.Commerce.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Core.Sharing/EduErp.Core.Sharing.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Core.Notifications/EduErp.Core.Notifications.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Core.Audit/EduErp.Core.Audit.csproj" />
+  </ItemGroup>
+</Project>

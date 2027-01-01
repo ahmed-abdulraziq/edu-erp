@@ -1,0 +1,76 @@
+# الوسيط بثلاث عقد موزعة على مناطق الإتاحة (RabbitMQ Cluster Operator، من مكونات المنصة في infra/k8s/README-ar.md).
+# الطوابير مكررة (quorum) بإعداد الخدمتين نفسهما. لكل خدمة مستخدم في مضيف افتراضي خاص (أدناه)،
+# لا المستخدم الإداري الذي يُنشئه المشغّل، وكلمات مرورهم من الخزنة (secrets.yaml).
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbitmq
+spec:
+  replicas: 3
+  image: rabbitmq:4.4-management-alpine
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { memory: 1Gi }
+  persistence:
+    storage: 20Gi
+  rabbitmq:
+    additionalConfig: |
+      default_queue_type = quorum
+      vm_memory_high_watermark.relative = 0.6
+      disk_free_limit.absolute = 2GB
+  override:
+    statefulSet:
+      spec:
+        template:
+          spec:
+            containers: []   # يطلبه مخطط التجاوز؛ الحاويات من المشغّل
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: topology.kubernetes.io/zone
+                whenUnsatisfiable: DoNotSchedule
+                labelSelector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Vhost
+metadata:
+  name: edu-erp
+spec:
+  name: edu-erp
+  rabbitmqClusterReference: { name: rabbitmq }
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: core-api
+spec:
+  rabbitmqClusterReference: { name: rabbitmq }
+  importCredentialsSecret: { name: rabbitmq-core-api }
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: core-api
+spec:
+  vhost: edu-erp
+  userReference: { name: core-api }
+  # كل خدمة تعلن طوابيرها وتبادلاتها بنفسها عند الإقلاع (Topology.cs)
+  permissions: { configure: ".*", write: ".*", read: ".*" }
+  rabbitmqClusterReference: { name: rabbitmq }
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: sis-api
+spec:
+  rabbitmqClusterReference: { name: rabbitmq }
+  importCredentialsSecret: { name: rabbitmq-sis-api }
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: sis-api
+spec:
+  vhost: edu-erp
+  userReference: { name: sis-api }
+  permissions: { configure: ".*", write: ".*", read: ".*" }
+  rabbitmqClusterReference: { name: rabbitmq }

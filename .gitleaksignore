@@ -1,0 +1,5 @@
+# بصمات بعينها تحقّقنا أنها ليست أسرارًا. كل سطر يستثني موضعًا واحدًا في commit واحد، ولا يستثني قيمة ولا ملفًا.
+# مفتاح مصطنع (0123456789abcdef) في اختبار رفض المفاتيح الحقيقية أثناء التجربة. النص خرج من الملف، والبصمة لتاريخه.
+ebc55238538e424f567521abe3dca15919d5e37f:tests/EduErp.Api.Tests/TrialTests.cs:stripe-access-token:306
+# اسم حدث (person.PersonMerged.v1) في خاصية اسمها RoutingKey، لا مفتاح.
+ed6f493fe98521caa83902fa2e0ada2e3d66b0a5:services/sis/src/Modules/EduErp.Sis.Reference/IdentityEvents.cs:generic-api-key:118

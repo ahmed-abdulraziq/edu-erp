@@ -1,0 +1,342 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+      rabbitmq:
+        image: rabbitmq:4.4-management-alpine
+        ports: ["5672:5672", "15672:15672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+      mailpit:
+        image: axllent/mailpit:v1.35.1
+        ports: ["1025:1025", "8025:8025"]
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      EDU_TEST_PG: Host=localhost;Port=5432;Username=postgres;Password=postgres
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore edu-erp.slnx
+
+      - name: Format
+        run: dotnet format edu-erp.slnx --verify-no-changes --no-restore
+
+      - name: Build (warnings and vulnerable packages fail the build)
+        run: dotnet build edu-erp.slnx -c Release --no-restore
+
+      - name: Migrate test templates with Flyway
+        run: ./scripts/test-db.sh
+
+      - name: PDF reader for the document tests
+        run: command -v pdftotext || { sudo apt-get update -q; sudo apt-get install -y -q poppler-utils; }
+
+      - name: Test (architecture, tenant isolation, both APIs, events over RabbitMQ, AsyncAPI contract)
+        run: dotnet test --solution edu-erp.slnx -c Release --no-build
+
+      - name: File store and malware scanner as deployed (S3 API, ClamAV), and the restore check
+        env:
+          CONFIG: Release
+        run: ./scripts/file-store-check.sh
+
+      - name: Cache the ZATCA Fatoora SDK (pinned version and checksum)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/edu-erp/zatca-sdk-238-R3.3.8
+          key: zatca-sdk-238-R3.3.8
+
+      - name: E-invoice trial (UBL 2.1 schema, independent checks, ZATCA's official validator)
+        env:
+          NO_BUILD: "1"
+          CONFIGURATION: Release
+          PYTHON: .venv/bin/python
+          REQUIRE_ISSUED: "1" # ما أصدرته اختبارات الرسوم في الخطوة السابقة
+        run: |
+          python3 -m venv .venv && .venv/bin/pip install -q lxml==6.1.3
+          command -v xmllint || sudo apt-get install -y -q libxml2-utils
+          ./scripts/einvoice-check.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: einvoice-samples
+          path: artifacts/einvoice/
+          retention-days: 30
+
+      - name: Build service images
+        run: |
+          docker build -q -f services/core/Dockerfile -t edu-erp-core-api .
+          docker build -q -f services/sis/Dockerfile -t edu-erp-sis-api .
+          docker build -q -f services/status/Dockerfile -t edu-erp-status .
+          docker build -q -f services/core/db/Dockerfile -t edu-erp-migrate-core .
+          docker build -q -f services/sis/db/Dockerfile -t edu-erp-migrate-sis .
+          docker build -q -f infra/otel/Dockerfile -t edu-erp-otel-collector .
+
+      - name: Scan service images (a fixable critical vulnerability fails the build)
+        run: ./scripts/security-scan.sh image edu-erp-core-api edu-erp-sis-api edu-erp-status edu-erp-migrate-core edu-erp-migrate-sis edu-erp-otel-collector
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test (both directions, translations complete, no hand-written API calls)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Build image
+        working-directory: .
+        run: docker build -q -f apps/web/Dockerfile -t edu-erp-web .
+      - name: Scan image
+        working-directory: .
+        run: ./scripts/security-scan.sh image edu-erp-web
+
+  codegen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      # المولّد ملف واحد كبير من Maven Central: حفظه يجنّب المهمة حدّ الطلبات هناك (429)
+      - uses: actions/cache@v4
+        with:
+          path: tools/codegen/.cache
+          key: openapi-generator-${{ hashFiles('scripts/codegen.sh') }}
+      - name: Regenerate clients, translations and tokens
+        run: ./scripts/codegen.sh
+      - name: Generated files match the committed ones
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)" || { git diff --stat; echo "::error::run scripts/codegen.sh and commit the result"; exit 1; }
+
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21" # فحص lint في أدوات أندرويد يستعمل List.removeLast من Java 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Format (the generated tokens.dart is checked by the codegen job)
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart' | grep -v '^lib/theme/tokens.dart$')
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Build for the browser
+        run: flutter build web --release --no-web-resources-cdn
+      - name: Build the demo APK (cleartext HTTP to a local server; push notifications when GOOGLE_SERVICES_JSON is set)
+        env:
+          ORG_GRADLE_PROJECT_eduCleartext: "true"
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; fi
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+      - name: Build image
+        working-directory: .
+        run: docker build -q -f apps/mobile/Dockerfile -t edu-erp-guardian .
+      - name: Scan image
+        working-directory: .
+        run: ./scripts/security-scan.sh image edu-erp-guardian
+
+  restore-drill:
+    # معيار الخروج 7: مدرسة واحدة تعود إلى لحظة سابقة من النسخة الاحتياطية وWAL، دون مس غيرها
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Backup, point-in-time recovery, single-tenant restore, verification
+        run: ./scripts/restore-drill.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restore-drill
+          path: |
+            artifacts/restore-drill/*.json
+            artifacts/restore-drill/*.log
+          retention-days: 30
+
+  region-loss:
+    # فقدان المنطقة (1ب، المرحلة 9): نسخة حية لدى مزوّد ثانٍ، ثم تُقتل المنطقة الأولى وتكمل المدارس من النسخة. أقصى ما يضيع وزمن العودة مقيسان
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Lose the region, carry on from the copy
+        run: ./scripts/region-loss-drill.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: region-loss
+          path: |
+            artifacts/region-loss/summary.json
+            artifacts/region-loss/*.log
+          retention-days: 30
+
+  year:
+    # معيار القبول الأول في المرحلة 9 من 1ب: عام دراسي كامل لمجموعة ومدرسة مستقلة، برسوم ونتائج واشتراك وانتقال، على الخدمات
+    # الحقيقية بساعة متحركة. كل رقم يُقارن بدفتر مستقل، وكل نتيجة بحساب مستقل. وفيه تمرين استعادة مدرسة بعد يوم كامل من العمل
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: A whole school year, compared with an independent ledger every day
+        run: ./tests/year/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: year
+          path: |
+            artifacts/year/*.json
+            artifacts/year/*.log
+          retention-days: 30
+
+  subscription:
+    # معيار الخروج 7 من الشريحة 1ب: اشتراك ثلاث مدارس من التجربة إلى الحذف بساعة متحركة، وكل يوم يُقارن بدفتر مستقل
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Three schools' subscriptions from trial to deletion, compared with an independent ledger every day
+        run: ./tests/subscription/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: subscription
+          path: |
+            artifacts/subscription/*.json
+            artifacts/subscription/*.log
+          retention-days: 30
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Scan history for secrets
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.0 git /repo --no-banner --redact
+      - name: Self-test, a planted token is caught
+        run: |
+          # رمز بشكل رمز GitHub يُولَّد هنا ولا يدخل المستودع؛ يجب أن يفشل الفحص عليه
+          dir=$(mktemp -d)
+          printf 'token = "ghp_%s"\n' "$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 36)" > "$dir/config.txt"
+          if docker run --rm -v "$dir:/scan" zricethezav/gitleaks:v8.30.0 dir /scan --no-banner --redact; then
+            echo "gitleaks missed a planted token" >&2; exit 1
+          fi
+          echo "OK: a planted token fails the scan."
+
+  dependencies:
+    # مكتبات npm وpub (NuGet يفحصها البناء نفسه)؛ الحرجة تُفشل البناء
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: The gate works (a known critical vulnerability must fail)
+        run: ./scripts/security-scan.sh selftest
+      - name: Scan dependencies
+        run: ./scripts/security-scan.sh deps
+
+  infrastructure:
+    # ملفات Kubernetes والبنية بالكود: تُبنى ويُتحقق منها بمخططاتها وقواعدنا، ولا يُطبَّق شيء
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate Kubernetes manifests and OpenTofu (nothing is applied)
+        run: ./scripts/infra-validate.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: infrastructure
+          path: artifacts/infra/
+          retention-days: 30

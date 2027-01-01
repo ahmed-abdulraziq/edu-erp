@@ -1,0 +1,7 @@
+.roles { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.roles-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; width: 100%; padding: 12px 16px; border-top: 1px solid #eef0f3; text-align: start; min-height: 44px; }
+.roles-item:hover { background: #f0f2f5; }
+.roles-item[aria-current] { background: #e3f1ef; }
+@media (max-width: 62em) {
+  .roles { grid-template-columns: minmax(0, 1fr); }
+}

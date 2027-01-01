@@ -1,0 +1,100 @@
+/* كشف الدرجات: جدول على الشاشة العريضة، وخانة واحدة لكل طالب على الجوال بأزرار 44 بكسل. */
+.grade-input input {
+  width: 68px;
+  height: 44px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 16px; /* أصغر منها يكبّر iOS الصفحة عند الكتابة */
+}
+.grade-input[data-low] input {
+  border: 2px solid #9a5b00;
+}
+.grade-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #e3e6eb;
+  border-radius: 10px;
+}
+.grade-absent {
+  min-width: 56px;
+  height: 48px;
+  border: 1px solid #e3e6eb;
+  border-radius: 8px;
+  color: #5b6472;
+  font-size: 13px;
+  text-align: center;
+}
+.grade-absent[aria-pressed='true'] {
+  border: 1.5px solid #b3261e;
+  background: #fbe9e7;
+  color: #b3261e;
+  font-weight: 600;
+}
+.grade-absent[data-excused] {
+  border-color: #2a4d8f !important;
+  background: #e8eef8 !important;
+  color: #2a4d8f !important;
+}
+.grade-row .grade-input input {
+  width: 76px;
+  height: 48px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.grade-pills {
+  position: sticky;
+  top: var(--app-shell-header-offset, 0px);
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 10px 0;
+  overflow-x: auto;
+  background: #f5f6f8;
+}
+.grade-pill {
+  flex: 1 0 auto;
+  min-width: 96px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border: 1px solid #d5dae1;
+  border-radius: 8px;
+  background: #fff;
+  text-align: center;
+}
+.grade-pill[aria-pressed='true'] {
+  border: 1.5px solid #0e6e66;
+  background: #e3f1ef;
+  color: #0a524c;
+}
+.grade-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 0 max(16px, env(safe-area-inset-bottom));
+  background: #f5f6f8;
+  border-top: 1px solid #e3e6eb;
+}
+.status-chip {
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 8px;
+}
+.status-chip:hover,
+.status-chip[aria-pressed='true'] {
+  background: #f0f2f5;
+}
+.status-chip[aria-pressed='true'] {
+  outline: 2px solid #0e6e66;
+}
+.score-button {
+  min-width: 44px;
+  min-height: 36px;
+  border-radius: 6px;
+  text-align: center;
+}
+.score-button:hover {
+  background: #f0f2f5;
+}

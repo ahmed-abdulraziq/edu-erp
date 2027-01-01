@@ -69,7 +69,7 @@ Predefined bundles are sold commercially, for example Academic (Student Manageme
 
 Each product has its own plan, status, renewal date and limits. Cancelling one product never cancels another.
 
-### 2.5 Pricing metrics (proposed)
+### 2.5 Pricing metrics
 
 | Product | Primary metric | Secondary limits |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ Each product has its own plan, status, renewal date and limits. Cancelling one p
 | Administrative ERP | Active employees | Legal entities, users |
 | Transportation Management | Active vehicles | Transported students, tracking history retention |
 
-Prices and tier boundaries are a commercial decision and are not set here. Usage limits in section 10 enforce these metrics.
+Usage limits in section 10 enforce these metrics. **Student Management prices are approved** in `pricing-ar.md`: two plans (Essentials and Complete), per enrolled student per academic year in graduated tiers with an annual minimum, and a group contract is priced on the total students of its schools. Transport and ERP prices are set in their phases.
 
 ## 3. Organizational structure and tenant boundary
 
@@ -181,7 +181,8 @@ Each product keeps its own database and reaches the others only through APIs and
 One real person has **one Person** record and one login, even when they appear in several organizations or products.
 
 - A **Person** holds identity only: name, verified contact points, credentials, MFA.
-- A **Profile** links the Person to one tenant in one role: parent at School A, employee at School B, driver at Company C.
+- A **Profile** links the Person to one tenant as one kind: parent at School A, employee at School B, driver at Company C.
+- **Roles** are assigned to a Profile, not defined by it: the employee at School B can be both registrar and accountant on one Profile.
 - Products store their own domain data against the Profile, never against the Person directly.
 
 This lets a parent with children in two schools use one login. The two schools still never see each other's data. Person matching (section 8) uses verified contact points, never names alone.
@@ -333,7 +334,7 @@ The Service Relationship's billing model (section 7.2) selects the scenario per 
 
 ### 9.5 SaaS billing is separate
 
-What customers pay us is handled by Subscriptions in the Platform Core. It never touches a customer's own ERP books.
+What customers pay us is handled by Subscriptions in the Platform Core. It never touches a customer's own ERP books. Billing is built inside the Core rather than on an external billing provider: invoices, tax, credit notes and collections follow-up, with external payment gateways used for collection only.
 
 ## 10. Subscription and entitlement lifecycle
 
@@ -346,9 +347,9 @@ A lapsed subscription degrades in steps, so a school never loses its data overni
 | Grace | Renewal date passed without payment | Full use; daily reminders to billing contacts |
 | Read-only | Grace period ends | View and export only; no new records |
 | Suspended | Read-only period ends | Account owners can sign in to export only |
-| Offboarded | Retention period ends | Data deleted, deletion certificate issued |
+| Offboarded | Retention period ends | Data deleted, deletion certificate issued, except what the law requires us to keep (e-invoice documents, 6 years) |
 
-The length of each period is a commercial decision; the stages and their order are architectural.
+The length of each period is a commercial decision; the stages and their order are architectural. Approved durations for Student Management: trial 30 days, grace 30, read-only 60, suspended 60, retention 180 (`pricing-ar.md`, section 7).
 
 ### 10.1 Rules
 
@@ -386,7 +387,7 @@ Events announce business changes, for example:
 - `ServiceRelationshipActivated`, `ServiceRelationshipEnded`
 - `TransportAssignmentUpdated`, `TripCompleted`
 
-A message broker such as RabbitMQ distributes them. An event catalog lists each event's owner, schema, version and consumers.
+The RabbitMQ message broker distributes them. An event catalog lists each event's owner, schema, version and consumers.
 
 ### 11.4 No central integration bus
 
@@ -440,18 +441,20 @@ Each product starts as a modular monolith. Only GPS tracking starts as a separat
 
 Modules inside a monolith talk through in-process interfaces and their own tables. They never read each other's tables, so a later split is a deployment change, not a redesign.
 
-### 13.2 Non-functional requirements (proposed targets, to confirm)
+### 13.2 Non-functional requirements
 
 | Area | Requirement |
 | --- | --- |
-| Availability | 99.9% monthly for the Platform Core and each product |
-| Recovery | RPO 15 minutes, RTO 4 hours, tested every quarter |
-| Backups | Daily full backup plus point-in-time recovery; restore per tenant |
+| Availability | 99.5% during the pilot, then 99.9% monthly, 24/7, for the Platform Core and each product; planned maintenance up to 2 hours a month on Thursday night, no deploys in critical windows |
+| Recovery | Zone failure: RPO 0, RTO 15 minutes. Corrupted tenant data: RPO 5 minutes, RTO 4 hours. Loss of the cloud region: RPO 15 minutes, RTO 24 hours at a second provider. Tested every quarter |
+| Backups | Daily full backup and point-in-time recovery for 35 days, monthly backups kept 12 months; restore per tenant; all backups in the Kingdom |
 | GPS tracking | Position every 10 seconds per active vehicle; parent map lag under 30 seconds |
 | Driver app | Works offline for a full trip and syncs when back online |
-| Peak load | Survives admission season and the first school week without degraded response |
-| Security | Encryption in transit and at rest, MFA for staff, yearly penetration test |
-| Observability | Tracing, metrics and logs per tenant; alerts on dead-letter queues and failed postings |
+| Peak load | Latency targets hold at 3× the target size (100 schools, 80,000 students) on attendance mornings, due dates, invoice runs and the first week |
+| Security | Encryption in transit, at rest and for medical fields; MFA for staff; no standing production access; penetration test before launch, then yearly |
+| Observability | Tracing, metrics and logs per tenant, kept in the Kingdom and free of personal data; alerts on dead-letter queues and failed postings; weekly on-call, 15-minute response in school hours and critical windows, 60 outside |
+
+The measurable detail, with peak scenarios and phase gates, is in `quality-targets-ar.md`.
 
 ### 13.3 Compliance and localization
 
@@ -535,7 +538,7 @@ Transportation follows, because it opens a second customer type: transport compa
 
 ## 17. Decisions, open questions and vision
 
-v2 proposes answers to all eight v1 open questions; seven new questions remain before the architecture is final.
+v2 proposes answers to all eight v1 open questions; four new questions remain before the architecture is final.
 
 ### 17.1 Decision register
 
@@ -555,6 +558,25 @@ v2 proposes answers to all eight v1 open questions; seven new questions remain b
 | Analytics | Separate read-only store fed by events | Yes |
 | Internal style | Modular monoliths; GPS tracking separate from launch | Yes (GPS) |
 | Financial consolidation | By legal entity; school-entity link many-to-many with dates | Yes (link) |
+| Group membership | A school belongs to at most one group at a time | Yes |
+| Group visibility | Aggregates only by default; student-level data needs the school's consent | Yes |
+| SaaS billing | Built inside the Core; payment gateways for collection only | Yes |
+| First market | Saudi Arabia: in-Kingdom hosting, e-invoicing through ZATCA (Fatoora) | Yes |
+| Student fees in plans | Included in every Student Management plan | Yes |
+| Student Management pricing | Two plans, per student in graduated tiers with a minimum; upfront commitment and one count 45 days in; groups priced on their total students (`pricing-ar.md`) | No |
+| Group analytics | Included in the group contract | No |
+| Lifecycle durations | Grace 30, read-only 60, suspended 60, retention 180 days | No |
+| Parent payments | Straight to the school's merchant account at the gateway, no commission for us in phase 1 | Yes |
+| Quality targets | 99.9% 24/7 from launch, weekly on-call, target size 100 schools tested at 3× (`quality-targets-ar.md`) | No |
+| Cloud region loss | RTO 24 hours from backups at a second in-Kingdom provider | No |
+| E-invoice archive | Kept 6 years after a school's data is deleted | Yes |
+| Cloud provider | Three availability zones in the Kingdom plus a second provider for backups; chosen in January 2027 | Yes |
+| Backend language | .NET 10 and ASP.NET Core for the Core and Student Management services; outbox and inbox written in-house on the model's tables | No |
+| Front ends | Mobile app in Flutter (parent, then driver); staff portal in React and TypeScript | No |
+| Identity server | Built inside the Core on OpenIddict, not Keycloak; penetration test before launch | No |
+| Operations | Managed Kubernetes, RabbitMQ, Argo CD, OpenTofu, Flyway, and OpenTelemetry with Grafana hosted in the Kingdom | No |
+| Payment gateway | Moyasar as primary through its Platform API, Tap as fallback; SADAD deferred to 1b | No |
+| Foundation build | Claude builds and the product owner reviews and accepts, in five stages, running locally by 25 February 2027; legal entity, accounts and advisors deferred, starting with the commercial registration in March 2027 (foundation-plan-ar.md) | No |
 
 ### 17.2 v1 open questions and proposed answers
 
@@ -571,13 +593,7 @@ v2 proposes answers to all eight v1 open questions; seven new questions remain b
 
 ### 17.3 Open questions
 
-1. Which market launches first? It sets the compliance, e-invoicing and payroll scope in section 13.3.
-2. What are the prices and tier boundaries for each pricing metric in section 2.5?
-3. How long are the grace, read-only, suspended and retention periods in section 10?
-4. Are the non-functional targets in section 13.2 acceptable, or do contracts require stricter ones?
-5. Can a group see student-level data across its schools by default, or only aggregates unless a school opts in?
-6. Is Student Fees included in every Student Management plan, or sold as an add-on?
-7. Is group analytics an add-on or part of a group bundle?
+1. What are the Transport and ERP prices? (Set in their phases; the metrics are approved in section 2.5)
 
 ### 17.4 Vision
 

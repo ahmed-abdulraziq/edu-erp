@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/Platform/EduErp.Platform/EduErp.Platform.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Privacy/EduErp.Sis.Privacy.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Reference/EduErp.Sis.Reference.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Academic/EduErp.Sis.Academic.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Students/EduErp.Sis.Students.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Admissions/EduErp.Sis.Admissions.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Assessment/EduErp.Sis.Assessment.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Attendance/EduErp.Sis.Attendance.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Fees/EduErp.Sis.Fees.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Documents/EduErp.Sis.Documents.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Communication/EduErp.Sis.Communication.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Files/EduErp.Sis.Files.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Groups/EduErp.Sis.Groups.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.Lifecycle/EduErp.Sis.Lifecycle.csproj" />
+    <ProjectReference Include="../Modules/EduErp.Sis.EInvoice/EduErp.Sis.EInvoice.csproj" />
+  </ItemGroup>
+</Project>

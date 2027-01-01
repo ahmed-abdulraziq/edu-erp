@@ -1,0 +1,41 @@
+# تطبيقا Argo CD لبيئة staging (يطبقهما مرة واحدة من يجهّز العنقود). الأسرار أولًا (الموجة -1)، ثم الخدمات:
+# مهام الترحيل في الخدمات تعمل قبل مزامنتها (PreSync) وتحتاج أسرارها. الفرع: main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: edu-erp-secrets
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ahmed-abdulraziq/edu-erp.git
+    targetRevision: main
+    path: infra/k8s/secrets
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: edu-erp
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: edu-erp
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ahmed-abdulraziq/edu-erp.git
+    targetRevision: main
+    path: infra/k8s/overlays/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: edu-erp
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]

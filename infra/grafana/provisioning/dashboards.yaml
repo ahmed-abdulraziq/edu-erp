@@ -1,0 +1,9 @@
+# لوحات edu-erp، تُحمَّل من infra/grafana/dashboards عند تشغيل Grafana.
+apiVersion: 1
+providers:
+  - name: edu-erp
+    folder: edu-erp
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /edu-erp/dashboards

@@ -1,0 +1,103 @@
+# فاحص الملفات (clamd): كل ملف يُرفع يُفحص قبل أن يُحفظ، وبلا فاحص لا يُقبل رفع. داخل العنقود، فلا يخرج ملف إلى خدمة خارجية.
+# قاعدة التوقيعات من الصورة عند الإقلاع (فيعمل بلا إنترنت)، ثم يحدّثها freshclam كل ساعتين. القيود نفسها في scripts/file-store-check.sh.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: clamav
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  labels: { app.kubernetes.io/name: clamav, app.kubernetes.io/component: scanner }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app.kubernetes.io/name: clamav }
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: clamav, app.kubernetes.io/component: scanner }
+    spec:
+      serviceAccountName: clamav
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100           # مستخدم clamav في الصورة الرسمية
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: clamav } }
+      initContainers:
+        - name: signatures
+          image: clamav/clamav
+          command: [sh, -c, "cp /var/lib/clamav/* /signatures/"]
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: signatures, mountPath: /signatures }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: clamd
+          image: clamav/clamav
+          command: [/init-unprivileged]
+          env:
+            - { name: FRESHCLAM_CHECKS, value: "12" }
+          ports:
+            - { name: clamd, containerPort: 3310 }
+          volumeMounts:
+            - { name: signatures, mountPath: /var/lib/clamav }
+            - { name: tmp, mountPath: /tmp }
+            - { name: logs, mountPath: /var/log/clamav }
+          resources:
+            requests: { cpu: 100m, memory: 1536Mi }
+            limits: { memory: 3Gi }   # يحمّل القاعدة الجديدة بجانب القديمة عند كل تحديث
+          startupProbe:
+            tcpSocket: { port: clamd }
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            exec: { command: [clamdscan, --ping, "3"] }
+            periodSeconds: 60
+            timeoutSeconds: 10
+          readinessProbe:
+            tcpSocket: { port: clamd }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - { name: signatures, emptyDir: { sizeLimit: 1Gi } }
+        - { name: tmp, emptyDir: { sizeLimit: 512Mi } }
+        - { name: logs, emptyDir: { sizeLimit: 64Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  labels: { app.kubernetes.io/name: clamav }
+spec:
+  selector: { app.kubernetes.io/name: clamav }
+  ports:
+    - { name: clamd, port: 3310, targetPort: clamd }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: clamav
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: clamav }
